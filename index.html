@@ -1,0 +1,903 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sťahovanie Trnava | Sťahovacia služba, vypratávanie a odvoz odpadu</title>
+<meta name="description" content="Sťahovacia služba Trnava od roku 2014. Sťahovanie bytov, domov, firiem a kancelárií, preprava klavírov a trezorov, vypratávanie a likvidácia nábytku, odvoz na zberný dvor. 7 dní v týždni. Volajte 0902 706 193.">
+<meta name="keywords" content="sťahovanie Trnava, sťahovacia služba Trnava, vypratávanie Trnava, odvoz odpadu, sťahováci, preprava nábytku, zberný dvor">
+<meta name="theme-color" content="#0b1220">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="sk_SK">
+<meta property="og:title" content="Sťahovanie Trnava – sťahovacia služba, vypratávanie, odvoz odpadu">
+<meta property="og:description" content="Rýchlo a spoľahlivo presťahujeme byty, domy, firmy aj kancelárie. Vypratávanie, likvidácia nábytku a odvoz na zberný dvor. Trnava a široké okolie.">
+<meta property="og:image" content="assets/img/hero-main.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "MovingCompany",
+  "name": "Sťahovanie Trnava",
+  "image": "assets/img/hero-main.jpg",
+  "description": "Sťahovacia služba v Trnave od roku 2014. Sťahovanie bytov, domov, firiem, kancelárií, skladov a archívov, preprava klavírov a trezorov, vypratávanie, likvidácia nábytku a odvoz na zberný dvor.",
+  "telephone": "+421902706193",
+  "email": "stahovanie.sluzby.preprava@gmail.com",
+  "foundingDate": "2014",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "Spartakovská 46",
+    "addressLocality": "Trnava",
+    "postalCode": "917 01",
+    "addressCountry": "SK"
+  },
+  "geo": { "@type": "GeoCoordinates", "latitude": 48.3744286, "longitude": 17.5997902 },
+  "openingHoursSpecification": [{
+    "@type": "OpeningHoursSpecification",
+    "dayOfWeek": ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],
+    "opens": "06:00", "closes": "22:00"
+  }],
+  "areaServed": ["Trnava", "Trnavský kraj", "Slovensko"],
+  "priceRange": "€€"
+}
+</script>
+</head>
+<body>
+
+<a class="skip" href="#hlavny-obsah">Preskočiť na obsah</a>
+
+<!-- ══════════════ TOP BAR ══════════════ -->
+<div class="topbar">
+  <div class="wrap topbar__in">
+    <span class="topbar__item"><svg class="i"><use href="#i-pin"></use></svg> Spartakovská 46, Trnava 917 01</span>
+    <span class="topbar__item topbar__hide"><svg class="i"><use href="#i-clock"></use></svg> Po – Ne&nbsp; 6:00 – 22:00</span>
+    <a class="topbar__item topbar__mail" href="mailto:stahovanie.sluzby.preprava@gmail.com"><svg class="i"><use href="#i-mail"></use></svg> stahovanie.sluzby.preprava@gmail.com</a>
+  </div>
+</div>
+
+<!-- ══════════════ HEADER ══════════════ -->
+<header class="hdr" id="hdr">
+  <div class="wrap hdr__in">
+    <a class="brand" href="#domov" aria-label="Sťahovanie Trnava – domov">
+      <span class="brand__mark"><svg class="i"><use href="#i-truck"></use></svg></span>
+      <span class="brand__txt">Sťahovanie <b>TRNAVA</b><em>preprava · vypratávanie · odvoz</em></span>
+    </a>
+
+    <nav class="nav" id="nav" aria-label="Hlavné menu">
+      <a href="#sluzby">Služby</a>
+      <a href="#postup">Ako to prebieha</a>
+      <a href="#cennik">Cenník</a>
+      <a href="#kalkulacka">Kalkulačka</a>
+      <a href="#vozovy-park">Vozový park</a>
+      <a href="#galeria">Galéria</a>
+      <a href="#faq">FAQ</a>
+      <a href="#kontakt">Kontakt</a>
+    </nav>
+
+    <div class="hdr__cta">
+      <a class="btn btn--call" href="tel:+421902706193">
+        <svg class="i"><use href="#i-phone"></use></svg><span>0902 706 193</span>
+      </a>
+      <button class="burger" id="burger" aria-label="Otvoriť menu" aria-expanded="false" aria-controls="nav">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </div>
+  <div class="hdr__progress" id="progress"></div>
+</header>
+
+<main id="hlavny-obsah">
+
+<!-- ══════════════ HERO ══════════════ -->
+<section class="hero" id="domov">
+  <span class="hero__glow" aria-hidden="true"></span>
+  <span class="hero__grid" aria-hidden="true"></span>
+  <div class="wrap hero__in">
+
+    <div class="hero__copy reveal">
+      <span class="pill"><i class="dot"></i> Sťahovacia služba v Trnave už od roku 2014</span>
+      <h1>Sťahovanie, preprava a vypratávanie <span class="hl">bez stresu</span></h1>
+      <p class="lead">
+        Presťahujeme byt, dom, kanceláriu aj celú výrobnú halu. Postaráme sa o klavír,
+        trezor či pár kusov nábytku. Vypratávame, likvidujeme starý nábytok a odvezieme
+        všetko nepotrebné na zberný dvor. Trnava a široké okolie, sedem dní v týždni.
+      </p>
+
+      <div class="hero__btns">
+        <a class="btn btn--primary btn--lg" href="tel:+421902706193">
+          <svg class="i"><use href="#i-phone"></use></svg> Zavolať 0902 706 193
+        </a>
+        <a class="btn btn--ghost btn--lg" href="#kalkulacka">
+          <svg class="i"><use href="#i-calc"></use></svg> Spočítať cenu
+        </a>
+      </div>
+
+      <ul class="hero__ticks">
+        <li><svg class="i"><use href="#i-check"></use></svg> Obhliadka a cenová ponuka zdarma</li>
+        <li><svg class="i"><use href="#i-check"></use></svg> Nástup často už do 24 hodín</li>
+        <li><svg class="i"><use href="#i-check"></use></svg> Skúsená partia a vlastná technika</li>
+      </ul>
+    </div>
+
+    <div class="hero__media reveal reveal--d2">
+      <div class="hero__frame">
+        <img src="assets/img/hero-main.jpg" alt="Sťahováci nakladajú kartónové krabice do dodávky" width="1600" height="1000" fetchpriority="high">
+      </div>
+      <div class="float float--a">
+        <span class="float__ico"><svg class="i"><use href="#i-clock"></use></svg></span>
+        <div><b>6:00 – 22:00</b><small>sedem dní v týždni</small></div>
+      </div>
+      <div class="float float--b">
+        <span class="float__ico float__ico--alt"><svg class="i"><use href="#i-shield"></use></svg></span>
+        <div><b>Opatrne a zabalené</b><small>deky, fólie, popruhy v cene</small></div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ══════════════ STATS ══════════════ -->
+<section class="stats">
+  <div class="wrap stats__in">
+    <div class="stat reveal"><b>od r. <span class="count" data-to="2014">2014</span></b><span>sťahujeme v Trnave</span></div>
+    <div class="stat reveal reveal--d1"><b><span class="count" data-to="1200">0</span>+</b><span>zrealizovaných zákaziek</span></div>
+    <div class="stat reveal reveal--d2"><b><span class="count" data-to="50">0</span> km</b><span>bežný dojazd okolo Trnavy</span></div>
+    <div class="stat reveal reveal--d3"><b><span class="count" data-to="20">0</span> m³</b><span>objem najväčšej dodávky</span></div>
+  </div>
+</section>
+
+<!-- ══════════════ SLUŽBY ══════════════ -->
+<section class="sec" id="sluzby">
+  <div class="wrap">
+    <header class="sechead reveal">
+      <span class="eyebrow">Čo pre vás urobíme</span>
+      <h2>Kompletné sťahovacie služby pod jednou strechou</h2>
+      <p>Od jedného kusu nábytku až po presun celej firmy. Vždy s vlastnou dodávkou, technikou a partiou, ktorá vie, kde sa má chytiť.</p>
+    </header>
+
+    <div class="grid grid--3">
+      <article class="card reveal">
+        <span class="card__ico"><svg class="i"><use href="#i-home"></use></svg></span>
+        <h3>Sťahovanie bytov a domov</h3>
+        <p>Kompletné presťahovanie domácnosti vrátane zabalenia, vynosenia, naloženia, prevozu a rozmiestnenia na novej adrese.</p>
+        <ul class="ticks">
+          <li>demontáž a spätná montáž nábytku</li>
+          <li>ochrana podláh, zárubní a výťahu</li>
+          <li>garsónka aj päťizbový dom</li>
+        </ul>
+      </article>
+
+      <article class="card reveal reveal--d1">
+        <span class="card__ico"><svg class="i"><use href="#i-office"></use></svg></span>
+        <h3>Sťahovanie firiem a kancelárií</h3>
+        <p>Presun prevádzky s minimálnym výpadkom – pokojne cez víkend alebo večer, aby ste v pondelok normálne fungovali.</p>
+        <ul class="ticks">
+          <li>kancelárie, predajne, prevádzky</li>
+          <li>archívy so zachovaním poradia</li>
+          <li>sklady, školy a výrobné haly</li>
+        </ul>
+      </article>
+
+      <article class="card reveal reveal--d2">
+        <span class="card__ico"><svg class="i"><use href="#i-piano"></use></svg></span>
+        <h3>Klavíre, trezory a ťažké bremená</h3>
+        <p>Na to, čo iní odmietnu, máme popruhy, rudle, plošinu a hlavne skúsenosti. Bezpečne aj po úzkom točitom schodisku.</p>
+        <ul class="ticks">
+          <li>pianína a krídla</li>
+          <li>trezory a stroje</li>
+          <li>práčky, kotly, akváriá, sochy</li>
+        </ul>
+      </article>
+
+      <article class="card reveal">
+        <span class="card__ico"><svg class="i"><use href="#i-broom"></use></svg></span>
+        <h3>Vypratávanie a likvidácia nábytku</h3>
+        <p>Vypraceme byt, pivnicu, povalu, garáž, dvor aj pozostalosť. Odvezieme, roztriedime a priestor odovzdáme prázdny a zametený.</p>
+        <ul class="ticks">
+          <li>vypratanie po nájomníkoch</li>
+          <li>likvidácia starého nábytku</li>
+          <li>vypratanie pozostalosti</li>
+        </ul>
+      </article>
+
+      <article class="card reveal reveal--d1">
+        <span class="card__ico"><svg class="i"><use href="#i-recycle"></use></svg></span>
+        <h3>Odvoz odpadu na zberný dvor</h3>
+        <p>Naložíme a odvezieme všetko nepotrebné na zberný dvor alebo do zberných surovín – vrátane vyloženia a vytriedenia.</p>
+        <ul class="ticks">
+          <li>objemný a drevný odpad</li>
+          <li>elektroodpad a kovový šrot</li>
+          <li>suť po menších rekonštrukciách</li>
+        </ul>
+      </article>
+
+      <article class="card reveal reveal--d2">
+        <span class="card__ico"><svg class="i"><use href="#i-globe"></use></svg></span>
+        <h3>Preprava po SR aj do zahraničia</h3>
+        <p>Nábytok, tovar či jednotlivé zásielky prevezieme kamkoľvek na Slovensku aj za hranice – Česko, Rakúsko, Maďarsko, Nemecko.</p>
+        <ul class="ticks">
+          <li>nákup z e-shopu alebo z bazáru</li>
+          <li>preprava paliet a tovaru</li>
+          <li>medzinárodné sťahovanie</li>
+        </ul>
+      </article>
+    </div>
+
+    <div class="banner reveal">
+      <div>
+        <h3>Potrebujete len pomocné ruky alebo baliaci materiál?</h3>
+        <p>Vieme prísť aj bez dodávky – naložiť vám vlastné auto, vypratať sklad, presunúť nábytok v rámci bytu po maľovaní alebo vám len doviezť krabice, bublinkovú a strečovú fóliu.</p>
+      </div>
+      <a class="btn btn--dark" href="#kontakt">Napísať nezáväzný dopyt <svg class="i"><use href="#i-arrow"></use></svg></a>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ POSTUP ══════════════ -->
+<section class="sec sec--tint" id="postup">
+  <div class="wrap">
+    <header class="sechead reveal">
+      <span class="eyebrow">Ako to prebieha</span>
+      <h2>Štyri kroky od telefonátu po odovzdané kľúče</h2>
+      <p>Žiadne prekvapenia a žiadne skryté položky. Cenu poznáte skôr, ako naložíme prvú krabicu.</p>
+    </header>
+
+    <div class="steps">
+      <ol class="steps__list">
+        <li class="step reveal">
+          <span class="step__num">1</span>
+          <div>
+            <h3>Zavoláte alebo napíšete</h3>
+            <p>Povedzte nám, čo a odkiaľ kam sa sťahuje. Stačí pár viet – prípadne nám pošlite fotky priestoru cez WhatsApp alebo e-mail.</p>
+          </div>
+        </li>
+        <li class="step reveal reveal--d1">
+          <span class="step__num">2</span>
+          <div>
+            <h3>Dostanete cenu a termín</h3>
+            <p>Na základe objemu, poschodia a vzdialenosti vám povieme orientačnú cenu. Pri väčších zákazkách prídeme na bezplatnú obhliadku.</p>
+          </div>
+        </li>
+        <li class="step reveal reveal--d2">
+          <span class="step__num">3</span>
+          <div>
+            <h3>Prídeme, zabalíme a naložíme</h3>
+            <p>Nábytok rozoberieme, zabalíme do deiek a fólie, vynosíme a vo vozidle zafixujeme popruhmi. Krehké veci riešime osobitne.</p>
+          </div>
+        </li>
+        <li class="step reveal reveal--d3">
+          <span class="step__num">4</span>
+          <div>
+            <h3>Vyložíme a upraceme</h3>
+            <p>Na novej adrese nábytok rozmiestnime a zmontujeme. Obaly a starý nábytok odvezieme na zberný dvor. Platíte až po odovzdaní.</p>
+          </div>
+        </li>
+      </ol>
+
+      <div class="steps__media reveal reveal--d2">
+        <img src="assets/img/couple-boxes.jpg" alt="Klienti zariaďujú nový byt po sťahovaní" loading="lazy" width="1200" height="675">
+        <div class="steps__badge">
+          <b>Platíte až na záver</b>
+          <small>hotovosť alebo prevod, faktúru vystavíme aj firmám</small>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ CENNÍK ══════════════ -->
+<section class="sec" id="cennik">
+  <div class="wrap">
+    <header class="sechead reveal">
+      <span class="eyebrow">Cenník</span>
+      <h2>Jasné hodinové sadzby, nič navyše</h2>
+      <p>Účtujeme od príchodu na dohodnutú adresu po ukončenie práce, minimálne dve hodiny. Uvedené ceny sú orientačné a vrátane DPH.</p>
+    </header>
+
+    <div class="grid grid--3 plans">
+      <article class="plan reveal">
+        <h3>Dodávka + 1 sťahovák</h3>
+        <p class="plan__for">Pár kusov nábytku, spotrebiče, nákup z bazáru</p>
+        <div class="plan__price"><b>39</b><span>€ / hod</span></div>
+        <ul class="ticks">
+          <li>dodávka do 20 m³</li>
+          <li>vodič pomáha s nakládkou</li>
+          <li>deky, popruhy a rudle v cene</li>
+          <li>ideálne na jednu izbu</li>
+        </ul>
+        <a class="btn btn--outline" href="#kalkulacka">Spočítať moju cenu</a>
+      </article>
+
+      <article class="plan plan--best reveal reveal--d1">
+        <span class="plan__tag">Najčastejšia voľba</span>
+        <h3>Dodávka + 2 sťahováci</h3>
+        <p class="plan__for">Byty 1 – 3 izby, menšie kancelárie</p>
+        <div class="plan__price"><b>55</b><span>€ / hod</span></div>
+        <ul class="ticks">
+          <li>všetko z predchádzajúceho</li>
+          <li>demontáž a montáž nábytku</li>
+          <li>vynášanie aj bez výťahu</li>
+          <li>balenie do fólie a deiek</li>
+        </ul>
+        <a class="btn btn--primary" href="#kalkulacka">Spočítať moju cenu</a>
+      </article>
+
+      <article class="plan reveal reveal--d2">
+        <h3>Dodávka + 3 sťahováci</h3>
+        <p class="plan__for">Rodinné domy, firmy, sklady, vypratávanie</p>
+        <div class="plan__price"><b>69</b><span>€ / hod</span></div>
+        <ul class="ticks">
+          <li>všetko z predchádzajúceho</li>
+          <li>výrazne kratší čas sťahovania</li>
+          <li>vhodné pri poschodiach bez výťahu</li>
+          <li>ťažké bremená a trezory</li>
+        </ul>
+        <a class="btn btn--outline" href="#kalkulacka">Spočítať moju cenu</a>
+      </article>
+    </div>
+
+    <div class="pricetable reveal">
+      <h3>Doplnkové služby a príplatky</h3>
+      <dl>
+        <div><dt>Doprava v rámci Trnavy</dt><dd>v cene</dd></div>
+        <div><dt>Doprava mimo Trnavy</dt><dd>0,70 € / km</dd></div>
+        <div><dt>Poschodie bez výťahu</dt><dd>+ 8 € / poschodie</dd></div>
+        <div><dt>Demontáž a montáž nábytku</dt><dd>od 40 €</dd></div>
+        <div><dt>Baliaci materiál (krabice, fólie, pásky)</dt><dd>od 35 €</dd></div>
+        <div><dt>Preprava klavíra alebo trezora</dt><dd>od 150 €</dd></div>
+        <div><dt>Vypratanie priestoru</dt><dd>od 25 € / m³</dd></div>
+        <div><dt>Odvoz na zberný dvor</dt><dd>od 60 € + poplatok dvora</dd></div>
+        <div><dt>Víkend, sviatok alebo práca po 20:00</dt><dd>+ 15 %</dd></div>
+        <div><dt>Minimálna cena zákazky</dt><dd>90 €</dd></div>
+        <div><dt>Obhliadka v Trnave a okolí</dt><dd>zdarma</dd></div>
+        <div><dt>Storno viac ako 24 h vopred</dt><dd>zdarma</dd></div>
+      </dl>
+      <p class="note"><svg class="i"><use href="#i-info"></use></svg> Presnú cenu potvrdíme po krátkom telefonáte alebo bezplatnej obhliadke. Pri väčších zákazkách vieme dohodnúť pevnú cenu za celé sťahovanie.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ KALKULAČKA ══════════════ -->
+<section class="sec sec--dark" id="kalkulacka">
+  <div class="wrap">
+    <header class="sechead sechead--light reveal">
+      <span class="eyebrow">Orientačná kalkulačka</span>
+      <h2>Zistite cenu za pár sekúnd</h2>
+      <p>Vyplňte pár údajov a hneď uvidíte, v akej sume sa vaše sťahovanie bude pohybovať. Výsledok si viete jedným klikom poslať ako dopyt.</p>
+    </header>
+
+    <div class="calc reveal">
+      <form class="calc__form" id="calc-form" novalidate>
+
+        <div class="field">
+          <label for="c-service">Typ služby</label>
+          <select id="c-service">
+            <option value="byt">Sťahovanie bytu alebo domu</option>
+            <option value="firma">Sťahovanie firmy alebo kancelárie</option>
+            <option value="vypratanie">Vypratávanie a odvoz odpadu</option>
+            <option value="kus">Preprava jednotlivých kusov</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="c-scope">Rozsah</label>
+          <select id="c-scope"></select>
+        </div>
+
+        <div class="field">
+          <label for="c-crew">Počet sťahovákov <span class="hint">vrátane vodiča</span></label>
+          <div class="seg" id="c-crew" role="radiogroup" aria-label="Počet sťahovákov">
+            <button type="button" data-v="1">1</button>
+            <button type="button" data-v="2" class="is-on">2</button>
+            <button type="button" data-v="3">3</button>
+            <button type="button" data-v="4">4</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="c-km">Vzdialenosť medzi adresami: <output id="c-km-out">10 km</output></label>
+          <input type="range" id="c-km" min="0" max="300" value="10" step="5">
+          <div class="range__scale"><span>Trnava</span><span>150 km</span><span>300 km</span></div>
+        </div>
+
+        <div class="field field--half">
+          <label for="c-floor-a">Poschodie – nakládka</label>
+          <select id="c-floor-a">
+            <option value="0">prízemie</option>
+            <option value="1">1. poschodie</option>
+            <option value="2">2. poschodie</option>
+            <option value="3">3. poschodie</option>
+            <option value="4">4. poschodie</option>
+            <option value="5">5. a vyššie</option>
+          </select>
+          <label class="check"><input type="checkbox" id="c-lift-a"> je k dispozícii výťah</label>
+        </div>
+
+        <div class="field field--half">
+          <label for="c-floor-b">Poschodie – vykládka</label>
+          <select id="c-floor-b">
+            <option value="0">prízemie</option>
+            <option value="1">1. poschodie</option>
+            <option value="2">2. poschodie</option>
+            <option value="3">3. poschodie</option>
+            <option value="4">4. poschodie</option>
+            <option value="5">5. a vyššie</option>
+          </select>
+          <label class="check"><input type="checkbox" id="c-lift-b"> je k dispozícii výťah</label>
+        </div>
+
+        <div class="field field--full">
+          <label>Doplnkové služby</label>
+          <div class="chips">
+            <label class="chip"><input type="checkbox" id="c-x-montaz"><span>Demontáž a montáž nábytku</span></label>
+            <label class="chip"><input type="checkbox" id="c-x-material"><span>Baliaci materiál</span></label>
+            <label class="chip"><input type="checkbox" id="c-x-likvidacia"><span>Likvidácia a zberný dvor</span></label>
+            <label class="chip"><input type="checkbox" id="c-x-klavir"><span>Klavír alebo trezor</span></label>
+            <label class="chip"><input type="checkbox" id="c-x-vikend"><span>Víkend, sviatok alebo večer</span></label>
+          </div>
+        </div>
+      </form>
+
+      <aside class="calc__out" aria-live="polite">
+        <span class="calc__label">Orientačná cena</span>
+        <div class="calc__price"><span id="calc-lo">0</span> – <span id="calc-hi">0</span> €</div>
+        <p class="calc__sub" id="calc-sub">vrátane DPH, bez skrytých poplatkov</p>
+
+        <ul class="calc__rows" id="calc-rows"></ul>
+
+        <a class="btn btn--primary btn--full" href="#kontakt" id="calc-send">
+          <svg class="i"><use href="#i-arrow"></use></svg> Poslať tento výpočet ako dopyt
+        </a>
+        <a class="btn btn--ghost btn--full" href="tel:+421902706193">
+          <svg class="i"><use href="#i-phone"></use></svg> Radšej zavolám: 0902 706 193
+        </a>
+        <p class="calc__disclaimer">Výpočet je orientačný a nie je záväznou ponukou. Konečnú cenu potvrdíme telefonicky alebo po obhliadke.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ VOZOVÝ PARK ══════════════ -->
+<section class="sec" id="vozovy-park">
+  <div class="wrap">
+    <header class="sechead reveal">
+      <span class="eyebrow">Vozový park a vybavenie</span>
+      <h2>Auto aj náradie na každý typ nákladu</h2>
+      <p>Podľa objemu vyberieme vhodné vozidlo. Do úzkych uličiek v centre aj do podzemnej garáže sa dostaneme menšou dodávkou.</p>
+    </header>
+
+    <div class="grid grid--3">
+      <article class="fleet reveal">
+        <div class="fleet__img"><img src="assets/img/van-2.jpg" alt="Veľkopriestorová dodávka na sťahovanie" loading="lazy" width="640" height="480"></div>
+        <div class="fleet__body">
+          <h3>Veľká dodávka</h3>
+          <p class="fleet__sub">Predĺžená a zvýšená, pre celé domácnosti</p>
+          <dl class="spec">
+            <div><dt>Ložná plocha</dt><dd>4,7 × 1,8 × 2,1 m</dd></div>
+            <div><dt>Objem</dt><dd>až 20 m³</dd></div>
+            <div><dt>Nosnosť</dt><dd>do 1 300 kg</dd></div>
+          </dl>
+        </div>
+      </article>
+
+      <article class="fleet reveal reveal--d1">
+        <div class="fleet__img"><img src="assets/img/van-open.jpg" alt="Otvorená dodávka pripravená na nakládku" loading="lazy" width="1200" height="800"></div>
+        <div class="fleet__body">
+          <h3>Stredná dodávka</h3>
+          <p class="fleet__sub">Do centra, do dvora aj do podzemnej garáže</p>
+          <dl class="spec">
+            <div><dt>Ložná plocha</dt><dd>3,0 × 1,7 × 1,8 m</dd></div>
+            <div><dt>Objem</dt><dd>až 9 m³</dd></div>
+            <div><dt>Nosnosť</dt><dd>do 1 000 kg</dd></div>
+          </dl>
+        </div>
+      </article>
+
+      <article class="fleet reveal reveal--d2">
+        <div class="fleet__img"><img src="assets/img/handtruck.jpg" alt="Rudla s naloženými krabicami" loading="lazy" width="1200" height="800"></div>
+        <div class="fleet__body">
+          <h3>Technika a materiál</h3>
+          <p class="fleet__sub">To, čo rozhoduje o tom, či sa nábytok poškriabe</p>
+          <dl class="spec">
+            <div><dt>Manipulácia</dt><dd>rudle, popruhy, kolieskové podvozky</dd></div>
+            <div><dt>Ochrana</dt><dd>sťahovacie deky, strečová a bublinková fólia</dd></div>
+            <div><dt>Náradie</dt><dd>kompletná sada na demontáž nábytku</dd></div>
+          </dl>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ GALÉRIA ══════════════ -->
+<section class="sec sec--tint" id="galeria">
+  <div class="wrap">
+    <header class="sechead reveal">
+      <span class="eyebrow">Galéria</span>
+      <h2>Kúsok našej práce</h2>
+      <p>Kliknutím obrázok zväčšíte. Prechádzať môžete aj šípkami na klávesnici.</p>
+    </header>
+
+    <div class="gallery reveal" id="gallery">
+      <button class="gitem gitem--tall" data-src="assets/img/work-1.jpg" data-cap="Vynášanie sedačky z bytu"><img src="assets/img/work-1.jpg" alt="Sťahováci vynášajú sedačku" loading="lazy"></button>
+      <button class="gitem" data-src="assets/img/van-unload.jpg" data-cap="Nakládka krabíc do dodávky"><img src="assets/img/van-unload.jpg" alt="Nakládka krabíc do dodávky" loading="lazy"></button>
+      <button class="gitem" data-src="assets/img/work-2.jpg" data-cap="Odvoz starého nábytku na zberný dvor"><img src="assets/img/work-2.jpg" alt="Kontajner naložený starým nábytkom" loading="lazy"></button>
+      <button class="gitem gitem--wide" data-src="assets/img/room-boxes.jpg" data-cap="Zabalená domácnosť pripravená na presun"><img src="assets/img/room-boxes.jpg" alt="Izba plná zabalených krabíc" loading="lazy"></button>
+      <button class="gitem" data-src="assets/img/wagon-boxes.jpg" data-cap="Presun krabíc na vozíku"><img src="assets/img/wagon-boxes.jpg" alt="Presun krabíc na vozíku" loading="lazy"></button>
+      <button class="gitem" data-src="assets/img/carry-box.jpg" data-cap="Vynášanie po schodoch"><img src="assets/img/carry-box.jpg" alt="Muž nesie krabicu" loading="lazy"></button>
+      <button class="gitem" data-src="assets/img/boxes-table.jpg" data-cap="Baliaci materiál dovezieme"><img src="assets/img/boxes-table.jpg" alt="Kartónové krabice" loading="lazy"></button>
+      <button class="gitem gitem--tall" data-src="assets/img/mattress.jpg" data-cap="Preprava matracov a nadrozmerných kusov"><img src="assets/img/mattress.jpg" alt="Preprava matraca" loading="lazy"></button>
+      <button class="gitem" data-src="assets/img/woman-boxes.jpg" data-cap="Balenie domácnosti"><img src="assets/img/woman-boxes.jpg" alt="Balenie vecí do krabíc" loading="lazy"></button>
+      <button class="gitem" data-src="assets/img/boxes-stack.jpg" data-cap="Naskladané krabice"><img src="assets/img/boxes-stack.jpg" alt="Naskladané krabice" loading="lazy"></button>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ REFERENCIE ══════════════ -->
+<section class="sec" id="referencie">
+  <div class="wrap">
+    <header class="sechead reveal">
+      <span class="eyebrow">Referencie</span>
+      <h2>Čo o nás hovoria zákazníci</h2>
+      <p>Sťahovanie je otázka dôvery – púšťate si domov cudzích ľudí. Preto nám na spätnej väzbe záleží.</p>
+    </header>
+
+    <div class="grid grid--3">
+      <article class="quote reveal">
+        <div class="stars" aria-label="Hodnotenie 5 z 5">
+          <svg class="i"><use href="#i-star"></use></svg><svg class="i"><use href="#i-star"></use></svg><svg class="i"><use href="#i-star"></use></svg><svg class="i"><use href="#i-star"></use></svg><svg class="i"><use href="#i-star"></use></svg>
+        </div>
+        <p>Sťahovali sme trojizbový byt zo štvrtého poschodia bez výťahu. Chalani prišli načas, všetko zabalili do deiek a za päť hodín bolo hotovo. Ani škrabanec.</p>
+        <footer><b>Martina K.</b><span>Trnava, sťahovanie bytu</span></footer>
+      </article>
+
+      <article class="quote reveal reveal--d1">
+        <div class="stars" aria-label="Hodnotenie 5 z 5">
+          <svg class="i"><use href="#i-star"></use></svg><svg class="i"><use href="#i-star"></use></svg><svg class="i"><use href="#i-star"></use></svg><svg class="i"><use href="#i-star"></use></svg><svg class="i"><use href="#i-star"></use></svg>
+        </div>
+        <p>Potrebovali sme vypratať pivnicu a garáž po starých rodičoch. Odviezli všetko na zberný dvor a priestor odovzdali čistý. Veľká úľava.</p>
+        <footer><b>Peter H.</b><span>Hlohovec, vypratávanie</span></footer>
+      </article>
+
+      <article class="quote reveal reveal--d2">
+        <div class="stars" aria-label="Hodnotenie 5 z 5">
+          <svg class="i"><use href="#i-star"></use></svg><svg class="i"><use href="#i-star"></use></svg><svg class="i"><use href="#i-star"></use></svg><svg class="i"><use href="#i-star"></use></svg><svg class="i"><use href="#i-star"></use></svg>
+        </div>
+        <p>Presúvali sme kancelárie cez víkend, v pondelok ráno sme normálne fungovali. Archív dorazil v poriadku a v správnom poradí. Odporúčam.</p>
+        <footer><b>Ing. Juraj B.</b><span>Trnava, sťahovanie firmy</span></footer>
+      </article>
+    </div>
+
+    <p class="placeholder-note reveal"><svg class="i"><use href="#i-info"></use></svg> Ukážkové referencie – po spustení webu ich nahradíme reálnymi recenziami zákazníkov (napr. z Google profilu firmy).</p>
+  </div>
+</section>
+
+<!-- ══════════════ OBLASŤ PÔSOBENIA ══════════════ -->
+<section class="sec sec--tint" id="oblast">
+  <div class="wrap">
+    <div class="area">
+      <div class="area__copy reveal">
+        <span class="eyebrow">Kde pôsobíme</span>
+        <h2>Trnava a široké okolie</h2>
+        <p>Sídlime na Spartakovskej ulici v Trnave. Bežne obsluhujeme okruh do 50 km, no po dohode prídeme kamkoľvek na Slovensku aj do zahraničia.</p>
+
+        <div class="area__chips">
+          <span>Trnava</span><span>Modranka</span><span>Zavar</span><span>Špačince</span>
+          <span>Cífer</span><span>Voderady</span><span>Križovany</span><span>Boleráz</span>
+          <span>Smolenice</span><span>Piešťany</span><span>Hlohovec</span><span>Leopoldov</span>
+          <span>Vrbové</span><span>Sereď</span><span>Galanta</span><span>Senica</span>
+          <span>Pezinok</span><span>Bratislava</span><span>Nitra</span><span>celá SR</span>
+        </div>
+
+        <ul class="ticks ticks--lg">
+          <li>Doprava v rámci Trnavy je zahrnutá v hodinovej sadzbe</li>
+          <li>Mimo Trnavy účtujeme 0,70 € za kilometer</li>
+          <li>Medzinárodné sťahovanie riešime individuálnou ponukou</li>
+        </ul>
+      </div>
+
+      <div class="area__map reveal reveal--d1">
+        <div class="mapbox" id="mapbox"
+             data-src="https://www.openstreetmap.org/export/embed.html?bbox=17.5698%2C48.3594%2C17.6298%2C48.3894&amp;layer=mapnik&amp;marker=48.3744286%2C17.5997902">
+          <div class="mapbox__ph">
+            <span class="mapbox__pin"><svg class="i"><use href="#i-pin"></use></svg></span>
+            <b>Spartakovská 46, Trnava 917 01</b>
+            <button type="button" class="btn btn--dark" id="mapbox-load">Zobraziť mapu</button>
+            <small>Kliknutím načítate mapu z OpenStreetMap.</small>
+          </div>
+        </div>
+        <div class="area__addr">
+          <svg class="i"><use href="#i-pin"></use></svg>
+          <div><b>Spartakovská 46, Trnava 917 01</b><small>Otvorené denne 6:00 – 22:00</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ FAQ ══════════════ -->
+<section class="sec" id="faq">
+  <div class="wrap">
+    <header class="sechead reveal">
+      <span class="eyebrow">Časté otázky</span>
+      <h2>Na čo sa nás pýtate najčastejšie</h2>
+      <p>Nenašli ste odpoveď? Zavolajte na 0902 706 193, radi poradíme aj po telefóne.</p>
+    </header>
+
+    <div class="faq reveal" id="faq-list">
+      <details class="faq__item">
+        <summary>Ako rýchlo viete prísť?<span class="faq__ico"></span></summary>
+        <div class="faq__a"><p>Bežne stíhame nastúpiť do 24 – 48 hodín od objednania. Ak sa vám uvoľnil termín na poslednú chvíľu, skúste zavolať – neraz vieme prísť ešte v ten istý deň. Väčšie firemné sťahovania odporúčame objednať aspoň týždeň vopred.</p></div>
+      </details>
+
+      <details class="faq__item">
+        <summary>Koľko bude sťahovanie stáť?<span class="faq__ico"></span></summary>
+        <div class="faq__a"><p>Cena sa odvíja od objemu vecí, počtu sťahovákov, poschodia a vzdialenosti. Orientačnú sumu si viete hneď spočítať v <a href="#kalkulacka">kalkulačke</a>. Presnú cenu potvrdíme po telefonáte alebo po bezplatnej obhliadke, pri ktorej si veci pozrieme naživo.</p></div>
+      </details>
+
+      <details class="faq__item">
+        <summary>Sťahujete aj cez víkend a sviatky?<span class="faq__ico"></span></summary>
+        <div class="faq__a"><p>Áno, pracujeme sedem dní v týždni od 6:00 do 22:00. Za prácu cez víkend, vo sviatok alebo po 20:00 účtujeme príplatok 15 %. Firmám takto vieme presunúť prevádzku bez toho, aby prišli o pracovný deň.</p></div>
+      </details>
+
+      <details class="faq__item">
+        <summary>Zabezpečíte aj baliaci materiál?<span class="faq__ico"></span></summary>
+        <div class="faq__a"><p>Áno. Dovezieme kartónové krabice rôznych veľkostí, bublinkovú a strečovú fóliu, lepiace pásky aj obaly na matrace. Sťahovacie deky a popruhy na ochranu nábytku sú súčasťou služby a neplatíte za ne zvlášť.</p></div>
+      </details>
+
+      <details class="faq__item">
+        <summary>Rozoberiete a znova zmontujete nábytok?<span class="faq__ico"></span></summary>
+        <div class="faq__a"><p>Bežne áno – skrine, postele, stoly aj kuchynské linky. Máme so sebou kompletné náradie. Pri atypickom alebo veľmi starom nábytku sa vopred dohodneme, čo je bezpečné rozoberať a čo radšej presunieme vcelku.</p></div>
+      </details>
+
+      <details class="faq__item">
+        <summary>Vypratávate aj pivnice, povaly a pozostalosti?<span class="faq__ico"></span></summary>
+        <div class="faq__a"><p>Áno, je to jedna z našich hlavných služieb. Vypraceme byt, dom, pivnicu, povalu, garáž alebo dvor, veci roztriedime, odvezieme na zberný dvor a priestor odovzdáme prázdny a zametený. Pri vypratávaní pozostalosti postupujeme diskrétne a s rešpektom.</p></div>
+      </details>
+
+      <details class="faq__item">
+        <summary>Zvládnete klavír, trezor alebo iné ťažké bremeno?<span class="faq__ico"></span></summary>
+        <div class="faq__a"><p>Áno. Na pianína, krídla, trezory a stroje máme popruhy, rudle a skúsenosti s úzkymi a točitými schodiskami. Pri objednávke nám povedzte typ a hmotnosť bremena, poschodie a šírku schodiska – podľa toho nasadíme dostatočný počet ľudí.</p></div>
+      </details>
+
+      <details class="faq__item">
+        <summary>Ako sa platí a dostanem doklad?<span class="faq__ico"></span></summary>
+        <div class="faq__a"><p>Platí sa až po dokončení práce, v hotovosti alebo prevodom na účet. Firmám aj jednotlivcom vystavíme riadny doklad, respektíve faktúru so splatnosťou podľa dohody.</p></div>
+      </details>
+
+      <details class="faq__item">
+        <summary>Sťahujete aj do zahraničia?<span class="faq__ico"></span></summary>
+        <div class="faq__a"><p>Áno, nábytok a tovar prepravíme aj do Česka, Rakúska, Maďarska či Nemecka. Cenu pri medzinárodnej preprave počítame individuálne podľa trasy a objemu – ozvite sa a pripravíme konkrétnu ponuku.</p></div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ CTA PÁS ══════════════ -->
+<section class="cta">
+  <img class="cta__bg" src="assets/img/cta-bg.jpg" alt="" loading="lazy" aria-hidden="true">
+  <div class="wrap cta__in reveal">
+    <h2>Máte termín sťahovania? Zavolajte, kým je voľný.</h2>
+    <p>Poradíme aj po telefóne a nezáväzne vám povieme cenu. Bez tlaku a bez skrytých poplatkov.</p>
+    <div class="cta__btns">
+      <a class="btn btn--primary btn--lg" href="tel:+421902706193"><svg class="i"><use href="#i-phone"></use></svg> 0902 706 193</a>
+      <a class="btn btn--white btn--lg" href="tel:+421911368432"><svg class="i"><use href="#i-phone"></use></svg> 0911 368 432</a>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ KONTAKT ══════════════ -->
+<section class="sec" id="kontakt">
+  <div class="wrap">
+    <header class="sechead reveal">
+      <span class="eyebrow">Kontakt</span>
+      <h2>Napíšte nám, ozveme sa obratom</h2>
+      <p>Čím viac nám o sťahovaní napíšete, tým presnejšiu cenu vám vieme povedať. Pokojne pripojte aj fotky priestoru e-mailom.</p>
+    </header>
+
+    <div class="contact">
+      <div class="contact__info reveal">
+        <a class="cinfo cinfo--hi" href="tel:+421902706193">
+          <span class="cinfo__ico"><svg class="i"><use href="#i-phone"></use></svg></span>
+          <div><small>Rezervácia termínu</small><b>0902 706 193</b></div>
+        </a>
+        <a class="cinfo" href="tel:+421911368432">
+          <span class="cinfo__ico"><svg class="i"><use href="#i-phone"></use></svg></span>
+          <div><small>Druhé číslo</small><b>0911 368 432</b></div>
+        </a>
+        <a class="cinfo" href="mailto:stahovanie.sluzby.preprava@gmail.com">
+          <span class="cinfo__ico"><svg class="i"><use href="#i-mail"></use></svg></span>
+          <div><small>E-mail</small><b>stahovanie.sluzby.preprava@gmail.com</b></div>
+        </a>
+        <div class="cinfo">
+          <span class="cinfo__ico"><svg class="i"><use href="#i-pin"></use></svg></span>
+          <div><small>Adresa</small><b>Spartakovská 46, Trnava 917 01</b></div>
+        </div>
+        <div class="cinfo">
+          <span class="cinfo__ico"><svg class="i"><use href="#i-clock"></use></svg></span>
+          <div><small>Otváracie hodiny</small><b>Pondelok – Nedeľa: 6:00 – 22:00</b></div>
+        </div>
+      </div>
+
+      <form class="contact__form reveal reveal--d1" id="contact-form" novalidate>
+        <div class="frow">
+          <div class="field">
+            <label for="f-name">Meno a priezvisko *</label>
+            <input type="text" id="f-name" name="meno" required autocomplete="name" placeholder="Ján Novák">
+            <span class="err" data-for="f-name"></span>
+          </div>
+          <div class="field">
+            <label for="f-phone">Telefón *</label>
+            <input type="tel" id="f-phone" name="telefon" required autocomplete="tel" placeholder="0902 123 456">
+            <span class="err" data-for="f-phone"></span>
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="field">
+            <label for="f-email">E-mail</label>
+            <input type="email" id="f-email" name="email" autocomplete="email" placeholder="jan.novak@email.sk">
+            <span class="err" data-for="f-email"></span>
+          </div>
+          <div class="field">
+            <label for="f-date">Predbežný termín</label>
+            <input type="date" id="f-date" name="termin">
+          </div>
+        </div>
+
+        <div class="frow">
+          <div class="field">
+            <label for="f-from">Odkiaľ sťahujeme</label>
+            <input type="text" id="f-from" name="odkial" placeholder="Trnava, 3. poschodie, s výťahom">
+          </div>
+          <div class="field">
+            <label for="f-to">Kam sťahujeme</label>
+            <input type="text" id="f-to" name="kam" placeholder="Piešťany, prízemie">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="f-service">Čo potrebujete</label>
+          <select id="f-service" name="sluzba">
+            <option>Sťahovanie bytu alebo domu</option>
+            <option>Sťahovanie firmy alebo kancelárie</option>
+            <option>Vypratávanie a likvidácia nábytku</option>
+            <option>Odvoz odpadu na zberný dvor</option>
+            <option>Preprava klavíra alebo trezora</option>
+            <option>Preprava jednotlivých kusov</option>
+            <option>Preprava do zahraničia</option>
+            <option>Iné / neviem zaradiť</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="f-msg">Správa *</label>
+          <textarea id="f-msg" name="sprava" rows="5" required placeholder="Popíšte, čo sa sťahuje – napr. 2-izbový byt, sedačka, práčka, cca 15 krabíc…"></textarea>
+          <span class="err" data-for="f-msg"></span>
+        </div>
+
+        <label class="check check--gdpr">
+          <input type="checkbox" id="f-gdpr" required>
+          <span>Súhlasím so spracovaním uvedených údajov na účel vybavenia môjho dopytu. *</span>
+        </label>
+        <span class="err" data-for="f-gdpr"></span>
+
+        <button class="btn btn--primary btn--lg btn--full" type="submit">
+          <svg class="i"><use href="#i-arrow"></use></svg> Odoslať dopyt
+        </button>
+
+        <p class="formnote">Formulár otvorí váš e-mailový program s predvyplneným dopytom. Ak vám to nevyhovuje, jednoducho zavolajte na <a href="tel:+421902706193">0902 706 193</a>.</p>
+        <div class="formok" id="form-ok" hidden><svg class="i"><use href="#i-check"></use></svg> Otvorili sme váš e-mailový program s predvyplnenou správou. Stačí ju odoslať – ozveme sa obratom.</div>
+      </form>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ══════════════ FOOTER ══════════════ -->
+<footer class="foot">
+  <div class="wrap foot__in">
+    <div class="foot__col">
+      <a class="brand brand--foot" href="#domov">
+        <span class="brand__mark"><svg class="i"><use href="#i-truck"></use></svg></span>
+        <span class="brand__txt">Sťahovanie <b>TRNAVA</b><em>preprava · vypratávanie · odvoz</em></span>
+      </a>
+      <p>Sťahovacia služba pôsobiaca v Trnave a okolí od roku 2014. Sťahujeme domácnosti aj firmy, vypratávame priestory a odvážame nepotrebné veci na zberný dvor.</p>
+    </div>
+
+    <div class="foot__col">
+      <h4>Služby</h4>
+      <ul>
+        <li><a href="#sluzby">Sťahovanie bytov a domov</a></li>
+        <li><a href="#sluzby">Sťahovanie firiem a kancelárií</a></li>
+        <li><a href="#sluzby">Klavíre, trezory, ťažké bremená</a></li>
+        <li><a href="#sluzby">Vypratávanie a likvidácia</a></li>
+        <li><a href="#sluzby">Odvoz na zberný dvor</a></li>
+        <li><a href="#sluzby">Preprava do zahraničia</a></li>
+      </ul>
+    </div>
+
+    <div class="foot__col">
+      <h4>Rýchle odkazy</h4>
+      <ul>
+        <li><a href="#cennik">Cenník</a></li>
+        <li><a href="#kalkulacka">Kalkulačka ceny</a></li>
+        <li><a href="#vozovy-park">Vozový park</a></li>
+        <li><a href="#galeria">Galéria</a></li>
+        <li><a href="#oblast">Kde pôsobíme</a></li>
+        <li><a href="#faq">Časté otázky</a></li>
+      </ul>
+    </div>
+
+    <div class="foot__col">
+      <h4>Kontakt</h4>
+      <ul class="foot__contact">
+        <li><a href="tel:+421902706193"><svg class="i"><use href="#i-phone"></use></svg> 0902 706 193</a></li>
+        <li><a href="tel:+421911368432"><svg class="i"><use href="#i-phone"></use></svg> 0911 368 432</a></li>
+        <li><a href="mailto:stahovanie.sluzby.preprava@gmail.com"><svg class="i"><use href="#i-mail"></use></svg> stahovanie.sluzby.preprava@gmail.com</a></li>
+        <li><svg class="i"><use href="#i-pin"></use></svg> Spartakovská 46, Trnava 917 01</li>
+        <li><svg class="i"><use href="#i-clock"></use></svg> Denne 6:00 – 22:00</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="wrap foot__bottom">
+    <span>© <span id="year">2026</span> Sťahovanie Trnava · Všetky práva vyhradené</span>
+    <span>Spartakovská 46, Trnava 917 01 · 0902 706 193</span>
+  </div>
+</footer>
+
+<!-- ══════════════ MOBILNÝ CALL BAR ══════════════ -->
+<div class="callbar">
+  <a href="tel:+421902706193"><svg class="i"><use href="#i-phone"></use></svg> Zavolať</a>
+  <a href="#kalkulacka"><svg class="i"><use href="#i-calc"></use></svg> Cena</a>
+  <a href="#kontakt"><svg class="i"><use href="#i-mail"></use></svg> Dopyt</a>
+</div>
+
+<button class="totop" id="totop" aria-label="Späť hore"><svg class="i"><use href="#i-up"></use></svg></button>
+
+<!-- ══════════════ LIGHTBOX ══════════════ -->
+<div class="lbox" id="lbox" hidden>
+  <button class="lbox__close" id="lbox-close" aria-label="Zavrieť"><svg class="i"><use href="#i-close"></use></svg></button>
+  <button class="lbox__nav lbox__nav--prev" id="lbox-prev" aria-label="Predchádzajúca fotka"><svg class="i"><use href="#i-chev-l"></use></svg></button>
+  <figure class="lbox__fig">
+    <img id="lbox-img" src="" alt="">
+    <figcaption id="lbox-cap"></figcaption>
+  </figure>
+  <button class="lbox__nav lbox__nav--next" id="lbox-next" aria-label="Ďalšia fotka"><svg class="i"><use href="#i-chev-r"></use></svg></button>
+</div>
+
+<!-- ══════════════ IKONY ══════════════ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21.5s7-6.6 7-11.5a7 7 0 1 0-14 0c0 4.9 7 11.5 7 11.5Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6.8V12l3.4 2.2"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.8 7 8.2 5.8L20.2 7"/></symbol>
+    <symbol id="i-truck" viewBox="0 0 24 24"><path d="M2.5 6.5h11.2v9.8H2.5z"/><path d="M13.7 9.7h3.7L21.5 13v3.3h-7.8z"/><circle cx="7" cy="18.2" r="1.9"/><circle cx="17.4" cy="18.2" r="1.9"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M15.6 21A13.6 13.6 0 0 1 3 8.4a2.1 2.1 0 0 1 2-2.3l2-.2 1.8 3.9-2 1.4a10.6 10.6 0 0 0 5.2 5.2l1.4-2 3.9 1.8-.2 2A2.1 2.1 0 0 1 15.6 21Z"/></symbol>
+    <symbol id="i-calc" viewBox="0 0 24 24"><rect x="4.5" y="2.8" width="15" height="18.4" rx="2.5"/><path d="M8 7h8M8 11.5h2.6M12.7 11.5h2.6M8 15.6h2.6M12.7 15.6h2.6M8 18.6h7.3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.8 12.4 4.8 4.8L19.2 7.4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2.8 19 5.6v6.1c0 4.5-2.9 8.1-7 9.5-4.1-1.4-7-5-7-9.5V5.6Z"/><path d="m8.8 11.9 2.3 2.3 4.1-4.6"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10.8 9-7.2 9 7.2v9a1.4 1.4 0 0 1-1.4 1.4h-4.4v-6.3H9.8v6.3H5.4A1.4 1.4 0 0 1 4 19.8Z"/></symbol>
+    <symbol id="i-office" viewBox="0 0 24 24"><path d="M3.2 21.2V4.3a1.4 1.4 0 0 1 1.4-1.4h7.2a1.4 1.4 0 0 1 1.4 1.4v16.9"/><path d="M13.2 9.4h6.2a1.4 1.4 0 0 1 1.4 1.4v10.4"/><path d="M2 21.2h20M6.4 6.6h3.2M6.4 10.4h3.2M6.4 14.2h3.2M16.4 13.4h1.4M16.4 17h1.4"/></symbol>
+    <symbol id="i-piano" viewBox="0 0 24 24"><rect x="2.6" y="6.2" width="18.8" height="11.6" rx="2"/><path d="M2.6 13.4h18.8M7 6.2v7.2M11 6.2v7.2M15 6.2v7.2M19 6.2v7.2"/></symbol>
+    <symbol id="i-broom" viewBox="0 0 24 24"><path d="M4.4 8.6h15.2l-1.2 11.1a1.8 1.8 0 0 1-1.8 1.6H7.4a1.8 1.8 0 0 1-1.8-1.6Z"/><path d="M9.2 8.6V5.4a2.2 2.2 0 0 1 2.2-2.2h1.2a2.2 2.2 0 0 1 2.2 2.2v3.2"/><path d="M10 12.6v4.4M14 12.6v4.4"/></symbol>
+    <symbol id="i-recycle" viewBox="0 0 24 24"><path d="M8.2 4.6 12 2.4l3.8 2.2"/><path d="M4.6 12.4a7.6 7.6 0 0 1 3.8-6.6"/><path d="M2.6 15.6 4 11.8l3.8 1.4"/><path d="M9.2 20.6a7.6 7.6 0 0 1-4.6-5.9"/><path d="M14.4 21.6 17 18.5l-2.6-3"/><path d="M19.4 8.4a7.6 7.6 0 0 1-2.4 10.1"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3.2 12h17.6"/><path d="M12 3a14.5 14.5 0 0 1 0 18 14.5 14.5 0 0 1 0-18Z"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4.5 12h14M13.2 6l6 6-6 6"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.4 2.7 5.5 6.1.9-4.4 4.3 1 6-5.4-2.8-5.4 2.8 1-6L3.2 9.8l6.1-.9Z"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.4M12 7.6h.01"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-chev-l" viewBox="0 0 24 24"><path d="m14.5 5.5-7 6.5 7 6.5"/></symbol>
+    <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="m9.5 5.5 7 6.5-7 6.5"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V6M6 12l6-6 6 6"/></symbol>
+  </defs>
+</svg>
+
+<script src="assets/js/main.js" defer></script>
+</body>
+</html>
