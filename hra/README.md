@@ -17,7 +17,9 @@ a nastavenia, **M** = mapa a navigácia, **F9** = obnoviť mapu, **F1** (alebo `
   (Overture Maps / © prispievatelia OpenStreetMap, licencia ODbL). Budovy majú **skutočné pôdorysy**
   (aj s vnútroblokmi), výšku podľa počtu podlaží alebo odhadu podľa typu, rodinné domy sedlové
   a valbové strechy s komínmi, bytovky a obchody ploché strechy s atikou a strojovňami. Fasády sú
-  jemne pastelovo zafarbené, okná podľa typu budovy (výklady v obchodoch, pásy v halách).
+  zafarbené realistickými omietkami (krémová, béžová, biela, okrová), so sivým soklom, okná majú
+  rámy, parapety a občas záclony; zateplené paneláky majú farebné pásy. Škridlové strechy majú
+  rady škridiel, ploché strechy štrk. Okná podľa typu budovy (výklady v obchodoch, pásy v halách).
   Ulice majú chodníky, stredové a okrajové čiary, priechody pre chodcov, zábradlia na mostoch
   a pouličné lampy; pri domoch sú záhrady so stromami. Vpravo dole sa zobrazuje názov ulice.
 - Hra začína pred **Gymnáziom Pierra de Coubertina** (Námestie SNP); tam sa hráč aj vracia po smrti.
@@ -32,7 +34,12 @@ a nastavenia, **M** = mapa a navigácia, **F9** = obnoviť mapu, **F1** (alebo `
   stúpa prach a dym. Rodinný dom padne po jednom zásahu, panelák vydrží viac.
 - **Obnovenie mapy**: kláves **F9**, tlačidlo „Obnoviť mapu“ v pauze alebo v debug menu – vráti
   všetky budovy, vozidlá, vojakov a premávku do pôvodného stavu.
-- Chodci na chodníkoch a premávka áut na skutočných uliciach. **Krádež áut ako v GTA**: pri aute
+- Chodci na chodníkoch a priechodoch pre chodcov, premávka áut na skutočných uliciach.
+  **Autá vidia okolie**: zastavia pred hráčom, chodcom aj iným autom (predpovedajú pohyb, na
+  križovatkách dávajú prednosť sprava, pri zablokovaní sa po chvíli opatrne „prepchajú“) a keď im
+  hráč zavadzia, trúbia. Chodci uskočia pred rútiacim sa autom, pred priechodom sa pozrú, či nejde
+  auto, a utekajú, keď na nich hráč mieri zbraňou. Autá majú realistické farby (biela, strieborná,
+  sivá, čierna, modrá…). **Krádež áut ako v GTA**: pri aute
   v premávke stlač **F** – vodiča vyhodíš a ujde; pri uliciach stoja aj zaparkované autá, ktoré sa
   dajú ukradnúť.
 - **Mapa (M)**: celé Piešťany, posun ťahaním, priblíženie kolieskom, klik = cieľ (pravé tlačidlo

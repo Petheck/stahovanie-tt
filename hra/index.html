@@ -589,6 +589,17 @@ class AudioManager {
       n.connect(f); f.connect(g); g.connect(ch.input); n.start(t, Math.random(), 0.1);
     }
   }
+  horn(pos, dur = 0.45) {
+    if (!this.ctx || this.voices > 40) return;
+    const sp = this.spatial(pos, 12, 450); if (!sp || sp.gain < 0.01) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const ch = this._chain(sp, dur + 0.1);
+    const lp = ch.add(ctx.createBiquadFilter()); lp.type = 'lowpass'; lp.frequency.value = 1700;
+    const env = ch.add(ctx.createGain()); env.gain.setValueAtTime(0.0001, t); env.gain.linearRampToValueAtTime(0.32, t + 0.02);
+    env.gain.setValueAtTime(0.32, t + dur - 0.05); env.gain.linearRampToValueAtTime(0.0001, t + dur);
+    for (const f of [392, 494]) { const o = ch.add(ctx.createOscillator()); o.type = 'square'; o.frequency.value = f; o.connect(lp); o.start(t); o.stop(t + dur + 0.02); }
+    lp.connect(env); env.connect(ch.input);
+  }
   ui(freq = 660, dur = 0.08, type = 'square', vol = 0.15) {
     if (!this.ctx) return;
     const ctx = this.ctx, t = ctx.currentTime;
@@ -5732,9 +5743,16 @@ Car.prototype.addWheels = function (hubMat) {
     this.root.add(m); this.wheelMeshes.push(m);
   }
 };
+// farby áut približne podľa početnosti: biela, strieborná, sivá, čierna, modrá, červená…
+const CAR_PAINTS = [
+  [0xe9eae6, 0.1, 0.34], [0xb8bcc0, 0.75, 0.3], [0x6f7377, 0.7, 0.32], [0x141517, 0.6, 0.26], [0xe9eae6, 0.1, 0.34],
+  [0x1c2c4f, 0.65, 0.3], [0xb8bcc0, 0.75, 0.3], [0x9c1a18, 0.45, 0.3], [0x6f7377, 0.7, 0.32], [0x141517, 0.6, 0.26],
+  [0xe2e2dc, 0.15, 0.36], [0x2f5a9a, 0.6, 0.3], [0x4a4d50, 0.7, 0.3], [0x5a1418, 0.6, 0.3], [0xe9eae6, 0.1, 0.34],
+  [0x2c3e2f, 0.6, 0.32], [0x9da3a8, 0.75, 0.3], [0xc2b28f, 0.5, 0.35], [0x141517, 0.6, 0.26], [0x8a8f94, 0.7, 0.3],
+];
 Car.prototype.buildSedan = function (g, A) {
-  const paints = [0xa8261f, 0x1f4a8a, 0xd8d8d2, 0x2b2b2e, 0x3d6b3a, 0xc9a227];
-  const paint = new THREE.MeshStandardMaterial({ color: paints[this.paintIdx % paints.length], metalness: 0.55, roughness: 0.32 });
+  const pc = CAR_PAINTS[this.paintIdx % CAR_PAINTS.length];
+  const paint = new THREE.MeshStandardMaterial({ color: pc[0], metalness: pc[1], roughness: pc[2] });
   paint.userData.own = true;
   const y0 = -0.52;
   A(sideProfile([[-2.3, 0.18], [-2.36, 0.5], [-2.22, 0.68], [-1.25, 0.8], [-0.55, 0.84], [0.05, 1.28], [1.3, 1.3], [1.95, 0.88], [2.34, 0.82], [2.38, 0.5], [2.3, 0.18]].map(([z, y]) => [z, y + y0]), 1.76, 0.08), paint);
@@ -6473,16 +6491,16 @@ const ROAD_CLS = {
 };
 // jemné pastelové fasády podľa typu budovy
 const B_FACADE = {
-  0: [0xf1e6cf, 0xf3e2b0, 0xeed0b6, 0xe2e8d2, 0xdfe6ea, 0xf5f1e8, 0xe8d7c0, 0xf0d9c8, 0xe6dcc0, 0xe9e0d0],
-  1: [0xece8dc, 0xdfe5e8, 0xe9dcc2, 0xd8e2cf, 0xeed8c6, 0xd5dde6, 0xf1ead2, 0xe4e4e0],
-  2: [0xd9d7d0, 0xcfd6dc, 0xe6ddcc, 0xc9cfc9, 0xe8e2d8],
-  3: [0xc4c2ba, 0xb9bdbf, 0xcfc6b3, 0xaeb5b2],
-  4: [0xb8b2a6, 0xc7c1b4, 0xa9a59c, 0xbdb7aa],
-  5: [0xf4f0e4, 0xf1e5bd],
-  6: [0xefdcab, 0xe8d3a2, 0xe4e0d4, 0xf0e2c2],
+  0: [0xefe6d2, 0xe8dcc0, 0xf2efe8, 0xd9d4c8, 0xe6cfa8, 0xe9d3b8, 0xdcd8cc, 0xe3d6b4, 0xf0e6c8, 0xcfc8b8, 0xf4f2ec],
+  1: [0xebe7dc, 0xe2ded3, 0xd8d6d0, 0xeee6d0, 0xe4dccb, 0xdedad2],
+  2: [0xd2d0cb, 0xc2c5c7, 0xe0d8ca, 0xb9bcbd, 0xd8d2c4],
+  3: [0xbfbcb4, 0xa9adaf, 0xc7bfae, 0x9fa4a3, 0xb3ada0],
+  4: [0xbdb6a8, 0xa8a399, 0xc6c0b2],
+  5: [0xf2ecda, 0xeee0b8],
+  6: [0xe8d5a4, 0xe6dcc6, 0xdccaa0],
 };
-const B_ROOF_P = [0xa0503a, 0x8f4432, 0xb3613f, 0x5d5f63, 0x6b4a3c, 0x7a3d30, 0x9a5b42];
-const B_ROOF_F = [0x7d7c78, 0x8a8984, 0x6f706e, 0x94918a];
+const B_ROOF_P = [0x934830, 0x853e28, 0x9e5333, 0x45474b, 0x55585c, 0x634232, 0x713226, 0x8c432d];
+const B_ROOF_F = [0x5e5d5a, 0x6a6863, 0x555654, 0x74726c];
 const B_KIND = { 0: 0, 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 0 }; // vzor okien
 const K_PLAIN = 3, K_ROOF = 5;
 function hash01(i, k) { let h = (i * 374761393 + k * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
@@ -6493,10 +6511,10 @@ function c565(v) { v &= 0xffff; return (Math.round(((v >> 11) & 31) * 255 / 31) 
 const _rp0 = [0, 0, 0], _rp1 = [0, 0, 0], _rlo = [0, 0, 0], _rhi = [0, 0, 0];
 // zbierač geometrie budov jednej dlaždice
 class BGeo {
-  constructor() { this.p = []; this.n = []; this.c = []; this.d = []; this.idx = []; this.vc = 0; }
+  constructor() { this.p = []; this.n = []; this.c = []; this.d = []; this.idx = []; this.vc = 0; this.acc = 0; }
   v(x, y, z, nx, ny, nz, col, kind, bid, u) {
     this.p.push(x, y, z); this.n.push(Math.round(nx * 127), Math.round(ny * 127), Math.round(nz * 127));
-    this.c.push((col >> 16) & 255, (col >> 8) & 255, col & 255, kind * 40); this.d.push(bid, u);
+    this.c.push((col >> 16) & 255, (col >> 8) & 255, col & 255, kind * 40 + (kind === 0 ? this.acc : 0)); this.d.push(bid, u);
     return this.vc++;
   }
   // konvexný mnohouholník s požadovaným smerom normály (body [x, y, z, u])
@@ -6556,11 +6574,12 @@ class City {
     this.mats = {
       asphalt: MAT.asphaltS || flat({ color: 0x55575a }),
       paving: MAT.concreteS || flat({ color: 0xc8c4bc }),
-      walk: flat({ color: 0xbdb8ae, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }),
+      walk: flat({ map: TEX.concrete, color: 0xd2ccc0, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }),
+      curb: new THREE.MeshLambertMaterial({ color: 0xd8d5ce, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
       dirt: flat({ color: 0x9a8668 }),
       rail: flat({ color: 0x5a524a }),
-      water: new THREE.MeshStandardMaterial({ color: 0x3d6f8e, roughness: 0.12, metalness: 0.35, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
-      green: flat({ map: TEX.grass, color: 0xc4e0a4 }),
+      water: new THREE.MeshStandardMaterial({ color: 0x3e646c, roughness: 0.1, metalness: 0.3, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+      green: flat({ map: TEX.grass, color: 0xd8d6a2 }),
       mark: new THREE.MeshLambertMaterial({ color: 0xf0f0ea, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }),
       rail2: new THREE.MeshLambertMaterial({ color: 0x8c9196, side: THREE.DoubleSide }),
       veg: new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
@@ -6589,7 +6608,7 @@ class City {
       const up = (q[5] - q[1]) * (q[2] - q[0]) - (q[4] - q[0]) * (q[3] - q[1]) > 0; // predná strana hore
       for (const j of (up ? [0, 4, 2, 2, 4, 6] : [0, 2, 4, 2, 6, 4])) { b.pos.push(q[j], b.y, q[j + 1]); b.uv.push(q[j] / uvs, q[j + 1] / uvs); }
     };
-    const marks = { pos: [], uv: [], m: 'mark', y: 0 };
+    const marks = { pos: [], uv: [], m: 'mark', y: 0 }, curbs = { pos: [], uv: [], m: 'curb', y: 0 };
     const rails = [];
     for (const L of this.lines) {
       const c = ROAD_CLS[L.cls]; if (!c) continue;
@@ -6610,7 +6629,7 @@ class City {
       for (let k = 0; k < p.length - 2; k += 2) {
         const x1 = p[k], z1 = p[k + 1], x2 = p[k + 2], z2 = p[k + 3];
         strip(b, x1, z1, x2, z2, hw, Math.min(hw, 3));
-        if (walk) strip(walk, x1, z1, x2, z2, hw + 2.6, Math.min(hw + 2.6, 4));
+        if (walk) { strip(walk, x1, z1, x2, z2, hw + 2.6, Math.min(hw + 2.6, 4), 3); const dx0 = x2 - x1, dz0 = z2 - z1, l0 = Math.hypot(dx0, dz0) || 1; curbs.y = c.y + 0.003; for (const sg of [-1, 1]) { const ox = -dz0 / l0 * (hw + 0.12) * sg, oz = dx0 / l0 * (hw + 0.12) * sg; strip(curbs, x1 + ox, z1 + oz, x2 + ox, z2 + oz, 0.13, 0); } }
         const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz); if (len < 0.01) continue;
         const ux = dx / len, uz = dz / len;
         // vodorovné značenie
@@ -6641,6 +6660,12 @@ class City {
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
       geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(b.pos.length).map((v, i) => (i % 3 === 1 ? 1 : 0)), 3));
       const m = new THREE.Mesh(geo, this.mats[b.m]); m.receiveShadow = true; group.add(m);
+    }
+    for (const mk of [curbs]) if (mk.pos.length) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(mk.pos, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(mk.pos.length).map((v, i) => (i % 3 === 1 ? 1 : 0)), 3));
+      const m = new THREE.Mesh(geo, this.mats[mk.m]); m.receiveShadow = true; group.add(m);
     }
     if (marks.pos.length) {
       const geo = new THREE.BufferGeometry();
@@ -6818,32 +6843,50 @@ class City {
     const uni = { uState: { value: this.stateTex }, uStateH: { value: SH } };
     const vtx = (sh) => {
       sh.uniforms.uState = uni.uState; sh.uniforms.uStateH = uni.uStateH;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 bdat; attribute vec4 bcol; uniform sampler2D uState; uniform float uStateH;\nvarying vec4 vBCol; varying vec2 vLp; varying vec3 vSt;')
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 bdat; attribute vec4 bcol; uniform sampler2D uState; uniform float uStateH;\nvarying vec4 vBCol; varying vec2 vLp; varying vec3 vSt; varying vec3 vXZ;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vec2 suv = vec2((mod(bdat.x, 256.0) + 0.5) / 256.0, (floor(bdat.x / 256.0) + 0.5) / uStateH);
           vec4 st = texture2D(uState, suv);
-          vLp = vec2(bdat.y, position.y); vBCol = bcol; vSt = st.rgb;
+          vLp = vec2(bdat.y, position.y); vBCol = bcol; vSt = st.rgb; vXZ = vec3(position.x, position.z, normal.y);
           transformed.y *= max(st.r, 0.004);`);
     };
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
     mat.onBeforeCompile = (sh) => {
       vtx(sh);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vBCol; varying vec2 vLp; varying vec3 vSt;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec4 vBCol; varying vec2 vLp; varying vec3 vSt; varying vec3 vXZ;
+        float bh2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        float rect(float x, float y, float x0, float x1, float y0, float y1) { return step(x0, x) * step(x, x1) * step(y0, y) * step(y, y1); }
+        const vec3 ACC[8] = vec3[8](vec3(0.0), vec3(0.89, 0.6, 0.31), vec3(0.91, 0.78, 0.35), vec3(0.61, 0.75, 0.42), vec3(0.44, 0.61, 0.78), vec3(0.79, 0.46, 0.35), vec3(0.66, 0.68, 0.69), vec3(0.37, 0.64, 0.63));`)
         .replace('#include <color_fragment>', `#include <color_fragment>
-          vec3 col = vBCol.rgb; float kind = floor(vBCol.a * 255.0 / 40.0 + 0.5);
+          vec3 col = vBCol.rgb; float aa = floor(vBCol.a * 255.0 + 0.5); float kind = floor((aa + 0.5) / 40.0); int acc = int(aa - kind * 40.0);
           float y = vLp.y, u = vLp.x;
-          if (kind < 4.5 && kind != 3.0) {
-            float fy = fract(y / 3.0), fl = floor(y / 3.0), fx = fract(u / 3.0), win = 0.0;
-            if (kind < 0.5) win = step(0.32, fy) * step(fy, 0.8) * step(0.3, fx) * step(fx, 0.7) * step(1.0, y);
-            else if (kind < 1.5) { float sx = fract(u / 5.0); win = y < 3.8 ? step(0.1, sx) * step(sx, 0.9) * step(0.5, y) * step(y, 3.0) : step(0.32, fy) * step(fy, 0.8) * step(0.22, fx) * step(fx, 0.78); }
-            else if (kind < 2.5) { float g6 = fract(y / 6.0), sx = fract(u / 4.0); win = step(0.55, g6) * step(g6, 0.8) * step(0.08, sx) * step(sx, 0.92); }
-            else { float sx = fract(u / 4.0); win = step(2.5, y) * step(y, 9.0) * step(0.4, sx) * step(sx, 0.6); }
-            float rnd = fract(sin(fl * 12.9898 + floor(u / 3.0) * 78.233) * 43758.5453);
-            vec3 glass = vec3(0.09, 0.12, 0.17) + vec3(0.06, 0.07, 0.08) * rnd + vec3(0.05) * fy;
-            col = mix(col, glass, win * 0.92);
-            col *= 1.0 - 0.07 * step(fy, 0.05) * step(3.0, y);
+          if (kind < 4.5) {
+            // jemné nerovnosti omietky a zašpinenie pri zemi
+            col *= 0.95 + 0.05 * bh2(floor(vec2(u * 0.4, y * 0.6)));
+            if (acc > 0) { float b = fract(u / 18.0); if (b < 0.14 || y < 3.0) col = mix(col, ACC[acc], 0.85); }
+            col = mix(col, vec3(0.47, 0.45, 0.42), step(y, 0.55) * 0.6);
           }
-          if (kind < 4.5) col *= 0.8 + 0.2 * smoothstep(0.0, 2.2, y);
+          if (kind < 4.5 && kind != 3.0) {
+            float fy = fract(y / 3.0), fl = floor(y / 3.0), fx = fract(u / 3.0), win = 0.0, frm = 0.0, sill = 0.0;
+            if (kind < 0.5) { win = rect(fx, fy, 0.3, 0.7, 0.33, 0.8); frm = rect(fx, fy, 0.27, 0.73, 0.3, 0.83); sill = rect(fx, fy, 0.25, 0.75, 0.26, 0.3); win *= step(1.0, y); frm *= step(1.0, y); sill *= step(1.0, y); }
+            else if (kind < 1.5) { float sx = fract(u / 5.0);
+              if (y < 3.8) { win = rect(sx, y, 0.1, 0.9, 0.5, 3.0); frm = rect(sx, y, 0.08, 0.92, 0.42, 3.15); }
+              else { win = rect(fx, fy, 0.22, 0.78, 0.33, 0.8); frm = rect(fx, fy, 0.2, 0.8, 0.3, 0.83); } }
+            else if (kind < 2.5) { float g6 = fract(y / 6.0), sx = fract(u / 4.0); win = rect(sx, g6, 0.08, 0.92, 0.55, 0.8); frm = rect(sx, g6, 0.06, 0.94, 0.53, 0.82); }
+            else { float sx = fract(u / 4.0); win = rect(sx, y, 0.4, 0.6, 2.5, 9.0); frm = rect(sx, y, 0.37, 0.63, 2.3, 9.2); }
+            float rnd = bh2(vec2(fl, floor(u / 3.0)));
+            vec3 glass = mix(vec3(0.07, 0.09, 0.12), vec3(0.32, 0.4, 0.5), fy * 0.6 + rnd * 0.25);
+            if (rnd > 0.82) glass = mix(glass, vec3(0.55, 0.47, 0.36), 0.45); // záclony
+            col = mix(col, vec3(0.93, 0.93, 0.91), max(frm - win, 0.0) * 0.85);
+            col = mix(col, vec3(0.78, 0.77, 0.74), sill * (1.0 - frm) * 0.9);
+            col = mix(col, glass, win * 0.95);
+          }
+          if (kind < 4.5) col *= 0.82 + 0.18 * smoothstep(0.0, 2.2, y);
+          if (kind > 4.5) {
+            if (vXZ.z < 0.95) { float row = fract(y * 3.3); col *= 0.84 + 0.16 * smoothstep(0.0, 0.3, row); col *= 0.93 + 0.07 * bh2(floor(vXZ.xy * 2.0)); }
+            else { col *= 0.88 + 0.12 * bh2(floor(vXZ.xy * 3.0)); col *= 0.94 + 0.06 * sin(vXZ.x * 0.21 + vXZ.y * 0.17); }
+          }
           col = mix(col, vec3(0.42, 0.39, 0.35), vSt.b);
           col *= 1.0 - vSt.g * 0.8;
           diffuseColor.rgb *= col;`)
@@ -6892,6 +6935,7 @@ class City {
     const fcol = this._fc[i] ? soften(this._fc[i]) : facadeList[Math.floor(hash01(i, 1) * facadeList.length)];
     const rcol = this._rc[i] ? soften(this._rc[i], 0.25) : (roof ? B_ROOF_P[Math.floor(hash01(i, 2) * B_ROOF_P.length)] : B_ROOF_F[Math.floor(hash01(i, 2) * B_ROOF_F.length)]);
     const kind = B_KIND[cls] ?? 0;
+    G.acc = cls === 1 && this.bh[i] > 9 && hash01(i, 11) < 0.7 ? 1 + Math.floor(hash01(i, 12) * 7) : 0;
     const rings = this.rings(i);
     if (!rings.length || rings[0].length < 6) return;
     const area = this.bw[i] * this.bd[i];
@@ -7322,13 +7366,14 @@ class Civilian extends Character {
     this.frozen = (p.x - fp.x) ** 2 + (p.z - fp.z) ** 2 > 450 * 450;
     this.desired.set(0, 0, 0);
     if (this.frozen) return;
+    if (this.dodge > 0) { this.dodge -= dt; this.desired.set(this.dodgeX, 0, this.dodgeZ); this.yaw = smoothAngle(this.yaw, Math.atan2(-this.dodgeX, -this.dodgeZ), 10, dt); return; }
     if (this.state === 'flee') {
       let dx = p.x - this.fleeFrom.x, dz = p.z - this.fleeFrom.z; const d = Math.hypot(dx, dz) || 1;
       dx /= d; dz /= d;
       this.desired.set(dx * this.speed, 0, dz * this.speed);
       this.yaw = smoothAngle(this.yaw, Math.atan2(-dx, -dz), 8, dt);
       this.panicT -= dt;
-      if (this.panicT <= 0) { this.state = 'walk'; this.speed = rand(1.05, 1.55); this.target = Math.random(); }
+      if (this.panicT <= 0) { this.state = 'walk'; this.speed = rand(1.05, 1.55); this.target = this.crossing ? Math.round(Math.random()) : Math.random(); }
       return;
     }
     // chôdza po chodníku medzi náhodnými bodmi
@@ -7337,7 +7382,14 @@ class Civilian extends Character {
     const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
     if (d < 1.2) {
       this.waitT -= dt;
-      if (this.waitT <= 0) { this.target = Math.random(); this.waitT = rand(1, 7); }
+      if (this.waitT <= 0) {
+        if (this.crossing) {
+          // pred vstupom na priechod sa pozri, či nejde rýchle auto
+          const danger = game.vehicles.some((v) => !v.destroyed && v.speed > 9 && v.body.position.distanceTo(p) < 22);
+          if (danger) { this.waitT = 0.6; return; }
+          this.target = this.target < 0.5 ? 1 : 0; this.waitT = rand(2, 8);
+        } else { this.target = Math.random(); this.waitT = rand(1, 7); }
+      }
       return;
     }
     this.desired.set(dx / d * this.speed, 0, dz / d * this.speed);
@@ -7362,11 +7414,20 @@ class CivilianManager {
     for (let tries = 0; tries < 8; tries++) {
       const a = rand(0, 6.28), d = rand(60, 240), px = ax + Math.cos(a) * d, pz = az + Math.sin(a) * d;
       const lines = city.rgrid.get(city.key(px, pz, 100)); if (!lines) continue;
-      const li = lines[randInt(0, lines.length - 1)], L = city.lines[li];
-      if (![5, 6, 8, 9].includes(L.cls)) continue;
+      const cand = Math.random() < 0.3 ? lines.filter((li) => city.lines[li].cls === 12) : lines;
+      if (!cand.length) continue;
+      const li = cand[randInt(0, cand.length - 1)], L = city.lines[li];
+      if (![5, 6, 8, 9, 12].includes(L.cls)) continue;
       const p = L.pts, k = randInt(0, p.length / 2 - 2) * 2;
       let x1 = p[k], z1 = p[k + 1], x2 = p[k + 2], z2 = p[k + 3];
-      const len = Math.hypot(x2 - x1, z2 - z1); if (len < 8) continue;
+      const len = Math.hypot(x2 - x1, z2 - z1);
+      if (L.cls === 12) { // priechod pre chodcov – predĺž na chodníky na oboch stranách
+        if (len < 2) continue;
+        const ux = (x2 - x1) / len, uz = (z2 - z1) / len; x1 -= ux * 2.5; z1 -= uz * 2.5; x2 += ux * 2.5; z2 += uz * 2.5;
+        const t0 = Math.random() < 0.5 ? 0 : 1, c = new Civilian([x1, z1, x2, z2], t0); c.crossing = true; c.target = t0; c.waitT = rand(0, 3);
+        return;
+      }
+      if (len < 8) continue;
       if (L.cls === 5 || L.cls === 6) { const s = Math.random() < 0.5 ? -1 : 1, o = 4.6 * s; const nx = -(z2 - z1) / len * o, nz = (x2 - x1) / len * o; x1 += nx; z1 += nz; x2 += nx; z2 += nz; }
       if (city.occupied(x1, z1, 0.5) || city.occupied(x2, z2, 0.5)) continue;
       new Civilian([x1, z1, x2, z2], Math.random());
@@ -7375,6 +7436,7 @@ class CivilianManager {
   }
   update(dt) {
     for (const c of game.civilians) c.think(dt);
+    this.react(dt);
     this.t -= dt; if (this.t > 0) return; this.t = 1.2;
     const fp = game.focusPos;
     for (let i = game.civilians.length - 1; i >= 0; i--) {
@@ -7382,6 +7444,31 @@ class CivilianManager {
       if ((c.dead && game.time - c.deadTime > 30) || d > 420) { c.removeFromWorld(); game.civilians.splice(i, 1); }
     }
     if (game.civilians.length < this.target && !(game.player.inVehicle && game.player.inVehicle.speed > 40)) this.spawn();
+  }
+  // reakcie chodcov: uskočia pred rútiacim sa autom, utekajú, keď na nich hráč mieri
+  react(dt) {
+    this.rt = (this.rt || 0) - dt; if (this.rt > 0) return; this.rt = 0.1;
+    const movers = game.vehicles.filter((v) => !v.destroyed && v.speed > 4 && (v.type === 'car' || v.type === 'tank'));
+    const pl = game.player, aimDir = pl.aiming && !pl.inVehicle ? game.camera.getWorldDirection(_v3) : null;
+    for (const c of game.civilians) {
+      if (c.dead || c.frozen) continue;
+      const cp = c.body.position;
+      for (const v of movers) {
+        const vp = v.body.position, f = v.forward(_v4), rx = cp.x - vp.x, rz = cp.z - vp.z;
+        const along = rx * f.x + rz * f.z, lat = rx * f.z - rz * f.x;
+        if (along > 0 && along < 4 + v.speed * 1.3 && Math.abs(lat) < 2.6) {
+          // uskoč nabok od dráhy auta
+          const side = lat >= 0 ? 1 : -1; c.dodge = 0.7; c.dodgeX = f.z * side * 6.5; c.dodgeZ = -f.x * side * 6.5;
+          if (c.state !== 'flee') c.scare(tv(vp, new THREE.Vector3()), rand(3, 5));
+          if (Math.random() < 0.05) game.audio.ui(rand(700, 900), 0.12, 'sine', 0.03);
+          break;
+        }
+      }
+      if (aimDir && c.state !== 'flee') {
+        const pp = pl.body.position, rx = cp.x - pp.x, rz = cp.z - pp.z, d = Math.hypot(rx, rz);
+        if (d < 30 && d > 0.5 && (rx * aimDir.x + rz * aimDir.z) / d > 0.96) c.scare(tv(pp, new THREE.Vector3()), rand(8, 12));
+      }
+    }
   }
 }
 
@@ -7440,15 +7527,64 @@ class TrafficDriver {
     if (Math.abs(ang) > 0.45) target = Math.min(target, 5);
     if (dist < 25) { const nk = this.k + this.dir; if (nk < 0 || nk >= n) target = Math.min(target, 7); }
     const sp = b.velocity.length();
+    // prekážky: chodci, hráč, iné autá (predikcia pohybu, prednosť sprava)
+    const obs = this.scan(fwd, dx / (dist || 1), dz / (dist || 1), p, sp, dt);
+    if (obs < Infinity) target = Math.min(target, obs < 7 ? 0 : (obs - 7) * 0.7);
+    // statické prekážky (sudy, trosky) krátkym lúčom
     const from = _v4.copy(fwd).multiplyScalar(2.7).add(tv(p, _v5)); from.y = 0.6;
-    const to = _v5.copy(fwd).multiplyScalar(5 + sp * 1.4).add(from);
-    if (physRay(from, to, CG.VEHICLE | CG.PLAYER | CG.NPC | CG.PROP, b)) target = 0;
+    const to = _v5.copy(fwd).multiplyScalar(4 + sp * 0.8).add(from);
+    if (physRay(from, to, CG.PROP, b)) target = 0;
     const vf = b.velocity.x * fwd.x + b.velocity.z * fwd.z;
     if (target === 0) { c.throttle = vf > 1 ? -1 : 0; c.handbrake = vf <= 1; }
     else { c.throttle = clamp((target - vf) * 0.35, -1, 1); if (c.throttle < 0 && vf < 1.5) c.throttle = 0; c.handbrake = false; }
     c.steer = clamp(ang * 2.2, -1, 1); c.fire = false; c.hasAim = false;
-    this.stuck = sp < 0.5 ? this.stuck + dt : 0;
+    this.stuck = sp < 0.5 && !this.blockedBy ? this.stuck + dt : 0;
     if (v.lastHitBy === game.player) this.panic = true;
+  }
+  // najbližšia prekážka v jazdnom koridore (vzdialenosť vpred), inak Infinity
+  scan(fwd, tx, tz, p, sp, dt) {
+    let dirx = fwd.x + tx, dirz = fwd.z + tz; const dl = Math.hypot(dirx, dirz) || 1; dirx /= dl; dirz /= dl;
+    const rx = -dirz, rz = dirx; // vpravo
+    const look = 9 + sp * 1.3 + sp * sp / 9;
+    const mvx = this.v.body.velocity.x, mvz = this.v.body.velocity.z;
+    let best = Infinity, who = null;
+    const test = (ox, oz, vx, vz, halfW, isVeh, ent) => {
+      const rxp = ox - p.x, rzp = oz - p.z;
+      if (rxp * rxp + rzp * rzp > (look + 12) ** 2) return;
+      const f = rxp * dirx + rzp * dirz, l = rxp * rx + rzp * rz;
+      let hit = f > 0.5 && f < look && Math.abs(l) < halfW;
+      // predikcia o 1.2 s (vzájomný pohyb)
+      const T = 1.2, fx = rxp + (vx - mvx) * T, fz = rzp + (vz - mvz) * T;
+      const f2 = fx * dirx + fz * dirz, l2 = fx * rx + fz * rz;
+      if (!hit && f2 > 0 && f2 < look && Math.abs(l2) < halfW + 0.4 && (vx * vx + vz * vz) > 0.5) {
+        if (isVeh) {
+          // auto z ľavej strany dáva prednosť mne (pravidlo pravej ruky); sprava/spredu dávam prednosť ja
+          if (l > 2.5 || Math.abs(l) <= 2.5) hit = true;
+        } else hit = true;
+      }
+      if (hit && f < best) { best = Math.max(0, f); who = ent; }
+    };
+    const me = this.v;
+    // postavy (hráč pešo, chodci, vojaci)
+    const pl = game.player;
+    if (!pl.inVehicle && !pl.dead) test(pl.body.position.x, pl.body.position.z, pl.body.velocity.x, pl.body.velocity.z, 1.9, false, pl);
+    for (const c of game.civilians) if (!c.dead && !c.frozen) test(c.body.position.x, c.body.position.z, c.body.velocity.x, c.body.velocity.z, 1.8, false, c);
+    for (const s of game.soldiers) if (!s.dead) test(s.body.position.x, s.body.position.z, s.body.velocity.x, s.body.velocity.z, 1.8, false, s);
+    // vozidlá (po čakaní > 5 s sa na chvíľu „prepchá“, aby nevznikol zámok)
+    if (this.creepT > 0) this.creepT -= dt;
+    else for (const o of game.vehicles) {
+      if (o === me || o.destroyed) continue;
+      const ob = o.body.position;
+      test(ob.x, ob.z, o.body.velocity.x, o.body.velocity.z, o.type === 'tank' ? 2.6 : o.speed < 0.5 ? 1.9 : 2.1, true, o);
+    }
+    this.blockedBy = best < Infinity ? who : null;
+    if (who && who.isVehicle && sp < 0.6) { this.waitVeh = (this.waitVeh || 0) + dt; if (this.waitVeh > 5 && !(who === game.player.inVehicle)) { this.creepT = 2.2; this.waitVeh = 0; } } else this.waitVeh = 0;
+    // klaksón, keď hráč (pešo alebo autom) zavadzia
+    const playerBlocks = who && (who === pl || who === pl.inVehicle);
+    this.hornWait = playerBlocks && sp < 1.5 ? (this.hornWait || 0) + dt : 0;
+    this.hornT = (this.hornT || 0) - dt;
+    if (this.hornWait > 1.4 && this.hornT <= 0) { this.hornT = rand(2.5, 4.5); game.audio.horn(tv(this.v.body.position, new THREE.Vector3()), rand(0.25, 0.6)); }
+    return best;
   }
 }
 class TrafficManager {
@@ -7467,7 +7603,7 @@ class TrafficManager {
       if (Math.hypot(hx, hz) < 4) continue;
       if (Math.hypot(sx - ax, sz - az) < 140) continue;
       if (this.list.some((t) => !t.dead && Math.hypot(game.world.absX(t.v.body.position.x) - sx, game.world.absZ(t.v.body.position.z) - sz) < 30)) continue;
-      const car = new Car(sx, sz, Math.atan2(-hx, -hz), false, 'sedan', randInt(0, 5));
+      const car = new Car(sx, sz, Math.atan2(-hx, -hz), false, 'sedan', randInt(0, 19));
       game.vehicles.push(car);
       this.list.push(new TrafficDriver(car, this.net, li, dir, dir > 0 ? j + 1 : j));
       return;
@@ -7609,7 +7745,7 @@ class ParkedManager {
       if (Math.hypot(x - ax, z - az) < 35 || city.occupied(x, z, 2.4)) continue;
       if (game.vehicles.some((v) => Math.hypot(game.world.absX(v.body.position.x) - x, game.world.absZ(v.body.position.z) - z) < 9)) continue;
       const rot = Math.atan2(-ux * side, -uz * side); // v smere jazdy svojho pruhu
-      const car = new Car(x, z, rot, false, 'sedan', randInt(0, 5));
+      const car = new Car(x, z, rot, false, 'sedan', randInt(0, 19));
       car.parked = true; car.ctrl.handbrake = true;
       game.vehicles.push(car); this.list.push(car);
       return;
