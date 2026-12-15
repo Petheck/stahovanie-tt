@@ -21,10 +21,14 @@ a nastavenia, **F1** (alebo `) = debug menu.
 - Hráč pešo (puška, pištoľ, padák), džíp s guľometom, tank, stíhačka s vlastnou aerodynamikou,
   transportný tandemový vrtuľník s navijakom, útočný vrtuľník (AI aj hrateľný cez debug).
 - Nepriatelia, 5-hviezdičková hľadanosť s vlnami (vojaci → džípy → tank → vrtuľník → stíhačky).
-- Civilné autá „Orion GT“ (parkovisko pri administratíve, benzínka) – dajú sa ukradnúť a riadiť.
-- Pred základňou (3,7 km po prístupovej ceste na juh) diaľnica s benzínkou, billboardom,
-  pouličným osvetlením a domami. Na základni vojenské nákladiaky, poľný tábor so stanmi
-  a maskovacou sieťou, vodojem, radarová kupola, satelitná anténa, protilietadlové stanovištia.
+- Mestečko **Bralovce** (západne od základne): hlavná ulica s obchodmi, paneláky, kostol, mestský
+  úrad, námestie s fontánou, park, domy, pouličné osvetlenie. Chodia v ňom obyvatelia, ktorí pri
+  streľbe a výbuchoch utekajú a dajú sa postreliť (zabitie zvýši hľadanosť).
+- Premávka: civilné autá jazdia po diaľnici, cez kruhový objazd a okruhom po meste, zastavia pred
+  prekážkou alebo chodcom. Auto sa dá ukradnúť (F) – vodič vystúpi a uteká.
+- Diaľnica vedie z mesta na východ a končí v tuneli v horách. Tajná základňa nemá vlastnú diaľnicu –
+  vedie k nej len nenápadný zjazd „Lesná správa – služobná cesta“ a lesná cesta cez hustý les;
+  brána je bez názvu („Objekt 7 · Súkromný pozemok“).
 - Grafika: podrobné modely vozidiel a vojakov, procedurálne normálové mapy (betón, plech,
   asfalt, panely), stromy a tráva, post-processing (bloom, MSAA, farebné ladenie, vinetácia –
   dá sa vypnúť v nastaveniach pauzy).
