@@ -9,29 +9,46 @@ sa načítajú cez importmap z `cdn.jsdelivr.net`, takže pri prvom spustení tr
 - spustiť lokálny server v tomto priečinku: `python -m http.server 8080` → http://localhost:8080
 
 Klikni na „Klikni pre štart“ (zamkne myš a zapne zvuk). **H** = ovládanie, **Esc** = pauza
-a nastavenia, **F1** (alebo `) = debug menu.
+a nastavenia, **M** = mapa a navigácia, **F9** = obnoviť mapu, **F1** (alebo `) = debug menu.
 
 ## Obsah
-- Nekonečný terén (posúvaná zem so zarovnaným UV, deterministické dekorácie v chunkoch 120 m),
-  floating origin pri vzdialenosti > 2 km, obloha, hmla, mäkké tiene sledujúce hráča.
-- Vojenská základňa 1 600 × 1 000 m: dráha 1 400 m so značením a svetlami, rolovacia dráha,
-  3 hangáre (jeden otvorený so stíhačkou), riadiaca veža s radarom, heliporty, kasárne,
-  administratívna budova, garáže, depo palív, kontajnery, strážne veže, plot s ostnatým drôtom,
-  brána so závorou. Všetko s kolíziami.
-- Hráč pešo (puška, pištoľ, padák), džíp s guľometom, tank, stíhačka s vlastnou aerodynamikou,
-  transportný tandemový vrtuľník s navijakom, útočný vrtuľník (AI aj hrateľný cez debug).
-- Nepriatelia, 5-hviezdičková hľadanosť s vlnami (vojaci → džípy → tank → vrtuľník → stíhačky).
-- Mestečko **Bralovce** (západne od základne): hlavná ulica s obchodmi, paneláky, kostol, mestský
-  úrad, námestie s fontánou, park, domy, pouličné osvetlenie. Chodia v ňom obyvatelia, ktorí pri
-  streľbe a výbuchoch utekajú a dajú sa postreliť (zabitie zvýši hľadanosť).
-- Premávka: civilné autá jazdia po diaľnici, cez kruhový objazd a okruhom po meste, zastavia pred
-  prekážkou alebo chodcom. Auto sa dá ukradnúť (F) – vodič vystúpi a uteká.
-- Diaľnica vedie z mesta na východ a končí v tuneli v horách. Tajná základňa nemá vlastnú diaľnicu –
-  vedie k nej len nenápadný zjazd „Lesná správa – služobná cesta“ a lesná cesta cez hustý les;
-  brána je bez názvu („Objekt 7 · Súkromný pozemok“).
-- Grafika: podrobné modely vozidiel a vojakov, procedurálne normálové mapy (betón, plech,
-  asfalt, panely), stromy a tráva, post-processing (bloom, MSAA, farebné ladenie, vinetácia –
-  dá sa vypnúť v nastaveniach pauzy).
+- Hra sa odohráva v **skutočných Piešťanoch**. Ulice, rieka Váh, Sĺňava, kanály, parky,
+  stromy a pôdorysy viac ako 20 000 budov sú vygenerované z mapových údajov
+  (Overture Maps / © prispievatelia OpenStreetMap, licencia ODbL). Budovy majú **skutočné pôdorysy**
+  (aj s vnútroblokmi), výšku podľa počtu podlaží alebo odhadu podľa typu, rodinné domy sedlové
+  a valbové strechy s komínmi, bytovky a obchody ploché strechy s atikou a strojovňami. Fasády sú
+  jemne pastelovo zafarbené, okná podľa typu budovy (výklady v obchodoch, pásy v halách).
+  Ulice majú chodníky, stredové a okrajové čiary, priechody pre chodcov, zábradlia na mostoch
+  a pouličné lampy; pri domoch sú záhrady so stromami. Vpravo dole sa zobrazuje názov ulice.
+- Hra začína pred **Gymnáziom Pierra de Coubertina** (Námestie SNP); tam sa hráč aj vracia po smrti.
+- Mapa má **hranicu** (červená priesvitná stena) – za ňu sa nedá vyjsť ani vyletieť.
+- **Vojenská základňa** stojí na mieste piešťanského letiska (dráha v smere 014° ako skutočná,
+  posunutá o 140 m, aby Žilinská cesta viedla mimo plotu). **Brána** je na mieste, kde do letiska
+  v skutočnosti ústi prístupová cesta od Žilinskej cesty (juhozápadný roh areálu).
+  Dráha 1 400 m so svetlami, hangáre, riadiaca veža, heliporty, kasárne, garáže, depo palív,
+  strážne veže, plot s ostnatým drôtom, brána so závorou.
+- **Ničenie budov**: rakety (stíhačka, vrtuľník, tank) budovy poškodzujú (zuhoľnatená fasáda, dym)
+  a po vyčerpaní odolnosti sa budova **zrúti** – klesne na hromadu sutín, padajú kusy múrov,
+  stúpa prach a dym. Rodinný dom padne po jednom zásahu, panelák vydrží viac.
+- **Obnovenie mapy**: kláves **F9**, tlačidlo „Obnoviť mapu“ v pauze alebo v debug menu – vráti
+  všetky budovy, vozidlá, vojakov a premávku do pôvodného stavu.
+- Chodci na chodníkoch a premávka áut na skutočných uliciach. **Krádež áut ako v GTA**: pri aute
+  v premávke stlač **F** – vodiča vyhodíš a ujde; pri uliciach stoja aj zaparkované autá, ktoré sa
+  dajú ukradnúť.
+- **Mapa (M)**: celé Piešťany, posun ťahaním, priblíženie kolieskom, klik = cieľ (pravé tlačidlo
+  zruší), rýchle tlačidlá „Navigovať na základňu / gymnázium“. **Navigácia** vypočíta trasu po
+  skutočných uliciach (A* nad grafom ulíc) a ukáže ju fialovou čiarou na minimape aj mape, s
+  hodnotou vzdialenosti; pri odbočení z trasy sa prepočíta, v cieli stojí svetelný stĺp.
+- Hráč pešo (puška, pištoľ, padák), džíp s guľometom, tank, stíhačka, transportný vrtuľník
+  s navijakom, útočný vrtuľník. Nepriatelia, 5-hviezdičková hľadanosť s vlnami.
+
+## Výkon (slabé počítače)
+- Mapové dáta sú v stránke komprimované (gzip, ~1 MB) a rozbalí ich prehliadač.
+- Predvolene: bez post-processingu, nízke tiene, bez MSAA, rozlíšenie max. 1× (bez HiDPI),
+  menej častíc, oblakov a dekorácií, minimapa 15× za sekundu, budovy po dlaždiciach s orezaním
+  podľa vzdialenosti, kolízne telesá len pre budovy v okolí hráča.
+- **Automatická kvalita** (zapnutá v pauze): pri FPS pod 28 postupne vypne efekty, skráti dohľadnosť mesta, zníži tiene
+  a rozlíšenie (až na 50 %).
 
 ## Poznámky k ovládaniu
 - Vo vrtuľníku je **Q/E** otáčanie, preto je **navijak na T** (zadanie malo E pre oboje).
