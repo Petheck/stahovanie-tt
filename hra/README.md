@@ -21,6 +21,13 @@ a nastavenia, **F1** (alebo `) = debug menu.
 - Hráč pešo (puška, pištoľ, padák), džíp s guľometom, tank, stíhačka s vlastnou aerodynamikou,
   transportný tandemový vrtuľník s navijakom, útočný vrtuľník (AI aj hrateľný cez debug).
 - Nepriatelia, 5-hviezdičková hľadanosť s vlnami (vojaci → džípy → tank → vrtuľník → stíhačky).
+- Civilné autá „Orion GT“ (parkovisko pri administratíve, benzínka) – dajú sa ukradnúť a riadiť.
+- Pred základňou (3,7 km po prístupovej ceste na juh) diaľnica s benzínkou, billboardom,
+  pouličným osvetlením a domami. Na základni vojenské nákladiaky, poľný tábor so stanmi
+  a maskovacou sieťou, vodojem, radarová kupola, satelitná anténa, protilietadlové stanovištia.
+- Grafika: podrobné modely vozidiel a vojakov, procedurálne normálové mapy (betón, plech,
+  asfalt, panely), stromy a tráva, post-processing (bloom, MSAA, farebné ladenie, vinetácia –
+  dá sa vypnúť v nastaveniach pauzy).
 
 ## Poznámky k ovládaniu
 - Vo vrtuľníku je **Q/E** otáčanie, preto je **navijak na T** (zadanie malo E pre oboje).
