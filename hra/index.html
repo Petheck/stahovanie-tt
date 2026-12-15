@@ -6566,13 +6566,13 @@ const ROAD_CLS = {
 };
 // jemné pastelové fasády podľa typu budovy
 const B_FACADE = {
-  0: [0xefe6d2, 0xe8dcc0, 0xf2efe8, 0xd9d4c8, 0xe6cfa8, 0xe9d3b8, 0xdcd8cc, 0xe3d6b4, 0xf0e6c8, 0xcfc8b8, 0xf4f2ec],
-  1: [0xebe7dc, 0xe2ded3, 0xd8d6d0, 0xeee6d0, 0xe4dccb, 0xdedad2],
-  2: [0xd2d0cb, 0xc2c5c7, 0xe0d8ca, 0xb9bcbd, 0xd8d2c4],
-  3: [0xbfbcb4, 0xa9adaf, 0xc7bfae, 0x9fa4a3, 0xb3ada0],
-  4: [0xbdb6a8, 0xa8a399, 0xc6c0b2],
-  5: [0xf2ecda, 0xeee0b8],
-  6: [0xe8d5a4, 0xe6dcc6, 0xdccaa0],
+  0: [0xe3c99a, 0xd9a68a, 0xcfd6b4, 0xe8dcb8, 0xb9c4c9, 0xdeb88f, 0xc9b49a, 0xe6d7a2, 0xbfa38a, 0xd8c2b0, 0xa8b49a, 0xe0e0d6, 0xc98f74, 0xd6cba0],
+  1: [0xd8cdb8, 0xc9c2b0, 0xd6b98f, 0xb7c0c4, 0xcfb3a1, 0xc8d0b8, 0xdcd2ba, 0xb0a99c, 0xd9c79a, 0xbcc6b0],
+  2: [0xbab6ae, 0xa7adb2, 0xcdbfa6, 0x9fa5a6, 0xc7b8a2, 0x8d9396, 0xb59d86],
+  3: [0xa9a69e, 0x8f9496, 0xb5ab98, 0x868b8c, 0x9b9585],
+  4: [0xa8a196, 0x938e85, 0xb3ab9c],
+  5: [0xf0e6cc, 0xeadbb0],
+  6: [0xe0c48c, 0xd8cfb8, 0xd2b88c, 0xc9c0a6],
 };
 const B_ROOF_P = [0x934830, 0x853e28, 0x9e5333, 0x45474b, 0x55585c, 0x634232, 0x713226, 0x8c432d];
 const B_ROOF_F = [0x5e5d5a, 0x6a6863, 0x555654, 0x74726c];
@@ -7822,44 +7822,69 @@ World.prototype._isForest = function () { return false; };
 })();
 // ---------------------------------------------------------------- obyvatelia
 function buildCivilianModel() {
-  const shirts = [0xc0392b, 0x2e6da4, 0xe2c044, 0x4f8a4a, 0xd8d8d0, 0x7d4a9a, 0xe07b39, 0x30363d];
-  const pants = [0x2b3a55, 0x3a3a3a, 0x6b5a3a, 0x24486b, 0x8a8170];
-  const skins = [0xe0b090, 0xc89878, 0xa8785a, 0x7a5236, 0xf0c8a8];
-  const hairs = [0x2a1d12, 0x5a3a1e, 0xb08a4a, 0x111111, 0x8a8a8a];
-  const shirt = shirts[randInt(0, 7)], pant = pants[randInt(0, 4)], skin = skins[randInt(0, 4)], hair = hairs[randInt(0, 4)];
+  // realistické proporcie (~1,72 m), zaoblené tvary, rôzne oblečenie
+  const female = Math.random() < 0.48;
+  const tops = [0x1d1f24, 0x2b3a55, 0x6b1f22, 0x3c4a3a, 0xd8d6cf, 0x4a3b55, 0x7a5a3a, 0x24486b, 0x8c8f93, 0x111214, 0xb84a2e, 0x2f5f6e];
+  const pants = [0x23324e, 0x2c3e5e, 0x1a1a1c, 0x3a3a3a, 0x6b5a3a, 0x4d5560, 0x2a2420];
+  const skins = [0xe8bf9c, 0xdcaa86, 0xc8926e, 0xa8714f, 0x7c5034, 0xf0cfb2];
+  const hairs = [0x2a1d12, 0x4a2e18, 0x7a5a32, 0xb08a4a, 0x111111, 0x6d6d6d, 0x8a3a1c];
+  const shoes = [0x161616, 0xe8e8e8, 0x4a3524, 0x22242a];
+  const top = tops[randInt(0, tops.length - 1)], pant = pants[randInt(0, pants.length - 1)], skin = skins[randInt(0, skins.length - 1)], hair = hairs[randInt(0, hairs.length - 1)], shoe = shoes[randInt(0, 3)];
+  const sleeveShort = Math.random() < 0.3, hood = !female && Math.random() < 0.25, bald = !female && Math.random() < 0.12, longHair = female && Math.random() < 0.75;
   const root = new THREE.Group(); const parts = new Map(); const col = new THREE.Color();
-  const mk = (geo, c, x, y, z, parent) => {
-    const g = geo.index ? geo.toNonIndexed() : geo; g.translate(x, y, z);
+  const mk = (geo, c, x, y, z, parent, rx = 0, sx = 1, sy = 1, sz = 1) => {
+    let g = geo.index ? geo.toNonIndexed() : geo; g.scale(sx, sy, sz); if (rx) g.rotateX(rx); g.translate(x, y, z);
     const n = g.attributes.position.count, uv = g.attributes.uv, arr = new Float32Array(n * 3); col.setHex(c);
     for (let i = 0; i < n; i++) { uv.setXY(i, 0.75, 0.5); arr[i * 3] = col.r; arr[i * 3 + 1] = col.g; arr[i * 3 + 2] = col.b; }
     g.setAttribute('color', new THREE.Float32BufferAttribute(arr, 3));
     if (!parts.has(parent)) parts.set(parent, []); parts.get(parent).push(g);
   };
+  const sw = female ? 0.86 : 1; // šírka ramien
   const hips = new THREE.Group(); hips.position.y = 0.95; root.add(hips);
   const upper = new THREE.Group(); hips.add(upper);
-  mk(new THREE.BoxGeometry(0.42, 0.2, 0.24), pant, 0, 0.02, 0, hips);
-  mk(new THREE.BoxGeometry(0.44, 0.56, 0.25), shirt, 0, 0.36, 0, upper);
-  mk(new THREE.BoxGeometry(0.15, 0.1, 0.16), skin, 0, 0.67, 0, upper);
-  const head = new THREE.Group(); head.position.set(0, 0.8, 0); upper.add(head);
-  mk(new THREE.BoxGeometry(0.22, 0.25, 0.24), skin, 0, 0, 0, head);
-  mk(new THREE.BoxGeometry(0.24, 0.08, 0.26), hair, 0, 0.13, 0.01, head);
-  mk(new THREE.BoxGeometry(0.24, 0.16, 0.06), hair, 0, 0.05, 0.11, head);
-  for (const s of [-1, 1]) mk(new THREE.BoxGeometry(0.04, 0.03, 0.02), 0x1a1a1a, s * 0.05, 0.03, -0.121, head);
-  mk(new THREE.BoxGeometry(0.05, 0.06, 0.04), skin, 0, -0.02, -0.13, head);
-  const limb = (x, y, len, w, c, parent, foot) => {
-    const g = new THREE.Group(); g.position.set(x, y, 0); parent.add(g);
-    mk(new THREE.BoxGeometry(w, len, w), c, 0, -len / 2, 0, g);
-    if (foot) mk(new THREE.BoxGeometry(w + 0.02, 0.1, w + 0.12), 0x222222, 0, -len + 0.03, -0.04, g);
-    else mk(new THREE.BoxGeometry(w * 0.85, 0.12, w * 0.85), skin, 0, -len - 0.04, 0, g);
+  // panva a trup (eliptický, zúžený k pásu)
+  mk(new THREE.CylinderGeometry(0.17 * (female ? 1.05 : 1), 0.16, 0.2, 14), pant, 0, 0.0, 0, hips, 0, 1, 1, 0.62);
+  mk(new THREE.CylinderGeometry(0.205 * sw, 0.165, 0.52, 14), top, 0, 0.29, 0, upper, 0, 1, 1, 0.6);
+  mk(new THREE.SphereGeometry(0.205 * sw, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), top, 0, 0.54, 0, upper, 0, 1, 0.45, 0.6); // ramená
+  if (female) mk(new THREE.SphereGeometry(0.07, 10, 8), top, 0, 0.38, -0.075, upper, 0, 1.7, 0.75, 0.8);
+  if (hood) mk(new THREE.TorusGeometry(0.1, 0.045, 6, 12), top, 0, 0.6, 0.05, upper, Math.PI / 2.4);
+  mk(new THREE.CylinderGeometry(0.05, 0.055, 0.1, 10), skin, 0, 0.62, 0, upper);
+  // hlava
+  const head = new THREE.Group(); head.position.set(0, 0.73, 0); upper.add(head);
+  mk(new THREE.SphereGeometry(0.1, 16, 12), skin, 0, 0, 0, head, 0, 0.92, 1.18, 1.02);
+  mk(new THREE.SphereGeometry(0.06, 10, 8), skin, 0, -0.055, -0.03, head, 0, 1.15, 0.8, 1.0); // čeľusť
+  mk(new THREE.SphereGeometry(0.018, 6, 5), skin, 0, -0.01, -0.105, head, 0, 0.9, 1.2, 1.2); // nos
+  for (const s of [-1, 1]) {
+    mk(new THREE.SphereGeometry(0.013, 6, 5), 0x1b1512, s * 0.036, 0.02, -0.092, head);
+    mk(new THREE.BoxGeometry(0.03, 0.007, 0.008), hair, s * 0.037, 0.042, -0.095, head);
+    mk(new THREE.SphereGeometry(0.022, 6, 5), skin, s * 0.093, 0.0, 0.0, head, 0, 0.5, 1.1, 0.8); // uši
+  }
+  mk(new THREE.BoxGeometry(0.035, 0.008, 0.01), 0x8a4a40, 0, -0.06, -0.097, head);
+  if (!bald) mk(new THREE.SphereGeometry(0.106, 14, 8, 0, Math.PI * 2, 0, Math.PI / 1.9), hair, 0, 0.022, 0.006, head, 0, 0.95, 1.12, 1.05);
+  if (longHair) mk(new THREE.CylinderGeometry(0.09, 0.075, 0.24, 10, 1, true), hair, 0, -0.07, 0.035, head, 0, 1.05, 1, 0.85);
+  // končatiny – zaoblené, nadlaktie v rukáve, predlaktie (krátky rukáv = koža), dlaň
+  const arm = (x) => {
+    const g = new THREE.Group(); g.position.set(x * sw, 0.52, 0); upper.add(g);
+    mk(new THREE.CapsuleGeometry(0.047, 0.24, 4, 10), top, 0, -0.15, 0, g);
+    mk(new THREE.CapsuleGeometry(0.04, 0.24, 4, 10), sleeveShort ? skin : top, 0, -0.42, 0, g);
+    mk(new THREE.SphereGeometry(0.042, 8, 6), skin, 0, -0.6, -0.005, g, 0, 0.75, 1.25, 0.95);
     return g;
   };
-  const legL = limb(-0.12, 0, 0.9, 0.17, pant, hips, true), legR = limb(0.12, 0, 0.9, 0.17, pant, hips, true);
-  const armL = limb(-0.29, 0.6, 0.55, 0.12, shirt, upper, false), armR = limb(0.29, 0.6, 0.55, 0.12, shirt, upper, false);
+  const leg = (x) => {
+    const g = new THREE.Group(); g.position.set(x, 0, 0); hips.add(g);
+    mk(new THREE.CapsuleGeometry(0.072, 0.38, 4, 10), pant, 0, -0.23, 0, g);
+    mk(new THREE.CapsuleGeometry(0.056, 0.38, 4, 10), pant, 0, -0.65, 0, g);
+    mk(new THREE.CapsuleGeometry(0.05, 0.14, 4, 8), shoe, 0, -0.935, -0.05, g, Math.PI / 2, 1.05, 1, 0.75);
+    return g;
+  };
+  const legL = leg(-0.095), legR = leg(0.095);
+  const armL = arm(-0.215), armR = arm(0.215);
   const gun = new THREE.Group(); upper.add(gun);
   const muzzle = new THREE.Object3D(); gun.add(muzzle);
   const chute = new THREE.Group(); chute.visible = false; root.add(chute);
   const smat = soldierMaterial(false);
   for (const [parent, list] of parts) { const m = new THREE.Mesh(list.length === 1 ? list[0] : mergeGeometries(list, false), smat); m.castShadow = true; parent.add(m); }
+  root.scale.setScalar(0.97);
   return { root, hips, upper, head, legL, legR, armL, armR, gun, muzzle, chute };
 }
 class Civilian extends Character {
@@ -7939,11 +7964,11 @@ class Civilian extends Character {
 
 // ---------------------------------------------------------------- chodci okolo hráča
 class CivilianManager {
-  constructor() { this.t = 0; this.target = 12; }
+  constructor() { this.t = 0; this.target = 34; }
   spawn() {
     const city = game.city, fp = game.focusPos, ax = game.world.absX(fp.x), az = game.world.absZ(fp.z);
     for (let tries = 0; tries < 8; tries++) {
-      const a = rand(0, 6.28), d = rand(60, 240), px = ax + Math.cos(a) * d, pz = az + Math.sin(a) * d;
+      const a = rand(0, 6.28), d = rand(35, 200), px = ax + Math.cos(a) * d, pz = az + Math.sin(a) * d;
       const lines = city.rgrid.get(city.key(px, pz, 100)); if (!lines) continue;
       const cand = Math.random() < 0.3 ? lines.filter((li) => city.lines[li].cls === 12) : lines;
       if (!cand.length) continue;
@@ -7968,7 +7993,7 @@ class CivilianManager {
   update(dt) {
     for (const c of game.civilians) c.think(dt);
     this.react(dt);
-    this.t -= dt; if (this.t > 0) return; this.t = 1.2;
+    this.t -= dt; if (this.t > 0) return; this.t = 0.4;
     const fp = game.focusPos;
     for (let i = game.civilians.length - 1; i >= 0; i--) {
       const c = game.civilians[i], d = c.body.position.distanceTo(fp);
@@ -8277,7 +8302,7 @@ Game.prototype.autoQuality = function () {
 
 // ---------------------------------------------------------------- zaparkované autá (dajú sa ukradnúť)
 class ParkedManager {
-  constructor() { this.list = []; this.t = 0; this.target = 7; }
+  constructor() { this.list = []; this.t = 0; this.target = 26; }
   spawn() {
     const city = game.city, fp = game.focusPos, ax = game.world.absX(fp.x), az = game.world.absZ(fp.z);
     for (let tries = 0; tries < 10; tries++) {
@@ -8300,7 +8325,7 @@ class ParkedManager {
     }
   }
   update(dt) {
-    this.t -= dt; if (this.t > 0) return; this.t = 1.3;
+    this.t -= dt; if (this.t > 0) return; this.t = 0.5;
     const fp = game.focusPos;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const v = this.list[i];
@@ -9160,6 +9185,7 @@ Game.prototype.initPlots = function () {
   this.plots = new Plots(this.city, this.base.group);
   this.cityGrass = new CityGrass(this.city);
   this.playBorder = new PlayBorder(this.base.group);
+  this.facade = new FacadeDetail(this.city, this.base.group);
 };
 Game.prototype.plotsTick = function (dt) {
   const P = this.plots; if (!P) return;
@@ -9167,6 +9193,7 @@ Game.prototype.plotsTick = function (dt) {
   if (this.cityGrass) this.cityGrass.update();
   if (P.veg) P.veg.update();
   if (this.playBorder) this.playBorder.update(dt);
+  if (this.facade) this.facade.update();
   if (this.infra) this.infra.update(dt);
   const p = this.player;
   if (!p.inVehicle && !p.dead) {
@@ -10037,6 +10064,7 @@ Game.prototype.applyProfile = function (key, silent) {
   this.applyResolution(); this.onResize();
   if (this.gtaoPass) this.gtaoPass.enabled = p.ao;
   if (this.cityGrass) { this.cityGrass.enabled = p.grass; this.cityGrass.setQuality(p.grassR, p.grassCell); }
+  if (this.facade) { this.facade.enabled = key !== 'low'; this.facade.R = { low: 0, medium: 70, high: 100, ultra: 150 }[key] || 100; this.facade.dirty = true; }
   if (this.plots && this.plots.veg) { this.plots.veg.R = p.treeR; this.plots.veg.last.set(1e9, 1e9); }
   if (p.pbr && this.pbrState === 'off') this.loadPBR();
   if (this.city) this.city.visT = 0; if (this.plots) this.plots.visT = 0;
@@ -10379,7 +10407,7 @@ class VegTrees {
     for (const [k, idx] of tiles) {
       const sp = k.split('|')[1]; if (!this.loGeo[sp]) continue;
       const im = new THREE.InstancedMesh(this.loGeo[sp], this.loMat, idx.length);
-      idx.forEach((i, c) => { this.inst(i, im, c); });
+      idx.forEach((i, c) => { this.inst(i, im, c); }); im.userData.idx = idx;
       im.computeBoundingSphere(); im.castShadow = true; im.customDepthMaterial = this.loDepth; group.add(im); this.tiles.push(im);
     }
     // mriežka pre výber blízkych stromov
@@ -11115,6 +11143,7 @@ Game.prototype.warmup = async function (prog) {
     this.world.update(this.camera.position, this.camera.position, 0.016);
     if (this.city) { this.city.visT = 0; this.city.update(0); }
     if (this.plots) { this.plots.visT = 0; this.plots.update(0); if (this.plots.veg) this.plots.veg.update(); }
+    if (this.facade) this.facade.update();
     if (this.cityGrass) this.cityGrass.update();
     if (this.infra) { this.infra.visT = 0; this.infra.update(0); }
     this.lifeT = 0; this.lifeTick(0.3);
@@ -11160,7 +11189,7 @@ Game.prototype.initGameplay = function () {
 Game.prototype.buildViewmodels = function () {
   const std = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.65, metalness: 0.1, emissive: new THREE.Color(c).multiplyScalar(0.22) }, o || {}));
   const M = {
-    skin: std(0x18181a, { roughness: 0.42, metalness: 0.15 }), // kožené rukavice sleeve: std(0x1b1d22, { roughness: 0.9 }), cuff: std(0x2a2c31, { roughness: 0.9 }),
+    /* kožené rukavice */ skin: std(0x18181a, { roughness: 0.42, metalness: 0.15 }), sleeve: std(0x1b1d22, { roughness: 0.9 }), cuff: std(0x2a2c31, { roughness: 0.9 }),
     gun: std(0x1c1d1f, { metalness: 0.6, roughness: 0.38 }), gunL: std(0x34373b, { metalness: 0.55, roughness: 0.45 }), grip: std(0x101112, { roughness: 0.85 }),
     wood: std(0x6e4b2c), steel: std(0xb9bec4, { metalness: 0.85, roughness: 0.28 }), red: std(0xa8211b),
     glass: new THREE.MeshStandardMaterial({ color: 0xdfeef0, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.35, emissive: 0x111618 }),
@@ -11500,6 +11529,246 @@ function drawSpeedo(ctx, v, W, H) {
   const hp = clamp(v.health / v.maxHealth, 0, 1);
   ctx.beginPath(); ctx.arc(cx, cy, R + 8, Math.PI * 0.8, Math.PI * 0.8 + Math.PI * 1.4 * hp); ctx.strokeStyle = hp > 0.5 ? '#6fdc5c' : hp > 0.25 ? '#f5c542' : '#ff4a3a'; ctx.lineWidth = 3; ctx.stroke();
   ctx.restore();
+}
+
+// =====================================================================
+//  3D DETAILY FASÁD (okolo hráča): parapety a nadpražia okien (presne podľa okien v shaderi), rímsy, sokel – vrhajú tiene
+// =====================================================================
+class FacadeDetail {
+  constructor(city, group) {
+    this.city = city; this.cap = 60000; this.R = 100; this.last = new THREE.Vector2(1e9, 1e9);
+    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.02;'); };
+    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, this.cap);
+    this.mesh.count = 0; this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
+    this.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+    group.add(this.mesh);
+    this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.p = new THREE.Vector3(); this.s = new THREE.Vector3(); this.c = new THREE.Color();
+  }
+  box(x, y, z, sx, sy, sz, ang, col) {
+    if (this.n >= this.cap) return;
+    this.m4.compose(this.p.set(x, y, z), this.q.setFromAxisAngle(UP, ang), this.s.set(sx, sy, sz));
+    this.mesh.setMatrixAt(this.n, this.m4); this.mesh.setColorAt(this.n, this.c.setHex(col)); this.n++;
+  }
+  building(i) {
+    const C = this.city, cls = C.cls[i];
+    if (cls === 3 || cls === 4 || C.state[i] !== 0) return;
+    const h = C.bh[i], kind = B_KIND[cls] ?? 0, rings = C.rings(i); if (!rings.length) return;
+    const doors = C.doorOf.get(i);
+    const trim = cls === 0 ? 0xf0ece2 : 0xe2ded6, dark = 0x8d8a84;
+    rings.forEach((R, ri) => {
+      const m = R.length / 2;
+      let a2 = 0; for (let k = 0; k < m; k++) { const k2 = (k + 1) % m; a2 += R[k * 2] * R[k2 * 2 + 1] - R[k2 * 2] * R[k * 2 + 1]; }
+      const sgn = (ri === 0 ? 1 : -1) * (a2 > 0 ? 1 : -1);
+      for (let k = 0; k < m; k++) {
+        const k2 = (k + 1) % m, x1 = R[k * 2], z1 = R[k * 2 + 1], x2 = R[k2 * 2], z2 = R[k2 * 2 + 1];
+        const L = Math.hypot(x2 - x1, z2 - z1); if (L < 1.8) continue;
+        const ux = (x2 - x1) / L, uz = (z2 - z1) / L, nx = uz * sgn, nz = -ux * sgn, ang = Math.atan2(-uz, ux);
+        const at = (u, off) => [x1 + ux * u + nx * off, z1 + uz * u + nz * off];
+        // rímsa pod strechou a sokel
+        if (h > 4.5 && (cls === 0 || cls === 1 || cls === 6 || cls === 2 || cls === 5)) { const [cx, cz] = at(L / 2, 0.13); this.box(cx, h - 0.16, cz, L + 0.26, 0.24, 0.26, ang, trim); }
+        if (cls === 0 || cls === 1 || cls === 6) { const [cx, cz] = at(L / 2, 0.025); this.box(cx, 0.28, cz, L, 0.56, 0.05, ang, dark); }
+        if (kind > 1.5) continue;
+        // okná – rovnaké rozloženie ako v shaderi budov
+        const door = ri === 0 && doors ? doors.get(k) : null;
+        const nearDoor = (u) => { if (!door) return false; const dd = door.sp > 0 ? ((u - door.u0 + door.sp * 0.5) % door.sp + door.sp) % door.sp - door.sp * 0.5 : u - door.u0; return Math.abs(dd) < 1.7; };
+        const cell = 3.0, n = Math.max(1, Math.floor(L / cell)), cw = L / n, hw = Math.min(0.6, cw * 0.3);
+        for (let fl = 0; (fl + 1) * 3 <= h + 0.35; fl++) {
+          if (kind === 1 && fl === 0) continue; // výklady v prízemí obchodu bez parapetu
+          if (kind === 0 && fl === 0 && h < 1) continue;
+          for (let ci = 0; ci < n; ci++) {
+            const u = (ci + 0.5) * cw; if (fl === 0 && nearDoor(u)) continue;
+            const [sx, sz] = at(u, 0.07); this.box(sx, fl * 3 + 0.86, sz, hw * 2 + 0.22, 0.07, 0.16, ang, trim);
+            const [lx, lz] = at(u, 0.03); this.box(lx, fl * 3 + 2.45, lz, hw * 2 + 0.16, 0.12, 0.07, ang, trim);
+          }
+        }
+      }
+    });
+  }
+  update() {
+    if (this.enabled === false) { this.mesh.count = 0; return; }
+    const cp = game.camera.position; if (cp.y > 80) { this.mesh.visible = false; return; }
+    this.mesh.visible = true;
+    const ax = game.world.absX(cp.x), az = game.world.absZ(cp.z);
+    if (Math.hypot(ax - this.last.x, az - this.last.y) < 25 && !this.dirty) return;
+    this.last.set(ax, az); this.dirty = false; this.n = 0;
+    const list = []; this.city.near(ax, az, this.R, (i) => { const d = this.city.dist2D(i, ax, az); if (d < this.R) list.push([d, i]); });
+    list.sort((a, b) => a[0] - b[0]);
+    for (const [, i] of list) { if (this.n >= this.cap - 400) break; this.building(i); }
+    this.mesh.count = this.n; this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+}
+
+// =====================================================================
+//  POŠKODENIE: autá (dym → požiar → výbuch, preliačiny), vodič zasiahnutý strelou, úlomky z fasád,
+//  lámanie stromov pri náraze, hľadanosť za mestské zločiny
+// =====================================================================
+{
+  const _dmg = Vehicle.prototype.damage;
+  Vehicle.prototype.damage = function (amount, source, team) {
+    const byPlayer = source === game.player || team === 'player';
+    // guľky z ručných zbraní auto nezničia hneď: najprv dymí, potom horí a až potom vybuchne
+    if (this.type === 'car' && byPlayer && amount <= 40) amount *= 0.32;
+    // zásah do kabíny: vodič môže zomrieť – auto zastaví alebo naopak „zasekne plyn“
+    if (this.type === 'car' && byPlayer && amount > 0 && this.traffic && !this.traffic.dead && Math.random() < 0.18) killCarDriver(this);
+    return _dmg.call(this, amount, source, team);
+  };
+  const _exp = Vehicle.prototype.explode;
+  Vehicle.prototype.explode = function () {
+    if (this.type !== 'car') return _exp.call(this);
+    // realistickejší (menší) výbuch auta + dlho horiaci vrak
+    const ge = game.explode, ee = game.effects.explosion;
+    game.explode = (p, o) => ge.call(game, p, Object.assign({}, o, { radius: 7, damage: 90, impulse: 9000, size: 0.85 }));
+    let n = 0; game.effects.explosion = function (p, s, g) { if (n++ < 1) ee.call(this, p, s * 0.7, g); };
+    try { _exp.call(this); } finally { game.explode = ge; game.effects.explosion = ee; }
+    this.wreckFire = 25;
+  };
+  const _vu = Vehicle.prototype.commonUpdate;
+  Vehicle.prototype.commonUpdate = function (dt) {
+    _vu.call(this, dt);
+    if (this.wreckFire > 0) { this.wreckFire -= dt; const p = this.body.position; game.effects.burn(_v1.set(p.x, p.y + 0.6, p.z), this.wreckFire > 10 ? 1.4 : 0.5, dt); }
+  };
+  // preliačiny pri náraze – deformácia karosérie v mieste kontaktu
+  const _oc = Vehicle.prototype._onCollide;
+  Vehicle.prototype._onCollide = function (e) {
+    const v = Math.abs(e.contact.getImpactVelocityAlongNormal());
+    if (this.type === 'car' && v > 4 && !this.destroyed) {
+      const c = e.contact, r = c.bi === this.body ? c.ri : c.rj;
+      const q = this.body.quaternion, inv = new CANNON.Quaternion(-q.x, -q.y, -q.z, q.w), loc = inv.vmult(r);
+      this.dentQ = this.dentQ || []; if (this.dentQ.length < 4) this.dentQ.push([loc.x, loc.y, loc.z, v]);
+      // strom: pri rýchlosti nad ~35 km/h sa zlomí
+      const other = e.body; if (other && other.userData && other.userData.kind === 'tree' && v > 9.5 && game.plots && game.plots.veg) game.plots.veg.breakTree(other.userData.treeIdx, this.body.velocity);
+    }
+    return _oc.call(this, e);
+  };
+  const _cu = Car.prototype.update;
+  Car.prototype.update = function (dt, alpha) {
+    _cu.call(this, dt, alpha);
+    if (this.dentQ && this.dentQ.length) { const d = this.dentQ.shift(); carDent(this, d[0], d[1], d[2], d[3]); }
+    if (this.deadDriver) deadDriverTick(this, dt);
+  };
+}
+function carDent(car, lx, ly, lz, v) {
+  const depth = Math.min(0.22, (v - 4) * 0.02), R = 0.55 + Math.min(0.5, v * 0.03);
+  if (depth <= 0.005) return;
+  const P = new THREE.Vector3(lx, ly, lz), lp = new THREE.Vector3(), dir = new THREE.Vector3();
+  car.root.children.forEach((m) => {
+    if (!m.isMesh || !m.geometry || car.wheelMeshes && car.wheelMeshes.includes(m) || (car.lightRig && m === car.lightRig.rig)) return;
+    const g = m.geometry, pos = g.attributes.position; if (!pos) return;
+    const inv = new THREE.Matrix4().copy(m.matrix).invert(); lp.copy(P).applyMatrix4(inv);
+    let changed = false;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), d = Math.hypot(x - lp.x, y - lp.y, z - lp.z);
+      if (d > R) continue;
+      dir.set(-lp.x, 0, -lp.z); if (dir.lengthSq() < 1e-4) dir.set(0, -1, 0); dir.normalize();
+      const k = depth * (1 - d / R) * (1 - d / R) * (0.75 + 0.5 * Math.sin(i * 12.9898));
+      pos.setXYZ(i, x + dir.x * k, y + dir.y * k - k * 0.2, z + dir.z * k); changed = true;
+    }
+    if (changed) { pos.needsUpdate = true; g.computeVertexNormals(); }
+  });
+}
+// zasiahnutý vodič: 50 % auto zastaví, 50 % „zasekne plyn“ a narazí
+function killCarDriver(car) {
+  const ai = car.traffic; if (!ai || ai.dead) return;
+  ai.dead = true; car.traffic = null; car.deadDriver = { mode: Math.random() < 0.5 ? 'stop' : 'floor', steer: (Math.random() - 0.5) * 0.5, t: 0 };
+  car.driver = car.deadDriver; // mŕtvy vodič drží ovládanie
+  game.hud.message('Vodič je zasiahnutý', 1.4);
+  if (game.wanted) game.wanted.addHeat(15, 1);
+}
+function deadDriverTick(car, dt) {
+  const D = car.deadDriver, c = car.ctrl; D.t += dt;
+  if (car.destroyed || game.player.inVehicle === car) { car.deadDriver = null; return; }
+  if (D.mode === 'stop') { c.throttle = 0; c.steer = 0; c.handbrake = D.t > 0.8; }
+  else { c.throttle = 1; c.steer = D.steer + Math.sin(D.t * 0.7) * 0.15; c.handbrake = false; }
+}
+// úlomky omietky pri zásahu steny
+{
+  const _imp = Effects.prototype.impact;
+  Effects.prototype.impact = function (pos, normal, kind = 'dirt') {
+    _imp.call(this, pos, normal, kind);
+    if (kind === 'concrete') { const n = 2 + (Math.random() * 3 | 0); for (let i = 0; i < n; i++) this.addDebris(pos, 0.015 + Math.random() * 0.02); }
+  };
+}
+// hľadanosť: zničenie civilného auta = 1 hviezda; vojenský vrtuľník už od 3 hviezd
+{
+  const _ovd = WantedSystem.prototype.onVehicleDestroyed;
+  WantedSystem.prototype.onVehicleDestroyed = function (v) {
+    _ovd.call(this, v);
+    if (v.lastHitBy === game.player && !v.ai && !v.respawnable) this.addHeat(25, 1);
+  };
+  WantedSystem.prototype.required = function (type) {
+    const s = this.stars;
+    if (type === 'car') return s >= 2 ? 2 : 0;
+    if (type === 'attack') return s >= 3 ? 1 : 0;
+    if (type === 'tank') return s >= 4 ? 1 : 0;
+    if (type === 'jet') return s >= 5 ? 2 : 0;
+    return 0;
+  };
+}
+// ---------------------------------------------------------------- stromy: kolízie okolo hráča + lámanie
+{
+  VegTrees.prototype.initPhysics = function () {
+    this.broken = new Set(); this.bodies = []; this.loIdx = new Map(); this.pT = 0;
+    for (const im of this.tiles) if (im.userData.idx) im.userData.idx.forEach((i, c) => this.loIdx.set(i, [im, c]));
+    for (let k = 0; k < 48; k++) {
+      const b = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, collisionFilterGroup: CG.STATIC, collisionFilterMask: MASK_ALL });
+      b.addShape(new CANNON.Cylinder(0.3, 0.38, 4, 8)); b.position.set(0, -500, 0); b.userData = { kind: 'tree', treeIdx: -1 };
+      game.physics.addBody(b); this.bodies.push(b);
+    }
+  };
+  VegTrees.prototype.physTick = function () {
+    if (!this.bodies) this.initPhysics();
+    const p = game.player, src = p.inVehicle ? p.inVehicle.body.position : p.body.position;
+    const ax = game.world.absX(src.x), az = game.world.absZ(src.z);
+    if (this.pLast && Math.hypot(ax - this.pLast[0], az - this.pLast[1]) < 8) return;
+    this.pLast = [ax, az];
+    const it = this.items, cand = [];
+    const g0x = Math.floor((ax - 60) / this.G), g1x = Math.floor((ax + 60) / this.G), g0z = Math.floor((az - 60) / this.G), g1z = Math.floor((az + 60) / this.G);
+    for (let gx = g0x; gx <= g1x; gx++) for (let gz = g0z; gz <= g1z; gz++) { const a = this.grid.get((gx + 1000) * 10000 + gz + 1000); if (!a) continue; for (const i of a) { if (this.broken.has(i)) continue; const d = (it[i] - ax) ** 2 + (it[i + 1] - az) ** 2; if (d < 3600) cand.push([d, i]); } }
+    cand.sort((a, b) => a[0] - b[0]);
+    this.bodies.forEach((b, k) => {
+      const c = cand[k];
+      if (!c) { b.position.set(0, -500, 0); b.userData.treeIdx = -1; }
+      else { const i = c[1], sc = it[i + 3]; b.position.set(game.world.localX(it[i]), 2, game.world.localZ(it[i + 1])); b.userData.treeIdx = i; void sc; }
+      b.aabbNeedsUpdate = true;
+    });
+  };
+  VegTrees.prototype.breakTree = function (i, vel) {
+    if (i < 0 || this.broken.has(i)) return;
+    this.broken.add(i);
+    const it = this.items, sp = it[i + 2], sc = it[i + 3];
+    // skryť strom (impostor aj detailný)
+    const lo = this.loIdx.get(i); if (lo) { lo[0].setMatrixAt(lo[1], new THREE.Matrix4().makeScale(0, 0, 0)); lo[0].instanceMatrix.needsUpdate = true; }
+    this.last.set(1e9, 1e9);
+    for (const b of this.bodies) if (b.userData.treeIdx === i) { b.position.set(0, -500, 0); b.userData.treeIdx = -1; b.aabbNeedsUpdate = true; }
+    // padajúci strom (rovnaký model) – zvalí sa v smere nárazu
+    const geo = this.geos[sp] && this.geos[sp][(i >> 2) % this.geos[sp].length]; if (!geo) return;
+    const grp = new THREE.Group(); grp.add(new THREE.Mesh(geo.bark, this.fallBark || (this.fallBark = new THREE.MeshLambertMaterial({ map: VEGT.bark, vertexColors: true }))));
+    grp.add(new THREE.Mesh(geo.leaves, this.fallLeaf || (this.fallLeaf = new THREE.MeshLambertMaterial({ map: VEGT.foliage, vertexColors: true, alphaTest: 0.45, side: THREE.DoubleSide }))));
+    grp.traverse((o) => { o.castShadow = true; });
+    grp.position.set(it[i], 0.3, it[i + 1]); grp.scale.setScalar(sc); this.group.add(grp);
+    const dir = new THREE.Vector3(vel.x, 0, vel.z); if (dir.lengthSq() < 0.01) dir.set(1, 0, 0); dir.normalize();
+    const axis = new THREE.Vector3(dir.z, 0, -dir.x);
+    (this.falling = this.falling || []).push({ grp, axis, t: 0 });
+    game.audio.impact(new THREE.Vector3(game.world.localX(it[i]), 1, game.world.localZ(it[i + 1])), false);
+    if (game.effects) for (let k = 0; k < 6; k++) game.effects.addDebris(new THREE.Vector3(game.world.localX(it[i]), 1, game.world.localZ(it[i + 1])), 0.06);
+  };
+  VegTrees.prototype.fallTick = function (dt) {
+    if (!this.falling) return;
+    for (let k = this.falling.length - 1; k >= 0; k--) {
+      const f = this.falling[k]; f.t += dt;
+      const a = Math.min(Math.PI / 2 - 0.08, 0.5 * 2.2 * f.t * f.t);
+      f.grp.quaternion.setFromAxisAngle(f.axis, a);
+      if (f.t > 60) { this.group.remove(f.grp); this.falling.splice(k, 1); }
+    }
+  };
+  // hi pool: zlomené stromy vynechať
+  const _upd = VegTrees.prototype.update;
+  VegTrees.prototype.update = function () {
+    if (this.broken && this.broken.size) { const it = this.items; if (!this._brokenSkip) { this._brokenSkip = true; } for (const i of this.broken) if (it[i + 3] > 0) { this._sc = this._sc || new Map(); this._sc.set(i, it[i + 3]); it[i + 3] = 0; } }
+    _upd.call(this);
+    this.physTick(); this.fallTick(1 / 60);
+  };
 }
 
 // =====================================================================
