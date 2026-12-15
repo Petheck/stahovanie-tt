@@ -75,6 +75,16 @@ a nastavenia, **M** = mapa a navigácia, **V** = prvá/tretia osoba, **N** = de�
 - Hráč pešo (puška, pištoľ, padák), džíp s guľometom, tank, stíhačka, transportný vrtuľník
   s navijakom, útočný vrtuľník. Nepriatelia, 5-hviezdičková hľadanosť s vlnami.
 
+## Vegetácia
+- **3D tráva po celej mape**: fotografické trsy trávy (GPU inštancie okolo kamery), plynulý prechod do plochej trávy
+  (ďaleko riedka a nízka, pri obrubníkoch a múroch nižšia), farba zladená s plochým trávnikom vrátane škvŕn sucha.
+  V parkoch udržiavaný nízky trávnik, na lúkach vysoká tráva a divé kvety, pri okrajoch burina.
+- **Drobné rastliny**: púpavy, blatúch, žihľava, skorocel, šťaveľ, papraď, kvety – vyrenderované z 3D skenov Poly Haven (CC0).
+- **Stromy s kmeňom, vetvami a listami** (11 druhov: lipa, javor, gaštan, dub, breza, topoľ, vŕba pri vode, ovocné,
+  smrek, borovica…), fotografické listy a kôra; ďaleko impostory s prelínaním.
+- **Výsadba**: parky (háje, aleje pozdĺž chodníkov, skupiny kríkov, záhony, živé ploty), voľné trávniky pri bytovkách,
+  pásy kríkov a kvetov pod oknami, tuje na cintorínoch. Poloha skutočných stromov z mapy sa nemení.
+
 ## Výkon (slabé počítače)
 - Mapové dáta sú v stránke komprimované (gzip, ~1 MB) a rozbalí ich prehliadač.
 - Predvolene: bez post-processingu, stredné mäkké tiene, vyhladzovanie hrán (MSAA, dá sa vypnúť), rozlíšenie max. 1,5× (HiDPI),

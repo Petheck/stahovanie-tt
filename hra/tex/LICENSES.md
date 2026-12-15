@@ -14,3 +14,10 @@ krytina prevedené do odtieňov sivej (farbu dostáva každá budova zvlášť).
 | roof_* | RoofingTiles012A | https://ambientcg.com/view?id=RoofingTiles012A |
 | grass_* | Grass004 | https://ambientcg.com/view?id=Grass004 |
 | concrete_* | Concrete042A | https://ambientcg.com/view?id=Concrete042A |
+
+## Vegetácia (vložená priamo v index.html)
+Zdroj **Poly Haven** (https://polyhaven.com), licencia **CC0**. Z textúr modelov sme zložili vlastné atlasy
+(listy z *tree_small_02*, ihličie a kôra z *fir_tree_01*, trsy trávy z *grass_medium_01*); drobné rastliny sú
+vyrenderované do obrázkov z 3D skenov *dandelion_01, celandine_01, nettle_plant, weed_plant_02, shrub_sorrel_01,
+shrub_03, periwinkle_plant, flower_ursinia, flower_gazania, flower_empodium, flower_heliophila, fern_02, shrub_02*.
+Kôra brezy je procedurálna (vlastná).
