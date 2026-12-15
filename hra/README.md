@@ -1,4 +1,4 @@
-# Základňa Kobalt – 3D akčná hra v prehliadači
+# PIEŠČANY – 3D akčná hra v prehliadači (multiplayer)
 
 Hra je `index.html` (HTML + CSS + JS + komprimované mapové dáta) a priečinok `tex/` s fotografickými
 PBR textúrami (CC0, ambientCG). Knižnice `three@0.160.0` a `cannon-es@0.20.0` sa načítajú cez importmap
@@ -12,6 +12,28 @@ z `cdn.jsdelivr.net`, takže pri prvom spustení treba internet.
 Klikni na „Klikni pre štart“ (zamkne myš a zapne zvuk). **H** = ovládanie, **Esc** = pauza
 a nastavenia, **M** = mapa a navigácia, **V** = prvá/tretia osoba, **N** = deň/noc,
 **L** = baterka, **E** = otvoriť vráta/bránku, **3/4** = sekera/nožnice, **F9** = obnoviť mapu, **F1** (alebo `) = debug menu.
+
+## PIEŠČANY – multiplayer v nočnom meste
+Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
+- **Multiplayer**: po spustení zadáš prezývku (nič sa neukladá) a hráš s každým, kto má hru práve otvorenú.
+  Ostatných hráčov vidíš v meste (meno nad hlavou), na minimape aj veľkej mape, môžete po sebe strieľať
+  (zásah hlavy ×2,5), vpravo hore je zoznam hráčov so zabitiami. Funguje cez prepojenie Claude (presence) –
+  pripojiť sa môžu prihlásení používatelia, ktorých platforma pustí (členovia organizácie a pozvaní hostia).
+  Návštevník cez verejný odkaz alebo pri otvorení súboru z disku hrá sám. Premávka, chodci a polícia sú
+  u každého hráča vlastné (nesynchronizujú sa).
+- **Hranica mapy**: červená stena (viditeľná zblízka) podľa vyznačeného obrysu, na strane Váhu v strede rieky;
+  pešo ani autom sa ďalej nedostaneš, lietadlom áno.
+- **Prvá osoba** pešo (rukavice, zbrane a predmety v rukách), tretia osoba vo vozidlách.
+- **Tab (podržať)** – koleso predmetov ako v GTA (spomalenie času): päste, pištoľ, puška, sekera, nožnice,
+  baterka, nekonečná fľaša vodky (dúšok = štvrť fľaše, opitosť: kývanie, rozmazanie, hviezdičky), snack (+40 zdravia).
+- **Streľba**: rozptyl podľa pohybu, spätný ráz, záblesk osvetlí okolie; mierenie pravým tlačidlom.
+- **Autá**: ~10 s na 100 km/h, max ~180 km/h, brzdná dráha zo 100 km/h ~42 m, drift ručnou brzdou (medzerník);
+  svetlá stále, brzdové a cúvacie svetlá; rýchlomer. Po strelách auto dymí, horí a až potom vybuchne;
+  pri náraze sa pokriví karoséria; zasiahnutý vodič zastaví alebo „zasekne plyn“. Pri rýchlom náraze sa strom zlomí.
+- **Polícia a hviezdičky**: zabitie civilistu, zničenie auta alebo zasiahnutý vodič = 1 hviezda; streľba
+  zvyšuje hľadanosť; od 3 hviezd vojenský vrtuľník.
+- Načítanie s percentami (vrátane prípravy shaderov), viac chodcov a zaparkovaných áut, ľudia v reálnej veľkosti,
+  farebnejšie fasády s 3D parapetmi, nadpražiami, rímsami a soklom (vrhajú tiene), úlomky z omietky pri streľbe.
 
 ## Obsah
 - Hra sa odohráva v **skutočných Piešťanoch**. Ulice, rieka Váh, Sĺňava, kanály, parky,
