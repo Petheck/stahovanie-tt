@@ -106,6 +106,7 @@ Automatická kvalita pri dlhodobo nízkom FPS postupne znižuje efekty, dohľadn
 - Počasie: jasno, polooblačno, zamračené, dážď, hmla. Za dažďa cesty postupne zmoknú (tmavší asfalt,
   kaluže s odrazmi oblohy a svetiel), fasády stmavnú, padajú kvapky, je počuť dážď; po daždi cesty
   pomaly schnú. Vietor hýbe stromami a kríkmi.
+- Hmla: viditeľnosť ~200 m, obloha zošedne a splynie s hmlou.
 
 ## Geografické dáta a presnosť
 - Zdroj: **Overture Maps** (release 2026-11-18; obsahuje dáta © prispievatelia OpenStreetMap, ODbL)
@@ -118,8 +119,17 @@ Automatická kvalita pri dlhodobo nízkom FPS postupne znižuje efekty, dohľadn
   zemepisnej šírky). Hra zobrazuje GPS súradnice hráča a kurzora na mape (M) a v debug paneli.
 - Kontrola presnosti (`PRESNOST.txt`): mierka v rozsahu 0,01–0,15 %, smery ulíc presne, stred budov
   medián 0,27 m. Mapa je zámerne otočená o 13,9° (dráha letiska = herná os), čo uhly nemení.
+- **Časti budov** (Overture `building_part`, 33 častí zo 14 budov): veže a krídla s vlastným počtom
+  podlaží a strechou (napr. 9-podlažná veža Balnea Grand; ďalšie časti s 10, 9, 7 a 6 podlažiami), nie odhad.
+- **Kostoly a kaplnky** (16 z 18 zmapovaných): veža na čele smerom k ulici, umiestnená v skutočnom
+  pôdoryse, so žalúziami, hodinami, barokovou alebo ihlanovou strechou a krížom; veža má vlastnú kolíziu
+  a padá spolu s budovou. Tvar a výška veže sú **rekonštrukcia podľa typológie**, nie meranie.
+- Budovy bez typu (296) sú zaradené podľa skutočného využitia územia (poľnohospodárske haly,
+  priemysel, školy) namiesto „panelák“. Odhadované výšky sú zaokrúhlené na celé podlažia (3 m),
+  aby okná sedeli pod rímsou. Bytovky majú strojovňu výťahu nad každým vchodom.
 - Aproximácie (nie overené dáta): šírky ciest podľa triedy (údaj o šírke má len 43 zo 7 064 úsekov),
-  výšky budov bez počtu podlaží (odhad podľa typu), šikmé strechy podľa tvaru pôdorysu, rozloženie
+  výšky budov bez počtu podlaží (odhad podľa typu – počet podlaží je zmapovaný len pri 1 394 z 21 731
+  budov, tvar strechy pri 378), šikmé strechy podľa tvaru pôdorysu, farby fasád, rozloženie
   okien a vchodov (vchod pri konci chodníka z mapy, inak zo strany ulice), pozemky a ploty domov
   (okrem skutočných plotov z OSM), stromy v záhradách a alejach.
 - Terén: mesto je takmer rovné (výškové dáta AWS Terrain Tiles: 150–165 m n. m.); výrazné prevýšenie
@@ -127,6 +137,11 @@ Automatická kvalita pri dlhodobo nízkom FPS postupne znižuje efekty, dohľadn
 - Google Photorealistic 3D Tiles nie sú zapojené: vyžadujú vlastný platený API kľúč a podmienky
   Google nedovoľujú používať ich ako herné assety (kolízie, úpravy, extrakcia geometrie). Ako
   voliteľný „fotorealistický pohľad“ sa dajú doplniť, ak dodáš API kľúč.
+- Presné výšky a tvary striech **každej** budovy by umožnilo leteckého laserové skenovanie ÚGKK SR
+  (DMR 5.0 / DMP 1.0, otvorené dáta) a ortofoto (farba striech). Server `zbgisws.skgeodesy.sk` však
+  z tohto prostredia ukončí šifrované spojenie (TLS reset), takže tieto dáta zatiaľ nie sú použité.
+  Ak sa podarí stiahnuť dlaždice LLS pre Piešťany (napr. ručne z geoportal.sk), dajú sa doplniť
+  bez zmeny mapy: výška, hrebeň a sklon strechy sa zmerajú nad existujúcimi pôdorysmi.
 
 ## Licencie assetov
 - Textúry: ambientCG, CC0 – zoznam v `tex/LICENSES.md`.
