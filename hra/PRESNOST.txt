@@ -1,0 +1,8 @@
+Budovy (300 vzoriek): odchýlka stredu GPS – medián 0.27 m, 95 % 2.46 m, max 13.47 m
+Mierka (48.5917, 17.8296)→(48.6252, 17.8284): hra 3726.3 m, skutočnosť 3726.1 m, chyba +0.007 %
+Mierka (48.5935, 17.8396)→(48.5905, 17.8455): hra 548.1 m, skutočnosť 547.3 m, chyba +0.149 %
+Mierka (48.555, 17.77)→(48.66, 17.885): hra 14429.3 m, skutočnosť 14415.5 m, chyba +0.095 %
+Mapa je otočená o 13.88° (dráha letiska = herná os x); po odpočítaní:
+Smer ulíc (646 úsekov): odchýlka uhla medián 0.0000°, max 0.0000°
+Spätný prevod GPS: chyba 0.000 mm
+Poznámka: základňa je zámerne posunutá o 140 m (na mieste letiska); budovy v areáli základne nie sú z mapových dát.

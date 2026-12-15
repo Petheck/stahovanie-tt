@@ -1,12 +1,13 @@
 # Základňa Kobalt – 3D akčná hra v prehliadači
 
-Celá hra je jeden súbor `index.html` (HTML + CSS + JS). Grafika aj zvuk sú
-procedurálne, bez externých assetov. Knižnice `three@0.160.0` a `cannon-es@0.20.0`
-sa načítajú cez importmap z `cdn.jsdelivr.net`, takže pri prvom spustení treba internet.
+Hra je `index.html` (HTML + CSS + JS + komprimované mapové dáta) a priečinok `tex/` s fotografickými
+PBR textúrami (CC0, ambientCG). Knižnice `three@0.160.0` a `cannon-es@0.20.0` sa načítajú cez importmap
+z `cdn.jsdelivr.net`, takže pri prvom spustení treba internet.
 
 ## Spustenie
-- Stačí otvoriť `index.html` v Chrome / Edge / Firefox, alebo
-- spustiť lokálny server v tomto priečinku: `python -m http.server 8080` → http://localhost:8080
+- Odporúčané: lokálny server v tomto priečinku: `python -m http.server 8080` → http://localhost:8080
+- Pri otvorení `index.html` priamo zo súboru hra funguje, ale prehliadač nedovolí načítať fotografické
+  textúry z disku – použijú sa procedurálne náhradné textúry.
 
 Klikni na „Klikni pre štart“ (zamkne myš a zapne zvuk). **H** = ovládanie, **Esc** = pauza
 a nastavenia, **M** = mapa a navigácia, **V** = prvá/tretia osoba, **N** = deň/noc,
@@ -88,3 +89,45 @@ a nastavenia, **M** = mapa a navigácia, **V** = prvá/tretia osoba, **N** = de�
 - Namiesto **Ctrl** funguje všade aj **C** – Ctrl+W by v prehliadači zatvorilo kartu
   (v režime celej obrazovky z menu pauzy hra Ctrl+W zachytí).
 - Stíhačka: myš ovláda knipel (dá sa vypnúť v nastaveniach), stredné tlačidlo = rozhliadanie.
+
+## Grafické profily (pauza → Grafický profil)
+| Profil | Rozlíšenie | Tiene | Vyhladzovanie | Dohľadnosť | Ostatné |
+|---|---|---|---|---|---|
+| Nízky | 60 % | vypnuté | nie | 60 % | bez trsov trávy, procedurálne textúry |
+| Stredný | 85 % | nízke | MSAA | 80 % | PBR textúry |
+| Vysoký (predvolený) | 100 % | stredné (dosah ~150 m) | MSAA | 100 % | PBR textúry, tráva |
+| Ultra | 125 % (HiDPI) | vysoké (dosah ~240 m) | MSAA | 125 % | jemný bloom, farebné ladenie |
+
+Automatická kvalita pri dlhodobo nízkom FPS postupne znižuje efekty, dohľadnosť, tiene a rozlíšenie.
+
+## Čas dňa a počasie (pauza)
+- Slnko sa pohybuje po dráhe nad Piešťanmi (východ ~5:30, západ ~20:30), pri západe sa obloha
+  zafarbí, v noci svieti mesiac, okná a lampy. **Plynúci čas**: 1 herná hodina = 2 minúty.
+- Počasie: jasno, polooblačno, zamračené, dážď, hmla. Za dažďa cesty postupne zmoknú (tmavší asfalt,
+  kaluže s odrazmi oblohy a svetiel), fasády stmavnú, padajú kvapky, je počuť dážď; po daždi cesty
+  pomaly schnú. Vietor hýbe stromami a kríkmi.
+
+## Geografické dáta a presnosť
+- Zdroj: **Overture Maps** (release 2026-11-18; obsahuje dáta © prispievatelia OpenStreetMap, ODbL)
+  – budovy (pôdorysy, podlažia, tvary striech, farby), cestná sieť (triedy, mosty, tunely, priechody),
+  voda, zeleň, **skutočné polohy** stĺpov elektrického vedenia (893) a vedení, stožiarov VN (137),
+  zastávok MHD (154, s názvami), lavičiek (238), dopravných značiek STOP/daj prednosť (203), košov,
+  kontajnerov na triedený odpad, poštových schránok, fontán, hydrantov, umeleckých diel, plotov a múrov,
+  **svetelných križovatiek** (len skutočné, nie odhad) a **názvy podnikov** (325 tabúľ nad vchodmi).
+- Projekcia: lokálna dotyková rovina WGS-84 so stredom na dráhe letiska (metre na stupeň podľa
+  zemepisnej šírky). Hra zobrazuje GPS súradnice hráča a kurzora na mape (M) a v debug paneli.
+- Kontrola presnosti (`PRESNOST.txt`): mierka v rozsahu 0,01–0,15 %, smery ulíc presne, stred budov
+  medián 0,27 m. Mapa je zámerne otočená o 13,9° (dráha letiska = herná os), čo uhly nemení.
+- Aproximácie (nie overené dáta): šírky ciest podľa triedy (údaj o šírke má len 43 zo 7 064 úsekov),
+  výšky budov bez počtu podlaží (odhad podľa typu), šikmé strechy podľa tvaru pôdorysu, rozloženie
+  okien a vchodov (vchod pri konci chodníka z mapy, inak zo strany ulice), pozemky a ploty domov
+  (okrem skutočných plotov z OSM), stromy v záhradách a alejach.
+- Terén: mesto je takmer rovné (výškové dáta AWS Terrain Tiles: 150–165 m n. m.); výrazné prevýšenie
+  (Banka, Považský Inovec, do ~450 m) je len na východnom okraji mapy. Hra zatiaľ používa rovinu.
+- Google Photorealistic 3D Tiles nie sú zapojené: vyžadujú vlastný platený API kľúč a podmienky
+  Google nedovoľujú používať ich ako herné assety (kolízie, úpravy, extrakcia geometrie). Ako
+  voliteľný „fotorealistický pohľad“ sa dajú doplniť, ak dodáš API kľúč.
+
+## Licencie assetov
+- Textúry: ambientCG, CC0 – zoznam v `tex/LICENSES.md`.
+- Mapové dáta: Overture Maps Foundation / © prispievatelia OpenStreetMap (ODbL).
