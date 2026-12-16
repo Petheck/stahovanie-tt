@@ -147,27 +147,33 @@ Game.prototype.perfCull = function () {
 {
   const _dw = detailedWheel, wcache = new Map();
   detailedWheel = function (r, w, hubMat) { const k = r + '|' + w + '|' + hubMat.uuid; let v = wcache.get(k); if (!v) { v = _dw(r, w, hubMat); v.geo.userData.shared = true; wcache.set(k, v); } return v; };
-  let tpl = null; const plates = new Map();
-  const _bs = Car.prototype.buildSedan;
-  Car.prototype.buildSedan = function (g, A) {
-    if (!tpl) {
-      _bs.call(this, g, A);
-      tpl = [];
-      for (const m of g.children) {
-        if (!m.isMesh) continue;
-        m.geometry.userData.shared = true;
-        const own = m.material.userData && m.material.userData.own;
-        tpl.push({ geo: m.geometry, mat: m.material, role: own ? (m.material.map ? 'plate' : 'paint') : 'shared', cast: m.castShadow, recv: m.receiveShadow, p: m.position.clone(), q: m.quaternion.clone(), s: m.scale.clone() });
+  const templates=new Map(), plates=new Map();
+  const build=Car.prototype.buildSedan;
+  Car.prototype.buildSedan=function(g,A){
+    const estate=this.paintIdx%3===0, index=this.paintIdx%20;
+    if(!templates.has(estate)){
+      build.call(this,g,A);
+      const parts=[];
+      for(const m of g.children){
+        m.geometry.userData.shared=true;
+        const role=m.material===this.paint?'paint':m.material.map?'plate':'shared';
+        if(role==='plate') plates.set(index,m.material);
+        if(role==='shared') m.material.userData.own=false;
+        parts.push({geo:m.geometry,mat:m.material,role,cast:m.castShadow,receive:m.receiveShadow});
       }
+      templates.set(estate,{parts,name:this.name});
       return;
     }
-    const pc = CAR_PAINTS[this.paintIdx % CAR_PAINTS.length];
-    const paint = new THREE.MeshStandardMaterial({ color: pc[0], metalness: pc[1], roughness: pc[2] }); paint.userData.own = true;
-    const pi = this.paintIdx % 20; let plate = plates.get(pi);
-    if (!plate) { const idx = this.paintIdx; plate = new THREE.MeshStandardMaterial({ map: textTex(128, 32, (c, w, h) => { c.fillStyle = '#f2f2ea'; c.fillRect(0, 0, w, h); c.fillStyle = '#1b3f8a'; c.fillRect(0, 0, 14, h); c.fillStyle = '#111'; c.font = 'bold 22px Arial'; c.textAlign = 'center'; c.fillText('KB ' + (120 + idx * 37) + 'AT', w / 2 + 6, 24); }) }); plates.set(pi, plate); }
-    for (const e of tpl) {
-      const m = new THREE.Mesh(e.geo, e.role === 'paint' ? paint : e.role === 'plate' ? plate : e.mat);
-      m.castShadow = e.cast; m.receiveShadow = e.recv; m.position.copy(e.p); m.quaternion.copy(e.q); m.scale.copy(e.s); g.add(m);
+    const tpl=templates.get(estate), pc=CAR_PAINTS[index];
+    this.name=tpl.name;
+    this.paint=new THREE.MeshStandardMaterial({color:pc[0],metalness:pc[1],roughness:.21,envMap:cityReflection(),envMapIntensity:1.55});
+    this.paint.userData.own=true;
+    if(!plates.has(index)) plates.set(index,orionPlate(index));
+    for(const part of tpl.parts){
+      const mat=part.role==='paint'?this.paint:part.role==='plate'?plates.get(index):part.mat;
+      const mesh=new THREE.Mesh(part.geo,mat);
+      mesh.castShadow=part.cast; mesh.receiveShadow=part.receive;
+      g.add(mesh);
     }
     this.gun = null;
     this.addWheels(MAT.metal);

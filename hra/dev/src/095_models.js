@@ -139,8 +139,25 @@ Car.prototype.buildModel = function () {
   mergeChildrenByMaterial(g); mergeChildrenByMaterial(P);
   this.addWheels(MAT.olive);
 };
+let alloyWheel;
+function orionWheel(){
+  if(alloyWheel) return alloyWheel;
+  const rubber=[cylX(.351,.218,32).toNonIndexed()], alloy=[];
+  for(const side of [-1,1]){
+    const x=side*.116;
+    rubber.push(new THREE.TorusGeometry(.298,.055,7,32).rotateY(Math.PI/2).translate(side*.069,0,0).toNonIndexed());
+    alloy.push(new THREE.TorusGeometry(.235,.013,6,32).rotateY(Math.PI/2).translate(x,0,0).toNonIndexed());
+    for(let i=0;i<10;i++)alloy.push(new THREE.BoxGeometry(.024,.20,.027).translate(x,.137,0).rotateX(i*Math.PI/5).toNonIndexed());
+    alloy.push(cylX(.062,.04,16).translate(x,0,0).toNonIndexed());
+  }
+  const geo=mergeGeometries([mergeGeometries(rubber),mergeGeometries(alloy)],true);
+  geo.userData.shared=true;
+  const silver=new THREE.MeshStandardMaterial({color:0xb0bcc7,metalness:.78,roughness:.27,envMap:cityReflection(),envMapIntensity:1.55});
+  alloyWheel={geo,mats:[MAT.rubber,silver]};
+  return alloyWheel;
+}
 Car.prototype.addWheels = function (hubMat) {
-  const w = detailedWheel(this.wheelR, this.variant === 'sedan' ? 0.26 : 0.36, hubMat);
+  const w = this.variant === 'sedan' ? orionWheel() : detailedWheel(this.wheelR, .36, hubMat);
   this.wheelMeshes = [];
   for (let i = 0; i < 4; i++) {
     const m = new THREE.Mesh(w.geo, w.mats); m.castShadow = true;
@@ -204,6 +221,15 @@ function orionShell() {
   geo.setIndex(idx); geo.computeVertexNormals(); return geo;
 }
 
+function orionPlate(index) {
+  const plate=new THREE.MeshBasicMaterial({map:textTex(256,56,(c,w,h)=>{
+    c.fillStyle='#ccd2d7'; c.fillRect(0,0,w,h); c.fillStyle='#224da3'; c.fillRect(0,0,25,h);
+    c.fillStyle='white'; c.font='bold 14px Arial'; c.fillText('SK',2,43);
+    c.fillStyle='#14151a'; c.font='bold 43px Arial'; c.textAlign='center';
+    c.fillText('PN '+(120+index*37)+' AT',139,44);
+  })});
+  return plate;
+}
 Car.prototype.buildSedan = function (g, A) {
   const pc=CAR_PAINTS[this.paintIdx % CAR_PAINTS.length], estate=this.paintIdx%3===0;
   this.name=estate?'ORION TOUR':'ORION GT';
@@ -260,13 +286,7 @@ Car.prototype.buildSedan = function (g, A) {
   for(let i=-5;i<=5;i++) box(chrome,i*.055,.085,-2.335,.011,.158,.014,.003);
   box(chrome,0,.115,2.313,.62,.019,.02,.007);
   box(paint,0,estate?.776:.274,estate?1.84:2.177,1.466,.053,.155,.022);
-  const plate=new THREE.MeshBasicMaterial({map:textTex(256,56,(c,w,h)=>{
-    c.fillStyle='#ccd2d7'; c.fillRect(0,0,w,h); c.fillStyle='#224da3'; c.fillRect(0,0,25,h);
-    c.fillStyle='white'; c.font='bold 14px Arial'; c.fillText('SK',2,43);
-    c.fillStyle='#14151a'; c.font='bold 43px Arial'; c.textAlign='center';
-    c.fillText('PN '+(120+this.paintIdx*37)+' AT',139,44);
-  })});
-  plate.userData.own=plate.userData.ownMap=true;
+  const plate=orionPlate(this.paintIdx);
   for(const s of [-1,1]) A(new THREE.PlaneGeometry(.536,.12),plate,0,-.068,s*2.351,0,s===1?0:Math.PI);
   mergeChildrenByMaterial(g);
   this.gun=null;
