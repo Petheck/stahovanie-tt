@@ -33,7 +33,16 @@ async function loadPeople(){
 function validLook(id){return Number.isInteger(id)&&id>=0&&id<people.length?id:0;}
 function humanMesh(id,legs=false){
   const asset=people[id], bones=Array.from({length:10},()=>new THREE.Bone());
-  const mesh=new THREE.SkinnedMesh(legs?legGeometry(asset):asset.geo,asset.mats);
+  // V prvej osobe posuň pás za spodný okraj záberu. Chodidlá ostanú pri zemi.
+  if(legs&&!asset.legMats)asset.legMats=asset.mats.map(source=>{
+    const mat=new THREE.MeshBasicMaterial({map:source.map,color:0x909db7,side:THREE.DoubleSide});
+    mat.onBeforeCompile=shader=>{
+      shader.vertexShader=shader.vertexShader.replace('#include <skinning_vertex>',
+        '#include <skinning_vertex>\n transformed.z += .10 + .56 * smoothstep(.40,1.0,position.y);');
+    };
+    return mat;
+  });
+  const mesh=new THREE.SkinnedMesh(legs?legGeometry(asset):asset.geo,legs?asset.legMats:asset.mats);
   mesh.add(bones[0]);
   for(const [i,s] of [[1,-1],[5,1]]){
     bones[0].add(bones[i],bones[i+2]);

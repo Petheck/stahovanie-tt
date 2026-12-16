@@ -34,6 +34,7 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
     advance(30);g.input.keys.add('KeyW');advance(45);
     const hand=V.items.fist.userData.R.position.z,knee=V.legs.skeleton.bones[1].rotation.x,walk=V.pace;
     g.input.keys.add('ShiftLeft');advance(40);
+    for(let i=0;i<30&&Math.sin(V.step)<.92;i++)advance(1);
     g.render();
     return {hand:hand-V.items.fist.userData.R.position.z,knee:knee-V.legs.skeleton.bones[1].rotation.x,
       walk,run:V.pace,look:V.legs.userData.look,visible:V.feet.visible,gl:g.renderer.getContext().getError(),

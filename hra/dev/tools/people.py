@@ -67,6 +67,11 @@ for name in sorted(os.listdir(root)):
      arm=min(1,max(0,(abs(x)-.161)/.074))*min(1,max(0,(1.56-y)/.092))
      bend=min(1,max(0,(1.31-y)/.16))
      weights={0:1-arm,j:arm*(1-bend),j+1:arm*bend}
+    if 'survivor' in name and y<.95 and abs(x)<.255:
+     j=5 if x>0 else 1
+     knee=min(1,max(0,(.555-y)/.12))
+     hip=min(1,max(0,(y-.76)/.19))
+     weights={0:hip,j:(1-hip)*(1-knee),j+1:knee}
     pair=sorted(weights,key=weights.get,reverse=True)[:2]
     a=pair[0];b=pair[-1];f=round(255*weights[b]/(weights[b]+weights[a]+1e-8)) if a!=b else 0
     code=struct.pack('<5h3B',*[round(k*10000) for k in (x,y,z,max(-3,min(u,3)),max(-3,min(w,3)))],a,b,f)
