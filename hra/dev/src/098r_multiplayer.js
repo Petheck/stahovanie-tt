@@ -16,7 +16,7 @@ function cityConnect(g,status){
   function connect(){
     const socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/room');
     const transport={async presence(s){
-      if(socket.readyState===1&&socket.bufferedAmount<16384)socket.send(JSON.stringify({n:s.n,p:s.p,y:s.y,s:s.s,dd:s.dd,hp:s.hp,v:s.v,o:s.o}));
+      if(socket.readyState===1&&socket.bufferedAmount<16384)socket.send(JSON.stringify({n:s.n,look:s.look,p:s.p,y:s.y,s:s.s,dd:s.dd,hp:s.hp,v:s.v,o:s.o}));
     }};
     socket.onmessage=({data})=>{
       const msg=JSON.parse(data);
@@ -80,7 +80,7 @@ Game.prototype.mpSend = function (dt) {
   if (!MP.room || !this.started) return;
   MP.sendT -= dt; if (MP.sendT > 0) return; MP.sendT = 0.066;
   const p = this.player, v = p.inVehicle, src = v ? v.renderPos : p.renderPos, R = (x) => Math.round(x * 100) / 100;
-  const st = { n: MP.nick, o: MP.seed, p: [R(this.world.absX(src.x)), R(src.y), R(this.world.absZ(src.z))], y: R(v ? Math.atan2(-v.forward(_v1).x, -v.forward(_v1).z) : this.cameraRig.yaw), pi: R(this.cameraRig.pitch),
+  const st = { n: MP.nick, look:selectedLook, o: MP.seed, p: [R(this.world.absX(src.x)), R(src.y), R(this.world.absZ(src.z))], y: R(v ? Math.atan2(-v.forward(_v1).x, -v.forward(_v1).z) : this.cameraRig.yaw), pi: R(this.cameraRig.pitch),
     s: R(v ? v.speed : Math.hypot(p.body.velocity.x, p.body.velocity.z)), w: p.weapon.key, hp: Math.round(p.health), dd: p.dead ? 1 : 0, k: MP.kills, d: MP.deaths, kb: MP.kb, hit: MP.hits.slice(-10), sh: MP.shot };
   if (v) { const q = v.renderQuat; st.v = { t: v.type, r: v.variant || '', c: v.paintIdx || 0, q: [R(q.x), R(q.y), R(q.z), R(q.w)] }; } else st.v = null;
   MP.room.presence(st).catch(() => {});
@@ -115,6 +115,7 @@ class RemotePlayer {
     this.label.material.map.needsUpdate = true;
   }
   apply(pr) {
+    dress(this.model,validLook(pr.look));
     const nick = MP_SAFE(pr.n) || 'Hráč'; if (nick !== this.nick) { this.nick = nick; this.drawLabel(); }
     this.target.set(+pr.p[0] || 0, +pr.p[1] || 0, +pr.p[2] || 0); this.tyaw = +pr.y || 0; this.speed = +pr.s || 0; this.weapon = pr.w; this.hp = +pr.hp || 0; this.k = +pr.k || 0;
     if (this.first) { this.pos.copy(this.target); this.yaw = this.tyaw; this.first = false; }
@@ -154,6 +155,7 @@ class RemotePlayer {
       m.root.position.set(lx, this.pos.y - 0.95, lz); m.root.rotation.set(this.dead ? -Math.PI / 2 : 0, this.yaw, 0);
       if (this.dead) m.root.position.y = this.pos.y - 0.75;
       this.phase += dt * this.speed * 2.1; const amp = clamp(this.speed / 4, 0, 1), s = Math.sin(this.phase);
+      stridePose(m.skin,this.phase,this.dead?0:this.speed);
       m.legL.rotation.x = s * 0.6 * amp; m.legR.rotation.x = -s * 0.6 * amp;
       const armed = this.weapon === 'pistol' || this.weapon === 'rifle';
       if (armed) { m.armR.rotation.set(-1.35, 0, 0.1); m.armL.rotation.set(-1.25, 0, -0.45); } else { m.armL.rotation.set(-s * 0.5 * amp, 0, 0); m.armR.rotation.set(s * 0.5 * amp, 0, 0); }
@@ -168,7 +170,7 @@ class RemotePlayer {
     const dc = game.camera.position.distanceTo(this.label.position); this.label.visible = dc < 220; const k = clamp(dc / 18, 0.6, 3.2); this.label.scale.set(2.2 * k, 0.55 * k, 1);
   }
   disposeVehicle() { if (this.vehicle) { game.scene.remove(this.vehicle); this.vehicle = null; } }
-  dispose() { game.scene.remove(this.model.root); game.scene.remove(this.label); this.disposeVehicle(); }
+  dispose() { this.model.skin?.skeleton.dispose(); game.scene.remove(this.model.root); game.scene.remove(this.label); this.disposeVehicle(); }
   // zásah lúčom (kapsula postavy / guľa auta) – vráti vzdialenosť a či do hlavy
   rayHit(o, d, maxD) {
     if (this.dead) return null;

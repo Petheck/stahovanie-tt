@@ -76,6 +76,17 @@ Game.prototype.buildViewmodels = function () {
     g.userData = { gun, muzzle: mz, hip: [0.14, -0.165, -0.34], ads: [0, -0.082, -0.25] }; I.rifle = g; }
   // päste – boxerský postoj
   { const g = new THREE.Group(); const R = arm(g, 0.14, -0.18, -0.3, 0.12, 0.35); const L = arm(g, -0.15, -0.19, -0.28, -0.12, 0.35);
+    // Nočné svetlo len na voľných rukách. Ostatné predmety zdieľajú pôvodné materiály.
+    const gloves=new Map();
+    g.traverse(o=>{
+      if(!o.isMesh)return;
+      if(!gloves.has(o.material)){
+        const m=o.material.clone();
+        m.color.setHex(o.material===M.skin?0x595353:o.material===M.cuff?0x777779:0x495366);
+        m.emissive.copy(m.color).multiplyScalar(.21);gloves.set(o.material,m);
+      }
+      o.material=gloves.get(o.material);
+    });
     g.userData = { R, L, hip: [0, 0, 0] }; I.fist = g; }
   // baterka
   { const g = new THREE.Group(), t = new THREE.Group(); g.add(t);
@@ -252,6 +263,7 @@ Game.prototype.fpsTick = function (dt) {
   if (this.tool3) { this.tool3.axe.visible = false; this.tool3.cutter.visible = false; }
   const fp = !v && !p.dead, V = this.vm2, w = p.weapon, key = w.key;
   V.root.visible = fp;
+  freeStep(this,V,p,dt,fp&&key==='fist');
   for (const k in V.items) V.items[k].visible = fp && k === key;
   if (this.muzzleT > 0) { this.muzzleT -= dt; if (this.muzzleT <= 0 && this.muzzleL) this.muzzleL.intensity = 0; }
   if (fp) {
@@ -267,6 +279,7 @@ Game.prototype.fpsTick = function (dt) {
     V.root.rotation.set(V.kick * (key === 'rifle' ? 0.06 : 0.16) + eq * -0.4, V.sway.x * 2, 0);
     if (ud.gun) { ud.gun.position.z = V.kick * 0.02; if (w.reloading > 0) { const r = Math.sin(clamp(1 - w.reloading / w.reloadTime, 0, 1) * Math.PI); V.root.rotation.x -= r * 0.7; V.root.position.y -= r * 0.08; V.root.rotation.z = r * 0.3; } }
     if (key === 'fist') { const s = Math.sin(V.swing * Math.PI); const a = V.side > 0 ? ud.R : ud.L, b2 = V.side > 0 ? ud.L : ud.R; a.position.z = -0.3 - s * 0.22; a.position.x = (V.side > 0 ? 0.14 : -0.15) - V.side * s * 0.08; b2.position.z = -0.28; b2.position.x = V.side > 0 ? -0.15 : 0.14; }
+    if(key==='fist') swingHands(V,ud);
     if (key === 'axe') { const s = Math.sin(V.swing * Math.PI); ud.a.rotation.set(-s * 1.3, 0, s * 0.3); ud.a.position.set(-s * 0.08, -s * 0.05, -s * 0.12); }
     if (key === 'cutter') { const s = Math.sin(V.swing * Math.PI); ud.jaws[0].rotation.y = 0.12 - s * 0.12; ud.jaws[1].rotation.y = -0.12 + s * 0.12; }
     const A = this.itemAnim;
