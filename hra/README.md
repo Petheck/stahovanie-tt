@@ -34,6 +34,25 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
   zvyšuje hľadanosť; od 3 hviezd vojenský vrtuľník.
 - Načítanie s percentami (vrátane prípravy shaderov), viac chodcov a zaparkovaných áut, ľudia v reálnej veľkosti,
   farebnejšie fasády s 3D parapetmi, nadpražiami, rímsami a soklom (vrhajú tiene), úlomky z omietky pri streľbe.
+- **Cesty**: križovatky ako vlastné plochy so zaoblenými rohmi (polomer obrubníka), súvislé pásy bez prekrývania,
+  zaoblené slepé konce; chodníky a obrubníky aj v oblúkoch, bez chodníkov ležiacich na inej vozovke.
+- **Vodorovné značenie na každej ceste**: stredová prerušovaná čiara (pred križovatkou plná), vodiace čiary
+  pri okraji, čiary „daj prednosť“ na vedľajších cestách, prerušované vodiace čiary hlavnej cesty cez križovatku,
+  na obslužných cestách, chodníkoch a v pešej zóne vlastné čiary; diaľnica s pruhmi. Značenie je odvodené
+  z tried ciest a križovatiek v dátach (nie z leteckých snímok – tie sa nepoužívajú).
+- **Dopravné značky** (~2 400): daj prednosť / STOP (skutočné polohy z dát + odvodené pri vedľajších cestách),
+  hlavná cesta, opakovanie „50“ za križovatkou, priechod pre chodcov (obojstranné), pešia zóna, zastávka MHD.
+  Pri náraze auta sa zvalia a ostanú ležať; výbuch zvalí značky v okolí.
+- **Obrubníky fyzicky**: chodník je o 12 cm vyššie (auto aj chodec ho cítia, kolesá sa nezabárajú).
+- **Autobus MHD (linka 11)**: jazdí po trase cez skutočné zastávky, pri prístrešku zastaví, otvorí dvere,
+  vystúpia cestujúci. Dá sa uniesť (F pri predných dverách) – vodič a cestujúci utečú, pridá hviezdu,
+  linka neskôr pošle náhradný autobus. Autobus ~11 t, 0–50 km/h ~16 s, brzdenie ~5 m/s².
+- **Terén podľa výškových dát**: Váh a Sĺňava ležia ~6 m pod úrovňou ulíc so svahovitými brehmi (valy)
+  podľa DEM; mimo hranice sa dvíhajú kopce Banky a Považského Inovca (domy, cesty a stromy na svahoch).
+  Brehy majú vlastnú fyziku (zídeš až k vode), cesty a chodníky kopírujú terén.
+- **Mosty**: Krajinský most a ďalšie mosty stoja v úrovni ulíc nad zníženou riekou – nosná doska s nábehmi
+  pri pilieroch, masívne piliere so zaoblenými čelami v koryte, betónové zábradlie s rímsou, lampy;
+  mostovka a zábradlie majú fyziku (z mosta sa nespadne). Tvar mostov je rekonštrukcia, nie zameranie.
 
 ## Obsah
 - Hra sa odohráva v **skutočných Piešťanoch**. Ulice, rieka Váh, Sĺňava, kanály, parky,
@@ -164,8 +183,9 @@ Automatická kvalita pri dlhodobo nízkom FPS postupne znižuje efekty, dohľadn
   budov, tvar strechy pri 378), šikmé strechy podľa tvaru pôdorysu, farby fasád, rozloženie
   okien a vchodov (vchod pri konci chodníka z mapy, inak zo strany ulice), pozemky a ploty domov
   (okrem skutočných plotov z OSM), stromy v záhradách a alejach.
-- Terén: mesto je takmer rovné (výškové dáta AWS Terrain Tiles: 150–165 m n. m.); výrazné prevýšenie
-  (Banka, Považský Inovec, do ~450 m) je len na východnom okraji mapy. Hra zatiaľ používa rovinu.
+- Terén: výškové dáta AWS Terrain Tiles (Terrarium, zoom 13, ~13 m) – mesto 157–165 m n. m. je takmer rovné
+  (v hre rovina, rozdiely pod 3 m by pri tomto rozlíšení boli šum); brehy Váhu a Sĺňavy (hladina ~6 m pod ulicami)
+  a kopce mimo hranice (Banka, Považský Inovec) sú podľa DEM. Pod budovami v meste je terén vždy rovný.
 - Google Photorealistic 3D Tiles nie sú zapojené: vyžadujú vlastný platený API kľúč a podmienky
   Google nedovoľujú používať ich ako herné assety (kolízie, úpravy, extrakcia geometrie). Ako
   voliteľný „fotorealistický pohľad“ sa dajú doplniť, ak dodáš API kľúč.
