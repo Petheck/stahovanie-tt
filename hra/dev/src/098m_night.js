@@ -114,26 +114,46 @@ function carLightMats() {
 }
 function carLightRig(car) {
   const M = carLightMats(), root = car.root;
-  // obrys modelu v lokálnych súradniciach koreňa
-  const bb = new THREE.Box3(), tb = new THREE.Box3();
-  root.children.forEach((ch) => { if (!ch.geometry) return; if (!ch.geometry.boundingBox) ch.geometry.computeBoundingBox(); tb.copy(ch.geometry.boundingBox).applyMatrix4(ch.matrix); bb.union(tb); });
-  if (bb.isEmpty()) return null;
-  const front = bb.min.z, rear = bb.max.z, y0 = bb.min.y, hw = (bb.max.x - bb.min.x) / 2;
-  const ly = y0 + (car.variant === 'sedan' ? 0.62 : 0.85), ty = y0 + (car.variant === 'sedan' ? 0.7 : 0.9);
+  // Rozmery sú v priestore karosérie, nezávisia od natočenia kolies.
+  const sedan = car.variant === 'sedan';
+  const bb = new THREE.Box3();
+  if (!sedan) (car.chassisGroup || root).traverse(ch => {
+    if (!ch.geometry) return;
+    if (!ch.geometry.boundingBox) ch.geometry.computeBoundingBox();
+    ch.updateMatrix();
+    bb.union(ch.geometry.boundingBox.clone().applyMatrix4(ch.matrix));
+  });
+  if (!sedan && bb.isEmpty()) return null;
+  const front=sedan?-2.30:bb.min.z, rear=sedan?2.30:bb.max.z;
+  const y0=sedan?-.716:bb.min.y, hw=sedan?.826:(bb.max.x-bb.min.x)/2;
+  const ly=sedan?.102:y0+.85, ty=sedan?.145:y0+.9;
   const rig = new THREE.Group(); root.add(rig);
   const q = new THREE.PlaneGeometry(1, 1);
   for (const s of [-1, 1]) {
-    const h = new THREE.Mesh(q, M.head); h.scale.set(0.34, 0.1, 1); h.position.set(s * hw * 0.66, ly, front - 0.03); h.rotation.y = Math.PI; rig.add(h);
+    const h = new THREE.Mesh(q, M.head); h.scale.set(0.37, sedan ? .041 : .1, 1); h.position.set(s * hw * 0.66, ly, front - 0.03); h.rotation.y = Math.PI; rig.add(h);
   }
   const tailMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 0.05, 0.03), toneMapped: false });
-  for (const s of [-1, 1]) { const t = new THREE.Mesh(q, tailMat); t.scale.set(0.34, 0.1, 1); t.position.set(s * hw * 0.7, ty, rear + 0.03); rig.add(t); }
+  for (const s of [-1, 1]) { const t = new THREE.Mesh(q, tailMat); t.scale.set(0.37, sedan ? .041 : .1, 1); t.position.set(s * hw * 0.7, ty, rear + 0.03); rig.add(t); }
+  const signals=[];
+  if(sedan) for(const side of [-1,1]) {
+    const strip=new THREE.Mesh(q,tailMat);
+    strip.scale.set(.045,.078,1); strip.position.set(side*.746,.107,2.332); rig.add(strip);
+    for(const dir of [-1,1]){
+      const light=new THREE.Mesh(q,CARL.amber ||= new THREE.MeshBasicMaterial({color:new THREE.Color(4,1.3,.01),toneMapped:false}));
+      light.scale.set(.152,.036,1); light.position.set(side*.625,.061,dir*2.337);
+      light.rotation.y=dir<0?Math.PI:0; light.visible=false;
+      rig.add(light); signals.push(light);
+    }
+  }
+  tailMat.userData.own=true;
   const revs = [];
-  for (const s of [-1, 1]) { const r = new THREE.Mesh(q, M.rev); r.scale.set(0.1, 0.07, 1); r.position.set(s * hw * 0.42, ty, rear + 0.035); r.visible = false; rig.add(r); revs.push(r); }
+  for (const s of [-1, 1]) { const r = new THREE.Mesh(q, M.rev); r.scale.set(0.11, 0.04, 1); r.position.set(s * hw * 0.51, ty-.065, rear + 0.035); r.visible = false; rig.add(r); revs.push(r); }
   const beam = new THREE.Mesh(q, M.beam); beam.rotation.x = -Math.PI / 2; beam.scale.set(4.2, 15, 1); beam.position.set(0, y0 + 0.05, front - 7.6); rig.add(beam);
   const glowMat = new THREE.MeshBasicMaterial({ map: M.redTex, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
   const glow = new THREE.Mesh(q, glowMat); glow.rotation.x = -Math.PI / 2; glow.scale.set(2.4, 1.6, 1); glow.position.set(0, y0 + 0.05, rear + 0.8); rig.add(glow);
   rig.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
-  return { rig, tailMat, revs, glowMat, beam };
+  glowMat.userData.own=true;
+  return { rig, signals, tailMat, revs, glowMat, beam };
 }
 {
   const _cu = Car.prototype.update;
@@ -147,6 +167,8 @@ function carLightRig(car) {
     const c = this.ctrl, b = this.body;
     _v1.set(0, 0, -1).applyQuaternion(b.quaternion);
     const vf = _v1.x * b.velocity.x + _v1.y * b.velocity.y + _v1.z * b.velocity.z;
+    for(const light of L.signals) light.visible = Math.floor(game.time*2.7)%2===0 &&
+      (this.signal ? this.signal*light.position.x>0 : c.steer*light.position.x>.23);
     const rev = this.gear < 0 && c.throttle < -0.05;
     const brake = (!rev && c.throttle < -0.05 && vf > 0.3) || !!c.handbrake || (this.ai && this.ai.braking);
     this.lightState = { brake, rev };

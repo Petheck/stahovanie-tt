@@ -154,40 +154,125 @@ const CAR_PAINTS = [
   [0xe2e2dc, 0.15, 0.36], [0x2f5a9a, 0.6, 0.3], [0x4a4d50, 0.7, 0.3], [0x5a1418, 0.6, 0.3], [0xe9eae6, 0.1, 0.34],
   [0x2c3e2f, 0.6, 0.32], [0x9da3a8, 0.75, 0.3], [0xc2b28f, 0.5, 0.35], [0x141517, 0.6, 0.26], [0x8a8f94, 0.7, 0.3],
 ];
+// Jedna spoločná panoráma pre lak, sklo a mokré povrchy. Nevyžaduje šesť
+// dodatočných renderov mesta v každom snímku.
+let nightPanorama;
+function cityReflection() {
+  if (nightPanorama) return nightPanorama;
+  const rand = mulberry32(715);
+  nightPanorama = textTex(1024, 256, (c,w,h) => {
+    const grad=c.createLinearGradient(0,0,0,h);
+    for(const [p,col] of [[0,'#2a416b'],[.41,'#8caacf'],[.5,'#ffdea4'],[.57,'#393c46'],[1,'#14151a']]) grad.addColorStop(p,col);
+    c.fillStyle=grad; c.fillRect(0,0,w,h);
+    for(let i=0;i<w;i+=32) {
+      const y=76+Math.floor(rand()*52);
+      c.fillStyle='#182137'; c.fillRect(i,y,32,132-y);
+      for(let j=y+4;j<128;j+=6) for(let x=i+2;x<i+30;x+=6) if(rand()<.38) {
+        c.fillStyle=rand()<.7?'#ffcd85':'#b8daff'; c.fillRect(x,j,3,3);
+      }
+      if(i%128===0){c.fillStyle='#fff4d8'; c.fillRect(i,72,19,4); c.fillRect(i+8,78,2,52);}
+    }
+  });
+  nightPanorama.mapping=THREE.EquirectangularReflectionMapping;
+  return nightPanorama;
+}
+
+// Plynulé priečne rezy nad prednou a zadnou nápravou. Oblúky sú v sieti
+// karosérie, takže sa pri náraze deformujú spolu s blatníkom.
+function orionShell() {
+  const pos=[], idx=[], cols=19;
+  for(let i=0;i<=92;i++) {
+    const z=(i-46)*.05, end=Math.max(0,Math.abs(z)-1.96)/.34;
+    const arch=Math.sqrt(Math.max(0,.445**2-(Math.abs(z)-1.32)**2));
+    const w=.897+.043*arch/.445-.106*end**2, y=.30+.036*Math.tanh(z*2)-.102*end**2;
+    const bottom=arch>0 ? -.38+arch : -.49;
+    const half=[[.68,-.46],[.735,bottom],[w-.035,bottom],[w,bottom+.044],
+      [w,.11],[w-.012,y-.055],[w-.04,y-.015],[w-.1,y],[.55,y+.022]];
+    const row=[...half.map(([x,h])=>[-x,h]),[0,y+.038],...half.reverse()];
+    for(const [x,h] of row) pos.push(x,h,z);
+    if(i) for(let j=0;j<cols;j++){
+      const a=(i-1)*cols+j,b=(i-1)*cols+(j+1)%cols;
+      idx.push(a,a+cols,b,b,a+cols,b+cols);
+    }
+  }
+  for(let j=1;j<cols-1;j++){
+    const k=92*cols;
+    idx.push(0,j,j+1,k,k+j+1,k+j);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setIndex(idx); geo.computeVertexNormals(); return geo;
+}
+
 Car.prototype.buildSedan = function (g, A) {
-  const pc = CAR_PAINTS[this.paintIdx % CAR_PAINTS.length];
-  const paint = new THREE.MeshStandardMaterial({ color: pc[0], metalness: pc[1], roughness: pc[2] });
-  paint.userData.own = true;
-  const y0 = -0.52;
-  A(sideProfile([[-2.3, 0.18], [-2.36, 0.5], [-2.22, 0.68], [-1.25, 0.8], [-0.55, 0.84], [0.05, 1.28], [1.3, 1.3], [1.95, 0.88], [2.34, 0.82], [2.38, 0.5], [2.3, 0.18]].map(([z, y]) => [z, y + y0]), 1.76, 0.08), paint);
-  const glass = MAT.glassDark;
-  // čelné, zadné a bočné sklá
-  // sklá ležia tesne nad povrchom karosérie (posun po normále o hrúbku zaoblenia)
-  A(new THREE.BoxGeometry(1.5, 0.02, Math.hypot(0.6, 0.44)), glass, 0, 1.133 + y0, -0.303, -Math.atan2(0.44, 0.6));
-  A(new THREE.BoxGeometry(1.45, 0.02, Math.hypot(0.65, 0.42)), glass, 0, 1.166 + y0, 1.674, Math.atan2(0.42, 0.65));
-  for (const s of [-1, 1]) {
-    const sh = new THREE.Shape(); sh.moveTo(-0.5, 0.88); sh.lineTo(0.05, 1.22); sh.lineTo(1.28, 1.24); sh.lineTo(1.85, 0.9); sh.lineTo(-0.5, 0.88);
-    const sg = new THREE.ShapeGeometry(sh); sg.rotateY(-Math.PI / 2); // x tvaru → os Z
-    A(sg, MAT.glassSide, s * 0.889, y0, 0);
-    A(new THREE.BoxGeometry(0.03, 0.42, 0.06), paint, s * 0.885, 1.05 + y0, 0.62); // stredný stĺpik
-    A(new THREE.BoxGeometry(0.06, 0.12, 0.2), paint, s * 0.98, 0.9 + y0, -0.5);
-    A(new THREE.BoxGeometry(0.02, 0.03, 0.5), MAT.metal, s * 0.885, 0.66 + y0, 0.3); // kľučky/lišta
+  const pc=CAR_PAINTS[this.paintIdx % CAR_PAINTS.length], estate=this.paintIdx%3===0;
+  this.name=estate?'ORION TOUR':'ORION GT';
+  const finish=(color,metalness,roughness,intensity)=> {
+    const mat=new THREE.MeshStandardMaterial({color,metalness,roughness,envMap:cityReflection(),envMapIntensity:intensity});
+    mat.userData.own=true; return mat;
+  };
+  const paint=this.paint=finish(pc[0],pc[1],.21,1.55);
+  const glass=finish(0x101c2a,.76,.105,.76), trim=finish(0x20232b,.4,.32,.6);
+  const chrome=finish(0xbfc6ce,.84,.19,1.45);
+  const box=(mat,x,y,z,w,h,d,r=.01)=>A(rbox(w,h,d,r),mat,x,y,z);
+  const line=(mat,a,b,r=.016)=>{
+    const u=new THREE.Vector3(...a),v=new THREE.Vector3(...b),mid=u.clone().lerp(v,.5);
+    const m=A(new THREE.CylinderGeometry(r,r,u.distanceTo(v),7),mat,mid.x,mid.y,mid.z);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.sub(u).normalize());
+  };
+  A(orionShell(),paint);
+  const back=estate?1.77:1.04,end=estate?2.16:1.91;
+  // Zúžená presklená kabína so samostatnými stĺpikmi
+  const cabin=new THREE.BufferGeometry();
+  const corners=[[-.811,.273,-1],[.811,.273,-1],[.814,.33,end],[-.814,.33,end],
+    [-.666,.742,-.19],[.666,.742,-.19],[.677,.75,back],[-.677,.75,back]];
+  cabin.setAttribute('position',new THREE.Float32BufferAttribute(corners.flat(),3));
+  cabin.setIndex([0,4,5,0,5,1, 1,5,6,1,6,2, 2,6,7,2,7,3, 3,7,4,3,4,0]);
+  const panes=cabin.toNonIndexed(); panes.computeVertexNormals(); A(panes,glass);
+  box(paint,0,.752,(back-.19)/2,1.394,.074,back+.27,.034);
+  for(const s of [-1,1]){
+    const i=s<0?0:1;
+    line(paint,corners[i],corners[i+4],.044);
+    line(paint,corners[3-i],corners[7-i],estate?.066:.079);
+    line(trim,[s*.828,.314,.44],[s*.68,.75,.44],.043);
+    line(chrome,[s*.831,.298,-.98],[s*.834,.346,end],.014);
+    line(paint,[s*.668,.751,-.21],[s*.684,.756,back],.033);
+    if(estate) {
+      line(trim,[s*.825,.331,1.39],[s*.68,.75,1.36],.033);
+      box(chrome,s*.57,.806,.84,.045,.045,1.77,.018);
+    }
+    line(trim,[s*.81,.32,-.69],[s*1.01,.372,-.73],.036);
+    box(paint,s*1.017,.405,-.718,.208,.105,.15,.046);
+    box(chrome,s*1.017,.408,-.641,.153,.068,.015,.006);
+    box(trim,s*.887,-.442,0,.068,.09,1.77,.03);
+    for(const z of [.23,1.22]) box(chrome,s*(z>1?.935:.895),.172,z,.035,.037,.157);
+    line(trim,[s*.897,-.39,.443],[s*.899,.114,.443],.006);
+    line(trim,[s*.899,.114,.443],[s*.86,.305,.443],.006);
+    box(trim,s*.565,.129,2.302,.484,.133,.052,.022);
+    box(trim,s*.563,.096,-2.299,.47,.128,.045,.02);
+    box(MAT.lightRed,s*.585,-.264,2.316,.24,.029,.016,.005);
+    A(cylZ(.063,.065,.185),chrome,s*.623,-.393,2.277);
+    A(cylZ(.05,.05,.01),trim,s*.623,-.393,2.373);
   }
-  // svetlá, maska, nárazníky
-  for (const s of [-1, 1]) {
-    A(new THREE.BoxGeometry(0.42, 0.12, 0.05), MAT.lightWhite, s * 0.58, 0.62 + y0, -2.34);
-    A(new THREE.BoxGeometry(0.4, 0.12, 0.05), MAT.lightRed, s * 0.6, 0.7 + y0, 2.37);
-  }
-  A(new THREE.BoxGeometry(0.62, 0.16, 0.05), MAT.metalDark, 0, 0.55 + y0, -2.35);
-  A(rbox(1.8, 0.2, 0.22, 0.06), MAT.metalDark, 0, 0.32 + y0, -2.35);
-  A(rbox(1.8, 0.2, 0.22, 0.06), MAT.metalDark, 0, 0.36 + y0, 2.36);
-  const plate = new THREE.MeshStandardMaterial({ map: textTex(128, 32, (c, w, h) => { c.fillStyle = '#f2f2ea'; c.fillRect(0, 0, w, h); c.fillStyle = '#1b3f8a'; c.fillRect(0, 0, 14, h); c.fillStyle = '#111'; c.font = 'bold 22px Arial'; c.textAlign = 'center'; c.fillText('KB ' + (120 + this.paintIdx * 37) + 'AT', w / 2 + 6, 24); }) });
-  plate.userData.own = true; plate.userData.ownMap = true;
-  A(new THREE.BoxGeometry(0.5, 0.12, 0.02), plate, 0, 0.42 + y0, 2.48);
+  box(trim,0,-.36,2.27,1.58,.173,.12,.05);
+  box(trim,0,-.207,-2.29,1.55,.179,.104,.046);
+  box(trim,0,.085,-2.305,.684,.206,.055,.022);
+  for(let i=-5;i<=5;i++) box(chrome,i*.055,.085,-2.335,.011,.158,.014,.003);
+  box(chrome,0,.115,2.313,.62,.019,.02,.007);
+  box(paint,0,estate?.776:.274,estate?1.84:2.177,1.466,.053,.155,.022);
+  const plate=new THREE.MeshBasicMaterial({map:textTex(256,56,(c,w,h)=>{
+    c.fillStyle='#ccd2d7'; c.fillRect(0,0,w,h); c.fillStyle='#224da3'; c.fillRect(0,0,25,h);
+    c.fillStyle='white'; c.font='bold 14px Arial'; c.fillText('SK',2,43);
+    c.fillStyle='#14151a'; c.font='bold 43px Arial'; c.textAlign='center';
+    c.fillText('PN '+(120+this.paintIdx*37)+' AT',139,44);
+  })});
+  plate.userData.own=plate.userData.ownMap=true;
+  for(const s of [-1,1]) A(new THREE.PlaneGeometry(.536,.12),plate,0,-.068,s*2.351,0,s===1?0:Math.PI);
   mergeChildrenByMaterial(g);
-  this.gun = null;
+  this.gun=null;
   this.addWheels(MAT.metal);
 };
+
 
 // ---------------------------------------------------------------- tank
 Tank.prototype.buildModel = function () {

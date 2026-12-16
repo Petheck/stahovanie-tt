@@ -72,7 +72,7 @@ Car.prototype.buildBus = function (g, A) {
   const glowMat = new THREE.MeshBasicMaterial({ map: M.redTex, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
   const glow = new THREE.Mesh(q, glowMat); glow.rotation.x = -Math.PI / 2; glow.scale.set(2.8, 1.8, 1); glow.position.set(0, y0 + 0.05, 6.9); rig.add(glow);
   rig.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
-  this.lightRig = { rig, tailMat, revs, glowMat, beam };
+  this.lightRig = { rig, signals: [], tailMat, revs, glowMat, beam };
   this.doorOpen = 0;
 };
 // dvere: 0 = zatvorené, 1 = otvorené (vysunuté a odsunuté)
