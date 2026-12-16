@@ -65,15 +65,17 @@ function buildCivilianModel() {
   const arm = (x) => {
     const g = new THREE.Group(); g.position.set(x * sw, 0.52, 0); upper.add(g);
     mk(new THREE.CapsuleGeometry(0.047, 0.24, 4, 10), top, 0, -0.15, 0, g);
-    mk(new THREE.CapsuleGeometry(0.04, 0.24, 4, 10), sleeveShort ? skin : top, 0, -0.42, 0, g);
-    mk(new THREE.SphereGeometry(0.042, 8, 6), skin, 0, -0.6, -0.005, g, 0, 0.75, 1.25, 0.95);
+    const elbow=g.elbow=new THREE.Group(); elbow.position.y=-.292; g.add(elbow);
+    mk(new THREE.CapsuleGeometry(0.04, 0.24, 4, 10), sleeveShort ? skin : top, 0, -.128, 0, elbow);
+    mk(new THREE.SphereGeometry(0.042, 8, 6), skin, 0, -.308, -0.005, elbow, 0, 0.75, 1.25, 0.95);
     return g;
   };
   const leg = (x) => {
     const g = new THREE.Group(); g.position.set(x, 0, 0); hips.add(g);
     mk(new THREE.CapsuleGeometry(0.072, 0.38, 4, 10), pant, 0, -0.23, 0, g);
-    mk(new THREE.CapsuleGeometry(0.056, 0.38, 4, 10), pant, 0, -0.65, 0, g);
-    mk(new THREE.CapsuleGeometry(0.05, 0.14, 4, 8), shoe, 0, -0.935, -0.05, g, Math.PI / 2, 1.05, 1, 0.75);
+    const knee=g.knee=new THREE.Group();knee.position.y=-.45;g.add(knee);
+    mk(new THREE.CapsuleGeometry(0.056, 0.38, 4, 10), pant, 0, -.2, 0, knee);
+    mk(new THREE.CapsuleGeometry(0.05, 0.14, 4, 8), shoe, 0, -.485, -0.05, knee, Math.PI / 2, 1.05, 1, 0.75);
     return g;
   };
   const legL = leg(-0.095), legR = leg(0.095);
@@ -147,7 +149,8 @@ class Civilian extends Character {
       }
       return;
     }
-    this.desired.set(dx / d * this.speed, 0, dz / d * this.speed);
+    const pace=this.speed*(1+.26*(game.wx?.rain||0));
+    this.desired.set(dx / d * pace, 0, dz / d * pace);
     this.yaw = smoothAngle(this.yaw, Math.atan2(-dx, -dz), 6, dt);
   }
   fixedUpdate(dt) { if (this.frozen && !this.dead) return; this.move(dt, this.desired, false); }
@@ -157,6 +160,14 @@ class Civilian extends Character {
     const m = this.model, v = this.body.velocity;
     const amp = clamp(Math.hypot(v.x, v.z) / 5, 0, 1) * 0.9, s = Math.sin(this.animPhase);
     m.armL.rotation.set(-s * amp, 0, -0.06); m.armR.rotation.set(s * amp, 0, 0.06);
+    const stride=Math.cos(this.animPhase), run=this.state==='flee';
+    const bend=Math.min(1,amp*2.7)*(run?1.18:.57);
+    m.legL.knee.rotation.x=-bend*Math.max(0,stride);
+    m.legR.knee.rotation.x=-bend*Math.max(0,-stride);
+    const idle=amp<.05 && !run, phase=game.time+this.body.id*.728;
+    m.head.rotation.y=idle?Math.sin(phase*1.18)*(this.crossing ? .91 : .38):.09*s;
+    m.armL.elbow.rotation.x=run?1.22:.17+amp*.35;
+    m.armR.elbow.rotation.x=idle && !this.crossing && Math.sin(phase*.67)>.65 ? 1.65 : m.armL.elbow.rotation.x;
     if (this.state === 'flee') { m.armL.rotation.x -= 0.4; m.armR.rotation.x -= 0.4; }
   }
 }

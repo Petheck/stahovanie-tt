@@ -8664,15 +8664,17 @@ function buildCivilianModel() {
   const arm = (x) => {
     const g = new THREE.Group(); g.position.set(x * sw, 0.52, 0); upper.add(g);
     mk(new THREE.CapsuleGeometry(0.047, 0.24, 4, 10), top, 0, -0.15, 0, g);
-    mk(new THREE.CapsuleGeometry(0.04, 0.24, 4, 10), sleeveShort ? skin : top, 0, -0.42, 0, g);
-    mk(new THREE.SphereGeometry(0.042, 8, 6), skin, 0, -0.6, -0.005, g, 0, 0.75, 1.25, 0.95);
+    const elbow=g.elbow=new THREE.Group(); elbow.position.y=-.292; g.add(elbow);
+    mk(new THREE.CapsuleGeometry(0.04, 0.24, 4, 10), sleeveShort ? skin : top, 0, -.128, 0, elbow);
+    mk(new THREE.SphereGeometry(0.042, 8, 6), skin, 0, -.308, -0.005, elbow, 0, 0.75, 1.25, 0.95);
     return g;
   };
   const leg = (x) => {
     const g = new THREE.Group(); g.position.set(x, 0, 0); hips.add(g);
     mk(new THREE.CapsuleGeometry(0.072, 0.38, 4, 10), pant, 0, -0.23, 0, g);
-    mk(new THREE.CapsuleGeometry(0.056, 0.38, 4, 10), pant, 0, -0.65, 0, g);
-    mk(new THREE.CapsuleGeometry(0.05, 0.14, 4, 8), shoe, 0, -0.935, -0.05, g, Math.PI / 2, 1.05, 1, 0.75);
+    const knee=g.knee=new THREE.Group();knee.position.y=-.45;g.add(knee);
+    mk(new THREE.CapsuleGeometry(0.056, 0.38, 4, 10), pant, 0, -.2, 0, knee);
+    mk(new THREE.CapsuleGeometry(0.05, 0.14, 4, 8), shoe, 0, -.485, -0.05, knee, Math.PI / 2, 1.05, 1, 0.75);
     return g;
   };
   const legL = leg(-0.095), legR = leg(0.095);
@@ -8746,7 +8748,8 @@ class Civilian extends Character {
       }
       return;
     }
-    this.desired.set(dx / d * this.speed, 0, dz / d * this.speed);
+    const pace=this.speed*(1+.26*(game.wx?.rain||0));
+    this.desired.set(dx / d * pace, 0, dz / d * pace);
     this.yaw = smoothAngle(this.yaw, Math.atan2(-dx, -dz), 6, dt);
   }
   fixedUpdate(dt) { if (this.frozen && !this.dead) return; this.move(dt, this.desired, false); }
@@ -8756,6 +8759,14 @@ class Civilian extends Character {
     const m = this.model, v = this.body.velocity;
     const amp = clamp(Math.hypot(v.x, v.z) / 5, 0, 1) * 0.9, s = Math.sin(this.animPhase);
     m.armL.rotation.set(-s * amp, 0, -0.06); m.armR.rotation.set(s * amp, 0, 0.06);
+    const stride=Math.cos(this.animPhase), run=this.state==='flee';
+    const bend=Math.min(1,amp*2.7)*(run?1.18:.57);
+    m.legL.knee.rotation.x=-bend*Math.max(0,stride);
+    m.legR.knee.rotation.x=-bend*Math.max(0,-stride);
+    const idle=amp<.05 && !run, phase=game.time+this.body.id*.728;
+    m.head.rotation.y=idle?Math.sin(phase*1.18)*(this.crossing ? .91 : .38):.09*s;
+    m.armL.elbow.rotation.x=run?1.22:.17+amp*.35;
+    m.armR.elbow.rotation.x=idle && !this.crossing && Math.sin(phase*.67)>.65 ? 1.65 : m.armL.elbow.rotation.x;
     if (this.state === 'flee') { m.armL.rotation.x -= 0.4; m.armR.rotation.x -= 0.4; }
   }
 }
@@ -12433,6 +12444,21 @@ class FacadeDetail {
         if (h > 4.5 && (cls === 0 || cls === 1 || cls === 6 || cls === 2 || cls === 5)) { const [cx, cz] = at(L / 2, 0.13); this.box(cx, h - 0.16, cz, L + 0.26, 0.24, 0.26, ang, trim); }
         if (cls === 0 || cls === 1 || cls === 6) { const [cx, cz] = at(L / 2, 0.025); this.box(cx, 0.28, cz, L, 0.56, 0.05, ang, dark); }
         if (kind > 1.5) continue;
+        // Prízemné markízy, zvody a technické jednotky v rovnakom instancovanom modeli.
+        const detail=(u,off,y,w,h,d,color)=>{
+          const [x,z]=at(u,off);this.box(x,y,z,w,h,d,ang,color);
+        };
+        if(ri===0 && L>5 && h>3.5){
+          detail(.24,.09,h/2,.085,h,.105,0x69717a);
+          if(kind===1){
+            const cloth=[0x224c52,0x802d35,0x224373,0x875531][(i+k)%4];
+            for(let u=2.3;u<=L-2;u+=4.5){
+              detail(u,.5,3.16,4.12,.115,1,cloth);
+              detail(u,.98,3.015,4.12,.22,.07,cloth);
+              detail(u,1.02,3.095,4.12,.035,.02,0xffe6bc);
+            }
+          }
+        }
         // okná – rovnaké rozloženie ako v shaderi budov
         const door = ri === 0 && doors ? doors.get(k) : null;
         const nearDoor = (u) => { if (!door) return false; const dd = door.sp > 0 ? ((u - door.u0 + door.sp * 0.5) % door.sp + door.sp) % door.sp - door.sp * 0.5 : u - door.u0; return Math.abs(dd) < 1.7; };
@@ -12442,6 +12468,19 @@ class FacadeDetail {
           if (kind === 0 && fl === 0 && h < 1) continue;
           for (let ci = 0; ci < n; ci++) {
             const u = (ci + 0.5) * cw; if (fl === 0 && nearDoor(u)) continue;
+            if(ri===0 && fl>0 && kind===0 && h>=7 && n>=3){
+              const y=fl*3+.16;
+              if((ci+i+k)%4===0){
+                detail(u,.485,y,2.4,.15,1,trim);
+                detail(u,.93,y+.55,2.34,.83,.07,0x445667);
+                detail(u,.945,y+1.01,2.39,.068,.095,0x232e36);
+                for(const sign of [-1,1])detail(u+sign*1.155,.47,y+.54,.062,.92,.975,0x47535d);
+              }else if((ci*7+i+fl)%9===0){
+                detail(u+.72,.19,y+.39,.74,.45,.37,0xcac7b7);
+                detail(u+.81,.39,y+.4,.39,.33,.04,0x55595c);
+                for(let l=0;l<3;l++)detail(u+.81,.419,y+.32+l*.082,.394,.021,.022,trim);
+              }
+            }
             const [sx, sz] = at(u, 0.07); this.box(sx, fl * 3 + 0.86, sz, hw * 2 + 0.22, 0.07, 0.16, ang, trim);
             const [lx, lz] = at(u, 0.03); this.box(lx, fl * 3 + 2.45, lz, hw * 2 + 0.16, 0.12, 0.07, ang, trim);
           }

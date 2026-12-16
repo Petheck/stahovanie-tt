@@ -36,6 +36,21 @@ class FacadeDetail {
         if (h > 4.5 && (cls === 0 || cls === 1 || cls === 6 || cls === 2 || cls === 5)) { const [cx, cz] = at(L / 2, 0.13); this.box(cx, h - 0.16, cz, L + 0.26, 0.24, 0.26, ang, trim); }
         if (cls === 0 || cls === 1 || cls === 6) { const [cx, cz] = at(L / 2, 0.025); this.box(cx, 0.28, cz, L, 0.56, 0.05, ang, dark); }
         if (kind > 1.5) continue;
+        // Prízemné markízy, zvody a technické jednotky v rovnakom instancovanom modeli.
+        const detail=(u,off,y,w,h,d,color)=>{
+          const [x,z]=at(u,off);this.box(x,y,z,w,h,d,ang,color);
+        };
+        if(ri===0 && L>5 && h>3.5){
+          detail(.24,.09,h/2,.085,h,.105,0x69717a);
+          if(kind===1){
+            const cloth=[0x224c52,0x802d35,0x224373,0x875531][(i+k)%4];
+            for(let u=2.3;u<=L-2;u+=4.5){
+              detail(u,.5,3.16,4.12,.115,1,cloth);
+              detail(u,.98,3.015,4.12,.22,.07,cloth);
+              detail(u,1.02,3.095,4.12,.035,.02,0xffe6bc);
+            }
+          }
+        }
         // okná – rovnaké rozloženie ako v shaderi budov
         const door = ri === 0 && doors ? doors.get(k) : null;
         const nearDoor = (u) => { if (!door) return false; const dd = door.sp > 0 ? ((u - door.u0 + door.sp * 0.5) % door.sp + door.sp) % door.sp - door.sp * 0.5 : u - door.u0; return Math.abs(dd) < 1.7; };
@@ -45,6 +60,19 @@ class FacadeDetail {
           if (kind === 0 && fl === 0 && h < 1) continue;
           for (let ci = 0; ci < n; ci++) {
             const u = (ci + 0.5) * cw; if (fl === 0 && nearDoor(u)) continue;
+            if(ri===0 && fl>0 && kind===0 && h>=7 && n>=3){
+              const y=fl*3+.16;
+              if((ci+i+k)%4===0){
+                detail(u,.485,y,2.4,.15,1,trim);
+                detail(u,.93,y+.55,2.34,.83,.07,0x445667);
+                detail(u,.945,y+1.01,2.39,.068,.095,0x232e36);
+                for(const sign of [-1,1])detail(u+sign*1.155,.47,y+.54,.062,.92,.975,0x47535d);
+              }else if((ci*7+i+fl)%9===0){
+                detail(u+.72,.19,y+.39,.74,.45,.37,0xcac7b7);
+                detail(u+.81,.39,y+.4,.39,.33,.04,0x55595c);
+                for(let l=0;l<3;l++)detail(u+.81,.419,y+.32+l*.082,.394,.021,.022,trim);
+              }
+            }
             const [sx, sz] = at(u, 0.07); this.box(sx, fl * 3 + 0.86, sz, hw * 2 + 0.22, 0.07, 0.16, ang, trim);
             const [lx, lz] = at(u, 0.03); this.box(lx, fl * 3 + 2.45, lz, hw * 2 + 0.16, 0.12, 0.07, ang, trim);
           }
