@@ -9,10 +9,12 @@ const path=require('node:path');
     const out=process.env.SHOTS || path.join(__dirname,'../out');
     fs.mkdirSync(out,{recursive:true});
     const capture=async name=>{
+      assert.equal(await page.isVisible('#pause'),false);
       await page.evaluate(()=>__game.render());
       await page.screenshot({path:path.join(out,name+'.png'),timeout:150000});
     };
     await page.evaluate(()=>{window.g=__game;g.testMode=true;});
+    page.setDefaultTimeout(120000);
     await page.click('#startbtn',{timeout:120000});
     await page.waitForFunction(()=>g.started && g.pbrState!=='loading');
     const info=await page.evaluate(()=>{
@@ -42,17 +44,30 @@ const path=require('node:path');
       return JSON.parse(localStorage.getItem('piescany.city/career/v1'));
     });
     assert.equal(save.wallet,54); assert.equal(save.done,1);
+    const resume=async()=>{
+      await page.waitForTimeout(300);
+      if(await page.isVisible('#pause'))await page.click('#btnResume');
+      await page.waitForFunction(()=>!g.paused && document.getElementById('pause').classList.contains('hidden'));
+    };
+    await resume();
+    await page.evaluate(()=>{
+      g.player.body.position.set(g.world.localX(-3574),1,g.world.localZ(1243));
+      g.phone.wallet=100;
+    });
+    await page.keyboard.press('p');
+    for(const action of ['garage','tour','deliver'])await page.click('[data-action="'+action+'"]');
+    await resume();
     const garage=await page.evaluate(()=>{
       const f=g.phone;
       g.player.body.position.set(g.world.localX(-3574),1,g.world.localZ(1243));
-      f.wallet=100;f.open();f.choose('tour');f.choose('deliver');
+
       return [f.garage.index,f.personal?.name,f.wallet];
     });
     console.log(garage);
     assert.deepEqual(garage,[3,'ORION TOUR',25]);
     await page.evaluate(()=>{
       const v=g.phone.personal;
-      g.enterVehicle(v);g.paused=false;
+      g.enterVehicle(v);g.hud.msgT=.05;
       framesFor(35);g.input.hits.add('KeyV');framesFor(3);
     });
     assert.equal(await page.evaluate(()=>g.cameraRig.mode),'cockpit');
