@@ -6,7 +6,7 @@
 Game.prototype.initLife = function () {
   const T = cityTextures(), g = this.base.group;
   // svetelné škvrny pod lampami (aditívne, bez tieňov – lacné)
-  this.poolMat = new THREE.MeshBasicMaterial({ map: T.pool, color: 0xffa858, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  this.poolMat = new THREE.MeshBasicMaterial({ map: T.pool, color: 0xffa858, transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
   const glowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.5, 1.5) });
   const poolGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const glowGeo = new THREE.BoxGeometry(0.28, 0.06, 0.5).translate(0, 6.24, 1.45);

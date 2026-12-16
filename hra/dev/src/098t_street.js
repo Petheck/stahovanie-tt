@@ -254,6 +254,10 @@ Game.prototype.initStreet = function () {
 };
 Game.prototype.streetTick = function (dt) {
   if (this.kerbs) this.kerbs.update();
+  if (this.kerbs && this.kerbs.asg) {
+    if (!this.gutterDetail) this.gutterDetail = new GutterDetail(this.base.group);
+    this.gutterDetail.update(this.kerbs, ...this.kerbs.last, this.city.erosion);
+  }
   if (this.colliders) this.colliders.update();
   if (this.terrTick) this.terrTick();
   if (this.signs) this.signs.update(dt);

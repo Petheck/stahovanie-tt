@@ -16,7 +16,10 @@ Game.prototype.loadPBR = function () {
   };
   const set = (k, rep, grayscaleOnly) => { T[k] = { c: get(k + '_c', true, rep), n: grayscaleOnly ? null : get(k + '_n', false, rep), r: grayscaleOnly ? null : get(k + '_orm', false, rep) }; };
   // opakovanie podľa skutočnej veľkosti povrchu (UV ciest: 8 m, chodníkov: 3 m, pešej zóny: 8 m, zeme: 24 m)
-  set('road', 8 / 2.7); set('walk', 3 / 1.8); set('cobble', 3 / 1.6); set('grass', 24 / 2.4); set('concrete', 10 / 2.6);
+  set('road', 8 / 2.7); set('cobble', 3 / 1.6); set('grass', 24 / 2.4); set('concrete', 10 / 2.6);
+  T.fault = get('cracked_concrete_02',true); T.faultN = get('cracked_concrete_02_n',false);
+  T.stone = get('cracked_concrete',true); T.stoneN = get('cracked_concrete_n',false);
+  T.render = get('rough_plaster_broken',true); T.brick = get('damaged_plaster',true);
   set('plaster', 1, true); set('roof', 1, true);
   this.pbrState = 'loading';
 };
@@ -37,9 +40,13 @@ Game.prototype.applyPBR = function (T) {
   // chodníky, pešie zóny, cestičky – fyzikálne materiály s normálovou mapou
   const std = (t, color, po = -0.5) => { const m = new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: po, polygonOffsetUnits: po }); pbr(m, t, { color }); return m; };
   const swap = (oldM, newM) => { this.scene.traverse((o) => { if (o.material === oldM) o.material = newM; }); };
-  const walk = std(T.walk, 0xd9d5cd), cob = std(T.cobble, 0xe8e4dc, -1), path = std(T.walk, 0xcfcbc3, -1);
-  swap(city.mats.walk, walk); swap(city.mats.cobble, cob); swap(city.mats.path, path);
-  city.mats.walk = walk; city.mats.cobble = cob; city.mats.path = path;
+  streetUniforms.uFault.value=T.fault; streetUniforms.uFaultN.value=T.faultN;
+  streetUniforms.uStone.value=T.stone; streetUniforms.uStoneN.value=T.stoneN;
+  streetUniforms.uScan.value=1;
+  for(const mat of [city.mats.walk,city.mats.path]) pbr(mat,T.concrete,{color:0xffffff,ns:.65});
+  const cob=std(T.cobble,0xe8e4dc,-1);
+  swap(city.mats.cobble,cob);
+  city.mats.cobble=cob;
   // betónové plochy základne
   for (const m of [MAT.concrete, MAT.concreteS]) pbr(m, T.concrete, { color: 0xffffff, ns: 0.7 });
   // tráva: zem (opakovanie 2,4 m) aj parky
@@ -50,6 +57,7 @@ Game.prototype.applyPBR = function (T) {
   }
   if (city.mats.green) { city.mats.green.map = T.grass.c; city.mats.green.color.setHex(0xeaf5e2); city.mats.green.needsUpdate = true; }
   // fasády a strechy (sivé textúry, farbu určuje budova)
+  U.uBrick.value = T.brick; U.uPeel.value = T.render;
   U.uWallT.value = T.plaster.c; U.uRoofT.value = T.roof.c; U.uFlatT.value = T.concrete.c; U.uPbr.value = 1;
   this.pbrState = 'ok';
 };

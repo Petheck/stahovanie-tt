@@ -1,6 +1,6 @@
 # Textúry – zdroje a licencie
 
-Všetky textúry v tomto priečinku pochádzajú z **ambientCG** (https://ambientcg.com) a sú pod licenciou
+Textúry v prvej tabuľke pochádzajú z **ambientCG** (https://ambientcg.com) a sú pod licenciou
 **CC0 1.0 Universal** (public domain, použiteľné aj komerčne, bez povinnej atribúcie – uvádzame ju dobrovoľne).
 Upravené: zmenšené, skomprimované, mapy AO (R) a drsnosti (G) zlúčené do `*_orm.jpg`; omietka a strešná
 krytina prevedené do odtieňov sivej (farbu dostáva každá budova zvlášť).
@@ -21,3 +21,12 @@ Zdroj **Poly Haven** (https://polyhaven.com), licencia **CC0**. Z textúr modelo
 vyrenderované do obrázkov z 3D skenov *dandelion_01, celandine_01, nettle_plant, weed_plant_02, shrub_sorrel_01,
 shrub_03, periwinkle_plant, flower_ursinia, flower_gazania, flower_empodium, flower_heliophila, fern_02, shrub_02*.
 Kôra brezy je procedurálna (vlastná).
+
+## Poškodené povrchy
+Pôvodné 1K JPG z [Poly Haven](https://polyhaven.com/license), licencia **CC0 1.0**.
+Súbory bez prípony za názvom materiálu obsahujú farbu, `_n` je normálová mapa OpenGL.
+
+- [cracked_concrete](https://polyhaven.com/a/cracked_concrete)
+- [cracked_concrete_02](https://polyhaven.com/a/cracked_concrete_02)
+- [damaged_plaster](https://polyhaven.com/a/damaged_plaster)
+- [rough_plaster_broken](https://polyhaven.com/a/rough_plaster_broken)

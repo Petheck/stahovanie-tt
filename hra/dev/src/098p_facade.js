@@ -5,7 +5,19 @@ class FacadeDetail {
   constructor(city, group) {
     this.city = city; this.cap = 60000; this.R = 100; this.last = new THREE.Vector2(1e9, 1e9);
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-    mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.02;'); };
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.uAge=streetUniforms.uAge;
+      sh.vertexShader = 'varying vec3 vTrim;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+        `#include <begin_vertex>
+        vTrim=(instanceMatrix*vec4(position,1.)).xyz;`);
+      sh.fragmentShader = 'varying vec3 vTrim; uniform sampler2D uAge;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        vec2 face=vec2(dot(vTrim.xz,vec2(.81,.69)),vTrim.y);
+        vec3 wear=texture2D(uAge,face/3.16).rgb;
+        float wetBase=1.-smoothstep(.0,.91,vTrim.y+wear.r*.47);
+        diffuseColor.rgb*=(.58+.58*wear.r)*(1.-wetBase*.69-.3*wear.b);
+        totalEmissiveRadiance+=diffuseColor.rgb*.02;`);
+    };
     this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, this.cap);
     this.mesh.count = 0; this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
     this.mesh.setColorAt(0, new THREE.Color(1, 1, 1));

@@ -1,7 +1,7 @@
 # PIEŠČANY – 3D akčná hra v prehliadači (multiplayer)
 
 Hra je `index.html` (HTML + CSS + JS + komprimované mapové dáta) a priečinok `tex/` s fotografickými
-PBR textúrami (CC0, ambientCG). Knižnice `three@0.160.0` a `cannon-es@0.20.0` sa načítajú cez importmap
+PBR textúrami (CC0, ambientCG a Poly Haven). Knižnice `three@0.160.0` a `cannon-es@0.20.0` sa načítajú cez importmap
 z `cdn.jsdelivr.net`, takže pri prvom spustení treba internet.
 
 ## Spustenie
@@ -169,11 +169,17 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 - **Budovy**: tvrdý náraz zanechá na fasáde prasklinu a odletia úlomky omietky.
 
 ## Cesty a chodníky
+- Na plochých úsekoch majú niektoré výtlky vlastnú 3D hranu, dno a štrk. Ide o vizuálny detail. Podklad pre kolesá a pohyb postavy sa nezmenil.
+- V noci zostávajú v priehlbinách mláky aj pri jasnej oblohe. V daždi sa mokré plochy rozšíria.
+  Od stredného profilu sa v nich odráža výber okolitých budov, stromov a lámp. Výpočet používa spoločnú rovinu pri úrovni mesta.
+  Na svahoch sú odrazy iba približné. Na nízkom profile sa zrkadlový pohľad vypne.
 - Za vodiacou čiarou je pár centimetrov asfaltu, obrubník a zvýšený chodník; ulice, pri ktorých je chodník v mape
   zakreslený ako samostatná cestička, ho dostali tiež. Prerušovaná čiara cestičky sa pri uliciach nekreslí.
 - Oprava: pri pohľade nízko nad zemou (z auta, pešo) sa trávnik niekedy kreslil cez asfalt – cesta vyzerala zelená.
 
 ## Vegetácia
+- Pri chôdzi sú do približne šiestich metrov viditeľné jednotlivé ohnuté steblá. Pri stromoch sú aj opadané listy a kamene. Tieto detaily sa na nízkom profile vypnú.
+- Časť listnatých stromov používa zjednodušené kmene a rozloženie lístia zo súboru `realistic_trees1.fbx`. Tráva vychádza z troch trsov v `Grass.fbx` a kameň zo súboru `SM_LittleRock_01.fbx`. Tieto modely poskytol autor projektu. Samostatnú licenciu na ich ďalšiu distribúciu nemáme doloženú.
 - **Tráva bez holých plôch**: za hustou trávou okolo hráča pokračuje vzdialený prstenec väčších, redších trsov,
   takže tráva nekončí ostrou hranou do prázdnej plochy.
 - **3D tráva po celej mape**: fotografické trsy trávy (GPU inštancie okolo kamery), plynulý prechod do plochej trávy
@@ -268,5 +274,5 @@ Automatická kvalita pri dlhodobo nízkom FPS postupne znižuje efekty, dohľadn
   bez zmeny mapy: výška, hrebeň a sklon strechy sa zmerajú nad existujúcimi pôdorysmi.
 
 ## Licencie assetov
-- Textúry: ambientCG, CC0 – zoznam v `tex/LICENSES.md`.
+- Textúry: ambientCG a Poly Haven, CC0 – zoznam v `tex/LICENSES.md`.
 - Mapové dáta: Overture Maps Foundation / © prispievatelia OpenStreetMap (ODbL).
