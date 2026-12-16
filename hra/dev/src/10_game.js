@@ -580,7 +580,7 @@ class Game {
     const SP = PDATA.spawn || [GATE_ABS.x, GATE_ABS.z, GATE_RY];
     this.player = new Player(SP[0], SP[1]);
     this.cameraRig = new CameraRig();
-    this.cameraRig.yaw = SP[2];
+    this.cameraRig.yaw = SP[2] + 1.28;
     for (const s of this.base.spawns) this.vehicles.push(this.makeVehicle(s.type, s.x, s.z, s.rot, true));
     for (const d of this.base.props) this.props.push(new Prop(d));
     this.spawnSoldiers();
@@ -640,7 +640,7 @@ class Game {
       start.classList.add('hidden');
       $('hud').classList.remove('hidden');
       this.started = true;
-      this.hud.message('Vitaj v Pieščanoch. <b>M</b> – mapa · <b>Tab</b> – výber zbrane · <b>F</b> – auto · <b>H</b> – ovládanie', 5);
+      this.hud.message('Vitaj v Pieščanoch · <b>P</b> Otvoriť mobil', 5);
     });
     // nastavenia
     const pp = $('setPost'); pp.checked = s.post; pp.onchange = () => { s.post = pp.checked; s.save(); };
@@ -1061,7 +1061,7 @@ class Game {
     if (this.player.inVehicle) this.exitVehicle(true);
     const SP = PDATA.spawn || [GATE_ABS.x, GATE_ABS.z, GATE_RY];
     this.player.respawn(SP[0] + rand(-2, 2), SP[1] + rand(-2, 2));
-    this.cameraRig.yaw = SP[2]; this.cameraRig.pitch = -0.1;
+    this.cameraRig.yaw = SP[2] + 1.28; this.cameraRig.pitch = -0.1;
     this.hud.message('Návrat pred Gymnázium Pierra de Coubertina', 2.5);
   }
   updateDebugInfo() {

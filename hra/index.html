@@ -110,6 +110,33 @@
   #debug .btn { margin: 4px 4px 0 0; padding: 5px 9px; font-size: 12px; }
   #debug pre { margin: 8px 0 0; font-size: 11px; color: #bfe6b0; white-space: pre-wrap; }
   #debug label { display: block; margin: 6px 0; }
+  /* Zdieľané okraje a mierka pre malé okná */
+  #hud { --mapSize:clamp(112px,24vh,194px); --gap:clamp(12px,2vw,26px); }
+  #minimap { width:var(--mapSize); height:var(--mapSize); left:var(--gap); bottom:36px; border:2px solid #d5faff70; filter:saturate(.68) contrast(1.09); }
+  #bars,#vehhp { left:var(--gap); width:var(--mapSize) }
+  #vehhp { bottom:calc(var(--mapSize) + 52px); font-size:11px }
+  #street,#navinfo { left:calc(var(--mapSize) + var(--gap) + 14px); right:auto; text-align:left; width:min(45vw,380px); overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+  #street { bottom:21px; font-size:14px; letter-spacing:.04em }
+  #navinfo { bottom:43px; color:#96ffe5 }
+  #msg { bottom:24%; font-size:clamp(13px,1.3vw,18px); width:max-content; max-width:42vw; border:1px solid #ffffff20; border-radius:12px; background:#0b1524dd; padding:9px 16px }
+  #hint { top:16px; left:var(--gap); font-size:12px; background:#081421ac; padding:7px 12px; border-radius:8px; color:#e7f6ff }
+  #prompt { top:58px; left:var(--gap); font-size:13px }
+  #stars { top:12px; font-size:22px }
+  #weapon { top:44px; transform-origin:top right; transform:scale(.8) }
+  #mplist { top:128px; max-height:calc(100vh - 332px); overflow:hidden; font-size:11px }
+  #dispatch { position:absolute; top:105px; left:var(--gap); max-width:32vw; font-size:12px; padding:9px 12px; background:#081421dd; border-left:3px solid #7af3ce; border-radius:3px 10px 10px 3px }
+  #dispatch:empty { display:none }
+  #phone { position:fixed; z-index:52; right:3vw; bottom:4vh; width:min(318px,94vw); max-height:92vh; overflow:auto; background:radial-gradient(ellipse at 100% 0%,#235f6e,transparent 58%),linear-gradient(145deg,#132639,#0d1323 75%); color:#f1f5ff; border:5px solid #080b10; border-radius:30px; box-shadow:0 12px 64px #000b,inset 0 0 0 1px #ffffff38; padding:18px; font:14px system-ui; scrollbar-width:thin }
+  #phone header,#phone button { display:flex; align-items:center; justify-content:space-between; gap:10px }
+  #phone header { font-size:12px; font-weight:700; margin:0 4px 14px }
+  #phone h2 { font-size:24px; margin:0 0 4px; letter-spacing:-.04em }
+  #phone p { font-size:13px; color:#c9d6e5; line-height:1.45; margin:6px 0 13px }
+  #phone button { width:100%; margin-top:7px; padding:12px; border:1px solid #ffffff16; border-radius:14px; background:#ffffff0e; color:white; font:600 14px system-ui; text-align:left; cursor:pointer }
+  #phone button:hover,#phone button:focus-visible { background:#ffffff27 }
+  #phone b,#phone header span { color:#8ef9d4 }
+  #phone .closePhone { justify-content:center; background:#92f2d3; color:#09273a; margin-top:15px }
+  #phone button:disabled { opacity:.48; cursor:default }
+  @media(max-height:540px){#phone{padding:13px} #phone button{padding:8px 11px} #phone header{margin-bottom:7px} #phone h2{font-size:21px} #phone p{margin:4px 0 7px}}
 </style>
 </head>
 <body>
@@ -117,10 +144,12 @@
 <canvas id="overlay"></canvas>
 <div id="damage"></div>
 
+<section id="phone" class="hidden" role="dialog" aria-label="Mobil"></section>
 <div id="hud" class="hidden">
   <div id="crosshair"></div>
   <div id="stars" class="shadowtxt"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
-  <div id="hint" class="shadowtxt">H – ovládanie &nbsp;·&nbsp; Esc – pauza &nbsp;·&nbsp; M – mapa &nbsp;·&nbsp; Tab – výber predmetu &nbsp;·&nbsp; L – baterka &nbsp;·&nbsp; F9 – reset mapy &nbsp;·&nbsp; F1 – debug</div>
+  <div id="hint" class="shadowtxt">P · Mobil　 M · Mapa　 H · Ovládanie</div>
+  <div id="dispatch"></div>
   <div id="street" class="shadowtxt"></div>
   <div id="navinfo" class="shadowtxt"></div>
   <div id="zone" class="shadowtxt hidden">⚠ ZAKÁZANÁ ZÓNA ⚠</div>
@@ -983,15 +1012,32 @@ class World {
   _buildSky() {
     const geo = new THREE.SphereGeometry(4500, 32, 16);
     const mat = new THREE.ShaderMaterial({
-      uniforms: { top: { value: SKY_TOP }, horizon: { value: SKY_HORIZON }, bottom: { value: SKY_BOTTOM }, sunDir: { value: SUN_DIR }, uSunVis: { value: 1 }, uMoon: { value: 0 }, uFogK: { value: 0 } },
+      uniforms: { uSkyTime: CITY_UNI.uTime, top: { value: SKY_TOP }, horizon: { value: SKY_HORIZON }, bottom: { value: SKY_BOTTOM }, sunDir: { value: SUN_DIR }, uSunVis: { value: 1 }, uMoon: { value: 0 }, uFogK: { value: 0 } },
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }`,
-      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 bottom; uniform vec3 sunDir; uniform float uSunVis; uniform float uMoon; uniform float uFogK; varying vec3 vDir;
+      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 bottom; uniform vec3 sunDir; uniform float uSunVis; uniform float uMoon; uniform float uFogK; uniform float uSkyTime; varying vec3 vDir;
+        float hashCloud(vec2 p) {
+          vec3 a = fract(p.xyx * .1031);
+          a += dot(a, a.yzx + 33.33);
+          return fract((a.x + a.y) * a.z);
+        }
+        float cloud(vec2 p) {
+          vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+          return mix(mix(hashCloud(i),hashCloud(i+vec2(1,0)),f.x),
+                     mix(hashCloud(i+vec2(0,1)),hashCloud(i+vec2(1,1)),f.x),f.y);
+        }
         void main(){
           float h = vDir.y;
           vec3 col = h > 0.0 ? mix(horizon, top, pow(clamp(h,0.0,1.0), 0.55)) : mix(horizon, bottom, clamp(-h*6.0,0.0,1.0));
           float s = max(dot(normalize(vDir), sunDir), 0.0);
           col += vec3(1.0,0.85,0.6) * pow(s, 9.0) * 0.35 * uSunVis * (1.0 - uMoon);
           col += mix(vec3(1.0,0.95,0.85) * pow(s, 800.0) * 3.0, vec3(0.85,0.9,1.0) * smoothstep(0.99985, 0.9999, s) * 1.6 + vec3(0.2, 0.25, 0.35) * pow(s, 60.0) * 0.4, uMoon) * uSunVis;
+          if(h>0.0 && uMoon>.5){
+            vec2 p = vDir.xz / (h+.11) * 1.65 + vec2(uSkyTime*.008,0.);
+            float vapour = cloud(p)*.54 + cloud(p*2.15)*.27 + cloud(p*4.5)*.135 + cloud(p*9.)*.055;
+            float cover = smoothstep(.49,.81,vapour+.32*(1.-uSunVis))*smoothstep(.0,.08,h);
+            col = mix(col, vec3(.034,.046,.078)+vec3(.11,.14,.21)*pow(s,14.),cover*.76);
+            col += vec3(.052,.021,.011)*exp(-h*12.)*(.45+.55*cloud(vDir.xz*4.));
+          }
           col = mix(col, horizon, uFogK);
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
@@ -1007,7 +1053,7 @@ class World {
     try {
       const envScene = new THREE.Scene();
       const envMat = new THREE.ShaderMaterial({
-        uniforms: { top: { value: SKY_TOP }, horizon: { value: SKY_HORIZON }, ground: { value: new THREE.Color(0x4a5232) }, sunDir: { value: SUN_DIR } },
+        uniforms: { uSkyTime: CITY_UNI.uTime, top: { value: SKY_TOP }, horizon: { value: SKY_HORIZON }, ground: { value: new THREE.Color(0x4a5232) }, sunDir: { value: SUN_DIR } },
         vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
         fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 ground; uniform vec3 sunDir; varying vec3 vDir;
           void main(){ float h = vDir.y; vec3 col = h > 0.0 ? mix(horizon, top, pow(h, 0.55)) : mix(horizon * 0.8, ground, clamp(-h * 4.0, 0.0, 1.0));
@@ -5196,7 +5242,7 @@ class Game {
     const SP = PDATA.spawn || [GATE_ABS.x, GATE_ABS.z, GATE_RY];
     this.player = new Player(SP[0], SP[1]);
     this.cameraRig = new CameraRig();
-    this.cameraRig.yaw = SP[2];
+    this.cameraRig.yaw = SP[2] + 1.28;
     for (const s of this.base.spawns) this.vehicles.push(this.makeVehicle(s.type, s.x, s.z, s.rot, true));
     for (const d of this.base.props) this.props.push(new Prop(d));
     this.spawnSoldiers();
@@ -5256,7 +5302,7 @@ class Game {
       start.classList.add('hidden');
       $('hud').classList.remove('hidden');
       this.started = true;
-      this.hud.message('Vitaj v Pieščanoch. <b>M</b> – mapa · <b>Tab</b> – výber zbrane · <b>F</b> – auto · <b>H</b> – ovládanie', 5);
+      this.hud.message('Vitaj v Pieščanoch · <b>P</b> Otvoriť mobil', 5);
     });
     // nastavenia
     const pp = $('setPost'); pp.checked = s.post; pp.onchange = () => { s.post = pp.checked; s.save(); };
@@ -5677,7 +5723,7 @@ class Game {
     if (this.player.inVehicle) this.exitVehicle(true);
     const SP = PDATA.spawn || [GATE_ABS.x, GATE_ABS.z, GATE_RY];
     this.player.respawn(SP[0] + rand(-2, 2), SP[1] + rand(-2, 2));
-    this.cameraRig.yaw = SP[2]; this.cameraRig.pitch = -0.1;
+    this.cameraRig.yaw = SP[2] + 1.28; this.cameraRig.pitch = -0.1;
     this.hud.message('Návrat pred Gymnázium Pierra de Coubertina', 2.5);
   }
   updateDebugInfo() {
@@ -6792,7 +6838,24 @@ Game.prototype.initTerrain = function () {
   TERR.patchFlat(this.world.ground.material, 'vAbs + uOrigin');
   TERR.patchFlat(this.city.mats.green);
   // voda: odlesky lámp nesmú vytvoriť extrémne jasné body (štvorcové „žiary“ z bloomu)
-  { const w = this.city.mats.water; w.roughness = 0.24; const pb = w.onBeforeCompile; w.onBeforeCompile = (sh, r) => { if (pb) pb.call(w, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(2.2));'); }; w.needsUpdate = true; }
+  const water=this.city.mats.water, previous=water.onBeforeCompile;
+  water.roughness=.155;
+  water.envMap=cityReflection();
+  water.envMapIntensity=.69;
+  water.onBeforeCompile=(sh,r)=>{
+    previous.call(water,sh,r);
+    sh.uniforms.uFlow=CITY_UNI.uTime;
+    sh.vertexShader='varying vec2 vRiver;\n'+sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRiver=position.xz;');
+    sh.fragmentShader='varying vec2 vRiver; uniform float uFlow;\n'+sh.fragmentShader
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        vec2 p=vRiver*vec2(1.7,3.8);
+        float ripple=sin(p.x+p.y*.47+uFlow*1.1)+.46*sin(p.x*3.1-p.y+uFlow*1.73);
+        float wave=sin(p.y+ripple-uFlow*1.3)+.36*sin(3.2*p.y+p.x+uFlow*2.7);
+        float fade=1.-smoothstep(25.,245.,length(vViewPosition));
+        normal=normalize(normal+mat3(viewMatrix)*vec3(.055*ripple,0.,.078*wave)*fade);`)
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(2.2));');
+  };
+  water.needsUpdate=true;
   this.terrMs = Math.round(performance.now() - t0);
 };
 Game.prototype.terrTick = function () {
@@ -7144,6 +7207,7 @@ class City {
   // asfalt: opotrebenie, stopy kolies, záplaty, praskliny, kanály, mreže vpustí, špina pri obrubníku
   roadMaterial() {
     const T = cityTextures(), m = (MAT.asphaltS || MAT.asphalt).clone();
+    m.envMap = cityReflection(); m.envMapIntensity = .22;
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uNoise = { value: T.plaster }; sh.uniforms.uCrack = { value: T.crack }; sh.uniforms.uWet = CITY_UNI.uWet;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rd; varying vec3 vRd; varying vec2 vWp;')
@@ -7179,7 +7243,7 @@ class City {
           }
           float pud = smoothstep(0.58, 0.72, texture2D(uNoise, vWp / 23.0).r) * smoothstep(0.2, 0.5, texture2D(uNoise, vWp / 71.0 + 0.3).r);
           diffuseColor.rgb *= 1.0 - uWet * (0.28 + 0.22 * pud);`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, mix(0.32, 0.03, pud), uWet);');
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, mix(0.38, 0.095, pud), .24 + .76*uWet);');
     };
     return m;
   }
@@ -7556,7 +7620,13 @@ class City {
             col = mix(col, glass, win * 0.96);
             col = mix(col, vec3(0.9, 0.9, 0.88), clamp(bars, 0.0, 1.0) * 0.85);
             float lit = step(0.45, bh2(vec2(ci * 1.7 + 3.1, fl * 2.3 + floor(vBCol.g * 255.0 + 0.5) * 0.41)));
-            nightGlow = vec3(1.0, 0.72, 0.4) * (0.55 + 0.45 * rnd) * win * (1.0 - clamp(bars, 0.0, 1.0)) * lit * uNight * (kind < 1.5 ? 1.0 : 0.35);
+            // Rôzne teploty svetla, závesy po krajoch a zatiahnuté rolety.
+            float room=bh2(vec2(ci+fl*17.,floor(vBCol.g*255.)));
+            float shade=1.-.77*step(.69,room)*smoothstep(1.36,1.42,fy+room*.6);
+            float drape=smoothstep(.57,.98,abs(cx)/max(hw,.1))*step(.27,room);
+            shade *= 1.-drape*(.52+.22*cos(cx*36.));
+            vec3 bulb=mix(vec3(1.,.51,.22),vec3(.56,.78,1.),smoothstep(.65,.94,room));
+            nightGlow = bulb * shade * (.29 + .59 * rnd) * win * (1.0 - clamp(bars, 0.0, 1.0)) * lit * uNight * (kind < 1.5 ? 1.0 : 0.35);
           }
           // dvere (vchod do budovy): rám, krídlo/sklo, svetlo nad vchodom
           if (kind < 4.5 && vDr.x >= 0.0) {
@@ -9076,9 +9146,9 @@ Game.prototype.initLife = function () {
     this.nightTiles.push({ tile: null, pools, glow: null, heads, y: 13.4 });
   }
   // hviezdy
-  const sp = []; for (let i = 0; i < 1600; i++) { const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u); const y = Math.abs(u); sp.push(Math.cos(a) * r * 4000, y * 4000 + 100, Math.sin(a) * r * 4000); }
+  const sp = []; for (let i = 0; i < 850; i++) { const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u); const y = Math.abs(u); sp.push(Math.cos(a) * r * 4000, y * 4000 + 100, Math.sin(a) * r * 4000); }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-  this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xdfe6ff, size: 2, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85, depthWrite: false }));
+  this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xdfe6ff, size: 1, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85, depthWrite: false }));
   this.stars.visible = false; this.stars.frustumCulled = false; this.stars.renderOrder = -9; this.scene.add(this.stars);
   this.night = false;
 };
@@ -11436,7 +11506,7 @@ const NIGHT_H = 23.5;
     _setTime.call(this, NIGHT_H, silent);
     // temnejšia atmosféra: menej rozptýleného svetla, svetelné zdroje vyniknú
     const w = this.world;
-    w.hemi.intensity = 0.62; w.sun.intensity = 0.26;
+    w.hemi.intensity = .84; w.sun.intensity = .32 * (1 - this.wx.cloud * .7);
     this.renderer.toneMappingExposure = 1.12;
     if (w.clouds) w.clouds.visible = false;
     if (this.bloomPass) { this.bloomPass.strength = 0.62; this.bloomPass.radius = 0.55; this.bloomPass.threshold = 1.2; }
@@ -11472,7 +11542,7 @@ Game.prototype.lifeTick = function (dt) {
   if (!this.nightTiles) return;
   this.ensureLights();
   const cam = this.camera.position, gx0 = this.base.group.position.x, gz0 = this.base.group.position.z;
-  if (this.stars) { this.stars.position.copy(cam); this.stars.visible = true; this.stars.material.opacity = 0.9; }
+  if (this.stars) { this.stars.position.copy(cam); this.stars.visible = this.wx.cloud < .8; this.stars.material.opacity = .34 * (1 - this.wx.cloud); }
   if (this.flash) {
     const on = this.flashOn && !this.player.inVehicle && !this.player.dead;
     this.flash.intensity = on ? 75 : 0;
@@ -12448,6 +12518,7 @@ Game.prototype.mpTick = function (dt) {
   if (this.mpListT <= 0 && this.mpList) {
     this.mpListT = 0.5;
     const el = this.mpList; el.textContent = '';
+    el.hidden = !MP.room; if (el.hidden) return;
     const head = document.createElement('div'); head.className = 'h'; head.textContent = MP.room ? `ONLINE · ${MP.peers.size + 1}` : 'OFFLINE · hráš sám'; el.appendChild(head);
     const row = (name, k, me) => { const d = document.createElement('div'); d.className = me ? 'me' : ''; d.textContent = `${name}  ${k}☠`; el.appendChild(d); };
     if (MP.nick) row(MP.nick, MP.kills, true);
@@ -13582,7 +13653,7 @@ Game.prototype.initBus = function () {
 // =====================================================================
 class Bridges {
   constructor(city, group) {
-    this.group = group; this.bodies = []; this.spans = [];
+    this.group = group; this.bodies = []; this.spans = []; this.canopy = [];
     const pos = [], nrm = [], col = [], uv = [];
     const lampP = [];
     const quad = (a, b, c, d, n, sh = 1) => { // a,b,c,d = [x,y,z]; n = [nx,ny,nz]
@@ -13617,6 +13688,7 @@ class Bridges {
       }
       S.push([p[n * 2 - 2], p[n * 2 - 1], S[S.length - 1][2], S[S.length - 1][3]]);
       const hw = c.w / 2 + (big ? 0.5 : 0.25);
+      if (/Kolonádový most/i.test(L.name) && L.cls === 8) this.colonnade(L, hw);
       // úseky nad zníženým terénom (+ ukotvenie 4 m do brehu)
       const low = S.map((q) => TERR.h(q[0], q[1]) < -0.4);
       for (let k = 0; k < S.length; k++) if (low[k]) { for (let j = Math.max(0, k - 2); j <= Math.min(S.length - 1, k + 2); j++) low[j] = low[j] || 2; }
@@ -13712,7 +13784,63 @@ class Bridges {
       this.spans.push({ cx, cz, l, ang, hw, nx, nz, rail: big ? 1.0 : 1.0 });
     }
   }
+  // Vlastná interpretácia kolonády. Poloha, šírka a smer sú z existujúcej línie.
+  colonnade(line,hw) {
+    const p=line.pts, root=new THREE.Group();
+    const stone=new THREE.MeshStandardMaterial({color:0xe9dcc1,roughness:.72,emissive:0x261d15});
+    const edge=new THREE.MeshStandardMaterial({color:0x365456,metalness:.48,roughness:.4});
+    const glow=new THREE.MeshBasicMaterial({color:new THREE.Color(2.2,1.42,.65),toneMapped:false});
+    const panes=new THREE.MeshStandardMaterial({color:0x81b3c5,transparent:true,opacity:.22,
+      depthWrite:false,envMap:cityReflection(),roughness:.14,metalness:.55,side:THREE.DoubleSide});
+    for(let i=2;i<p.length;i+=2){
+      const dx=p[i]-p[i-2],dz=p[i+1]-p[i-1],len=Math.hypot(dx,dz);
+      if(len<5) continue;
+      const ang=Math.atan2(dx,dz), count=Math.ceil(len/5.6), bay=len/count;
+      const box=(mat,x,y,z,w,h,d)=>mkMesh(new THREE.BoxGeometry(w,h,d),mat,root,
+        p[i-2]+(x*dz+z*dx)/len,y,p[i-1]+(z*dz-x*dx)/len,0,ang);
+      box(stone,0,3.98,len/2,hw*2+.6,.32,len);
+      box(edge,0,4.19,len/2,hw*2+.71,.105,len+.08);
+      for(const s of [-1,1]){
+        box(stone,s*(hw-.22),3.58,len/2,.38,.54,len);
+        box(edge,s*(hw-.22),1.06,len/2,.16,.095,len);
+        box(glow,s*(hw-.445),3.45,len/2,.034,.05,len);
+      }
+      for(let j=0;j<=count;j++) {
+        const z=j*bay;
+        for(const s of [-1,1]){
+          const x=s*(hw-.22);
+          box(stone,x,1.71,z,.325,3.42,.38);
+          box(edge,x,.51,z,.395,1.02,.46);
+          box(stone,x,3.28,z,.51,.28,.84);
+          if(j<count && s===1){
+            box(panes,x,2.2,z+bay/2,.022,2.2,bay-.38);
+            for(let k=1;k<4;k++)box(edge,x,2.2,z+bay*k/4,.05,2.25,.04);
+          }
+        }
+        box(stone,0,3.69,z,hw*2-.5,.29,.26);
+        if(j<count)box(glow,0,3.79,z+bay/2,.48,.07,1.32);
+      }
+      this.canopy.push({x:p[i-2],z:p[i-1],ang,len,hw,count});
+    }
+    mergeChildrenByMaterial(root);
+    for(const m of root.children) m.userData.noDrape=true;
+    this.group.add(root);
+  }
+  canopyBodies(){
+    for(const {x,z,ang,len,hw,count} of this.canopy){
+      const b=new CANNON.Body({mass:0,material:game.pmat.ground,collisionFilterGroup:CG.STATIC,collisionFilterMask:MASK_ALL});
+      const box=(x,y,z,w,h,d)=>b.addShape(new CANNON.Box(new CANNON.Vec3(w/2,h/2,d/2)),new CANNON.Vec3(x,y,z));
+      box(0,3.91,len/2,hw*2+.6,.59,len);
+      box(hw-.22,1.7,len/2,.24,3.4,len);
+      for(let i=0;i<=count;i++)box(.22-hw,1.7,len*i/count,.34,3.4,.4);
+      b.position.set(game.world.localX(x),0,game.world.localZ(z));
+      b.quaternion.setFromAxisAngle(new CANNON.Vec3(0,1,0),ang);
+      b.userData={kind:'ground',bridge:true};
+      game.physics.addBody(b);this.bodies.push(b);
+    }
+  }
   initPhysics() {
+    this.canopyBodies();
     // jedno teleso na úsek (~12 m): mostovka + dve steny zábradlia
     for (const sp of this.spans) {
       const b = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, material: game.pmat.ground, collisionFilterGroup: CG.STATIC, collisionFilterMask: MASK_ALL });

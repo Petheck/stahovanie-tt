@@ -31,9 +31,9 @@ Game.prototype.initLife = function () {
     this.nightTiles.push({ tile: null, pools, glow: null, heads, y: 13.4 });
   }
   // hviezdy
-  const sp = []; for (let i = 0; i < 1600; i++) { const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u); const y = Math.abs(u); sp.push(Math.cos(a) * r * 4000, y * 4000 + 100, Math.sin(a) * r * 4000); }
+  const sp = []; for (let i = 0; i < 850; i++) { const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u); const y = Math.abs(u); sp.push(Math.cos(a) * r * 4000, y * 4000 + 100, Math.sin(a) * r * 4000); }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-  this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xdfe6ff, size: 2, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85, depthWrite: false }));
+  this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xdfe6ff, size: 1, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85, depthWrite: false }));
   this.stars.visible = false; this.stars.frustumCulled = false; this.stars.renderOrder = -9; this.scene.add(this.stars);
   this.night = false;
 };

@@ -139,7 +139,24 @@ Game.prototype.initTerrain = function () {
   TERR.patchFlat(this.world.ground.material, 'vAbs + uOrigin');
   TERR.patchFlat(this.city.mats.green);
   // voda: odlesky lámp nesmú vytvoriť extrémne jasné body (štvorcové „žiary“ z bloomu)
-  { const w = this.city.mats.water; w.roughness = 0.24; const pb = w.onBeforeCompile; w.onBeforeCompile = (sh, r) => { if (pb) pb.call(w, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(2.2));'); }; w.needsUpdate = true; }
+  const water=this.city.mats.water, previous=water.onBeforeCompile;
+  water.roughness=.155;
+  water.envMap=cityReflection();
+  water.envMapIntensity=.69;
+  water.onBeforeCompile=(sh,r)=>{
+    previous.call(water,sh,r);
+    sh.uniforms.uFlow=CITY_UNI.uTime;
+    sh.vertexShader='varying vec2 vRiver;\n'+sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRiver=position.xz;');
+    sh.fragmentShader='varying vec2 vRiver; uniform float uFlow;\n'+sh.fragmentShader
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        vec2 p=vRiver*vec2(1.7,3.8);
+        float ripple=sin(p.x+p.y*.47+uFlow*1.1)+.46*sin(p.x*3.1-p.y+uFlow*1.73);
+        float wave=sin(p.y+ripple-uFlow*1.3)+.36*sin(3.2*p.y+p.x+uFlow*2.7);
+        float fade=1.-smoothstep(25.,245.,length(vViewPosition));
+        normal=normalize(normal+mat3(viewMatrix)*vec3(.055*ripple,0.,.078*wave)*fade);`)
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(2.2));');
+  };
+  water.needsUpdate=true;
   this.terrMs = Math.round(performance.now() - t0);
 };
 Game.prototype.terrTick = function () {

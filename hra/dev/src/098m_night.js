@@ -8,7 +8,7 @@ const NIGHT_H = 23.5;
     _setTime.call(this, NIGHT_H, silent);
     // temnejšia atmosféra: menej rozptýleného svetla, svetelné zdroje vyniknú
     const w = this.world;
-    w.hemi.intensity = 0.62; w.sun.intensity = 0.26;
+    w.hemi.intensity = .84; w.sun.intensity = .32 * (1 - this.wx.cloud * .7);
     this.renderer.toneMappingExposure = 1.12;
     if (w.clouds) w.clouds.visible = false;
     if (this.bloomPass) { this.bloomPass.strength = 0.62; this.bloomPass.radius = 0.55; this.bloomPass.threshold = 1.2; }
@@ -44,7 +44,7 @@ Game.prototype.lifeTick = function (dt) {
   if (!this.nightTiles) return;
   this.ensureLights();
   const cam = this.camera.position, gx0 = this.base.group.position.x, gz0 = this.base.group.position.z;
-  if (this.stars) { this.stars.position.copy(cam); this.stars.visible = true; this.stars.material.opacity = 0.9; }
+  if (this.stars) { this.stars.position.copy(cam); this.stars.visible = this.wx.cloud < .8; this.stars.material.opacity = .34 * (1 - this.wx.cloud); }
   if (this.flash) {
     const on = this.flashOn && !this.player.inVehicle && !this.player.dead;
     this.flash.intensity = on ? 75 : 0;

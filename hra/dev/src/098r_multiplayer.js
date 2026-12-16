@@ -196,6 +196,7 @@ Game.prototype.mpTick = function (dt) {
   if (this.mpListT <= 0 && this.mpList) {
     this.mpListT = 0.5;
     const el = this.mpList; el.textContent = '';
+    el.hidden = !MP.room; if (el.hidden) return;
     const head = document.createElement('div'); head.className = 'h'; head.textContent = MP.room ? `ONLINE · ${MP.peers.size + 1}` : 'OFFLINE · hráš sám'; el.appendChild(head);
     const row = (name, k, me) => { const d = document.createElement('div'); d.className = me ? 'me' : ''; d.textContent = `${name}  ${k}☠`; el.appendChild(d); };
     if (MP.nick) row(MP.nick, MP.kills, true);

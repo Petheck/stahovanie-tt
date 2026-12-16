@@ -197,6 +197,7 @@ class City {
   // asfalt: opotrebenie, stopy kolies, záplaty, praskliny, kanály, mreže vpustí, špina pri obrubníku
   roadMaterial() {
     const T = cityTextures(), m = (MAT.asphaltS || MAT.asphalt).clone();
+    m.envMap = cityReflection(); m.envMapIntensity = .22;
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uNoise = { value: T.plaster }; sh.uniforms.uCrack = { value: T.crack }; sh.uniforms.uWet = CITY_UNI.uWet;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rd; varying vec3 vRd; varying vec2 vWp;')
@@ -232,7 +233,7 @@ class City {
           }
           float pud = smoothstep(0.58, 0.72, texture2D(uNoise, vWp / 23.0).r) * smoothstep(0.2, 0.5, texture2D(uNoise, vWp / 71.0 + 0.3).r);
           diffuseColor.rgb *= 1.0 - uWet * (0.28 + 0.22 * pud);`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, mix(0.32, 0.03, pud), uWet);');
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, mix(0.38, 0.095, pud), .24 + .76*uWet);');
     };
     return m;
   }
@@ -609,7 +610,13 @@ class City {
             col = mix(col, glass, win * 0.96);
             col = mix(col, vec3(0.9, 0.9, 0.88), clamp(bars, 0.0, 1.0) * 0.85);
             float lit = step(0.45, bh2(vec2(ci * 1.7 + 3.1, fl * 2.3 + floor(vBCol.g * 255.0 + 0.5) * 0.41)));
-            nightGlow = vec3(1.0, 0.72, 0.4) * (0.55 + 0.45 * rnd) * win * (1.0 - clamp(bars, 0.0, 1.0)) * lit * uNight * (kind < 1.5 ? 1.0 : 0.35);
+            // Rôzne teploty svetla, závesy po krajoch a zatiahnuté rolety.
+            float room=bh2(vec2(ci+fl*17.,floor(vBCol.g*255.)));
+            float shade=1.-.77*step(.69,room)*smoothstep(1.36,1.42,fy+room*.6);
+            float drape=smoothstep(.57,.98,abs(cx)/max(hw,.1))*step(.27,room);
+            shade *= 1.-drape*(.52+.22*cos(cx*36.));
+            vec3 bulb=mix(vec3(1.,.51,.22),vec3(.56,.78,1.),smoothstep(.65,.94,room));
+            nightGlow = bulb * shade * (.29 + .59 * rnd) * win * (1.0 - clamp(bars, 0.0, 1.0)) * lit * uNight * (kind < 1.5 ? 1.0 : 0.35);
           }
           // dvere (vchod do budovy): rám, krídlo/sklo, svetlo nad vchodom
           if (kind < 4.5 && vDr.x >= 0.0) {

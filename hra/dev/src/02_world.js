@@ -218,15 +218,32 @@ class World {
   _buildSky() {
     const geo = new THREE.SphereGeometry(4500, 32, 16);
     const mat = new THREE.ShaderMaterial({
-      uniforms: { top: { value: SKY_TOP }, horizon: { value: SKY_HORIZON }, bottom: { value: SKY_BOTTOM }, sunDir: { value: SUN_DIR }, uSunVis: { value: 1 }, uMoon: { value: 0 }, uFogK: { value: 0 } },
+      uniforms: { uSkyTime: CITY_UNI.uTime, top: { value: SKY_TOP }, horizon: { value: SKY_HORIZON }, bottom: { value: SKY_BOTTOM }, sunDir: { value: SUN_DIR }, uSunVis: { value: 1 }, uMoon: { value: 0 }, uFogK: { value: 0 } },
       vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }`,
-      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 bottom; uniform vec3 sunDir; uniform float uSunVis; uniform float uMoon; uniform float uFogK; varying vec3 vDir;
+      fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 bottom; uniform vec3 sunDir; uniform float uSunVis; uniform float uMoon; uniform float uFogK; uniform float uSkyTime; varying vec3 vDir;
+        float hashCloud(vec2 p) {
+          vec3 a = fract(p.xyx * .1031);
+          a += dot(a, a.yzx + 33.33);
+          return fract((a.x + a.y) * a.z);
+        }
+        float cloud(vec2 p) {
+          vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+          return mix(mix(hashCloud(i),hashCloud(i+vec2(1,0)),f.x),
+                     mix(hashCloud(i+vec2(0,1)),hashCloud(i+vec2(1,1)),f.x),f.y);
+        }
         void main(){
           float h = vDir.y;
           vec3 col = h > 0.0 ? mix(horizon, top, pow(clamp(h,0.0,1.0), 0.55)) : mix(horizon, bottom, clamp(-h*6.0,0.0,1.0));
           float s = max(dot(normalize(vDir), sunDir), 0.0);
           col += vec3(1.0,0.85,0.6) * pow(s, 9.0) * 0.35 * uSunVis * (1.0 - uMoon);
           col += mix(vec3(1.0,0.95,0.85) * pow(s, 800.0) * 3.0, vec3(0.85,0.9,1.0) * smoothstep(0.99985, 0.9999, s) * 1.6 + vec3(0.2, 0.25, 0.35) * pow(s, 60.0) * 0.4, uMoon) * uSunVis;
+          if(h>0.0 && uMoon>.5){
+            vec2 p = vDir.xz / (h+.11) * 1.65 + vec2(uSkyTime*.008,0.);
+            float vapour = cloud(p)*.54 + cloud(p*2.15)*.27 + cloud(p*4.5)*.135 + cloud(p*9.)*.055;
+            float cover = smoothstep(.49,.81,vapour+.32*(1.-uSunVis))*smoothstep(.0,.08,h);
+            col = mix(col, vec3(.034,.046,.078)+vec3(.11,.14,.21)*pow(s,14.),cover*.76);
+            col += vec3(.052,.021,.011)*exp(-h*12.)*(.45+.55*cloud(vDir.xz*4.));
+          }
           col = mix(col, horizon, uFogK);
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
@@ -242,7 +259,7 @@ class World {
     try {
       const envScene = new THREE.Scene();
       const envMat = new THREE.ShaderMaterial({
-        uniforms: { top: { value: SKY_TOP }, horizon: { value: SKY_HORIZON }, ground: { value: new THREE.Color(0x4a5232) }, sunDir: { value: SUN_DIR } },
+        uniforms: { uSkyTime: CITY_UNI.uTime, top: { value: SKY_TOP }, horizon: { value: SKY_HORIZON }, ground: { value: new THREE.Color(0x4a5232) }, sunDir: { value: SUN_DIR } },
         vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
         fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 ground; uniform vec3 sunDir; varying vec3 vDir;
           void main(){ float h = vDir.y; vec3 col = h > 0.0 ? mix(horizon, top, pow(h, 0.55)) : mix(horizon * 0.8, ground, clamp(-h * 4.0, 0.0, 1.0));

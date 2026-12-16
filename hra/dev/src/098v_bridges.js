@@ -5,7 +5,7 @@
 // =====================================================================
 class Bridges {
   constructor(city, group) {
-    this.group = group; this.bodies = []; this.spans = [];
+    this.group = group; this.bodies = []; this.spans = []; this.canopy = [];
     const pos = [], nrm = [], col = [], uv = [];
     const lampP = [];
     const quad = (a, b, c, d, n, sh = 1) => { // a,b,c,d = [x,y,z]; n = [nx,ny,nz]
@@ -40,6 +40,7 @@ class Bridges {
       }
       S.push([p[n * 2 - 2], p[n * 2 - 1], S[S.length - 1][2], S[S.length - 1][3]]);
       const hw = c.w / 2 + (big ? 0.5 : 0.25);
+      if (/Kolonádový most/i.test(L.name) && L.cls === 8) this.colonnade(L, hw);
       // úseky nad zníženým terénom (+ ukotvenie 4 m do brehu)
       const low = S.map((q) => TERR.h(q[0], q[1]) < -0.4);
       for (let k = 0; k < S.length; k++) if (low[k]) { for (let j = Math.max(0, k - 2); j <= Math.min(S.length - 1, k + 2); j++) low[j] = low[j] || 2; }
@@ -135,7 +136,63 @@ class Bridges {
       this.spans.push({ cx, cz, l, ang, hw, nx, nz, rail: big ? 1.0 : 1.0 });
     }
   }
+  // Vlastná interpretácia kolonády. Poloha, šírka a smer sú z existujúcej línie.
+  colonnade(line,hw) {
+    const p=line.pts, root=new THREE.Group();
+    const stone=new THREE.MeshStandardMaterial({color:0xe9dcc1,roughness:.72,emissive:0x261d15});
+    const edge=new THREE.MeshStandardMaterial({color:0x365456,metalness:.48,roughness:.4});
+    const glow=new THREE.MeshBasicMaterial({color:new THREE.Color(2.2,1.42,.65),toneMapped:false});
+    const panes=new THREE.MeshStandardMaterial({color:0x81b3c5,transparent:true,opacity:.22,
+      depthWrite:false,envMap:cityReflection(),roughness:.14,metalness:.55,side:THREE.DoubleSide});
+    for(let i=2;i<p.length;i+=2){
+      const dx=p[i]-p[i-2],dz=p[i+1]-p[i-1],len=Math.hypot(dx,dz);
+      if(len<5) continue;
+      const ang=Math.atan2(dx,dz), count=Math.ceil(len/5.6), bay=len/count;
+      const box=(mat,x,y,z,w,h,d)=>mkMesh(new THREE.BoxGeometry(w,h,d),mat,root,
+        p[i-2]+(x*dz+z*dx)/len,y,p[i-1]+(z*dz-x*dx)/len,0,ang);
+      box(stone,0,3.98,len/2,hw*2+.6,.32,len);
+      box(edge,0,4.19,len/2,hw*2+.71,.105,len+.08);
+      for(const s of [-1,1]){
+        box(stone,s*(hw-.22),3.58,len/2,.38,.54,len);
+        box(edge,s*(hw-.22),1.06,len/2,.16,.095,len);
+        box(glow,s*(hw-.445),3.45,len/2,.034,.05,len);
+      }
+      for(let j=0;j<=count;j++) {
+        const z=j*bay;
+        for(const s of [-1,1]){
+          const x=s*(hw-.22);
+          box(stone,x,1.71,z,.325,3.42,.38);
+          box(edge,x,.51,z,.395,1.02,.46);
+          box(stone,x,3.28,z,.51,.28,.84);
+          if(j<count && s===1){
+            box(panes,x,2.2,z+bay/2,.022,2.2,bay-.38);
+            for(let k=1;k<4;k++)box(edge,x,2.2,z+bay*k/4,.05,2.25,.04);
+          }
+        }
+        box(stone,0,3.69,z,hw*2-.5,.29,.26);
+        if(j<count)box(glow,0,3.79,z+bay/2,.48,.07,1.32);
+      }
+      this.canopy.push({x:p[i-2],z:p[i-1],ang,len,hw,count});
+    }
+    mergeChildrenByMaterial(root);
+    for(const m of root.children) m.userData.noDrape=true;
+    this.group.add(root);
+  }
+  canopyBodies(){
+    for(const {x,z,ang,len,hw,count} of this.canopy){
+      const b=new CANNON.Body({mass:0,material:game.pmat.ground,collisionFilterGroup:CG.STATIC,collisionFilterMask:MASK_ALL});
+      const box=(x,y,z,w,h,d)=>b.addShape(new CANNON.Box(new CANNON.Vec3(w/2,h/2,d/2)),new CANNON.Vec3(x,y,z));
+      box(0,3.91,len/2,hw*2+.6,.59,len);
+      box(hw-.22,1.7,len/2,.24,3.4,len);
+      for(let i=0;i<=count;i++)box(.22-hw,1.7,len*i/count,.34,3.4,.4);
+      b.position.set(game.world.localX(x),0,game.world.localZ(z));
+      b.quaternion.setFromAxisAngle(new CANNON.Vec3(0,1,0),ang);
+      b.userData={kind:'ground',bridge:true};
+      game.physics.addBody(b);this.bodies.push(b);
+    }
+  }
   initPhysics() {
+    this.canopyBodies();
     // jedno teleso na úsek (~12 m): mostovka + dve steny zábradlia
     for (const sp of this.spans) {
       const b = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, material: game.pmat.ground, collisionFilterGroup: CG.STATIC, collisionFilterMask: MASK_ALL });

@@ -110,6 +110,33 @@
   #debug .btn { margin: 4px 4px 0 0; padding: 5px 9px; font-size: 12px; }
   #debug pre { margin: 8px 0 0; font-size: 11px; color: #bfe6b0; white-space: pre-wrap; }
   #debug label { display: block; margin: 6px 0; }
+  /* Zdieľané okraje a mierka pre malé okná */
+  #hud { --mapSize:clamp(112px,24vh,194px); --gap:clamp(12px,2vw,26px); }
+  #minimap { width:var(--mapSize); height:var(--mapSize); left:var(--gap); bottom:36px; border:2px solid #d5faff70; filter:saturate(.68) contrast(1.09); }
+  #bars,#vehhp { left:var(--gap); width:var(--mapSize) }
+  #vehhp { bottom:calc(var(--mapSize) + 52px); font-size:11px }
+  #street,#navinfo { left:calc(var(--mapSize) + var(--gap) + 14px); right:auto; text-align:left; width:min(45vw,380px); overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+  #street { bottom:21px; font-size:14px; letter-spacing:.04em }
+  #navinfo { bottom:43px; color:#96ffe5 }
+  #msg { bottom:24%; font-size:clamp(13px,1.3vw,18px); width:max-content; max-width:42vw; border:1px solid #ffffff20; border-radius:12px; background:#0b1524dd; padding:9px 16px }
+  #hint { top:16px; left:var(--gap); font-size:12px; background:#081421ac; padding:7px 12px; border-radius:8px; color:#e7f6ff }
+  #prompt { top:58px; left:var(--gap); font-size:13px }
+  #stars { top:12px; font-size:22px }
+  #weapon { top:44px; transform-origin:top right; transform:scale(.8) }
+  #mplist { top:128px; max-height:calc(100vh - 332px); overflow:hidden; font-size:11px }
+  #dispatch { position:absolute; top:105px; left:var(--gap); max-width:32vw; font-size:12px; padding:9px 12px; background:#081421dd; border-left:3px solid #7af3ce; border-radius:3px 10px 10px 3px }
+  #dispatch:empty { display:none }
+  #phone { position:fixed; z-index:52; right:3vw; bottom:4vh; width:min(318px,94vw); max-height:92vh; overflow:auto; background:radial-gradient(ellipse at 100% 0%,#235f6e,transparent 58%),linear-gradient(145deg,#132639,#0d1323 75%); color:#f1f5ff; border:5px solid #080b10; border-radius:30px; box-shadow:0 12px 64px #000b,inset 0 0 0 1px #ffffff38; padding:18px; font:14px system-ui; scrollbar-width:thin }
+  #phone header,#phone button { display:flex; align-items:center; justify-content:space-between; gap:10px }
+  #phone header { font-size:12px; font-weight:700; margin:0 4px 14px }
+  #phone h2 { font-size:24px; margin:0 0 4px; letter-spacing:-.04em }
+  #phone p { font-size:13px; color:#c9d6e5; line-height:1.45; margin:6px 0 13px }
+  #phone button { width:100%; margin-top:7px; padding:12px; border:1px solid #ffffff16; border-radius:14px; background:#ffffff0e; color:white; font:600 14px system-ui; text-align:left; cursor:pointer }
+  #phone button:hover,#phone button:focus-visible { background:#ffffff27 }
+  #phone b,#phone header span { color:#8ef9d4 }
+  #phone .closePhone { justify-content:center; background:#92f2d3; color:#09273a; margin-top:15px }
+  #phone button:disabled { opacity:.48; cursor:default }
+  @media(max-height:540px){#phone{padding:13px} #phone button{padding:8px 11px} #phone header{margin-bottom:7px} #phone h2{font-size:21px} #phone p{margin:4px 0 7px}}
 </style>
 </head>
 <body>
@@ -117,10 +144,12 @@
 <canvas id="overlay"></canvas>
 <div id="damage"></div>
 
+<section id="phone" class="hidden" role="dialog" aria-label="Mobil"></section>
 <div id="hud" class="hidden">
   <div id="crosshair"></div>
   <div id="stars" class="shadowtxt"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
-  <div id="hint" class="shadowtxt">H – ovládanie &nbsp;·&nbsp; Esc – pauza &nbsp;·&nbsp; M – mapa &nbsp;·&nbsp; Tab – výber predmetu &nbsp;·&nbsp; L – baterka &nbsp;·&nbsp; F9 – reset mapy &nbsp;·&nbsp; F1 – debug</div>
+  <div id="hint" class="shadowtxt">P · Mobil　 M · Mapa　 H · Ovládanie</div>
+  <div id="dispatch"></div>
   <div id="street" class="shadowtxt"></div>
   <div id="navinfo" class="shadowtxt"></div>
   <div id="zone" class="shadowtxt hidden">⚠ ZAKÁZANÁ ZÓNA ⚠</div>
