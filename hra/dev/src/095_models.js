@@ -196,7 +196,7 @@ function cityReflection() {
 
 // Plynulé priečne rezy nad prednou a zadnou nápravou. Oblúky sú v sieti
 // karosérie, takže sa pri náraze deformujú spolu s blatníkom.
-function orionShell() {
+function orionShell(estate) {
   const pos=[], idx=[], cols=19;
   for(let i=0;i<=92;i++) {
     const z=(i-46)*.05, end=Math.max(0,Math.abs(z)-1.96)/.34;
@@ -208,6 +208,8 @@ function orionShell() {
     const row=[...half.map(([x,h])=>[-x,h]),[0,y+.038],...half.reverse()];
     for(const [x,h] of row) pos.push(x,h,z);
     if(i) for(let j=0;j<cols;j++){
+      // Pod kabínou ostáva dutina pre prístroje a volant.
+      if(z>-.87 && z<(estate?2.06:1.75) && j>=7 && j<=10)continue;
       const a=(i-1)*cols+j,b=(i-1)*cols+(j+1)%cols;
       idx.push(a,a+cols,b,b,a+cols,b+cols);
     }
@@ -246,7 +248,7 @@ Car.prototype.buildSedan = function (g, A) {
     const m=A(new THREE.CylinderGeometry(r,r,u.distanceTo(v),7),mat,mid.x,mid.y,mid.z);
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.sub(u).normalize());
   };
-  A(orionShell(),paint);
+  A(orionShell(estate),paint);
   const back=estate?1.77:1.04,end=estate?2.16:1.91;
   // Zúžená presklená kabína so samostatnými stĺpikmi
   const cabin=new THREE.BufferGeometry();
@@ -596,13 +598,22 @@ Car.prototype.dashboard=function(){
       mkMesh(new THREE.BoxGeometry(.002,.007,.002),led,panel,x+.037*Math.cos(a),.395+.037*Math.sin(a),-.611,0,0,a-Math.PI/2);
     }
   }
+  mkMesh(rbox(1.48,.29,.12,.028),dark,panel,0,.125,-.537);
+  for(const s of [-1,1]){
+    mkMesh(rbox(.114,.32,1.81,.033),dark,panel,s*.735,.154,.18);
+    mkMesh(rbox(.071,.018,1.33,.005),rim,panel,s*.677,.261,.23);
+  }
+  mkMesh(rbox(.303,.176,.059,.022),rim,panel,.1,.337,-.515);
+  mkMesh(rbox(.28,.155,.018,.006),dark,panel,.1,.337,-.48);
+  for(let i=0;i<5;i++)mkMesh(new THREE.BoxGeometry(.012,.035+.022*i,.006),led,panel,.017+i*.029,.298+.011*i,-.468);
   mergeChildrenByMaterial(panel,false);
   const needle=mkMesh(new THREE.BoxGeometry(.003,.035,.002).translate(0,.017,0),MAT.lightRed,panel,-.429,.395,-.609);
   const rpm=mkMesh(needle.geometry,MAT.lightRed,panel,-.25,.395,-.609);
-  wheel.position.set(-.34,.297,-.422);
+  wheel.position.set(-.34,.321,-.386); wheel.rotation.x=-.19;
   mkMesh(new THREE.TorusGeometry(.156,.017,8,36),dark,wheel);
   mkMesh(rbox(.114,.077,.046,.017),dark,wheel,0,0,.011);
   for(let i=0;i<3;i++)mkMesh(new THREE.BoxGeometry(.024,.131,.017).translate(0,-.091,0),rim,wheel,0,0,0,0,0,[0,1.37,-1.37][i]);
+  mkMesh(new THREE.TorusGeometry(.026,.004,5,16),rim,wheel,0,0,.037);
   mergeChildrenByMaterial(wheel,false);
   panel.traverse(o=>{if(o.isMesh)o.userData.origMat=o.material;});
   return this.dash={panel,wheel,needle,rpm};

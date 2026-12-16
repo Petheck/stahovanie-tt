@@ -142,6 +142,7 @@
   #dispatch { position:absolute; top:105px; left:var(--gap); max-width:32vw; font-size:12px; padding:9px 12px; background:#081421dd; border-left:3px solid #7af3ce; border-radius:3px 10px 10px 3px }
   #dispatch:empty { display:none }
   #phone { position:fixed; z-index:52; right:3vw; bottom:4vh; width:min(318px,94vw); max-height:92vh; overflow:auto; background:radial-gradient(ellipse at 100% 0%,#235f6e,transparent 58%),linear-gradient(145deg,#132639,#0d1323 75%); color:#f1f5ff; border:5px solid #080b10; border-radius:30px; box-shadow:0 12px 64px #000b,inset 0 0 0 1px #ffffff38; padding:18px; font:14px system-ui; scrollbar-width:thin }
+  body:has(#phone:not(.hidden)) :is(#overlay,#hud) { visibility:hidden }
   #phone header,#phone button { display:flex; align-items:center; justify-content:space-between; gap:10px }
   #phone header { font-size:12px; font-weight:700; margin:0 4px 14px }
   #phone h2 { font-size:24px; margin:0 0 4px; letter-spacing:-.04em }

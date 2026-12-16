@@ -9,13 +9,42 @@ z `cdn.jsdelivr.net`, takže pri prvom spustení treba internet.
 - Pri otvorení `index.html` priamo zo súboru hra funguje, ale prehliadač nedovolí načítať fotografické
   textúry z disku – použijú sa procedurálne náhradné textúry.
 
-Klikni na „Klikni pre štart“ (zamkne myš a zapne zvuk). **H** = ovládanie, **Esc** = pauza
-a nastavenia, **M** = mapa a navigácia, **V** = prvá/tretia osoba, **N** = deň/noc,
-**L** = baterka, **E** = otvoriť vráta/bránku, **3/4** = sekera/nožnice, **F9** = obnoviť mapu, **F1** (alebo `) = debug menu.
+## Nočná zmena
+
+Po načítaní klikni na **VSTÚPIŤ DO HRY**. Klávesom **P** otvoríš mobil. Hra sa pozastaví a môžeš klikať myšou. Ďalšie stlačenie **P** alebo Esc ho zavrie.
+
+- **Zákazky** ponúkajú dve kuriérske trasy a jazdu taxíkom. V cieli zastav na 1,2 sekundy do 19 m od bodu. Taxi vyžaduje auto pri oboch zastaveniach. Nástup cestujúcej znázorňuje text.
+- **Navigácia** ponúka päť miest a otvorenie veľkej mapy. Aktuálnu trasu zákazky obnovíš cez položku Pokračovať.
+- **Obchod a servis** umožňujú doplniť zdravie a odolnosť alebo zmeniť lak odstaveného Orionu. Servis vyrovná hodnotu odolnosti, preliačiny zostávajú.
+- **Garáž** má jedno miesto. Orion GT stojí 60 €, Tour 75 €. Po kúpe vystúp a pri bežnej ulici vyber Pristaviť auto. Keď už je v meste, môžeš ho nájsť na mape. Kúpené vozidlo a jeho lak zostávajú v uloženom postupe.
+- **Autorádio** prepína medzi dvoma krátkymi pôvodnými syntetickými slučkami. Počuť ho počas jazdy.
+- **F** slúži na nastúpenie a vystúpenie. **V** v Orione zapne alebo vypne kameru vodiča. **H** otvorí pomoc, **Esc** nastavenia, **M** mapu a **L** baterku.
+
+Hosť má lokálny postup v prehliadači pod kľúčom `piescany.city/career/v1`. Ukladá sa zostatok, počet splnených zákaziek, rozpracovaná trasa a garáž. Poloha hráča a stav premávky sa pri načítaní obnovia na východiskové hodnoty.
+
+## Voliteľný server pre účty a spoločnú jazdu
+
+V priečinku `hra/server` použi Node.js 24 alebo novší.
+
+```sh
+npm ci
+npm test
+npm start
+```
+
+Otvor [lokálnu hru](http://127.0.0.1:8118/). Vstupná obrazovka ponúka účet aj hru ako hosť. Účet má vlastný postup v SQLite. Prihlásenie platí sedem dní. Súbor `city.sqlite` drž mimo verejne obsluhovaných priečinkov, pri nasadení použi trvalý adresár cez `DB_FILE`. Pre serverový režim nepoužívaj súčasne verejný statický server nad priečinkom hry.
+
+Server počúva na 127.0.0.1. Port nastavuje `PORT`, povolenú adresu `ORIGIN`. Pri nasadení na doménu použiješ HTTPS reverzný proxy s podporou WebSocket na ceste `/room` a rovnakú verejnú adresu v `ORIGIN`. Po zostavení hry reštartuj proces, pretože HTML číta pri spustení.
+
+V jednej miestnosti sa môže vidieť najviac 24 klientov. Zdieľajú polohy, mená, pohyb a vizuály áut. Premávka, polícia, poškodenie a zákazky bežia lokálne. V tomto režime nie je sieťové PvP ani hlas. Server prijíma postup z klienta a neoveruje splnenie úloh. Ide o vývojovú verziu pre dôveryhodných testerov. Prezývka v hre nie je doklad totožnosti. Pri súčasnom hraní na viacerých zariadeniach vyhráva posledný zápis. Pred verejnou súťažou treba presunúť rozhodovanie o odmenách na server.
+
+## Testy
+
+`node test/cityplay.js` v priečinku `hra/dev` spustí Chromium pomocou Playwrightu. Overí mobil, simulované doručenie, nákup a pristavenie kombi, prepnutie kamery a chôdzu. Predpokladá nainštalovaný Playwright, Chromium a závislosti z `dev/package.json`. Premenné `CHROMIUM`, `GAME_MODULES`, `GAME_URL` a `SHOTS` voliteľne určia cestu k prehliadaču, knižniciam, statickej hre a výstupným záberom. Test používa nový hosťovský kontext.
 
 ## PIEŠČANY – multiplayer v nočnom meste
 Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
-- **Multiplayer**: po spustení zadáš prezývku (nič sa neukladá) a hráš s každým, kto má hru práve otvorenú.
+- **Pôvodný multiplayer v prostredí Claude**: po spustení zadáš prezývku (nič sa neukladá) a hráš s každým, kto má hru práve otvorenú.
   Ostatných hráčov vidíš v meste (meno nad hlavou), na minimape aj veľkej mape, môžete po sebe strieľať
   (zásah hlavy ×2,5), vpravo hore je zoznam hráčov so zabitiami. Funguje cez prepojenie Claude (presence) –
   pripojiť sa môžu prihlásení používatelia, ktorých platforma pustí (členovia organizácie a pozvaní hostia).

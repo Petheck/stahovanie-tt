@@ -3,6 +3,14 @@
 > Tento súbor je vstupný bod pre ďalšiu AI (alebo človeka), ktorá bude pokračovať vo vývoji.
 > Prečítaj ho celý pred akoukoľvek zmenou. Krátke pravidlá sú aj v `hra/CLAUDE.md`.
 
+## Aktuálne rozšírenia
+
+- Ovládanie a server sú v `hra/README.md`. P otvorí mobil, V v Orione prepne kameru.
+- `098zz_phone.js` riadi zákazky, obchod, rádio, garáž a uložený postup. Server v `hra/server` je voliteľný. Statická stránka funguje samostatne.
+- `095_models.js` definuje Orion GT a Tour. Zdieľané geometrie podľa karosérie sú v `098z_perf.js`. Pri úprave jedného vozidla klonuj iba dotknutú geometriu.
+- Nočná panoráma je syntetická. Odrazy na laku a vo vode sú aproximované. Kolonáda je štylizovaná podľa existujúcej línie v `098v_bridges.js`.
+- Regresia pre príslušné zmeny je v `dev/test/cityplay.js` a `server/test.js`.
+
 ## 1. O čo ide
 - **PIEŠČANY** je 3D akčná hra v prehliadači v štýle „open world“ (inšpirácia žánrom GTA, ale **nič sa
   nekopíruje** – žiadne mená, logá, mapy ani modely z GTA). Odohráva sa vo **fiktívnom meste Pieščany**,
@@ -177,9 +185,9 @@ a `node --check`.
    z diaľky pôsobia rovnako. Chýbajú výrazné pamiatky v detaile (Kolonádový most, Thermia Palace,
    Napoleonské kúpele, kostoly) – modelované len typovo.
 2. **Postavy** sú z jednoduchých tvarov bez kostrovej animácie; chodci majú jednoduché AI (chodia po čiare, utekajú).
-3. **Autá**: jeden civilný model (sedan) v 20 farbách + džíp, autobus, tank; doprava bez radenia do pruhov
-   a bez reálnych semaforov na väčšine križovatiek; 8 áut v okolí hráča.
-4. **Hra nemá ciele**: žiadne misie, peniaze, obchody, ukladanie, príbeh.
+3. **Autá**: sedan a kombi v 20 farbách + džíp, autobus, tank; doprava bez radenia do pruhov
+   a bez reálnych semaforov na väčšine križovatiek; cieľ 6 až 16 áut podľa profilu.
+4. **Obsah**: tri krátke zákazky, obchod, garáž a ukladanie. Chýba dlhšia príbehová kampaň.
 5. **Svetlo**: reálnych svetiel je málo (7–9 + 2–6 s tieňom), ostatné lampy sú falošné svetelné škvrny.
    Mesačný tieň pokrýva len okolie hráča (jedna tieňová mapa).
 6. **Voda**: nedá sa plávať; koryto je pochôdzne pod hladinou.

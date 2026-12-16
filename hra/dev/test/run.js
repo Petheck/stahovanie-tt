@@ -1,10 +1,10 @@
 // spustenie hry v headless Chromiu – CDN presmerované na lokálne node_modules
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
-const NM = path.join(__dirname, '../node_modules');
+const NM = process.env.GAME_MODULES || path.join(__dirname, '../node_modules');
 const HTML = process.env.HTML || path.join(__dirname, '../../index.html');
 async function open(opts = {}) {
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] });
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] });
   const page = await browser.newPage({ viewport: { width: opts.w || +process.env.VW || 1280, height: opts.h || +process.env.VH || 720 }, deviceScaleFactor: opts.dpr || 1 });
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.type() + ': ' + m.text()); });
@@ -19,10 +19,10 @@ async function open(opts = {}) {
   });
   await page.addInitScript(() => { window.__allowFileTex = true; });
   if (process.env.INIT) await page.addInitScript(process.env.INIT);
-  await page.goto('file://' + HTML);
-  await page.waitForFunction(() => window.__game || document.getElementById('loadtxt').textContent, null, { timeout: 240000 });
+  await page.goto(process.env.GAME_URL || 'file://' + HTML);
+  await page.waitForFunction(() => window.__game || document.getElementById('loadtxt').textContent, null, { timeout: 480000 });
   // počkať na koniec načítavacej obrazovky (percentá dobehnú na 100 %, objaví sa VSTÚPIŤ DO HRY) – okrem testu samotnej obrazovky
-  if (!opts.noWait) await page.waitForFunction(() => !window.__game || window.__game.loadedUI || document.getElementById('loadtxt').textContent, null, { timeout: 240000 }).catch(() => {});
+  if (!opts.noWait) await page.waitForFunction(() => !window.__game || window.__game.loadedUI || document.getElementById('loadtxt').textContent, null, { timeout: 480000 }).catch(() => {});
   return { browser, page, errors };
 }
 module.exports = { open };

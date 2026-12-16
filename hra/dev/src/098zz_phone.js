@@ -54,6 +54,7 @@ class CityPhone {
       this.pending=(this.pending||Promise.resolve()).then(async()=>{
         const r=await fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true});
         this.temporary=!r.ok;
+        if(!r.ok)this.g.hud.message('Uloženie zlyhalo. Skontroluj prihlásenie.',4);
       }).catch(()=>{this.temporary=true;});
       return;
     }
@@ -85,7 +86,7 @@ class CityPhone {
       body='<h2>Nočná zmena</h2><p>Pieščany · Dokončené zákazky: '+this.done+'</p>';
       if(this.job)body+=button('resume',this.job.name,this.stop.label);
       body+=button('jobs','Zákazky',this.job?'1 aktívna':this.jobs.length+' voľné')+
-        button('places','Navigácia','Miesta')+button('shop','Obchod a servis','€')+button('garage','Garáž',this.garage?'1 auto':'Predajňa')+button('radio','Autorádio',['Vypnuté','Váh FM','Pulz 92'][this.station])+button('map','Mapa mesta','↗');
+        button('places','Navigácia','Miesta')+button('shop','Obchod a servis','€')+button('garage','Garáž',this.garage?'1 auto':'Predajňa')+button('radio','Autorádio',['Vypnuté','Váh FM','Pulz 92'][this.station])+button('map','Mapa mesta','›');
     }else if(section==='garage'){
       body='<h2>Garáž</h2><p>'+(notice||'Jedno miesto. Lak vlastného auta sa ukladá spolu s postupom.')+'</p>';
       if(this.garage){
@@ -102,7 +103,7 @@ class CityPhone {
       }
     }else if(section==='places'){
       body='<h2>Navigácia</h2><p>Vyber cieľ pre minimapu.</p>';
-      this.places.forEach((place,i)=>{if(place)body+=button('place'+i,place.label,'↗');});
+      this.places.forEach((place,i)=>{if(place)body+=button('place'+i,place.label,'›');});
     }else{
       const v=this.g.player.inVehicle;
       body='<h2>Obchod a servis</h2><p>'+(notice||'Lak a servis sú dostupné v odstavenom Orione. Úprava platí pre toto vozidlo.')+'</p>'+
