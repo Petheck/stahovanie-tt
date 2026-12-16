@@ -1,0 +1,21 @@
+const { open } = require('./run.js');
+(async () => {
+  const { browser, page, errors } = await open();
+  await page.click('#start'); await page.waitForTimeout(1000);
+  await page.keyboard.down('KeyW'); await page.waitForTimeout(2500); await page.keyboard.up('KeyW');
+  await page.keyboard.press('KeyH'); await page.waitForTimeout(500);
+  const helpShown = await page.evaluate(() => !document.getElementById('help').classList.contains('hidden'));
+  await page.screenshot({ path: require('path').join(__dirname, '../out') + '/help.png' });
+  await page.keyboard.press('KeyH'); await page.waitForTimeout(300);
+  const helpHidden = await page.evaluate(() => document.getElementById('help').classList.contains('hidden'));
+  console.log(await page.evaluate(() => ({ paused: __game.paused, overlay: __game.overlay, locked: __game.input.locked, pauseVis: !document.getElementById('pause').classList.contains('hidden') })));
+  await page.keyboard.press('F1'); await page.waitForTimeout(300);
+  console.log(await page.evaluate(() => ({ paused: __game.paused, overlay: __game.overlay, dbg: !document.getElementById('debug').classList.contains('hidden') })));
+  await page.click('[data-spawn="heli"]'); await page.waitForTimeout(300);
+  await page.click('[data-spawn="tank"]'); await page.waitForTimeout(1500);
+  await page.screenshot({ path: require('path').join(__dirname, '../out') + '/debug.png' });
+  const info = await page.evaluate(() => ({ veh: window.__game.vehicles.length, t: window.__game.time.toFixed(1), paused: window.__game.paused, dbg: document.getElementById('dbgInfo').textContent.split('\n')[0] }));
+  console.log({ helpShown, helpHidden, ...info });
+  console.log('ERR', errors.filter((e) => !e.includes('GPU stall')).join('\n'));
+  await browser.close();
+})();

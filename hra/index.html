@@ -1047,12 +1047,14 @@ class World {
   }
   _buildGround() {
     this.groundSize = 24000; this.texPeriod = 24;
-    const geo = new THREE.PlaneGeometry(this.groundSize, this.groundSize, 1, 1);
+    // jemná mriežka: obrovské trojuholníky majú pri pohľade nízko nad zemou nepresnú hĺbku a zem by „prerazila“ asfalt
+    const geo = new THREE.PlaneGeometry(this.groundSize, this.groundSize, 128, 128);
     geo.rotateX(-Math.PI / 2);
     const tex = TEX.grass;
     tex.repeat.set(this.groundSize / this.texPeriod, this.groundSize / this.texPeriod);
     if (MAT.grass.normalMap) MAT.grass.normalMap.repeat.copy(tex.repeat);
     const mat = MAT.grass;
+    mat.polygonOffset = true; mat.polygonOffsetFactor = 2; mat.polygonOffsetUnits = 4; // zem vždy pod cestami a plochami
     this.groundUniforms = { uOrigin: { value: this.origin } };
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uOrigin = this.groundUniforms.uOrigin;
@@ -7313,6 +7315,7 @@ class City {
     for (const L of this.lines) {
       if (!((L.cls >= 2 && L.cls <= 6) || L.cls === 8) || (L.flags & 4)) continue;
       const p = L.pts, hw = ROAD_CLS[L.cls].w / 2, gap = L.cls === 8 ? 24 : (L.flags & 1) ? 32 : 40;
+      const LI = this.lines.indexOf(L);
       let next = 10, acc = 0, side = 1;
       for (let k = 0; k < p.length - 2; k += 2) {
         const x1 = p[k], z1 = p[k + 1], dx = p[k + 2] - x1, dz = p[k + 3] - z1, len = Math.hypot(dx, dz); if (len < 0.01) continue;
@@ -7321,7 +7324,8 @@ class City {
           const t = next - acc, nx = -uz * side, nz = ux * side;
           const x = x1 + ux * t + nx * (hw + 1.5), z = z1 + uz * t + nz * (hw + 1.5);
           // rameno (lokálne +z) smeruje k ceste, teda proti normále
-          if (!this.occupied(x, z, 0.8)) { const k2 = this.key(x, z, this.tile); let a = tiles.get(k2); if (!a) tiles.set(k2, a = []); a.push(x, z, Math.atan2(-nx, -nz)); }
+          const rr = this.nearestRoad(x, z, 12, 1, 30), onRd = rr && rr.li !== LI && rr.d < ROAD_CLS[this.lines[rr.li].cls].w / 2 + 0.35; // nie na inej vozovke (križovatky)
+          if (!onRd && !this.occupied(x, z, 0.8)) { const k2 = this.key(x, z, this.tile); let a = tiles.get(k2); if (!a) tiles.set(k2, a = []); a.push(x, z, Math.atan2(-nx, -nz)); }
           next += gap; side = -side;
         }
         acc += len;
@@ -8540,6 +8544,9 @@ Game.prototype.initTown = async function (prog) {
   this.initStreet();
   this.initBus();
   this.terrainDrop();
+  this.initColliders();
+  this.initShadows();
+  if (this.initCrash) this.initCrash();
   this.initFPS();
   this.initGameplay();
   this.initMultiplayer();
@@ -10120,6 +10127,7 @@ class Infra {
       }
     }
     this.counts = {}; for (const k in items) this.counts[k] = items[k].length / 4;
+    this.items = items; // pre kolízie (098w)
     // materiály
     const veg = city.mats.veg;
     const glass = new THREE.MeshStandardMaterial({ color: 0xbcd4e0, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false });
@@ -10129,6 +10137,7 @@ class Infra {
     const giveM = plateTex((g, s) => { g.clearRect(0, 0, s, s); g.beginPath(); g.moveTo(4, 10); g.lineTo(s - 4, 10); g.lineTo(s / 2, s - 6); g.closePath(); g.fillStyle = '#c4161c'; g.fill(); g.beginPath(); g.moveTo(24, 22); g.lineTo(s - 24, 22); g.lineTo(s / 2, s - 34); g.closePath(); g.fillStyle = '#fff'; g.fill(); });
     const mats = { glass, water, stopP: stopM, giveP: giveM };
     const geos = Object.assign({}, G, { stopP: G.plate, giveP: G.plate });
+    this.geos = geos; this.mats = mats; this.vegMat = veg;
     // inštancie po dlaždiciach 400 m
     this.tiles = [];
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(1, 1, 1), pv = new THREE.Vector3();
@@ -10140,6 +10149,7 @@ class Infra {
         idx.forEach((i, c) => { m4.compose(pv.set(a[i], 0, a[i + 1]), q.setFromAxisAngle(UP, a[i + 2]), sv.setScalar(a[i + 3])); im.setMatrixAt(c, m4); });
         im.computeBoundingSphere(); im.castShadow = k !== 'glass' && k !== 'water'; im.receiveShadow = true;
         im.userData.far = k === 'tower' || k === 'pole' ? 1400 : 380;
+        im.userData.kind = k; im.userData.idx = idx; // pre zrazenie objektu (098y)
         group.add(im); this.tiles.push(im);
       }
     }
@@ -10881,21 +10891,24 @@ class CityGrass {
     this.geoBase = b.geo();
     const pb = new VGB(); for (let k = 0; k < 2; k++) { const a = k * Math.PI / 2 + 0.4; pb.card(new _vV(0, 0.5, 0), new _vV(Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5), new _vV(0, 0.5, 0), [0, 0, 1, 1], up, c); }
     this.pGeoBase = pb.geo();
-    this.mat = this.grassMat(); this.pmat = this.plantMat();
+    this.UF = { uC0: { value: new THREE.Vector2() }, uCell: { value: 1.1 }, uR: { value: 90 }, uRin: { value: 42 } };
+    this.mat = this.grassMat(false); this.fmat = this.grassMat(true); this.pmat = this.plantMat();
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.mat); this.pmesh = new THREE.Mesh(new THREE.BufferGeometry(), this.pmat);
-    for (const m of [this.mesh, this.pmesh]) { m.frustumCulled = false; m.receiveShadow = true; game.scene.add(m); }
+    this.fmesh = new THREE.Mesh(new THREE.BufferGeometry(), this.fmat);
+    for (const m of [this.mesh, this.pmesh, this.fmesh]) { m.frustumCulled = false; m.receiveShadow = true; game.scene.add(m); }
     this.setQuality(42, 0.45);
   }
   common(sh) {
     Object.assign(sh.uniforms, this.U); sh.uniforms.uTime = CITY_UNI.uTime; sh.uniforms.uWind = CITY_UNI.uWind; sh.uniforms.uCam = VEG_UNI.uCam;
   }
-  grassMat() {
+  grassMat(far) {
     const mat = new THREE.MeshLambertMaterial({ map: VEGT.grass, alphaTest: 0.42, side: THREE.DoubleSide });
     mat.alphaToCoverage = !!game.settings.msaa;
     mat.onBeforeCompile = (sh) => {
       this.common(sh);
+      if (far) { sh.uniforms.uC0 = this.UF.uC0; sh.uniforms.uCell = this.UF.uCell; sh.uniforms.uR = this.UF.uR; sh.uniforms.uRin = this.UF.uRin; }
       TERR.uniforms(sh);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aG; uniform vec2 uC0; uniform float uCell; uniform float uR; varying vec3 vGT;\n' + VEG_GLSL + TERR.GLSL)
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aG; uniform vec2 uC0; uniform float uCell; uniform float uR; varying vec3 vGT;\n' + (far ? 'uniform float uRin;\n' : '') + VEG_GLSL + TERR.GLSL)
         .replace('#include <uv_vertex>', `#include <uv_vertex>
           vec2 cAbs = uC0 + aG;
           vec2 hh = vec2(gh1(cAbs), gh1(cAbs + 17.3));
@@ -10910,8 +10923,11 @@ class CityGrass {
           float gg = smoothstep(0.2, 0.8, mk.r);
           float fade = 1.0 - smoothstep(uR * 0.5, uR, gd);       // ďaleko riedka a nízka -> plynulý prechod do plochej trávy
           float keep = step(gh1(cAbs + 5.1), mix(0.3, 1.0, fade) * gg) * step(gd, uR);
+          ${far ? `fade = smoothstep(uRin * 0.75, uRin * 1.05, gd) * (1.0 - smoothstep(uR * 0.72, uR, gd));
+          keep = step(gh1(cAbs + 5.1), fade * gg * 0.95) * step(gd, uR);` : ''}
           float park = mk.g, meadow = mk.b;
           float sc = keep * (0.75 + 0.5 * hh.x) * mix(0.3, 1.0, fade) * mix(0.45, 1.0, gg);
+          ${far ? 'sc = keep * (1.5 + 0.8 * hh.x) * mix(0.55, 1.0, fade) * mix(0.5, 1.0, gg);' : ''}
           float rr = hh.y * 6.2832; float cs = cos(rr), sn = sin(rr);
           vec3 transformed = position;
           transformed.xz = mat2(cs, -sn, sn, cs) * transformed.xz;
@@ -10930,7 +10946,7 @@ class CityGrass {
           diffuseColor.rgb = mix(diffuseColor.rgb * 1.9, ${VEG_GRASS_COL} * ((0.07 + gL) / 0.155), 0.7) * vGT * 1.1;`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.03;');
     };
-    mat.customProgramCacheKey = () => 'vegGrass2';
+    mat.customProgramCacheKey = () => far ? 'vegGrassFar' : 'vegGrass2';
     return mat;
   }
   plantMat() {
@@ -10983,10 +10999,16 @@ class CityGrass {
     const N = Math.ceil(2 * R / cell) + 1, NP = Math.ceil(2 * R * 1.45 / this.U.uPCell.value) + 1;
     if (this.N !== N || this.U.uCell.value !== cell) { this.N = N; this.U.uCell.value = cell; const old = this.mesh.geometry; this.mesh.geometry = this.inst(this.geoBase, N); old.dispose(); }
     if (this.NP !== NP) { this.NP = NP; const old = this.pmesh.geometry; this.pmesh.geometry = this.inst(this.pGeoBase, NP); old.dispose(); }
+    // vzdialený prstenec (redšie väčšie trsy) – tráva siaha ďaleko, bez holej plochy
+    const RF = R >= 25 ? Math.min(112, R * 2.2) : 0, cf = this.UF.uCell.value;
+    this.UF.uR.value = RF; this.UF.uRin.value = R;
+    const NF = RF ? Math.ceil(2 * RF / cf) + 1 : 0;
+    if (this.NF !== NF) { this.NF = NF; const old = this.fmesh.geometry; this.fmesh.geometry = NF ? this.inst(this.geoBase, NF) : new THREE.BufferGeometry(); old.dispose(); }
+    this.maskS = Math.max(192, Math.ceil((RF || R * 1.45) * 2 + 20)); this.U.uMaskS.value = this.maskS;
     this.last.set(1e9, 1e9);
   }
   drawMask(ax, az) {
-    const c = this.ctx, W = 384, S = 192, k = W / S, x0 = ax - S / 2, z0 = az - S / 2, city = this.city;
+    const c = this.ctx, W = 384, S = this.maskS || 192, k = W / S, x0 = ax - S / 2, z0 = az - S / 2, city = this.city;
     const X = (x) => (x - x0) * k, Z = (z) => (z - z0) * k;
     const path = (rings) => { c.beginPath(); for (const R of rings) { c.moveTo(X(R[0]), Z(R[1])); for (let q = 2; q < R.length; q += 2) c.lineTo(X(R[q]), Z(R[q + 1])); c.closePath(); } };
     c.fillStyle = 'rgb(255,0,0)'; c.fillRect(0, 0, W, W);
@@ -11028,12 +11050,13 @@ class CityGrass {
   }
   update() {
     const cp = game.camera.position; VEG_UNI.uCam.value.copy(cp);
-    if (this.enabled === false || cp.y > 60) { this.mesh.visible = this.pmesh.visible = false; return; }
-    this.mesh.visible = this.pmesh.visible = true;
+    if (this.enabled === false || cp.y > 60) { this.mesh.visible = this.pmesh.visible = this.fmesh.visible = false; return; }
+    this.mesh.visible = this.pmesh.visible = true; this.fmesh.visible = this.NF > 0;
     const o = game.world.origin; this.U.uOrigin.value.set(o.x, o.y);
     const ax = game.world.absX(cp.x), az = game.world.absZ(cp.z), cell = this.U.uCell.value, pc = this.U.uPCell.value;
     this.U.uC0.value.set(Math.floor(ax / cell) - (this.N >> 1), Math.floor(az / cell) - (this.N >> 1));
     this.U.uPC0.value.set(Math.floor(ax / pc) - (this.NP >> 1), Math.floor(az / pc) - (this.NP >> 1));
+    if (this.NF) { const cf = this.UF.uCell.value; this.UF.uC0.value.set(Math.floor(ax / cf) - (this.NF >> 1), Math.floor(az / cf) - (this.NF >> 1)); }
     if (Math.hypot(ax - this.last.x, az - this.last.y) > 30) { this.last.set(ax, az); this.drawMask(ax, az); }
   }
   onShift() { const o = game.world.origin; this.U.uOrigin.value.set(o.x, o.y); }
@@ -12368,6 +12391,7 @@ City.prototype.buildRoads = function (group) {
     i += n * 2;
     this.lines.push({ cls, name: PDATA.names[name] || '', flags, pts });
   }
+  inferSidewalks(this.lines);
   const buf = {};
   const B = (m, y) => buf[m + y] || (buf[m + y] = { m, y, pos: [], uv: [], rd: [], al: m === 'walk' || m === 'cobble' || m === 'path' });
   const WALK_H = 0.08, WALK_W = 2.6;
@@ -12678,8 +12702,8 @@ City.prototype.buildRoads = function (group) {
           }
         } else if (L.cls === 7) { // obslužná: vodiace čiary prerušované
           for (let t = 0; t < len; t += 1) { const sA = a0 + t; if (Math.floor((sA - s0) / 1) % 2) continue; for (const sg of [-1, 1]) piece(x1, z1, ux, uz, t, Math.min(len, t + 1), sg * (hw - 0.25), 0.05); }
-        } else if (L.cls === 9) { // chodník / cyklochodník: deliaca prerušovaná čiara
-          for (let t = ((1 - a0) % 4 + 4) % 4; t < len; t += 4) piece(x1, z1, ux, uz, t, Math.min(len, t + 1.5), 0, 0.05);
+        } else if (L.cls === 9) { // cyklochodník mimo ulíc: deliaca prerušovaná čiara (chodník popri ceste ju nemá)
+          for (let t = ((1 - a0) % 4 + 4) % 4; t < len; t += 4) { const tm = Math.min(len, t + 0.75); if (onOther(x1 + ux * tm, z1 + uz * tm, -1, -1, WALK_W + 2)) continue; piece(x1, z1, ux, uz, t, Math.min(len, t + 1.5), 0, 0.05); }
         } else if (L.cls === 8) { // pešia zóna: okrajové čiary (prerušované)
           for (let t = ((1 - a0) % 3 + 3) % 3; t < len; t += 3) for (const sg of [-1, 1]) piece(x1, z1, ux, uz, t, Math.min(len, t + 1), sg * (hw - 0.35), 0.06);
         }
@@ -12689,7 +12713,7 @@ City.prototype.buildRoads = function (group) {
     if ((L.flags & 2) && L.cls <= 9) for (let k = 0; k < p.length - 2; k += 2) {
       const x1 = p[k], z1 = p[k + 1], x2 = p[k + 2], z2 = p[k + 3], len = Math.hypot(x2 - x1, z2 - z1); if (len < 0.01) continue;
       const ux = (x2 - x1) / len, uz = (z2 - z1) / len;
-      for (const sg of [-1, 1]) { const ox = -uz * (hw + 0.15) * sg, oz = ux * (hw + 0.15) * sg; rails.push(x1 + ox, z1 + oz, x2 + ox, z2 + oz); }
+      for (const sg of [-1, 1]) { const ox = -uz * (hw + 0.15) * sg, oz = ux * (hw + 0.15) * sg; rails.push(x1 + ox, z1 + oz, x2 + ox, z2 + oz, LI); }
     }
   }
   // križovatky: čiary „daj prednosť" na vedľajších cestách, vodiace čiary hlavnej cesty cez križovatku
@@ -12792,17 +12816,6 @@ City.prototype.buildRoads = function (group) {
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(marks.pos.length).map((v, i) => (i % 3 === 1 ? 1 : 0)), 3));
     const mm = new THREE.Mesh(geo, this.mats.mark); mm.material.side = THREE.DoubleSide; group.add(mm);
   }
-  if (rails.length) {
-    const pos = [];
-    for (let i = 0; i < rails.length; i += 4) {
-      const x1 = rails[i], z1 = rails[i + 1], x2 = rails[i + 2], z2 = rails[i + 3];
-      for (const [ya, yb] of [[0.95, 1.1], [0.45, 0.55]]) pos.push(x1, ya, z1, x2, ya, z2, x2, yb, z2, x1, ya, z1, x2, yb, z2, x1, yb, z1);
-      const len = Math.hypot(x2 - x1, z2 - z1);
-      for (let t = 0; t < len; t += 2.5) { const x = x1 + (x2 - x1) * t / len, z = z1 + (z2 - z1) * t / len; pos.push(x - 0.04, 0, z, x + 0.04, 0, z, x + 0.04, 1.1, z, x - 0.04, 0, z, x + 0.04, 1.1, z, x - 0.04, 1.1, z); }
-    }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
-    group.add(new THREE.Mesh(geo, this.mats.rail2));
-  }
   this.rgrid = new Map();
   this.lines.forEach((L, li) => {
     const p = L.pts;
@@ -12812,7 +12825,66 @@ City.prototype.buildRoads = function (group) {
       if (k + 3 < p.length) { const L2 = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]), n = Math.floor(L2 / 40); for (let j = 1; j <= n; j++) add(p[k] + (p[k + 2] - p[k]) * j / (n + 1), p[k + 1] + (p[k + 3] - p[k + 1]) * j / (n + 1)); }
     }
   });
+  // zábradlia / zvodidlá mostov: kúsky ≤ 4 m, vynechané tie, ktoré by stáli na inej vozovke
+  // (súbežné pásy diaľnice, napojenia chodníkov) – inak by auto narazilo do zábradlia uprostred cesty
+  const segs = [];
+  for (let i = 0; i < rails.length; i += 5) {
+    const x1 = rails[i], z1 = rails[i + 1], x2 = rails[i + 2], z2 = rails[i + 3], li = rails[i + 4], len = Math.hypot(x2 - x1, z2 - z1), m = Math.max(1, Math.ceil(len / 4));
+    for (let j = 0; j < m; j++) {
+      const ax = x1 + (x2 - x1) * j / m, az = z1 + (z2 - z1) * j / m, bx = x1 + (x2 - x1) * (j + 1) / m, bz = z1 + (z2 - z1) * (j + 1) / m;
+      let ok = true;
+      for (const [x, z] of [[(ax + bx) / 2, (az + bz) / 2], [ax, az], [bx, bz]]) {
+        const r = this.nearestRoad(x, z, 12, 1, 30); if (!r || r.li === li) continue;
+        if (r.d < ROAD_CLS[this.lines[r.li].cls].w / 2 - 0.05) { ok = false; break; }
+      }
+      if (ok) segs.push(ax, az, bx, bz);
+    }
+  }
+  this.railSegs = new Float32Array(segs);
+  if (segs.length) {
+    const pos = [];
+    for (let i = 0; i < segs.length; i += 4) {
+      const x1 = segs[i], z1 = segs[i + 1], x2 = segs[i + 2], z2 = segs[i + 3];
+      for (const [ya, yb] of [[0.95, 1.1], [0.45, 0.55]]) pos.push(x1, ya, z1, x2, ya, z2, x2, yb, z2, x1, ya, z1, x2, yb, z2, x1, yb, z1);
+      const len = Math.hypot(x2 - x1, z2 - z1);
+      for (let t = 0; t < len - 0.3; t += 2) { const x = x1 + (x2 - x1) * t / len, z = z1 + (z2 - z1) * t / len; pos.push(x - 0.04, 0, z, x + 0.04, 0, z, x + 0.04, 1.1, z, x - 0.04, 0, z, x + 0.04, 1.1, z, x - 0.04, 1.1, z); }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
+    group.add(new THREE.Mesh(geo, this.mats.rail2));
+  }
 };
+// chodníky zmapované ako samostatné cestičky tesne pri ulici (bez príznaku chodníka): ulica dostane
+// zvýšený chodník s obrubníkom (poloha ani tvar ulice sa nemenia – len príznak „má chodník")
+function inferSidewalks(lines) {
+  const G = 32, grid = new Map(), key = (x, z) => Math.floor(x / G) * 100003 + Math.floor(z / G);
+  lines.forEach((L, li) => {
+    if (L.cls !== 9) return; const p = L.pts;
+    for (let k = 0; k < p.length - 2; k += 2) {
+      const mx = (p[k] + p[k + 2]) / 2, mz = (p[k + 1] + p[k + 3]) / 2, r = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]) / 2 + 8;
+      for (let gx = Math.floor((mx - r) / G); gx <= Math.floor((mx + r) / G); gx++) for (let gz = Math.floor((mz - r) / G); gz <= Math.floor((mz + r) / G); gz++) { const kk = gx * 100003 + gz; let a = grid.get(kk); if (!a) grid.set(kk, a = []); a.push(li, k); }
+    }
+  });
+  let added = 0;
+  for (const L of lines) {
+    if ((L.flags & 3) || L.cls < 2 || L.cls > 6) continue; // mosty majú vlastnú mostovku
+    const p = L.pts, hw = ROAD_CLS[L.cls].w / 2, fw = ROAD_CLS[9].w / 2; let n = 0, hit = 0;
+    for (let k = 0; k < p.length - 2; k += 2) {
+      const x1 = p[k], z1 = p[k + 1], dx = p[k + 2] - x1, dz = p[k + 3] - z1, len = Math.hypot(dx, dz); if (len < 1) continue;
+      const ux = dx / len, uz = dz / len;
+      for (let t = 2; t < len; t += 4) {
+        n++; const x = x1 + ux * t, z = z1 + uz * t, a = grid.get(key(x, z)); if (!a) continue;
+        for (let i = 0; i < a.length; i += 2) {
+          const q = lines[a[i]].pts, j = a[i + 1], ex = q[j + 2] - q[j], ez = q[j + 3] - q[j + 1], el = Math.hypot(ex, ez); if (el < 0.5) continue;
+          if (Math.abs(ex * ux + ez * uz) / el < 0.94) continue; // nie rovnobežný
+          const tt = Math.max(0, Math.min(1, ((x - q[j]) * ex + (z - q[j + 1]) * ez) / (el * el))), d = Math.hypot(q[j] + ex * tt - x, q[j + 1] + ez * tt - z);
+          const gap = d - hw - fw; if (gap > -2.5 && gap < 1.5) { hit++; break; }
+        }
+      }
+    }
+    if (n && (hit / n > 0.35 || hit * 4 > 60)) { L.flags |= 1; L.autoWalk = true; added++; }
+  }
+  inferSidewalks.added = added;
+}
 
 // =====================================================================
 //  ULICE 2: fyzicky zvýšené chodníky (obrubník 12 cm – kolesá ho cítia),
@@ -12830,8 +12902,8 @@ class KerbPhysics {
     this.pool = [];
     for (let k = 0; k < 340; k++) {
       const b = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, material: game.pmat.ground, collisionFilterGroup: CG.STATIC, collisionFilterMask: MASK_ALL });
-      b.addShape(new CANNON.Box(new CANNON.Vec3(1, 0.2, 1))); b.position.set(0, -600, 0); b.userData = { kind: 'kerb' };
-      game.physics.addBody(b); this.pool.push(b);
+      b.addShape(new CANNON.Box(new CANNON.Vec3(1, 0.2, 1))); b.position.set(0, -600, 0); b.userData = { kind: 'kerb', on: false };
+      this.pool.push(b);
     }
     this.last = [1e9, 1e9]; this.count = 0;
   }
@@ -12848,7 +12920,8 @@ class KerbPhysics {
     const idx = []; for (let k = 0; k < cand.length; k += 2) idx.push(k); idx.sort((a, b) => cand[a] - cand[b]);
     this.count = Math.min(idx.length, this.pool.length);
     this.pool.forEach((b, k) => {
-      if (k >= idx.length) { if (b.position.y > -100) { b.position.set(0, -600, 0); b.aabbNeedsUpdate = true; } return; }
+      if (k >= idx.length) { if (b.userData.on) { game.physics.removeBody(b); b.userData.on = false; } return; }
+      if (!b.userData.on) { game.physics.addBody(b); b.userData.on = true; }
       const i = cand[idx[k] + 1];
       // štvoruholník i0,i1,o1,o0 → kváder (os z pozdĺž chodníka)
       const mi0x = (S[i] + S[i + 6]) / 2, mi0z = (S[i + 1] + S[i + 7]) / 2, mi1x = (S[i + 2] + S[i + 4]) / 2, mi1z = (S[i + 3] + S[i + 5]) / 2;
@@ -13066,6 +13139,7 @@ Game.prototype.initStreet = function () {
 };
 Game.prototype.streetTick = function (dt) {
   if (this.kerbs) this.kerbs.update();
+  if (this.colliders) this.colliders.update();
   if (this.terrTick) this.terrTick();
   if (this.signs) this.signs.update(dt);
   if (this.busLine) this.busLine.update(dt);
@@ -13551,6 +13625,457 @@ Game.prototype.initBridges = function () {
 };
 
 // =====================================================================
+//  KOLÍZIE OBJEKTOV: lampy, lavičky, koše, stĺpy, hydranty, stĺpiky, prístrešky
+//  zastávok, fontány, trafostanice, automaty, zábradlia a zvodidlá mostov (city.railSegs – už bez kúskov na inej vozovke)…
+//  Statické kvádre v okolí hráča (zásobník telies sa presúva s hráčom)
+// =====================================================================
+// rozmery [polovičné x, y, z, posun x, posun y, posun z] v lokálnych súradniciach objektu
+const COLL_SHAPES = {
+  bench: [[0.9, 0.42, 0.24, 0, 0.42, 0.05]],
+  shelter: [[1.7, 1.25, 0.06, 0, 1.25, 0.8], [0.06, 1.25, 0.7, -1.65, 1.25, 0.1], [0.06, 1.25, 0.7, 1.65, 1.25, 0.1]],
+  bin: [[0.25, 0.45, 0.25, 0, 0.45, 0]],
+  recycle: [[2.3, 0.8, 0.56, 0, 0.8, 0]],
+  post: [[0.2, 0.75, 0.14, 0, 0.75, 0]],
+  fountain: [[3.3, 0.3, 3.3, 0, 0.3, 0], [0.6, 0.9, 0.6, 0, 0.9, 0]],
+  hydrant: [[0.15, 0.4, 0.15, 0, 0.4, 0]],
+  pole: [[0.16, 4.5, 0.16, 0, 4.5, 0]],
+  tower: [[0.25, 13, 0.25, -1.6, 13, -1.6], [0.25, 13, 0.25, 1.6, 13, -1.6], [0.25, 13, 0.25, -1.6, 13, 1.6], [0.25, 13, 0.25, 1.6, 13, 1.6]],
+  art: [[0.6, 1.3, 0.6, 0, 1.3, 0]],
+  info: [[0.8, 1.1, 0.08, 0, 1.1, 0]],
+  vending: [[0.45, 0.95, 0.4, 0, 0.95, 0]],
+  bollard: [[0.1, 0.45, 0.1, 0, 0.45, 0]],
+  charge: [[0.3, 0.8, 0.2, 0, 0.8, 0]],
+  bike: [[1.1, 0.3, 0.06, 0, 0.3, 0]],
+  trafo: [[1.2, 1.25, 1.0, 0, 1.25, 0]],
+  lamp: [[0.11, 3.25, 0.11, 0, 3.25, 0]],
+  blamp: [[0.12, 3.75, 0.12, 0, 3.75, 0]],
+};
+class PropColliders {
+  constructor() {
+    const list = []; // x, z, ang, hx, hy, hz, y
+    const src = []; // pôvod: typ (1 mobiliár, 2 lampa, 3 lampa mosta, 4 zábradlie), a, b
+    this.kinds = Object.keys(COLL_SHAPES);
+    const add = (x, z, ang, sh, sc = 1, y0 = null, st = 0, sa = 0, sb = 0) => {
+      const c = Math.cos(ang), s = Math.sin(ang), base = y0 === null ? (typeof TERR !== 'undefined' ? TERR.hObj(x, z) : 0) : y0;
+      for (const [hx, hy, hz, ox, oy, oz] of sh) { list.push(x + (ox * c + oz * s) * sc, z + (-ox * s + oz * c) * sc, ang, hx * sc, hy * sc, hz * sc, base + oy * sc); src.push(st, sa, sb); }
+    };
+    // mestský mobiliár (polohy z dát)
+    const it = (game.infra && game.infra.items) || {};
+    for (const k in it) { const sh = COLL_SHAPES[k]; if (!sh) continue; const a = it[k]; for (let i = 0; i < a.length; i += 4) add(a[i], a[i + 1], a[i + 2], sh, a[i + 3], null, 1, this.kinds.indexOf(k), i); }
+    // pouličné lampy (stĺp)
+    const m4 = new THREE.Matrix4(), pv = new THREE.Vector3(), q = new THREE.Quaternion(), sv = new THREE.Vector3();
+    (game.city.lampTiles || []).forEach((im, ti) => { for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m4); m4.decompose(pv, q, sv); add(pv.x, pv.z, 0, COLL_SHAPES.lamp, 1, pv.y, 2, ti, i); } });
+    // lampy na mostoch
+    const bl = game.bridges && game.bridges.lamps; if (bl) for (let i = 0; i < bl.length; i += 4) add(bl[i], bl[i + 2], 0, COLL_SHAPES.blamp, 1, bl[i + 1], 3, 0, i);
+    // zvodidlá / zábradlia pozdĺž mostných úsekov (aj nad pevninou)
+    const rs = game.city.railSegs || [];
+    for (let i = 0; i < rs.length; i += 4) {
+      const x1 = rs[i], z1 = rs[i + 1], dx = rs[i + 2] - x1, dz = rs[i + 3] - z1, len = Math.hypot(dx, dz); if (len < 0.3) continue;
+      list.push(x1 + dx / 2, z1 + dz / 2, Math.atan2(dx / len, dz / len), 0.06, 0.55, len / 2 + 0.03, 0.55); src.push(4, 0, i);
+    }
+    this.L = new Float32Array(list); this.n = list.length / 7; this.src = new Int32Array(src); this.dead = new Uint8Array(this.n);
+    this.G = 16; this.grid = new Map();
+    for (let i = 0; i < this.n; i++) { const k = Math.floor(this.L[i * 7] / this.G) * 100003 + Math.floor(this.L[i * 7 + 1] / this.G); let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(i); }
+    this.pool = [];
+    for (let k = 0; k < 360; k++) {
+      const b = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, material: game.pmat.static, collisionFilterGroup: CG.STATIC, collisionFilterMask: MASK_ALL });
+      b.addShape(new CANNON.Box(new CANNON.Vec3(0.5, 0.5, 0.5))); b.position.set(0, -700, 0); b.userData = { kind: 'prop', static: true, on: false };
+      this.pool.push(b); // do sveta sa pridá až pri priradení (nečinné telesá by spomaľovali broadphase)
+    }
+    this.last = [1e9, 1e9]; this.count = 0;
+  }
+  update() {
+    const p = game.player, src = p.inVehicle ? p.inVehicle.body.position : p.body.position;
+    const ax = game.world.absX(src.x), az = game.world.absZ(src.z);
+    const lf = this.lastF; this.lastF = [ax, az];
+    if (lf && Math.hypot(ax - lf[0], az - lf[1]) > 15) this.active = null; // teleport / respawn: nič nedržať
+    if (Math.hypot(ax - this.last[0], az - this.last[1]) < 8) return;
+    this.last = [ax, az];
+    const R = 70, G = this.G, L = this.L, cand = [];
+    for (let gx = Math.floor((ax - R) / G); gx <= Math.floor((ax + R) / G); gx++) for (let gz = Math.floor((az - R) / G); gz <= Math.floor((az + R) / G); gz++) {
+      const a = this.grid.get(gx * 100003 + gz); if (!a) continue;
+      for (const i of a) { if (this.dead[i]) continue; const d = (L[i * 7] - ax) ** 2 + (L[i * 7 + 1] - az) ** 2; if (d < R * R) cand.push([d, i]); }
+    }
+    // objekt, v ktorom práve stojí vozidlo (spawn, teleport), sa nezapne – inak by sa auto zaklinilo;
+    // zapne sa pri ďalšom obnovení, keď je miesto voľné
+    const vs = [];
+    for (const v of game.vehicles || []) { if (!v.body || v.destroyed) continue; const vx = game.world.absX(v.body.position.x), vz = game.world.absZ(v.body.position.z); if ((vx - ax) ** 2 + (vz - az) ** 2 < (R + 15) ** 2) vs.push(vx, vz, v.body.position.y, Math.min(6, v.body.boundingRadius || 2.5) * 0.85); }
+    const prev = this.active || new Set();
+    if (vs.length) for (let c = cand.length - 1; c >= 0; c--) {
+      if (prev.has(cand[c][1])) continue; // už aktívny objekt ostáva (inak by ním auto prešlo)
+      const i = cand[c][1] * 7, x = L[i], z = L[i + 1], r = Math.max(L[i + 3], L[i + 5]);
+      for (let k = 0; k < vs.length; k += 4) if (Math.abs(vs[k + 2] - L[i + 6]) < L[i + 4] + 2 && (vs[k] - x) ** 2 + (vs[k + 1] - z) ** 2 < (vs[k + 3] + r) ** 2) { cand.splice(c, 1); break; }
+    }
+    cand.sort((u, v) => u[0] - v[0]);
+    this.count = Math.min(cand.length, this.pool.length);
+    this.active = new Set(); for (let k = 0; k < this.count; k++) this.active.add(cand[k][1]);
+    this.pool.forEach((b, k) => {
+      if (k >= cand.length) { b.userData.ci = -1; if (b.userData.on) { game.physics.removeBody(b); b.userData.on = false; } return; }
+      if (!b.userData.on) { game.physics.addBody(b); b.userData.on = true; }
+      const i = cand[k][1] * 7, sh = b.shapes[0];
+      sh.halfExtents.set(L[i + 3], L[i + 4], L[i + 5]); sh.updateConvexPolyhedronRepresentation(); sh.updateBoundingSphereRadius(); b.updateBoundingRadius();
+      b.position.set(game.world.localX(L[i]), L[i + 6], game.world.localZ(L[i + 1]));
+      b.quaternion.setFromAxisAngle(_pcUp, L[i + 2]); b.aabbNeedsUpdate = true; b.userData.ci = cand[k][1];
+    });
+  }
+  onShift() { this.last = [1e9, 1e9]; }
+}
+const _pcUp = new CANNON.Vec3(0, 1, 0);
+Game.prototype.initColliders = function () { const t0 = performance.now(); this.colliders = new PropColliders(); this.collMs = Math.round(performance.now() - t0); };
+
+// =====================================================================
+//  TIENE: kontaktné tiene pod autami, autobusmi, tankami, lietadlami a ľuďmi
+//  (vždy – aj mimo dosahu tieňových svetiel), silnejší mesačný svit s tieňmi,
+//  viac lámp s tieňmi podľa profilu
+// =====================================================================
+class ContactShadows {
+  constructor(scene) {
+    const mk = (round) => canvasTex(128, (g, s) => {
+      g.clearRect(0, 0, s, s);
+      if (round) { const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); gr.addColorStop(0, 'rgba(0,0,0,0.85)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, s, s); return; }
+      // zaoblený obdĺžnik s mäkkým okrajom (auto)
+      for (let i = 0; i < 18; i++) { const t = i / 18, m = 4 + t * 30; g.fillStyle = `rgba(0,0,0,${0.06 + t * 0.05})`; g.beginPath(); g.roundRect ? g.roundRect(m, m * 0.6, s - 2 * m, s - 1.2 * m, 30 - t * 18) : g.rect(m, m * 0.6, s - 2 * m, s - 1.2 * m); g.fill(); }
+    }, { repeat: false });
+    const mat = (tex) => {
+      const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, color: 0x000000, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, fog: true });
+      m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aOp; varying float vOp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOp = aOp;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vOp;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a *= vOp;'); };
+      return m;
+    };
+    const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const mkIM = (tex, cap) => { const g = geo.clone(); const op = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1); g.setAttribute('aOp', op); const im = new THREE.InstancedMesh(g, mat(tex), cap); im.frustumCulled = false; im.renderOrder = 3; im.count = 0; scene.add(im); im.userData.op = op; return im; };
+    this.veh = mkIM(mk(false), 160); this.chr = mkIM(mk(true), 220);
+    this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.s = new THREE.Vector3(); this.e = new THREE.Euler();
+  }
+  // rozmery vozidla (zo zostavy modelu, raz)
+  dims(v) {
+    if (v._csd) return v._csd;
+    // pôdorys z fyzikálnych tvarov (svetelné kužele a pod. by rozmer skreslili)
+    let hx = 0.9, hz = 2.2, ylo = -0.5;
+    if (v.body && v.body.shapes.length) { hx = 0; hz = 0; ylo = 1e9; v.body.shapes.forEach((sh, k) => { const o = v.body.shapeOffsets[k], e = sh.halfExtents || { x: sh.radius || 1, y: sh.radius || 1, z: sh.radius || 1 }; hx = Math.max(hx, Math.abs(o.x) + e.x); hz = Math.max(hz, Math.abs(o.z) + e.z); ylo = Math.min(ylo, o.y - e.y); }); }
+    if (v.vehicle) ylo = Math.min(ylo, -(v.vehicle.wheelInfos[0].suspensionRestLength + v.vehicle.wheelInfos[0].radius));
+    return (v._csd = [hx * 2 * 1.45, hz * 2 * 1.22, ylo]);
+  }
+  update() {
+    const cam = game.camera.position, R2 = 160 * 160;
+    let n = 0; const V = this.veh, op = V.userData.op.array;
+    for (const v of game.vehicles) {
+      if (n >= 160 || !v.root || !v.root.visible || v.carriedBy) continue;
+      const rp = v.renderPos; if ((rp.x - cam.x) ** 2 + (rp.z - cam.z) ** 2 > R2) continue;
+      const [w, l, y0] = this.dims(v);
+      // zem pod vozidlom: kolesá v kontakte, inak terén
+      let gy = null;
+      if (v.vehicle) { let s = 0, c = 0; for (const wi of v.vehicle.wheelInfos) if (wi.isInContact) { s += wi.raycastResult.hitPointWorld.y; c++; } if (c) gy = s / c; }
+      if (gy === null) gy = (typeof TERR !== 'undefined' ? TERR.hObj(game.world.absX(rp.x), game.world.absZ(rp.z)) : 0) + (v.body && v.body.position.y < 5 && v.type !== 'jet' && v.type !== 'heli' && v.type !== 'attack' ? 0 : 0);
+      const hgt = rp.y + y0 - gy; if (hgt > 25) continue;
+      const fade = clamp(1 - hgt / 25, 0, 1) * (v.destroyed ? 0.9 : 1);
+      this.e.setFromQuaternion(v.renderQuat, 'YXZ'); this.q.setFromAxisAngle(UP, this.e.y);
+      const grow = 1 + Math.max(0, hgt) * 0.08;
+      this.m4.compose(this.v.set(rp.x, gy + 0.05, rp.z), this.q, this.s.set(w * grow, 1, l * grow));
+      V.setMatrixAt(n, this.m4); op[n] = (v.type === 'jet' || v.type === 'heli' || v.type === 'attack' ? 0.6 : 0.95) * fade; n++;
+    }
+    V.count = n; V.instanceMatrix.needsUpdate = true; V.userData.op.needsUpdate = true;
+    let m = 0; const C = this.chr, opc = C.userData.op.array;
+    const pl = game.player;
+    for (const c of game.characters) {
+      if (m >= 220 || c.dead || c.inVehicle || !c.model || !c.model.root.visible) continue;
+      if (c === pl && game.fpView) continue;
+      const p = c.renderPos || c.body.position; if ((p.x - cam.x) ** 2 + (p.z - cam.z) ** 2 > 90 * 90) continue;
+      const feet = p.y - 0.9, gy = c.grounded ? feet : (typeof TERR !== 'undefined' ? TERR.hObj(game.world.absX(p.x), game.world.absZ(p.z)) : 0);
+      const hgt = feet - gy; if (hgt > 6) continue;
+      this.m4.compose(this.v.set(p.x, gy + 0.045, p.z), this.q.identity(), this.s.set(1.0, 1, 1.0));
+      C.setMatrixAt(m, this.m4); opc[m] = 0.7 * clamp(1 - hgt / 6, 0, 1); m++;
+    }
+    C.count = m; C.instanceMatrix.needsUpdate = true; C.userData.op.needsUpdate = true;
+  }
+}
+// silnejší mesačný svit (zreteľné tiene áut, stromov, budov) a menej rozptýleného svetla
+{
+  const _st = Game.prototype.setTime;
+  Game.prototype.setTime = function (h, silent) { _st.call(this, h, silent); const w = this.world; w.hemi.intensity = 0.44; w.sun.intensity = 0.62; w.sun.color.set(0xb8c8ff); };
+}
+NIGHT_LIGHTS.medium = [5, 2]; NIGHT_LIGHTS.high = [7, 4]; NIGHT_LIGHTS.ultra = [9, 6];
+if (typeof PROFILES !== 'undefined' && PROFILES.ultra) PROFILES.ultra.ao = true;
+Game.prototype.initShadows = function () { this.contactShadows = new ContactShadows(this.scene); };
+Game.prototype.shadowTick = function () { if (this.contactShadows) this.contactShadows.update(); };
+{ const _r = Game.prototype.render; Game.prototype.render = function () { this.shadowTick(); return _r.call(this); }; }
+
+// =====================================================================
+//  NÁRAZY: deformácia auta v mieste nárazu podľa rýchlosti (škrabance → preliačiny → pokrčená
+//  karoséria), lámanie lámp a stĺpov, odhodenie lavičiek/košov/stojanov, hydrant strieka vodu,
+//  praskliny a úlomky na budovách, iskry pri šúchaní o zvodidlá a steny
+// =====================================================================
+// správanie zrazených objektov: fall = zlomí sa a padne, knock = odletí (dynamické teleso), rigid = pevný
+const CRASH_PROPS = {
+  lamp: { t: 'fall', v: 5.0, keep: 0.8 }, pole: { t: 'fall', v: 9.5, keep: 0.6 }, info: { t: 'fall', v: 3.5, keep: 0.9 },
+  charge: { t: 'fall', v: 6, keep: 0.8 }, post: { t: 'knock', v: 3.5, m: 45, keep: 0.92 },
+  bin: { t: 'knock', v: 2.2, m: 12, keep: 0.96 }, bench: { t: 'knock', v: 3.5, m: 45, keep: 0.9 }, bike: { t: 'knock', v: 3, m: 25, keep: 0.94 },
+  hydrant: { t: 'knock', v: 4.5, m: 60, keep: 0.85, water: true }, vending: { t: 'knock', v: 6.5, m: 220, keep: 0.7 },
+  recycle: { t: 'knock', v: 6, m: 300, keep: 0.65 }, art: { t: 'knock', v: 8, m: 150, keep: 0.75 }, bollard: { t: 'fall', v: 13, keep: 0.5 },
+};
+// textúry škrabancov a prasklín (procedurálne)
+const CRASHT = {};
+function crashTex() {
+  if (CRASHT.scratch) return CRASHT;
+  const mk = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  CRASHT.scratch = mk(256, 128, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    for (let i = 0; i < 46; i++) {
+      const y = h * (0.25 + Math.random() * 0.5), x0 = Math.random() * w * 0.3, x1 = w * (0.6 + Math.random() * 0.4), sl = (Math.random() - 0.5) * 14;
+      g.strokeStyle = `rgba(${200 + Math.random() * 55 | 0},${200 + Math.random() * 55 | 0},${205 + Math.random() * 50 | 0},${0.25 + Math.random() * 0.6})`;
+      g.lineWidth = 0.6 + Math.random() * 1.6; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y + sl); g.stroke();
+    }
+    // odretý lak (tmavší podklad) uprostred
+    const gr = g.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w * 0.45); gr.addColorStop(0, 'rgba(60,60,62,0.55)'); gr.addColorStop(1, 'rgba(60,60,62,0)');
+    g.globalCompositeOperation = 'destination-over'; g.fillStyle = gr; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
+  });
+  CRASHT.crack = mk(256, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const gr = g.createRadialGradient(w / 2, h / 2, 6, w / 2, h / 2, w * 0.48); gr.addColorStop(0, 'rgba(40,36,32,0.85)'); gr.addColorStop(0.35, 'rgba(70,64,58,0.45)'); gr.addColorStop(1, 'rgba(90,84,78,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(20,18,16,0.9)';
+    const branch = (x, y, a, len, wdt, d) => { if (d > 4 || len < 6) return; let cx = x, cy = y; g.lineWidth = wdt; g.beginPath(); g.moveTo(cx, cy); const n = 4 + (Math.random() * 4 | 0); for (let k = 0; k < n; k++) { a += (Math.random() - 0.5) * 0.9; cx += Math.cos(a) * len / n; cy += Math.sin(a) * len / n; g.lineTo(cx, cy); if (Math.random() < 0.3) { g.stroke(); branch(cx, cy, a + (Math.random() - 0.5) * 1.6, len * 0.55, wdt * 0.6, d + 1); g.beginPath(); g.moveTo(cx, cy); } } g.stroke(); };
+    for (let i = 0; i < 9; i++) branch(w / 2, h / 2, Math.random() * 6.28, 70 + Math.random() * 50, 2.6, 0);
+  });
+  CRASHT.scratchMat = new THREE.MeshStandardMaterial({ map: CRASHT.scratch, transparent: true, depthWrite: false, metalness: 0.6, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  CRASHT.crackMat = new THREE.MeshStandardMaterial({ map: CRASHT.crack, transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  CRASHT.plane = new THREE.PlaneGeometry(1, 1);
+  return CRASHT;
+}
+// ---------------------------------------------------------------- deformácia karosérie
+function carMeshes(car) {
+  const out = [];
+  (car.chassisGroup || car.root).traverse((m) => {
+    if (!m.isMesh || !m.geometry || m.userData.decal || (car.wheelMeshes && car.wheelMeshes.includes(m)) || (car.lightRig && m === car.lightRig.rig)) return;
+    let p = m; while (p && p !== car.root) { if (car.wheelMeshes && car.wheelMeshes.includes(p)) return; p = p.parent; }
+    out.push(m);
+  });
+  return out;
+}
+// lx,ly,lz = bod nárazu v súradniciach auta, nx,ny,nz = smer do auta, v = rýchlosť nárazu (m/s)
+function carDent2(car, lx, ly, lz, v, nx = null, ny = 0, nz = 0) {
+  // 4–8 m/s: preliačina pár cm; 15 m/s (54 km/h): ~25 cm; 25+ m/s: pokrčená predná/zadná časť až ~55 cm
+  const depth = Math.min(0.55, Math.max(0, (v - 3.2) * 0.021) + Math.max(0, v - 14) * 0.012), R = 0.5 + Math.min(1.1, v * 0.045);
+  if (depth <= 0.006) return;
+  if (nx === null) { nx = -lx; nz = -lz; ny = 0; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l; }
+  const P = new THREE.Vector3(lx, ly, lz), N = new THREE.Vector3(nx, ny * 0.4, nz).normalize(), lp = new THREE.Vector3(), ln = new THREE.Vector3();
+  car.root.updateMatrixWorld(true);
+  const rootInv = new THREE.Matrix4().copy(car.root.matrixWorld).invert(), rel = new THREE.Matrix4(), inv = new THREE.Matrix4(), nm = new THREE.Matrix3();
+  for (const m of carMeshes(car)) {
+    if (!m.userData.ownGeo) { m.geometry = m.geometry.clone(); m.userData.ownGeo = true; }
+    const g = m.geometry, pos = g.attributes.position; if (!pos) continue;
+    rel.multiplyMatrices(rootInv, m.matrixWorld); inv.copy(rel).invert(); lp.copy(P).applyMatrix4(inv);
+    nm.setFromMatrix4(inv); ln.copy(N).applyMatrix3(nm).normalize();
+    let changed = false;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), d = Math.hypot(x - lp.x, y - lp.y, z - lp.z);
+      if (d > R) continue;
+      const f = 1 - d / R, k = depth * f * f * (0.7 + 0.6 * Math.abs(Math.sin(i * 12.9898 + v)));
+      pos.setXYZ(i, x + ln.x * k, y + ln.y * k - k * 0.12, z + ln.z * k); changed = true;
+    }
+    if (changed) { pos.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); }
+  }
+  car.dents = (car.dents || 0) + 1;
+}
+// škrabanec (odretý lak) v mieste kontaktu
+function carScratch(car, lx, ly, lz, nx, ny, nz, size) {
+  const T = crashTex(); car.scratches = car.scratches || [];
+  if (car.scratches.length >= 10) { const o = car.scratches.shift(); o.parent && o.parent.remove(o); }
+  const m = new THREE.Mesh(T.plane, T.scratchMat); m.userData.decal = true;
+  m.scale.set(size * (1.3 + Math.random() * 0.8), size * (0.35 + Math.random() * 0.25), 1);
+  m.position.set(lx - nx * 0.015, ly, lz - nz * 0.015);
+  m.lookAt(m.position.x - nx, m.position.y - ny * 0.3, m.position.z - nz); m.rotateZ((Math.random() - 0.5) * 0.5);
+  car.root.add(m); car.scratches.push(m);
+}
+// ---------------------------------------------------------------- zrazené objekty
+class CrashWorld {
+  constructor() {
+    this.fallen = []; this.debris = []; this.cracks = []; this.queue = []; this.water = [];
+    this.lampLookup = null; this.infraLookup = null;
+  }
+  infraInst(kind, i) {
+    if (!this.infraLookup) { this.infraLookup = new Map(); for (const im of game.infra.tiles) { const k = im.userData.kind, idx = im.userData.idx; if (!idx) continue; idx.forEach((ii, c) => this.infraLookup.set(k + ':' + ii, [im, c])); } }
+    return this.infraLookup.get(kind + ':' + i);
+  }
+  hide(im, c) { const m4 = new THREE.Matrix4(); im.getMatrixAt(c, m4); const keep = m4.clone(); m4.makeScale(0, 0, 0); im.setMatrixAt(c, m4); im.instanceMatrix.needsUpdate = true; return keep; }
+  // volané z kolízie vozidla s objektom (ešte pred riešením kontaktu – rýchlosť je pred nárazom)
+  hit(ci, veh, v, contact) {
+    const C = game.colliders; if (!C || C.dead[ci]) return;
+    const st = C.src[ci * 3], sa = C.src[ci * 3 + 1], sb = C.src[ci * 3 + 2];
+    const kind = st === 2 ? 'lamp' : st === 1 ? C.kinds[sa] : null;
+    const P = kind && CRASH_PROPS[kind];
+    // ľahké zvozidlá (bus má veľkú hmotnosť – zlomí aj pomalšie)
+    const mass = veh.body.mass || 1200, eff = v * Math.min(1.6, Math.sqrt(mass / 1300));
+    if (!P || eff < P.v) {
+      if (v > 4) this.sparks(contact, veh, v);
+      return;
+    }
+    // označiť všetky kvádre toho istého objektu ako zničené
+    for (let k = Math.max(0, ci - 6); k < Math.min(C.n, ci + 7); k++) if (C.src[k * 3] === st && C.src[k * 3 + 1] === sa && C.src[k * 3 + 2] === sb) C.dead[k] = 1;
+    const vel = veh.body.velocity;
+    this.queue.push({ kind, st, sa, sb, ci, P, vx: vel.x, vy: vel.y, vz: vel.z, veh, v });
+  }
+  sparks(contact, veh, v) {
+    if (!contact || (veh._spT || 0) > game.time) return; veh._spT = game.time + 0.12;
+    const p = _v1.set(contact.bi.position.x + contact.ri.x, contact.bi.position.y + contact.ri.y, contact.bi.position.z + contact.ri.z);
+    game.effects.impact(p, _v2.set(-contact.ni.x, -contact.ni.y, -contact.ni.z), 'metal');
+  }
+  // spracovanie mimo kroku fyziky (telesá sa nesmú pridávať/odoberať počas kroku)
+  update(dt) {
+    const C = game.colliders;
+    while (this.queue.length) {
+      const q = this.queue.shift();
+      // telesá zásobníka priradené tomuto objektu vypnúť hneď
+      if (C) for (const b of C.pool) if (b.userData.on && b.userData.ci >= 0 && C.dead[b.userData.ci]) { game.physics.removeBody(b); b.userData.on = false; b.userData.ci = -1; }
+      if (C) C.last = [1e9, 1e9];
+      // auto pri zlomení objektu stratí len časť rýchlosti (kontakt ho na okamih zastavil)
+      const vb = q.veh.body; if (!q.veh.destroyed) { vb.velocity.set(q.vx * q.P.keep, q.vy * 0.5 + vb.velocity.y * 0.5, q.vz * q.P.keep); }
+      const x = C.L[q.ci * 7], z = C.L[q.ci * 7 + 1];
+      if (q.st === 2) this.breakLamp(q.sa, q.sb, q);
+      else this.breakInfra(q.kind, q.sb, q, x, z);
+      game.audio.impact(_v1.set(game.world.localX(x), 1, game.world.localZ(z)), true);
+      if (game.wanted && q.veh === game.player.inVehicle) game.wanted.addHeat && game.wanted.addHeat(2, 0);
+    }
+    this.tickFallen(dt); this.tickDebris(dt); this.tickWater(dt);
+  }
+  breakLamp(ti, c, q) {
+    const im = game.city.lampTiles[ti]; if (!im) return;
+    const m4 = this.hide(im, c);
+    // svetlo, svetelná škvrna a žiara lampy zhasnú
+    for (const t of game.nightTiles || []) if (t.tile === im) { if (t.heads) { t.heads[c * 2] = 1e9; t.heads[c * 2 + 1] = 1e9; } if (t.pools) { t.pools.setMatrixAt(c, new THREE.Matrix4().makeScale(0, 0, 0)); t.pools.instanceMatrix.needsUpdate = true; } }
+    const mesh = new THREE.Mesh(im.geometry, im.material); mesh.castShadow = true; mesh.receiveShadow = true;
+    m4.decompose(mesh.position, mesh.quaternion, mesh.scale);
+    this.addFalling(mesh, q, 6.5);
+    // iskry a sklo z hlavy lampy
+    const bp = _v3.set(game.world.localX(mesh.position.x), mesh.position.y + 0.6, game.world.localZ(mesh.position.z));
+    game.effects.impact(bp, null, 'metal');
+  }
+  breakInfra(kind, i, q, x, z) {
+    const inst = this.infraInst(kind, i); if (!inst) return;
+    const [im, c] = inst, m4 = this.hide(im, c);
+    const mesh = new THREE.Mesh(im.geometry, im.material); mesh.castShadow = true; mesh.receiveShadow = true;
+    m4.decompose(mesh.position, mesh.quaternion, mesh.scale);
+    if (q.P.t === 'fall') { this.addFalling(mesh, q, kind === 'pole' ? 9 : 2.2); return; }
+    // odletí: dynamické teleso v tvare kolízneho kvádra
+    const C = game.colliders, L = C.L, ci = q.ci * 7, hx = L[ci + 3], hy = L[ci + 4], hz = L[ci + 5];
+    const b = new CANNON.Body({ mass: q.P.m, material: game.pmat.prop, collisionFilterGroup: CG.PROP, collisionFilterMask: MASK_ALL, allowSleep: true, sleepSpeedLimit: 0.25, sleepTimeLimit: 1.2 });
+    b.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)));
+    b.position.set(game.world.localX(L[ci]), L[ci + 6] + 0.05, game.world.localZ(L[ci + 1])); b.quaternion.setFromAxisAngle(_pcUp, L[ci + 2]);
+    const sp = Math.hypot(q.vx, q.vz), k = Math.min(1.25, 0.75 + 30 / (q.P.m + 20));
+    b.velocity.set(q.vx * k + (Math.random() - 0.5) * 1.5, Math.min(6, 1.2 + sp * 0.18), q.vz * k + (Math.random() - 0.5) * 1.5);
+    b.angularVelocity.set((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 6);
+    b.linearDamping = 0.08; b.angularDamping = 0.25; b.userData = { kind: 'debrisProp' };
+    game.physics.addBody(b);
+    // mesh: pôvod modelu je pri zemi, stred kvádra o hy vyššie (posun v rámci objektu)
+    const holder = new THREE.Group(); mesh.position.set(0, -hy, 0); mesh.quaternion.identity(); holder.add(mesh); game.base.group.add(holder);
+    if (this.debris.length >= 24) this.freeze(this.debris.shift());
+    this.debris.push({ b, holder, t: 0 });
+    if (q.P.water) this.water.push({ x, z, y: L[ci + 6] - hy, t: 0 });
+    for (let k2 = 0; k2 < 3; k2++) game.effects.addDebris(_v1.set(b.position.x, b.position.y, b.position.z), 0.03);
+  }
+  addFalling(mesh, q, height) {
+    game.base.group.add(mesh);
+    const dir = new THREE.Vector3(q.vx, 0, q.vz); if (dir.lengthSq() < 0.01) dir.set(1, 0, 0); dir.normalize();
+    const axis = new THREE.Vector3(dir.z, 0, -dir.x), q0 = mesh.quaternion.clone();
+    // pád: rýchlejší pri väčšej rýchlosti; zastaví sa ležiac na zemi
+    if (this.fallen.length >= 30) { const o = this.fallen.shift(); o.mesh.parent && o.mesh.parent.remove(o.mesh); }
+    this.fallen.push({ mesh, axis, q0, t: 0, w0: Math.min(2.5, q.v * 0.12), a: 0, wv: Math.min(2.5, q.v * 0.12), h: height, done: false });
+  }
+  tickFallen(dt) {
+    for (const f of this.fallen) {
+      if (f.done) continue;
+      f.t += dt;
+      // tuhý stĺp otáčajúci sa okolo päty: zrýchlenie gravitácie ~ (3g/2L)·sin(a)
+      f.wv += (1.5 * 9.81 / Math.max(1, f.h)) * Math.sin(Math.max(0.05, f.a)) * dt; f.a += f.wv * dt;
+      const lim = Math.PI / 2 - 0.06;
+      if (f.a >= lim) { f.a = lim; if (f.wv > 1.2) { f.wv *= -0.22; } else { f.wv = 0; f.done = true; } }
+      f.mesh.quaternion.setFromAxisAngle(f.axis, f.a).multiply(f.q0);
+      if (f.done) { const p = _v1.set(game.world.localX(f.mesh.position.x) + f.axis.z * -f.h * 0.9, 0.3, game.world.localZ(f.mesh.position.z) + f.axis.x * f.h * 0.9); game.effects.impact(p, null, 'concrete'); game.audio.impact(p, true); }
+    }
+  }
+  tickDebris(dt) {
+    for (let k = this.debris.length - 1; k >= 0; k--) {
+      const d = this.debris[k]; d.t += dt; const b = d.b;
+      d.holder.position.set(game.world.absX(b.position.x), b.position.y, game.world.absZ(b.position.z));
+      d.holder.quaternion.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
+      if ((b.sleepState === CANNON.Body.SLEEPING && d.t > 2) || d.t > 25 || b.position.y < -30) { this.freeze(d); this.debris.splice(k, 1); }
+    }
+  }
+  freeze(d) { game.physics.removeBody(d.b); this.restN = (this.restN || 0) + 1; (this.rest = this.rest || []).push(d.holder); if (this.rest.length > 60) { const o = this.rest.shift(); o.parent && o.parent.remove(o); } }
+  tickWater(dt) {
+    for (let k = this.water.length - 1; k >= 0; k--) {
+      const w = this.water[k]; w.t += dt; if (w.t > 40) { this.water.splice(k, 1); continue; }
+      const x = game.world.localX(w.x), z = game.world.localZ(w.z), n = 3;
+      for (let i = 0; i < n; i++) game.effects.smoke.emit(x, w.y + 0.4, z, rand(-0.6, 0.6), rand(6.5, 8.5) * (1 - w.t / 60), rand(-0.6, 0.6), rand(1.0, 1.5), 0.08, 0.35, 0.72, 0.8, 0.88, 0.55, 0.3, 9.8);
+    }
+  }
+  // prasklina + úlomky na budove / múre
+  crack(wx, wy, wz, nx, ny, nz, v) {
+    const T = crashTex();
+    if (this.cracks.length >= 40) { const o = this.cracks.shift(); o.parent && o.parent.remove(o); }
+    const m = new THREE.Mesh(T.plane, T.crackMat), s = Math.min(3.2, 0.8 + v * 0.11);
+    m.scale.set(s, s, 1); m.position.set(game.world.absX(wx) + nx * 0.03, wy, game.world.absZ(wz) + nz * 0.03);
+    m.lookAt(m.position.x + nx, m.position.y + ny * 0.2, m.position.z + nz); m.rotateZ(Math.random() * 6.28);
+    game.base.group.add(m); this.cracks.push(m);
+    const p = _v1.set(wx, wy, wz), n = Math.min(14, 2 + (v - 7) * 0.9 | 0);
+    for (let i = 0; i < n; i++) game.effects.addDebris(p, 0.02 + Math.random() * 0.03);
+    game.effects.impact(p, _v2.set(nx, ny, nz), 'concrete');
+  }
+}
+// ---------------------------------------------------------------- napojenie na kolízie vozidiel
+{
+  const _oc = Vehicle.prototype._onCollide;
+  Vehicle.prototype._onCollide = function (e) {
+    const c = e.contact, other = e.body, me = this.body;
+    if (this.type === 'car' && !this.destroyed && c && other) {
+      const vn = Math.abs(c.getImpactVelocityAlongNormal());
+      // relatívna rýchlosť (šúchanie po zvodidle / stene)
+      const ov = other.velocity || _cZero, rvx = me.velocity.x - ov.x, rvy = me.velocity.y - ov.y, rvz = me.velocity.z - ov.z;
+      const n = c.ni, sgn = c.bi === me ? 1 : -1, nnx = n.x * sgn, nny = n.y * sgn, nnz = n.z * sgn; // smer od auta k objektu
+      const vt = Math.sqrt(Math.max(0, rvx * rvx + rvy * rvy + rvz * rvz - vn * vn));
+      const ud = other.userData || {}, ground = ud.kind === 'ground' || other === game.world.groundBody || (other.type === CANNON.Body.STATIC && nny < -0.7 && !ud.kind);
+      if (!ground && nny > -0.7) {
+        if (vn > 3) this.lastHit = [ud.kind || other.type, +vn.toFixed(1)];
+        // zrazený objekt (lampa, lavička…)
+        if (ud.kind === 'prop' && ud.ci >= 0 && game.crash) game.crash.hit(ud.ci, this, vn, c);
+        // bod a normála v súradniciach auta
+        const r = c.bi === me ? c.ri : c.rj, q = me.quaternion, inv = _cQ.set(-q.x, -q.y, -q.z, q.w), loc = inv.vmult(r, _cV1), ln = inv.vmult(_cV2.set(-nnx, -nny, -nnz), _cV3);
+        this.crashQ = this.crashQ || [];
+        const soft = ud.kind === 'kerb' && vn < 5; // obrubník pri bežnej jazde nič neodrie
+        if (!soft && (vn > 1.4 || vt > 4) && this.crashQ.length < 6 && (this._scT || 0) < game.time) {
+          this._scT = game.time + 0.18;
+          this.crashQ.push([loc.x, loc.y, loc.z, ln.x, ln.y, ln.z, vn, vt, ud.kind === 'char' ? 1 : 0]);
+          if (vt > 6 && vn < 4 && game.crash) game.crash.sparks(c, this, vt);
+        }
+        // budova: prasklina na fasáde pri tvrdom náraze
+        if (ud.kind === 'building' && vn > 7.5 && game.crash && (this._crT || 0) < game.time) {
+          this._crT = game.time + 0.4;
+          const wx = me.position.x + r.x, wy = me.position.y + r.y, wz = me.position.z + r.z;
+          game.crash.crack(wx, Math.max(0.6, wy + 0.2), wz, -nnx, 0, -nnz, vn);
+        }
+      }
+    }
+    return _oc.call(this, e);
+  };
+  const _cu = Car.prototype.update;
+  Car.prototype.update = function (dt, alpha) {
+    // pôvodné preliačiny (098q) nahrádza presnejšia deformácia nižšie
+    this.dentQ = null;
+    _cu.call(this, dt, alpha);
+    if (this.crashQ && this.crashQ.length) {
+      const d = this.crashQ.shift(), [lx, ly, lz, nx, ny, nz, vn, vt, isChar] = d;
+      if (vn > (isChar ? 8 : 3.4)) carDent2(this, lx, ly, lz, vn, nx, ny, nz);
+      if (!isChar && (vn > 1.4 || vt > 4)) carScratch(this, lx, ly, lz, -nx, -ny, -nz, Math.min(1.4, 0.45 + (vn + vt * 0.5) * 0.05));
+    }
+  };
+}
+const _cZero = new CANNON.Vec3(), _cQ = new CANNON.Quaternion(), _cV1 = new CANNON.Vec3(), _cV2 = new CANNON.Vec3(), _cV3 = new CANNON.Vec3();
+Game.prototype.initCrash = function () { this.crash = new CrashWorld(); };
+{
+  const _st = Game.prototype.streetTick;
+  Game.prototype.streetTick = function (dt) { _st.call(this, dt); if (this.crash) this.crash.update(dt || 1 / 60); };
+}
+
+// =====================================================================
 //  ŠTART
 // =====================================================================
 window.__booting = true;
@@ -13569,7 +14094,7 @@ try {
   await __g.boot(__prog);
   await __g.warmup(__prog);
   window.__game = __g;
-  window.__dbg = { physRay, CG, PDATA, THREE, Missile, Car, TrafficDriver, VEG_UNI, VEGT, TERR, RaycastResult: CANNON.RaycastResult };
+  window.__dbg = { physRay, CG, PDATA, THREE, Missile, Car, TrafficDriver, VEG_UNI, VEGT, TERR, ROAD_CLS, RaycastResult: CANNON.RaycastResult };
 } catch (e) {
   console.error(e);
   const lt = document.getElementById('loadtxt');

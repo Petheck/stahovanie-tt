@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PIEŠČANY – mesto legiend</title>
+<meta name="claude:search" content="Low-poly 3D akčná hra v prehliadači o vojenskej základni s nekonečným terénom. Hráč chodí pešo, strieľa, riadi džíp a tank, lieta so stíhačkou a tandemovým vrtuľníkom s navijakom a uniká pred nepriateľmi v systéme hľadanosti s piatimi hviezdičkami. Pripomína sandboxové akčné hry s otvoreným svetom.">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: #fff; user-select: none; }
+  canvas#game { display: block; width: 100vw; height: 100vh; }
+  canvas#overlay { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+  .hidden { display: none !important; }
+  .shadowtxt { text-shadow: 0 1px 2px #000, 0 0 6px rgba(0,0,0,.6); }
+
+  /* ---------- štart ---------- */
+  #start { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 50; background: #05070c; overflow: hidden; }
+  #start .bgimg { position: absolute; inset: -3%; background-image: url(/*__STARTBG__*/); background-size: cover; background-position: center; filter: saturate(1.1); animation: kenburns 40s ease-in-out infinite alternate; }
+  #start .shade { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(5,7,12,.35), rgba(5,7,12,.0) 45%, rgba(5,7,12,.55) 90%), linear-gradient(180deg, rgba(5,7,12,.25), rgba(5,7,12,0) 35%, rgba(5,7,12,.7)); }
+  #start .inner { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 20px; }
+  #start h1 { font-size: clamp(48px, 10vw, 132px); letter-spacing: .14em; margin: 0; font-weight: 900; color: #f2f2f2; text-shadow: 0 0 40px rgba(255,90,60,.35), 0 6px 30px rgba(0,0,0,.9); font-family: Impact, 'Arial Black', sans-serif; }
+  #start .sub { margin-top: 10px; letter-spacing: .12em; font-size: clamp(13px, 1.6vw, 19px); color: #e8c9a0; text-transform: uppercase; text-shadow: 0 2px 10px #000; }
+  #start .bar { margin-top: 46px; width: min(520px, 80vw); height: 6px; background: rgba(255,255,255,.12); border-radius: 3px; overflow: hidden; }
+  #start .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff5a3c, #ffb347); box-shadow: 0 0 12px #ff7a45; transition: width .25s; }
+  #start .pct { margin-top: 10px; font-size: 14px; color: #c9cdd6; letter-spacing: .05em; }
+  #start .pct #loadpct { font-weight: 800; color: #fff; }
+  #start .click { margin-top: 30px; font-size: 22px; font-weight: 800; padding: 13px 46px; border: 2px solid rgba(255,255,255,.25); color: #8b919c; border-radius: 30px; letter-spacing: .2em; }
+  #start .click.ready { border-color: #ff6a45; color: #fff; background: rgba(255,90,60,.18); animation: pulse 1.6s infinite; }
+  #start .tips { margin-top: 30px; max-width: 760px; color: #aeb4bf; font-size: 13px; line-height: 1.8; }
+  #start .tips b { color: #ffd2a8; }
+  #start .load { margin-top: 14px; font-size: 13px; color: #8a9480; }
+  #start .nickbox { margin-top: 30px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  #nick { width: min(320px, 70vw); padding: 12px 16px; font-size: 18px; font-weight: 700; text-align: center; letter-spacing: .06em; color: #fff; background: rgba(10,11,14,.7); border: 1px solid rgba(255,255,255,.22); border-radius: 26px; outline: none; }
+  #nick:focus { border-color: #ff6a45; box-shadow: 0 0 0 3px rgba(255,106,69,.25); }
+  #mpstat { font-size: 12px; color: #9aa3ad; letter-spacing: .03em; }
+  #mplist { position: absolute; right: 22px; top: 190px; min-width: 150px; font-size: 13px; line-height: 1.6; text-align: right; background: linear-gradient(270deg, rgba(0,0,0,.5), rgba(0,0,0,0)); padding: 6px 12px; border-radius: 4px; }
+  #mplist .h { font-size: 11px; letter-spacing: .2em; color: #7fe3ff; font-weight: 800; }
+  #mplist .me { color: #ffd2a8; font-weight: 700; }
+  #start .click { margin-top: 18px; }
+  @keyframes kenburns { from { transform: scale(1.02) translate(0,0); } to { transform: scale(1.1) translate(-1.5%, -1%); } }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .55; } }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  #crosshair { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; }
+  #crosshair::before, #crosshair::after { content: ""; position: absolute; background: rgba(255,255,255,.9); box-shadow: 0 0 2px #000; }
+  #crosshair::before { left: 12px; top: 0; width: 2px; height: 26px; clip-path: polygon(0 0,100% 0,100% 38%,0 38%,0 62%,100% 62%,100% 100%,0 100%); }
+  #crosshair::after { top: 12px; left: 0; height: 2px; width: 26px; clip-path: polygon(0 0,38% 0,38% 100%,0 100%,0 0,62% 0,100% 0,100% 100%,62% 100%); }
+  #crosshair.hit::before, #crosshair.hit::after { background: #ff4a3a; }
+  #stars { position: absolute; top: 16px; right: 22px; font-size: 30px; letter-spacing: 3px; }
+  #stars span { color: rgba(255,255,255,.18); text-shadow: 0 0 3px #000; }
+  #stars span.on { color: #f5c542; text-shadow: 0 0 8px rgba(245,197,66,.6), 0 0 2px #000; }
+  #stars.blink span.on { animation: blink .5s steps(2) infinite; }
+  @keyframes blink { 50% { color: rgba(255,255,255,.25); } }
+  #bars { position: absolute; left: 24px; bottom: 20px; width: 206px; display: flex; gap: 4px; }
+  .bar { height: 8px; background: rgba(0,0,0,.6); position: relative; border-radius: 2px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.08); }
+  #hpbar { flex: 2; } #arbar { flex: 1; }
+  .bar > i { position: absolute; left: 0; top: 0; bottom: 0; }
+  #hpbar > i { background: linear-gradient(90deg, #3f9b33, #67c955); transition: width .2s; }
+  #arbar > i { background: linear-gradient(90deg, #2c6fbf, #57a6f2); transition: width .2s; }
+  #weapon { position: absolute; right: 22px; top: 62px; text-align: right; background: linear-gradient(270deg, rgba(0,0,0,.55), rgba(0,0,0,0)); padding: 6px 12px 8px 40px; border-radius: 4px; }
+  #weapon .wico { display: block; margin-left: auto; width: 96px; height: 48px; opacity: .95; }
+  #weapon .name { font-size: 12px; color: #c9ced6; letter-spacing: .18em; font-weight: 700; }
+  #weapon .ammo { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  #weapon .ammo small { font-size: 18px; color: #b9bfae; font-weight: 500; }
+  #prompt { position: absolute; left: 24px; top: 24px; font-size: 16px; font-weight: 600; background: rgba(8,9,12,.78); padding: 10px 16px; border-radius: 4px; border-left: 3px solid #ff6a45; max-width: 360px; }
+  #prompt b { color: #f5c542; }
+  #msg { position: absolute; left: 50%; bottom: 16%; transform: translateX(-50%); font-size: 20px; font-weight: 600; text-align: center; transition: opacity .4s; background: rgba(8,9,12,.55); padding: 8px 18px; border-radius: 3px; letter-spacing: .02em; }
+  #zone { position: absolute; left: 50%; top: 12%; transform: translateX(-50%); font-size: 18px; font-weight: 700; color: #ff5a4a; letter-spacing: .1em; }
+  #vehpanel { position: absolute; right: 26px; bottom: 90px; text-align: right; font-size: 15px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+  #vehpanel .vname { font-size: 18px; font-weight: 700; color: #f5c542; letter-spacing: .08em; }
+  #vehpanel .warn { color: #ff5a4a; font-weight: 700; }
+  #vehpanel .gauge { display: inline-block; width: 120px; height: 8px; background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.3); vertical-align: middle; position: relative; }
+  #vehpanel .gauge i { position: absolute; left: 0; top: 0; bottom: 0; background: #f5c542; }
+  #minimap { position: absolute; left: 24px; bottom: 36px; width: 206px; height: 206px; border-radius: 50%; border: 3px solid rgba(10,11,14,.9); box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 6px 18px rgba(0,0,0,.7); }
+  #vehhp { position: absolute; left: 24px; bottom: 260px; width: 200px; font-size: 13px; }
+  #fps { position: absolute; left: 8px; top: 6px; font-size: 12px; color: #9f9; font-family: monospace; }
+  #street { position: absolute; right: 24px; bottom: 236px; width: 200px; text-align: center; font-size: 14px; font-weight: 600; color: #fff; letter-spacing: .3px; }
+  #navinfo { position: absolute; right: 24px; bottom: 258px; width: 200px; text-align: center; font-size: 13px; font-weight: 700; color: #e3b8ff; }
+  #bigmap { position: fixed; inset: 0; z-index: 42; background: #3c4a2e; }
+  #bigmapCv { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; }
+  #bigmap .bar { position: absolute; left: 0; right: 0; top: 0; padding: 10px 14px; background: rgba(8,12,8,.82); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+  #bigmap .bar b { font-size: 16px; letter-spacing: .1em; margin-right: 10px; }
+  #bigmap .bar .btn { margin: 0; padding: 6px 12px; font-size: 13px; }
+  #bigmap .tip { position: absolute; right: 14px; bottom: 12px; font-size: 12px; color: #dfe6d2; background: rgba(0,0,0,.45); padding: 6px 10px; border-radius: 3px; }
+  #hint { position: absolute; left: 24px; top: 18px; font-size: 13px; color: rgba(255,255,255,.65); }
+  #damage { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 160px rgba(200,0,0,0); transition: box-shadow .15s; z-index: 9; }
+
+  /* ---------- panely ---------- */
+  .panel { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(4,7,5,.72); z-index: 40; }
+  .box { background: rgba(22,27,21,.96); border: 1px solid #4c5a40; border-radius: 6px; padding: 26px 34px; min-width: 420px; max-width: 94vw; max-height: 92vh; overflow: auto; box-shadow: 0 10px 40px rgba(0,0,0,.7); user-select: none; }
+  .box h2 { margin: 0 0 18px; letter-spacing: .15em; color: #f3e3a5; font-size: 26px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin: 12px 0; font-size: 15px; }
+  .row input[type=range] { width: 220px; accent-color: #c9a227; }
+  .row select { background: #10140f; color: #fff; border: 1px solid #4c5a40; padding: 4px 8px; font-size: 14px; }
+  .row input[type=checkbox] { width: 18px; height: 18px; accent-color: #c9a227; }
+  .btn { display: inline-block; margin: 14px 10px 0 0; padding: 9px 22px; background: #c9a227; color: #141810; font-weight: 700; border: 0; border-radius: 3px; cursor: pointer; font-size: 15px; }
+  .btn.alt { background: #3a4632; color: #e6ead8; }
+  .btn:hover { filter: brightness(1.12); }
+  #help table { border-collapse: collapse; font-size: 14px; }
+  #help td, #help th { padding: 4px 12px; border-bottom: 1px solid rgba(255,255,255,.08); text-align: left; vertical-align: top; }
+  #help th { color: #f5c542; padding-top: 14px; font-size: 15px; letter-spacing: .08em; }
+  #help td:first-child { color: #f3e3a5; white-space: nowrap; font-weight: 600; }
+  #help .cols { display: flex; gap: 34px; flex-wrap: wrap; }
+  #dead { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; background: radial-gradient(rgba(90,0,0,.35), rgba(30,0,0,.85)); z-index: 30; }
+  #dead h1 { font-size: 92px; color: #e33; letter-spacing: .2em; margin: 0; text-shadow: 0 6px 30px #000; }
+  #dead p { color: #ddd; font-size: 18px; }
+  #debug { position: fixed; top: 40px; left: 8px; z-index: 45; background: rgba(10,14,10,.92); border: 1px solid #4c5a40; padding: 12px 14px; font-size: 13px; width: 280px; border-radius: 4px; }
+  #debug h3 { margin: 0 0 8px; color: #f5c542; font-size: 15px; }
+  #debug .btn { margin: 4px 4px 0 0; padding: 5px 9px; font-size: 12px; }
+  #debug pre { margin: 8px 0 0; font-size: 11px; color: #bfe6b0; white-space: pre-wrap; }
+  #debug label { display: block; margin: 6px 0; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<canvas id="overlay"></canvas>
+<div id="damage"></div>
+
+<div id="hud" class="hidden">
+  <div id="crosshair"></div>
+  <div id="stars" class="shadowtxt"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+  <div id="hint" class="shadowtxt">H – ovládanie &nbsp;·&nbsp; Esc – pauza &nbsp;·&nbsp; M – mapa &nbsp;·&nbsp; Tab – výber predmetu &nbsp;·&nbsp; L – baterka &nbsp;·&nbsp; F9 – reset mapy &nbsp;·&nbsp; F1 – debug</div>
+  <div id="street" class="shadowtxt"></div>
+  <div id="navinfo" class="shadowtxt"></div>
+  <div id="zone" class="shadowtxt hidden">⚠ ZAKÁZANÁ ZÓNA ⚠</div>
+  <div id="msg" class="shadowtxt"></div>
+  <div id="prompt" class="shadowtxt hidden"></div>
+  <canvas id="minimap" width="200" height="200"></canvas>
+  <div id="vehhp" class="shadowtxt hidden"></div>
+  <div id="bars">
+    <div class="bar" id="hpbar"><i></i></div>
+    <div class="bar" id="arbar"><i></i></div>
+  </div>
+  <div id="weapon" class="shadowtxt"><div class="name"></div><div class="ammo"></div></div>
+  <div id="vehpanel" class="shadowtxt hidden"></div>
+  <div id="fps" class="hidden"></div>
+</div>
+
+<div id="start">
+  <div class="bgimg"></div><div class="shade"></div>
+  <div class="inner">
+    <h1>PIEŠČANY</h1>
+    <div class="sub">Zaži na vlastnej koži preslávené mesto, kde sa zrodili mnohé legendy</div>
+    <div class="bar"><i id="loadbar"></i></div>
+    <div class="pct"><span id="loadpct">0 %</span> <span id="loadlbl">Spúšťam…</span></div>
+    <div class="click" id="startbtn">Načítavam…</div>
+    <div class="tips">
+      <b>WASD</b> pohyb · <b>myš</b> rozhliadanie · <b>ľavé tlačidlo</b> streľba · <b>pravé</b> mierenie · <b>Tab</b> (podržať) výber predmetu · <b>F</b> nastúpiť/vystúpiť<br>
+      <b>H</b> kompletné ovládanie · <b>Esc</b> pauza a nastavenia · <b>M</b> mapa
+    </div>
+    <div class="load" id="loadtxt"></div>
+  </div>
+</div>
+</div>
+
+<div id="bigmap" class="hidden">
+  <canvas id="bigmapCv"></canvas>
+  <div class="bar"><b>MAPA – PIEŠŤANY</b>
+    <button class="btn" id="mapBase">Navigovať na základňu</button>
+    <button class="btn alt" id="mapGym">Navigovať na gymnázium</button>
+    <button class="btn alt" id="mapClear">Zrušiť cieľ</button>
+    <button class="btn alt" id="mapMe">Moja poloha</button>
+    <button class="btn" id="mapClose">Zavrieť (M)</button>
+  </div>
+  <div class="tip">Klik = nastaviť cieľ · pravé tlačidlo = zrušiť · koliesko = priblíženie · ťahanie = posun · © prispievatelia OpenStreetMap</div>
+</div>
+
+<div id="pause" class="panel hidden">
+  <div class="box">
+    <h2>PAUZA</h2>
+    <div class="row"><span><b>Grafický profil</b></span><select id="setProfile"><option value="low">Nízky (slabé PC)</option><option value="medium">Stredný</option><option value="high">Vysoký</option><option value="ultra">Ultra</option></select></div>
+    <div class="row"><span>Citlivosť myši</span><input type="range" id="setSens" min="0.2" max="3" step="0.05"></div>
+    <div class="row"><span>Invertovať os Y (lietadlá)</span><input type="checkbox" id="setInv"></div>
+    <div class="row"><span>Stíhačka: myš ovláda knipel</span><input type="checkbox" id="setMouseFly"></div>
+    <div class="row"><span>Hlasitosť</span><input type="range" id="setVol" min="0" max="1" step="0.02"></div>
+    <div class="row"><span>Kvalita tieňov</span>
+      <select id="setShadow"><option value="0">Vypnuté</option><option value="1">Nízka</option><option value="2">Stredná</option><option value="3">Vysoká</option></select></div>
+    <div class="row"><span>Efekty (bloom, vyhladzovanie, farby)</span><input type="checkbox" id="setPost"></div>
+    <div class="row"><span>Vyhladzovanie hrán (MSAA, po obnovení stránky)</span><input type="checkbox" id="setMsaa"></div>
+    <div class="row"><span>Noc (N) – lampy, osvetlené okná</span><input type="checkbox" id="setNight"></div>
+    <div class="row"><span>Čas dňa <b id="timeLbl"></b></span><input type="range" id="setTime" min="0" max="24" step="0.25"></div>
+    <div class="row"><span>Plynúci čas (1 h = 2 min)</span><input type="checkbox" id="setTimeFlow"></div>
+    <div class="row"><span>Počasie</span><select id="setWeather"><option value="clear">Jasno</option><option value="partly">Polooblačno</option><option value="overcast">Zamračené</option><option value="rain">Dážď</option><option value="fog">Hmla</option></select></div>
+    <div class="row"><span>Automatická kvalita (pri nízkom FPS)</span><input type="checkbox" id="setAutoQ"></div>
+    <div class="row"><span>Rozlíšenie vykresľovania</span>
+      <select id="setRes"><option value="0.5">50 %</option><option value="0.6">60 %</option><option value="0.75">75 %</option><option value="1">100 %</option><option value="1.5">150 %</option><option value="2">200 %</option></select></div>
+    <div>
+      <button class="btn" id="btnResume">Pokračovať</button>
+      <button class="btn alt" id="btnHelp">Ovládanie (H)</button>
+      <button class="btn alt" id="btnFull">Celá obrazovka</button>
+      <button class="btn alt" id="btnReset">Obnoviť mapu (F9)</button>
+    </div>
+    <p style="font-size:12px;color:#9aa58c;margin:16px 0 0;max-width:460px">Tip: v režime celej obrazovky hra zachytí aj Ctrl+W, inak prehliadač pri Ctrl+W zatvorí kartu. Namiesto Ctrl môžeš všade použiť <b>C</b>.</p>
+  </div>
+</div>
+
+<div id="help" class="panel hidden">
+  <div class="box">
+    <h2>OVLÁDANIE</h2>
+    <div class="cols">
+      <table>
+        <tr><th colspan="2">PEŠO</th></tr>
+        <tr><td>W A S D</td><td>pohyb</td></tr>
+        <tr><td>Shift</td><td>šprint</td></tr>
+        <tr><td>Space</td><td>skok · vo voľnom páde otvorí padák</td></tr>
+        <tr><td>Myš</td><td>rozhliadanie</td></tr>
+        <tr><td>Pravé tlačidlo</td><td>mierenie</td></tr>
+        <tr><td>Ľavé tlačidlo</td><td>streľba</td></tr>
+        <tr><td>R</td><td>nabiť</td></tr>
+        <tr><td>1 / 2</td><td>puška / pištoľ</td></tr>
+        <tr><td>F</td><td>nastúpiť / vystúpiť</td></tr>
+        <tr><td>F pri cudzom aute</td><td>ukradnúť auto (vodiča vyhodí)</td></tr>
+        <tr><td>M</td><td>mapa – klik nastaví cieľ, trasa na minimape</td></tr>
+        <tr><td>F9</td><td>obnoviť celú mapu</td></tr>
+        <tr><td>3 / 4</td><td>sekera / nožnice na pletivo</td></tr>
+        <tr><td>E</td><td>otvoriť / zatvoriť vráta a bránky</td></tr>
+        <tr><td>V</td><td>pohľad z prvej / tretej osoby</td></tr>
+        <tr><td>L</td><td>baterka</td></tr>
+        <tr><td>N</td><td>deň / noc</td></tr>
+        <tr><th colspan="2">DŽÍP „RYS“</th></tr>
+        <tr><td>W / S</td><td>plyn / brzda, spiatočka</td></tr>
+        <tr><td>A / D</td><td>zatáčanie</td></tr>
+        <tr><td>Space</td><td>ručná brzda (šmyk)</td></tr>
+        <tr><td>Ľavé tlačidlo</td><td>guľomet na streche (mieri kamera)</td></tr>
+        <tr><td>R</td><td>postaviť prevrátené vozidlo</td></tr>
+        <tr><th colspan="2">TANK „MEDVEĎ“</th></tr>
+        <tr><td>W / S</td><td>vpred / vzad</td></tr>
+        <tr><td>A / D</td><td>otáčanie (aj na mieste)</td></tr>
+        <tr><td>Myš</td><td>mierenie veže</td></tr>
+        <tr><td>Ľavé tlačidlo</td><td>hlavný kanón (nabíjanie 3 s)</td></tr>
+        <tr><td>Pravé tlačidlo</td><td>koaxiálny guľomet</td></tr>
+      </table>
+      <table>
+        <tr><th colspan="2">STÍHAČKA „SOKOL“</th></tr>
+        <tr><td>Shift / Ctrl (C)</td><td>plyn + / − (nad 90 % prídavné spaľovanie)</td></tr>
+        <tr><td>W / S, myš ↕</td><td>výškovka (W = nos dole)</td></tr>
+        <tr><td>A / D, myš ↔</td><td>krídelká (náklon)</td></tr>
+        <tr><td>Q / E</td><td>smerovka, na zemi predné koleso</td></tr>
+        <tr><td>Space</td><td>brzdy kolies</td></tr>
+        <tr><td>G</td><td>podvozok</td></tr>
+        <tr><td>Z</td><td>klapky</td></tr>
+        <tr><td>Ľavé tlačidlo</td><td>kanón</td></tr>
+        <tr><td>Pravé tlačidlo</td><td>riadená strela (zamerať a pustiť)</td></tr>
+        <tr><td>X</td><td>tepelné rušičky</td></tr>
+        <tr><td>V</td><td>kamera z kokpitu / zvonka</td></tr>
+        <tr><td>Stredné tlačidlo</td><td>držať = rozhliadanie myšou</td></tr>
+        <tr><th colspan="2">VRTUĽNÍK „BYVOL“</th></tr>
+        <tr><td>Shift / Ctrl (C)</td><td>kolektív + / − <small>(po pustení drží asistent výšku)</small></td></tr>
+        <tr><td>W / S</td><td>cyklika vpred / vzad</td></tr>
+        <tr><td>A / D</td><td>cyklika do strán</td></tr>
+        <tr><td>Q / E</td><td>otáčanie</td></tr>
+        <tr><td>T</td><td>navijak: spustiť hák / pustiť náklad<br><small>(E je otáčanie, preto navijak na T)</small></td></tr>
+        <tr><td>Ľavé tlačidlo</td><td>salva rakiet</td></tr>
+        <tr><td>X</td><td>tepelné rušičky</td></tr>
+        <tr><td>V</td><td>kamera z kabíny / zvonka</td></tr>
+        <tr><th colspan="2">OSTATNÉ</th></tr>
+        <tr><td>Esc</td><td>pauza a nastavenia</td></tr>
+        <tr><td>H</td><td>toto okno</td></tr>
+        <tr><td>F1 alebo `</td><td>debug menu</td></tr>
+      </table>
+    </div>
+    <button class="btn" id="btnHelpClose">Zavrieť</button>
+  </div>
+</div>
+
+<div id="dead" class="hidden"><h1>ZABITÝ</h1><p id="deadtxt">Návrat k bráne základne…</p></div>
+
+<div id="debug" class="hidden">
+  <h3>DEBUG (F1)</h3>
+  <div>Spawn pred hráča:</div>
+  <button class="btn alt" data-spawn="car">Džíp</button><button class="btn alt" data-spawn="sedan">Auto</button><button class="btn alt" data-spawn="tank">Tank</button><button class="btn alt" data-spawn="jet">Stíhačka</button><button class="btn alt" data-spawn="heli">Vrtuľník</button><button class="btn alt" data-spawn="attack">Útočný vrt.</button>
+  <label><input type="checkbox" id="dbgNoWanted"> Vypnúť hľadanosť</label>
+  <label><input type="checkbox" id="dbgGod"> Nesmrteľnosť</label>
+  <div>Hľadanosť: <button class="btn alt" data-wanted="0">0</button><button class="btn alt" data-wanted="1">1</button><button class="btn alt" data-wanted="2">2</button><button class="btn alt" data-wanted="3">3</button><button class="btn alt" data-wanted="4">4</button><button class="btn alt" data-wanted="5">5</button></div>
+  <div>Teleport: <button class="btn alt" data-tp="runway">Dráha</button><button class="btn alt" data-tp="gate">Brána</button><button class="btn alt" data-tp="town">Gymnázium</button><button class="btn alt" data-tp="far">5 km ďaleko</button><button class="btn alt" data-tp="air">Vzduch 600 m</button></div>
+  <div>Mapa: <button class="btn alt" id="dbgReset">Obnoviť celú mapu</button></div>
+  <pre id="dbgInfo"></pre>
+</div>
+
+<script>
+  setTimeout(function () {
+    if (!window.__game && !window.__booting) {
+      var t = document.getElementById('loadtxt');
+      if (t && !t.textContent) t.textContent = 'Nepodarilo sa načítať knižnice (three.js / cannon-es) z cdn.jsdelivr.net. Skontroluj pripojenie na internet a obnov stránku.';
+    }
+  }, 15000);
+</script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+    "cannon-es": "https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js"
+  }
+}
+</script>
+<script type="module">
+/*__JS__*/
+</script>
+</body>
+</html>

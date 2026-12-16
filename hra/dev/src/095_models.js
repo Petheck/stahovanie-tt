@@ -1,0 +1,473 @@
+
+// =====================================================================
+//  PODROBNÉ 3D MODELY VOZIDIEL (nahrádzajú pôvodné jednoduché modely)
+// =====================================================================
+function mkMesh(geo, mat, parent, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
+  m.castShadow = true; m.receiveShadow = true;
+  parent.add(m); return m;
+}
+function scaleUV(g, s) {
+  const uv = g.attributes.uv;
+  if (uv) for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * s, uv.getY(i) * s);
+  return g;
+}
+// bočný profil [z, y] vytiahnutý do šírky (os X), so zaoblenými hranami
+function sideProfile(pts, width, bevel = 0.05) {
+  const sh = new THREE.Shape();
+  pts.forEach(([z, y], i) => (i ? sh.lineTo(-z, y) : sh.moveTo(-z, y)));
+  const d = Math.max(0.01, width - bevel * 2);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 8 });
+  g.translate(0, 0, -d / 2);
+  g.rotateY(Math.PI / 2);
+  return scaleUV(g, 0.3);
+}
+// pôdorys [x, z] s hrúbkou (krídla, plochy)
+function planform(pts, thick) {
+  const sh = new THREE.Shape();
+  pts.forEach(([x, z], i) => (i ? sh.lineTo(x, z) : sh.moveTo(x, z)));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: thick, bevelEnabled: false });
+  g.rotateX(Math.PI / 2); g.translate(0, thick / 2, 0);
+  return scaleUV(g, 0.3);
+}
+// zaoblený kváder
+function rbox(w, h, d, r) {
+  r = Math.min(r, w / 2 - 0.002, h / 2 - 0.002, d / 2 - 0.002);
+  const sh = new THREE.Shape(); const x = w / 2 - r, y = h / 2 - r;
+  sh.moveTo(-x, -y); sh.lineTo(x, -y); sh.lineTo(x, y); sh.lineTo(-x, y); sh.lineTo(-x, -y);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: d - 2 * r, bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 2 });
+  g.translate(0, 0, -(d - 2 * r) / 2);
+  return scaleUV(g, 0.3);
+}
+// rotačné teleso [polomer, z] – os Z, prvý bod je vpredu (−Z)
+function lathe(pts, seg = 16, sy = 1) {
+  const g = new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, z)), seg);
+  g.rotateX(Math.PI / 2); g.scale(1, sy, 1);
+  const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2.5, uv.getY(i) * 4);
+  return g;
+}
+const cylX = (r, len, seg = 12) => new THREE.CylinderGeometry(r, r, len, seg).rotateZ(Math.PI / 2);
+const cylZ = (r1, r2, len, seg = 12) => new THREE.CylinderGeometry(r1, r2, len, seg).rotateX(Math.PI / 2);
+// koleso s dezénom, diskom a skrutkami; dva materiály v jednej geometrii
+function detailedWheel(r, w, hubMat) {
+  const rub = [new THREE.CylinderGeometry(r * 0.96, r * 0.96, w, 20).toNonIndexed()];
+  for (let i = 0; i < 20; i++) {
+    const a = i / 20 * Math.PI * 2;
+    const b = new THREE.BoxGeometry(0.07, w * 0.92, 0.05).toNonIndexed();
+    b.rotateY(-a); b.translate(Math.cos(a) * r * 0.97, 0, Math.sin(a) * r * 0.97); rub.push(b);
+  }
+  const hub = [new THREE.CylinderGeometry(r * 0.55, r * 0.55, w + 0.03, 10).toNonIndexed(), new THREE.CylinderGeometry(r * 0.2, r * 0.2, w + 0.09, 8).toNonIndexed()];
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; const l = new THREE.CylinderGeometry(0.025, 0.025, w + 0.07, 5).toNonIndexed(); l.translate(Math.cos(a) * r * 0.33, 0, Math.sin(a) * r * 0.33); hub.push(l); }
+  const g = mergeGeometries([mergeGeometries(rub), mergeGeometries(hub)], true);
+  g.rotateZ(Math.PI / 2);
+  return { geo: g, mats: [MAT.rubber, hubMat] };
+}
+// textúra s textom (nápisy, značky)
+function textTex(w, h, draw) { return canvasTex(w, (g, s, hh) => draw(g, s, hh), { repeat: false, h }); }
+function decalMat(tex) { return new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, depthWrite: false }); }
+
+// ---------------------------------------------------------------- džíp a civilné auto
+Car.prototype.buildModel = function () {
+  const R = this.root;
+  const g = new THREE.Group(); R.add(g); this.chassisGroup = g;
+  const A = (geo, mat, x, y, z, rx, ry, rz) => mkMesh(geo, mat, g, x, y, z, rx, ry, rz);
+  if (this.variant === 'sedan') return this.buildSedan(g, A);
+  if (this.variant === 'bus') return this.buildBus(g, A);
+  const C = MAT.camoGreen;
+  // karoséria (vanička + kapota)
+  A(sideProfile([[-2.15, -0.02], [-2.2, 0.45], [-2.05, 0.62], [-0.75, 0.76], [-0.62, 0.84], [2.12, 0.9], [2.2, 0.72], [2.2, -0.02]], 1.5, 0.05), C);
+  // blatníky nad kolesami
+  for (const z of [-1.32, 1.32]) for (const s of [-1, 1]) {
+    const sh = new THREE.Shape(); sh.moveTo(0.66, 0); sh.absarc(0, 0, 0.66, 0, Math.PI, false); sh.lineTo(-0.55, 0); sh.absarc(0, 0, 0.55, Math.PI, 0, true);
+    const fg = new THREE.ExtrudeGeometry(sh, { depth: 0.42, bevelEnabled: false, curveSegments: 10 }); fg.translate(0, 0, -0.21); fg.rotateY(Math.PI / 2); scaleUV(fg, 0.3);
+    A(fg, C, s * 0.88, -0.32, z);
+  }
+  for (const s of [-1, 1]) A(new THREE.BoxGeometry(0.26, 0.05, 1.5), MAT.metalDark, s * 0.86, 0.02, 0); // nášľapy
+  // maska, mriežka, svetlá, nárazník, navijak
+  A(new THREE.BoxGeometry(1.15, 0.42, 0.06), MAT.metalDark, 0, 0.44, -2.21);
+  for (let i = 0; i < 7; i++) A(new THREE.BoxGeometry(0.06, 0.4, 0.05), C, -0.42 + i * 0.14, 0.44, -2.24);
+  for (const s of [-1, 1]) {
+    A(cylZ(0.12, 0.12, 0.09, 14), MAT.metal, s * 0.6, 0.47, -2.2);
+    A(new THREE.CircleGeometry(0.095, 14), MAT.lightWhite, s * 0.6, 0.47, -2.252, 0, Math.PI, 0);
+    A(new THREE.BoxGeometry(0.14, 0.08, 0.04), MAT.lightRed, s * 0.62, 0.6, 2.23);
+    A(new THREE.BoxGeometry(0.05, 0.05, 0.25), MAT.metalDark, s * 0.95, 0.95, -0.55); // držiak zrkadla
+    A(new THREE.BoxGeometry(0.06, 0.16, 0.2), MAT.metalDark, s * 1.04, 1.02, -0.5);
+  }
+  A(new THREE.BoxGeometry(1.95, 0.17, 0.2), MAT.metalDark, 0, 0.12, -2.3);
+  A(cylX(0.1, 0.55), MAT.metal, 0, 0.13, -2.4);
+  for (const s of [-1, 1]) A(new THREE.TorusGeometry(0.06, 0.02, 5, 8), MAT.metalDark, s * 0.75, 0.05, -2.42, Math.PI / 2, 0, 0);
+  // kapota: rebro a žalúzie
+  A(new THREE.BoxGeometry(0.12, 0.04, 1.3), C, 0, 0.82, -1.4, -0.06);
+  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) A(new THREE.BoxGeometry(0.03, 0.12, 0.18), MAT.metalDark, s * 0.76, 0.58, -1.8 + i * 0.22);
+  // čelné sklo s rámom
+  const ws = new THREE.Group(); ws.position.set(0, 0.88, -0.6); ws.rotation.x = -0.28; g.add(ws);
+  mkMesh(new THREE.BoxGeometry(1.45, 0.62, 0.025), MAT.canopy, ws, 0, 0.33, 0);
+  mkMesh(new THREE.BoxGeometry(1.55, 0.06, 0.06), C, ws, 0, 0.66, 0); mkMesh(new THREE.BoxGeometry(1.55, 0.06, 0.06), C, ws, 0, 0.02, 0);
+  for (const s of [-1, 1]) mkMesh(new THREE.BoxGeometry(0.06, 0.66, 0.06), C, ws, s * 0.75, 0.33, 0);
+  mergeChildrenByMaterial(ws);
+  // interiér
+  A(new THREE.BoxGeometry(1.4, 0.18, 0.3), MAT.metalDark, 0, 0.9, -0.42);
+  A(new THREE.TorusGeometry(0.17, 0.025, 6, 14), MAT.rubber, -0.42, 1.02, -0.22, -0.9);
+  for (const s of [-1, 1]) { A(rbox(0.5, 0.14, 0.5, 0.05), MAT.oliveDark, s * 0.42, 0.9, 0.1); A(rbox(0.5, 0.55, 0.12, 0.05), MAT.oliveDark, s * 0.42, 1.18, 0.36, 0.12); }
+  A(rbox(1.3, 0.14, 0.5, 0.05), MAT.oliveDark, 0, 0.92, 1.35);
+  // ochranný rám (dva oblúky + pozdĺžne tyče)
+  for (const z of [0.5, 1.9]) {
+    for (const s of [-1, 1]) A(new THREE.CylinderGeometry(0.035, 0.035, 0.95, 6), MAT.metalDark, s * 0.78, 1.37, z);
+    A(cylX(0.035, 1.56, 6), MAT.metalDark, 0, 1.84, z);
+  }
+  for (const s of [-1, 1]) A(cylZ(0.03, 0.03, 1.4, 6), MAT.metalDark, s * 0.78, 1.84, 1.2);
+  // zadná časť: rezerva, kanistre, anténa
+  A(new THREE.CylinderGeometry(0.42, 0.42, 0.26, 16).rotateX(Math.PI / 2), MAT.rubber, 0, 0.7, 2.33);
+  A(new THREE.CylinderGeometry(0.2, 0.2, 0.28, 8).rotateX(Math.PI / 2), MAT.olive, 0, 0.7, 2.34);
+  for (const s of [-1, 1]) { A(rbox(0.16, 0.46, 0.32, 0.03), MAT.olive, s * 0.6, 1.15, 2.05); A(new THREE.BoxGeometry(0.04, 0.06, 0.16), MAT.metalDark, s * 0.6, 1.42, 2.05); }
+  A(new THREE.CylinderGeometry(0.008, 0.012, 2.0, 4), MAT.metalDark, -0.72, 1.9, 2.1);
+  // guľomet na lafete
+  this.gun = new THREE.Group(); this.gun.position.set(0, 1.95, 0.55); g.add(this.gun);
+  A(new THREE.TorusGeometry(0.45, 0.05, 6, 18), MAT.metalDark, 0, 1.88, 0.55, Math.PI / 2);
+  mkMesh(new THREE.CylinderGeometry(0.06, 0.08, 0.32, 8), MAT.gun, this.gun, 0, 0.1, 0);
+  this.gunPitchG = new THREE.Group(); this.gunPitchG.position.y = 0.26; this.gun.add(this.gunPitchG);
+  const P = this.gunPitchG;
+  mkMesh(new THREE.BoxGeometry(0.16, 0.2, 0.75), MAT.gun, P, 0, 0, -0.05);
+  mkMesh(cylZ(0.055, 0.055, 0.7, 10), MAT.gun, P, 0, 0.02, -0.75);
+  mkMesh(cylZ(0.035, 0.035, 0.5, 8), MAT.gun, P, 0, 0.02, -1.2);
+  mkMesh(cylZ(0.05, 0.05, 0.12, 8), MAT.gun, P, 0, 0.02, -1.42);
+  mkMesh(new THREE.BoxGeometry(0.18, 0.16, 0.26), MAT.olive, P, 0.18, -0.05, -0.05);
+  mkMesh(new THREE.BoxGeometry(0.75, 0.5, 0.04), MAT.olive, P, 0, 0.1, -0.45);
+  for (const s of [-1, 1]) mkMesh(new THREE.BoxGeometry(0.03, 0.12, 0.03), MAT.gun, P, s * 0.07, -0.02, 0.36);
+  this.gunMuzzle = new THREE.Object3D(); this.gunMuzzle.position.set(0, 0.02, -1.5); P.add(this.gunMuzzle);
+  mergeChildrenByMaterial(g); mergeChildrenByMaterial(P);
+  this.addWheels(MAT.olive);
+};
+Car.prototype.addWheels = function (hubMat) {
+  const w = detailedWheel(this.wheelR, this.variant === 'sedan' ? 0.26 : 0.36, hubMat);
+  this.wheelMeshes = [];
+  for (let i = 0; i < 4; i++) {
+    const m = new THREE.Mesh(w.geo, w.mats); m.castShadow = true;
+    this.root.add(m); this.wheelMeshes.push(m);
+  }
+};
+// farby áut približne podľa početnosti: biela, strieborná, sivá, čierna, modrá, červená…
+const CAR_PAINTS = [
+  [0xe9eae6, 0.1, 0.34], [0xb8bcc0, 0.75, 0.3], [0x6f7377, 0.7, 0.32], [0x141517, 0.6, 0.26], [0xe9eae6, 0.1, 0.34],
+  [0x1c2c4f, 0.65, 0.3], [0xb8bcc0, 0.75, 0.3], [0x9c1a18, 0.45, 0.3], [0x6f7377, 0.7, 0.32], [0x141517, 0.6, 0.26],
+  [0xe2e2dc, 0.15, 0.36], [0x2f5a9a, 0.6, 0.3], [0x4a4d50, 0.7, 0.3], [0x5a1418, 0.6, 0.3], [0xe9eae6, 0.1, 0.34],
+  [0x2c3e2f, 0.6, 0.32], [0x9da3a8, 0.75, 0.3], [0xc2b28f, 0.5, 0.35], [0x141517, 0.6, 0.26], [0x8a8f94, 0.7, 0.3],
+];
+Car.prototype.buildSedan = function (g, A) {
+  const pc = CAR_PAINTS[this.paintIdx % CAR_PAINTS.length];
+  const paint = new THREE.MeshStandardMaterial({ color: pc[0], metalness: pc[1], roughness: pc[2] });
+  paint.userData.own = true;
+  const y0 = -0.52;
+  A(sideProfile([[-2.3, 0.18], [-2.36, 0.5], [-2.22, 0.68], [-1.25, 0.8], [-0.55, 0.84], [0.05, 1.28], [1.3, 1.3], [1.95, 0.88], [2.34, 0.82], [2.38, 0.5], [2.3, 0.18]].map(([z, y]) => [z, y + y0]), 1.76, 0.08), paint);
+  const glass = MAT.glassDark;
+  // čelné, zadné a bočné sklá
+  // sklá ležia tesne nad povrchom karosérie (posun po normále o hrúbku zaoblenia)
+  A(new THREE.BoxGeometry(1.5, 0.02, Math.hypot(0.6, 0.44)), glass, 0, 1.133 + y0, -0.303, -Math.atan2(0.44, 0.6));
+  A(new THREE.BoxGeometry(1.45, 0.02, Math.hypot(0.65, 0.42)), glass, 0, 1.166 + y0, 1.674, Math.atan2(0.42, 0.65));
+  for (const s of [-1, 1]) {
+    const sh = new THREE.Shape(); sh.moveTo(-0.5, 0.88); sh.lineTo(0.05, 1.22); sh.lineTo(1.28, 1.24); sh.lineTo(1.85, 0.9); sh.lineTo(-0.5, 0.88);
+    const sg = new THREE.ShapeGeometry(sh); sg.rotateY(-Math.PI / 2); // x tvaru → os Z
+    A(sg, MAT.glassSide, s * 0.889, y0, 0);
+    A(new THREE.BoxGeometry(0.03, 0.42, 0.06), paint, s * 0.885, 1.05 + y0, 0.62); // stredný stĺpik
+    A(new THREE.BoxGeometry(0.06, 0.12, 0.2), paint, s * 0.98, 0.9 + y0, -0.5);
+    A(new THREE.BoxGeometry(0.02, 0.03, 0.5), MAT.metal, s * 0.885, 0.66 + y0, 0.3); // kľučky/lišta
+  }
+  // svetlá, maska, nárazníky
+  for (const s of [-1, 1]) {
+    A(new THREE.BoxGeometry(0.42, 0.12, 0.05), MAT.lightWhite, s * 0.58, 0.62 + y0, -2.34);
+    A(new THREE.BoxGeometry(0.4, 0.12, 0.05), MAT.lightRed, s * 0.6, 0.7 + y0, 2.37);
+  }
+  A(new THREE.BoxGeometry(0.62, 0.16, 0.05), MAT.metalDark, 0, 0.55 + y0, -2.35);
+  A(rbox(1.8, 0.2, 0.22, 0.06), MAT.metalDark, 0, 0.32 + y0, -2.35);
+  A(rbox(1.8, 0.2, 0.22, 0.06), MAT.metalDark, 0, 0.36 + y0, 2.36);
+  const plate = new THREE.MeshStandardMaterial({ map: textTex(128, 32, (c, w, h) => { c.fillStyle = '#f2f2ea'; c.fillRect(0, 0, w, h); c.fillStyle = '#1b3f8a'; c.fillRect(0, 0, 14, h); c.fillStyle = '#111'; c.font = 'bold 22px Arial'; c.textAlign = 'center'; c.fillText('KB ' + (120 + this.paintIdx * 37) + 'AT', w / 2 + 6, 24); }) });
+  plate.userData.own = true; plate.userData.ownMap = true;
+  A(new THREE.BoxGeometry(0.5, 0.12, 0.02), plate, 0, 0.42 + y0, 2.48);
+  mergeChildrenByMaterial(g);
+  this.gun = null;
+  this.addWheels(MAT.metal);
+};
+
+// ---------------------------------------------------------------- tank
+Tank.prototype.buildModel = function () {
+  const R = this.root, C = MAT.camoGreen;
+  const A = (geo, mat, x, y, z, rx, ry, rz, p = R) => mkMesh(geo, mat, p, x, y, z, rx, ry, rz);
+  // korba so šikmým čelným pancierom
+  A(sideProfile([[-4.45, 0.15], [-3.2, 0.78], [3.7, 0.82], [4.2, 0.55], [4.05, -0.22], [-4.05, -0.22]], 2.4, 0.06), C);
+  A(new THREE.BoxGeometry(3.75, 0.07, 8.3), C, 0, 0.82, 0); // blatníky
+  // bočné zásterky po paneloch
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) A(new THREE.BoxGeometry(0.06, 0.62, 1.62), C, s * 1.87, 0.45, -3.25 + i * 1.65, 0, 0, s * 0.03 * ((i % 2) - 0.5));
+  for (const s of [-1, 1]) A(new THREE.BoxGeometry(0.62, 0.5, 0.06), MAT.rubber, s * 1.52, 0.4, -4.2, 0.4); // predné lapače
+  // pásy (posúvaná textúra)
+  this.trackMats = [MAT.trackL.clone(), MAT.trackR.clone()];
+  this.trackMats[0].map = TEX.track.clone(); this.trackMats[1].map = TEX.track.clone();
+  for (const m of this.trackMats) { m.map.needsUpdate = true; m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; m.userData.own = true; m.userData.ownMap = true; }
+  this.wheels = [];
+  for (const s of [-1, 1]) {
+    const tg = new THREE.BoxGeometry(0.62, 1.02, 8.4);
+    const uv = tg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), uv.getY(i) * 8);
+    A(tg, this.trackMats[s < 0 ? 0 : 1], s * 1.52, -0.34, 0);
+    for (let i = 0; i < 7; i++) this.wheels.push({ x: s * 1.53, y: -0.44, z: -3.3 + i * 1.1, side: s, r: 0.42 });
+    for (const z of [-4.0, 4.0]) this.wheels.push({ x: s * 1.53, y: -0.08, z, side: s, r: 0.38 });
+  }
+  // čelo: náhradné články pásu, svetlá, háky
+  for (let i = 0; i < 5; i++) A(new THREE.BoxGeometry(0.42, 0.06, 0.2), MAT.metalDark, -1.0 + i * 0.5, 0.5, -3.85, -0.5);
+  for (const s of [-1, 1]) {
+    A(new THREE.BoxGeometry(0.22, 0.16, 0.16), MAT.metalDark, s * 1.25, 0.86, -3.5);
+    A(new THREE.CircleGeometry(0.06, 10), MAT.lightWhite, s * 1.25, 0.86, -3.582, 0, Math.PI, 0);
+    A(new THREE.TorusGeometry(0.1, 0.035, 5, 8), MAT.metalDark, s * 0.9, 0.05, -4.25, 0, 0, 0);
+  }
+  // motorový priestor: mriežky, výfuk, sudy, debny
+  for (const s of [-1, 1]) {
+    A(new THREE.BoxGeometry(1.0, 0.04, 1.7), MAT.metalDark, s * 0.6, 0.84, 2.6);
+    for (let i = 0; i < 7; i++) A(new THREE.BoxGeometry(0.95, 0.05, 0.06), C, s * 0.6, 0.87, 1.85 + i * 0.25);
+    A(new THREE.CylinderGeometry(0.3, 0.3, 0.95, 12).rotateZ(Math.PI / 2), MAT.olive, s * 0.7, 1.12, 4.12);
+    A(rbox(0.5, 0.35, 1.3, 0.04), MAT.olive, s * 1.62, 1.0, 1.6);
+  }
+  A(new THREE.BoxGeometry(0.9, 0.25, 0.35), MAT.metalDark, 1.2, 0.6, 4.15);
+  // veža
+  this.turret = new THREE.Group(); this.turret.position.set(0, 0.85, 0.3); R.add(this.turret);
+  const T = this.turret;
+  const ts = new THREE.Shape();
+  ts.moveTo(-1.3, 1.8); ts.lineTo(1.3, 1.8); ts.lineTo(1.62, 0.5); ts.lineTo(1.25, -1.6); ts.lineTo(0.6, -2.0); ts.lineTo(-0.6, -2.0); ts.lineTo(-1.25, -1.6); ts.lineTo(-1.62, 0.5); ts.lineTo(-1.3, 1.8);
+  const tgeo = new THREE.ExtrudeGeometry(ts, { depth: 0.62, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.12, bevelSegments: 2 });
+  tgeo.rotateX(Math.PI / 2); tgeo.translate(0, 0.8, 0); scaleUV(tgeo, 0.25);
+  A(tgeo, C, 0, 0, 0, 0, 0, 0, T);
+  // veliteľská kupola s periskopmi a guľometom
+  A(new THREE.CylinderGeometry(0.42, 0.45, 0.32, 14), C, 0.55, 0.98, 0.55, 0, 0, 0, T);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; A(new THREE.BoxGeometry(0.14, 0.1, 0.06), MAT.glassDark, 0.55 + Math.sin(a) * 0.42, 1.05, 0.55 + Math.cos(a) * 0.42, 0, a, 0, T); }
+  A(new THREE.CylinderGeometry(0.36, 0.36, 0.06, 14), C, 0.62, 1.17, 0.62, 0.15, 0, 0, T);
+  A(new THREE.BoxGeometry(0.1, 0.12, 0.5), MAT.gun, 0.3, 1.3, 0.3, 0, 0, 0, T);
+  A(cylZ(0.025, 0.025, 0.7, 6), MAT.gun, 0.3, 1.32, -0.2, 0, 0, 0, T);
+  A(new THREE.CylinderGeometry(0.32, 0.32, 0.07, 12), C, -0.62, 0.92, 0.35, 0, 0, 0, T); // poklop nabíjača
+  // zameriavač, dymové granátomety, anténa, košík
+  A(rbox(0.36, 0.32, 0.55, 0.05), C, -0.78, 0.98, -0.9, 0, 0, 0, T);
+  A(new THREE.BoxGeometry(0.28, 0.2, 0.03), MAT.glassDark, -0.78, 1.0, -1.18, 0, 0, 0, T);
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) A(new THREE.CylinderGeometry(0.06, 0.06, 0.32, 8), MAT.olive, s * (1.25 + i * 0.05), 0.72, -1.2 + i * 0.14, -0.9, 0, s * 0.5, T);
+  for (const s of [-1, 1]) A(new THREE.CylinderGeometry(0.012, 0.018, 2.4, 5), MAT.metalDark, s * 0.95, 2.0, 1.75, 0, 0, 0, T);
+  for (const x of [-1.2, 1.2]) A(new THREE.BoxGeometry(0.04, 0.45, 0.6), MAT.metalDark, x, 0.75, 2.15, 0, 0, 0, T);
+  A(new THREE.BoxGeometry(2.4, 0.04, 0.6), MAT.metalDark, 0, 0.53, 2.15, 0, 0, 0, T);
+  A(rbox(0.8, 0.35, 0.45, 0.06), MAT.sandbag, -0.5, 0.75, 2.15, 0, 0.1, 0, T);
+  A(rbox(0.7, 0.3, 0.4, 0.04), MAT.olive, 0.55, 0.72, 2.15, 0, 0, 0, T);
+  // kanón: plášť, hlaveň s termálnym obalom, ejektor, úsťová brzda
+  this.gunG = new THREE.Group(); this.gunG.position.set(0, 0.45, -1.85); T.add(this.gunG);
+  const G = this.gunG;
+  A(rbox(1.0, 0.7, 0.55, 0.1), C, 0, 0, 0.05, 0, 0, 0, G);
+  A(cylZ(0.12, 0.15, 5.1, 14), MAT.olive, 0, 0, -2.8, 0, 0, 0, G);
+  for (const z of [-1.4, -3.0, -4.3]) A(cylZ(0.17, 0.17, 0.1, 14), MAT.oliveDark, 0, 0, z, 0, 0, 0, G);
+  A(cylZ(0.21, 0.21, 0.75, 14), MAT.olive, 0, 0, -2.2, 0, 0, 0, G);
+  A(cylZ(0.17, 0.17, 0.32, 12), MAT.metalDark, 0, 0, -5.28, 0, 0, 0, G);
+  A(new THREE.BoxGeometry(0.08, 0.06, 0.14), MAT.metalDark, 0, 0.16, -5.1, 0, 0, 0, G);
+  this.muzzle = new THREE.Object3D(); this.muzzle.position.set(0, 0, -5.5); G.add(this.muzzle);
+  this.coax = new THREE.Object3D(); this.coax.position.set(0.45, 0.05, -0.8); G.add(this.coax);
+  A(cylZ(0.035, 0.035, 0.6, 6), MAT.gun, 0.45, 0.05, -0.55, 0, 0, 0, G);
+  mergeChildrenByMaterial(R); mergeChildrenByMaterial(T); mergeChildrenByMaterial(G);
+  if (!Tank.wheelGeo) {
+    const parts = [new THREE.CylinderGeometry(0.42, 0.42, 0.62, 18).toNonIndexed(), new THREE.CylinderGeometry(0.33, 0.33, 0.68, 14).toNonIndexed(), new THREE.CylinderGeometry(0.13, 0.13, 0.74, 8).toNonIndexed()];
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; const h = new THREE.CylinderGeometry(0.055, 0.055, 0.7, 6).toNonIndexed(); h.translate(Math.cos(a) * 0.22, 0, Math.sin(a) * 0.22); parts.push(h); }
+    Tank.wheelGeo = mergeGeometries(parts); Tank.wheelGeo.rotateZ(Math.PI / 2); Tank.wheelGeo.userData.shared = true;
+  }
+  this.wheelMesh = new THREE.InstancedMesh(Tank.wheelGeo, MAT.oliveDark, this.wheels.length);
+  this.wheelMesh.castShadow = true; this.wheelMesh.frustumCulled = false;
+  R.add(this.wheelMesh);
+  this.wheelAngL = 0; this.wheelAngR = 0;
+  this.updateWheelInstances();
+};
+
+// ---------------------------------------------------------------- stíhačka
+Jet.prototype.buildModel = function (enemy) {
+  const R = this.root;
+  const C = enemy ? MAT.enemyGrey : MAT.camoGrey;
+  const A = (geo, mat, x, y, z, rx, ry, rz, p = R) => mkMesh(geo, mat, p, x, y, z, rx, ry, rz);
+  // trup + radóm
+  A(lathe([[0.001, -8.0], [0.14, -7.7], [0.36, -7.0], [0.56, -6.1]], 18, 0.85), MAT.radome);
+  A(lathe([[0.56, -6.1], [0.74, -4.8], [0.86, -3.4], [0.95, -1.5], [1.0, 0.5], [0.98, 3.0], [0.88, 5.2], [0.74, 6.8], [0.68, 7.4]], 18, 0.85), C);
+  // chrbát za kabínou
+  A(sideProfile([[-2.7, 0.35], [-2.0, 0.78], [4.6, 0.82], [6.4, 0.5], [6.4, 0.3], [-2.7, 0.3]], 0.95, 0.12), C);
+  // kabína: rám, sklo, pilot
+  const can = new THREE.SphereGeometry(0.62, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2); can.scale(0.92, 0.82, 2.5);
+  A(can, MAT.canopy, 0, 0.5, -3.75);
+  A(new THREE.TorusGeometry(0.56, 0.04, 6, 14, Math.PI), MAT.metalDark, 0, 0.5, -3.1, 0, 0, 0);
+  for (const s of [-1, 1]) A(new THREE.BoxGeometry(0.05, 0.06, 3.0), MAT.metalDark, s * 0.55, 0.5, -3.7);
+  A(new THREE.SphereGeometry(0.17, 10, 8), MAT.pilotHelmet, 0, 0.8, -3.75);
+  A(new THREE.SphereGeometry(0.178, 10, 6, -Math.PI / 2 - 0.9, 1.8, 1.0, 0.9), MAT.visor, 0, 0.8, -3.76);
+  A(new THREE.BoxGeometry(0.5, 0.25, 0.3), MAT.metalDark, 0, 0.55, -4.6); // HUD panel
+  // nasávania s deliacou doskou
+  for (const s of [-1, 1]) {
+    A(sideProfile([[-3.1, -0.7], [-2.9, 0.22], [1.2, 0.3], [3.6, 0.05], [3.6, -0.72]], 0.72, 0.06), C, s * 1.05, 0, 0);
+    A(new THREE.BoxGeometry(0.6, 0.85, 0.05), MAT.intake, s * 1.05, -0.24, -3.08);
+    A(new THREE.BoxGeometry(0.05, 0.9, 1.0), C, s * 0.72, -0.24, -2.75);
+  }
+  // krídla s nábehovým predĺžením, klapky, koncové lišty
+  for (const s of [-1, 1]) {
+    A(planform([[s * 0.75, -4.6], [s * 1.3, -2.1], [s * 2.0, -0.9], [s * 5.6, 2.1], [s * 5.6, 3.05], [s * 1.2, 3.55]], 0.14), C, 0, -0.08, 0);
+    A(new THREE.BoxGeometry(2.6, 0.06, 0.45), MAT.metalDark, s * 3.1, -0.08, 3.25, 0, s * 0.05, 0);
+    A(new THREE.BoxGeometry(0.1, 0.12, 1.4), C, s * 5.62, -0.08, 2.5);
+    // podvesníky
+    for (const x of [3.0, 4.2]) A(new THREE.BoxGeometry(0.1, 0.22, 1.0), MAT.metalDark, s * x, -0.25, 1.5 + (x - 3) * 0.4);
+  }
+  // dvojité šikmé smerovky, výškovky, brušné kýly
+  for (const s of [-1, 1]) {
+    const fin = new THREE.Shape(); fin.moveTo(0, 0); fin.lineTo(2.8, 0); fin.lineTo(3.1, 2.7); fin.lineTo(2.0, 2.7); fin.lineTo(0, 0);
+    const fg = new THREE.ExtrudeGeometry(fin, { depth: 0.1, bevelEnabled: false }); fg.rotateY(-Math.PI / 2); scaleUV(fg, 0.3);
+    A(fg, C, s * 0.62, 0.45, 4.3, 0, 0, s * 0.3);
+    A(planform([[0, 0], [s * 2.5, 1.25], [s * 2.5, 2.05], [0, 2.05]], 0.08), C, s * 0.7, -0.08, 5.3);
+    A(new THREE.BoxGeometry(0.06, 0.55, 1.1), C, s * 0.62, -0.85, 5.6, 0, 0, s * 0.35);
+  }
+  // dýzy s lamelami
+  for (const s of [-0.45, 0.45]) {
+    A(cylZ(0.46, 0.5, 0.5, 16), MAT.nozzle, s, -0.05, 7.4);
+    A(new THREE.CylinderGeometry(0.42, 0.5, 0.7, 16, 1, true).rotateX(-Math.PI / 2), MAT.nozzle, s, -0.05, 7.95);
+    A(new THREE.CircleGeometry(0.4, 14), MAT.intake, s, -0.05, 7.6, 0, 0, 0);
+  }
+  // označenia
+  const rTex = textTex(128, 128, (c, w) => {
+    c.clearRect(0, 0, w, w);
+    const col = enemy ? ['#3a3a3a', '#d8d8d0', '#9a2a1e'] : ['#2f4f2f', '#e8e8e0', '#c9a227'];
+    c.fillStyle = col[0]; c.beginPath(); c.arc(64, 64, 62, 0, 7); c.fill();
+    c.fillStyle = col[1]; c.beginPath(); c.arc(64, 64, 46, 0, 7); c.fill();
+    c.fillStyle = col[2]; c.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 16 : 38; c.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } c.fill();
+  });
+  const rMat = decalMat(rTex);
+  for (const s of [-1, 1]) {
+    A(new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), rMat, s * 3.9, 0.0, 1.9);
+    A(new THREE.PlaneGeometry(0.62, 0.62), rMat, s * 1.445, -0.2, 1.0, 0, s * Math.PI / 2, 0);
+  }
+  const num = 10 + Math.floor(Math.random() * 80);
+  const nMat = decalMat(textTex(128, 64, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = enemy ? '#d8d8d0' : '#1c2418'; c.font = 'bold 52px Arial'; c.textAlign = 'center'; c.fillText(String(num), w / 2, 52); }));
+  nMat.userData.own = true; nMat.userData.ownMap = true;
+  for (const s of [-1, 1]) A(new THREE.PlaneGeometry(0.8, 0.4), nMat, s * 0.668, 0.0, -5.4, 0, s * Math.PI / 2, 0);
+  rMat.userData.own = true; rMat.userData.ownMap = true;
+  // svetlá a dvere podvozku
+  A(new THREE.SphereGeometry(0.07, 6, 4), MAT.lightRed, -5.66, -0.06, 2.0);
+  A(new THREE.SphereGeometry(0.07, 6, 4), MAT.lightGreen, 5.66, -0.06, 2.0);
+  A(new THREE.SphereGeometry(0.06, 6, 4), MAT.lightWhite, 0, 0.35, 7.6);
+  A(new THREE.SphereGeometry(0.09, 6, 4), MAT.lightWhite, 0, -0.75, -4.2);
+  A(new THREE.BoxGeometry(0.12, 0.05, 0.5), MAT.intake, -0.62, 0.32, -5.1); // otvor kanóna
+  // plameň prídavného spaľovania
+  this.flames = [];
+  const flameGeo = new THREE.ConeGeometry(0.38, 3.4, 12, 1, true); flameGeo.rotateX(Math.PI / 2); flameGeo.translate(0, 0, 1.7);
+  for (const s of [-0.45, 0.45]) {
+    const f = new THREE.Mesh(flameGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff9a40).multiplyScalar(3), transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    f.material.userData.own = true; f.position.set(s, -0.05, 8.1); f.userData.dyn = true; R.add(f); this.flames.push(f);
+    const core = new THREE.Mesh(flameGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0x9ab8ff).multiplyScalar(3), transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    core.material.userData.own = true; core.scale.set(0.55, 0.55, 0.5); f.add(core); this.flames.push(core);
+  }
+  // podvozok
+  this.gearMeshes = [];
+  for (const gr of this.gear) {
+    const gg = new THREE.Group(); gg.position.set(gr.x, gr.attach, gr.z); R.add(gg);
+    const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.0, 6), MAT.metal); strut.position.y = -0.5; gg.add(strut);
+    const ww = detailedWheel(gr.nose ? 0.28 : 0.36, gr.nose ? 0.2 : 0.28, MAT.metal);
+    const wheel = new THREE.Mesh(ww.geo, ww.mats); wheel.position.y = -1.0; wheel.castShadow = true; gg.add(wheel);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.8, gr.nose ? 0.7 : 1.0), C); door.position.set(gr.x > 0 ? 0.25 : -0.25, -0.4, 0); gg.add(door);
+    gg.userData = { wheel, strut };
+    this.gearMeshes.push(gg);
+  }
+  this.gunMuzzle = new THREE.Object3D(); this.gunMuzzle.position.set(-0.7, 0.3, -5.4); R.add(this.gunMuzzle);
+  // strely pod krídlami (InstancedMesh, odpálené sa skryjú)
+  if (!Jet.missileGeo) {
+    const parts = [cylZ(0.1, 0.1, 2.5, 8).toNonIndexed(), new THREE.ConeGeometry(0.1, 0.4, 8).rotateX(-Math.PI / 2).translate(0, 0, -1.45).toNonIndexed()];
+    for (const r of [0, Math.PI / 2]) { const f = new THREE.BoxGeometry(0.55, 0.02, 0.3).toNonIndexed(); f.rotateZ(r); f.translate(0, 0, 1.05); parts.push(f); const f2 = new THREE.BoxGeometry(0.4, 0.02, 0.2).toNonIndexed(); f2.rotateZ(r); f2.translate(0, 0, -0.8); parts.push(f2); }
+    Jet.missileGeo = mergeGeometries(parts); Jet.missileGeo.userData.shared = true;
+  }
+  const slots = [[-3.0, -0.48, 1.5], [3.0, -0.48, 1.5], [-4.2, -0.48, 1.98], [4.2, -0.48, 1.98], [-5.72, -0.08, 2.1], [5.72, -0.08, 2.1]];
+  this.missileMesh = new THREE.InstancedMesh(Jet.missileGeo, MAT.missile, slots.length);
+  this.missileMesh.userData.dyn = true; this.missileMesh.castShadow = true; this.missileMesh.frustumCulled = false;
+  R.add(this.missileMesh);
+  const mm = this.missileMesh;
+  const setSlot = (i, vis) => { _m1.compose(_v1.set(...slots[i]), _q1.identity(), _v2.setScalar(vis ? 1 : 0.0001)); mm.setMatrixAt(i, _m1); mm.instanceMatrix.needsUpdate = true; };
+  // poradie odpaľovania: najprv koncové, potom vnútorné (index = počet zostávajúcich striel)
+  const order = [0, 1, 2, 3, 4, 5];
+  this.pylonMeshes = order.map((i) => { let v = true; setSlot(i, true); return { get visible() { return v; }, set visible(x) { v = x; setSlot(i, x); } }; });
+  mergeChildrenByMaterial(R);
+};
+
+// ---------------------------------------------------------------- transportný vrtuľník (tandem)
+Helicopter.prototype.buildTransport = function () {
+  const R = this.root, C = MAT.camoHeli;
+  const A = (geo, mat, x, y, z, rx, ry, rz, p = R) => mkMesh(geo, mat, p, x, y, z, rx, ry, rz);
+  // prierez trupu so zaoblenou strechou
+  const cs = new THREE.Shape();
+  cs.moveTo(-1.1, -1.25); cs.lineTo(1.1, -1.25); cs.quadraticCurveTo(1.38, -1.25, 1.38, -0.95); cs.lineTo(1.38, 0.75);
+  cs.quadraticCurveTo(1.38, 1.38, 0.75, 1.4); cs.lineTo(-0.75, 1.4); cs.quadraticCurveTo(-1.38, 1.38, -1.38, 0.75); cs.lineTo(-1.38, -0.95); cs.quadraticCurveTo(-1.38, -1.25, -1.1, -1.25);
+  const fg = new THREE.ExtrudeGeometry(cs, { depth: 11.2, bevelEnabled: false, curveSegments: 6 }); fg.translate(0, 0, -5.6); scaleUV(fg, 0.25);
+  A(fg, C, 0, 0, 0);
+  // nos s kokpitom
+  const nose = new THREE.SphereGeometry(1.36, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2); nose.rotateX(-Math.PI / 2); nose.scale(1, 0.98, 1.15); scaleUV(nose, 2);
+  A(nose, C, 0, 0.07, -5.6);
+  // zakrivené presklenie kokpitu (časť gule nad nosom)
+  const glz = new THREE.SphereGeometry(1.385, 18, 8, 0.3, Math.PI - 0.6, 0.18, 0.95); glz.rotateX(-Math.PI / 2); glz.scale(1, 0.98, 1.15);
+  A(glz, MAT.glassDark, 0, 0.07, -5.6);
+  const chin = new THREE.SphereGeometry(1.385, 12, 6, Math.PI + 0.9, Math.PI - 1.8, 0.3, 0.5); chin.rotateX(-Math.PI / 2); chin.scale(1, 0.98, 1.15);
+  A(chin, MAT.glassDark, 0, 0.07, -5.6);
+  A(new THREE.CylinderGeometry(0.16, 0.12, 0.2, 10), MAT.metalDark, 0, -1.25, -5.8); // svetlomet
+  A(new THREE.CircleGeometry(0.11, 10).rotateX(Math.PI / 2), MAT.lightWhite, 0, -1.36, -5.8);
+  // zadná časť s rampou a vysoký zadný pylón
+  A(sideProfile([[5.55, -1.25], [7.2, 0.15], [7.2, 1.38], [5.55, 1.4]], 2.62, 0.12), C);
+  A(sideProfile([[3.6, 1.3], [4.3, 3.55], [6.5, 3.6], [7.25, 1.3]], 1.45, 0.12), C);
+  A(new THREE.BoxGeometry(2.4, 0.04, 1.6), MAT.metalDark, 0, -0.6, 6.3, -0.7); // spoj rampy
+  // predný pylón
+  A(rbox(1.35, 0.9, 2.5, 0.3), C, 0, 1.75, -5.0);
+  A(new THREE.CylinderGeometry(0.18, 0.22, 0.6, 10), MAT.metalDark, 0, 2.35, -5.0);
+  A(new THREE.CylinderGeometry(0.18, 0.22, 0.5, 10), MAT.metalDark, 0, 3.75, 5.3);
+  // motorové gondoly
+  for (const s of [-1, 1]) {
+    A(new THREE.CapsuleGeometry(0.46, 2.6, 4, 12).rotateX(Math.PI / 2), C, s * 1.2, 2.35, 4.4);
+    A(new THREE.CircleGeometry(0.36, 12), MAT.intake, s * 1.2, 2.35, 2.62, 0, Math.PI, 0);
+    A(cylZ(0.3, 0.34, 0.5, 12), MAT.nozzle, s * 1.2, 2.35, 6.2);
+    A(new THREE.BoxGeometry(0.5, 0.15, 1.2), C, s * 0.9, 2.0, 4.4, 0, 0, s * 0.3);
+  }
+  // bočné nádrže, okná, dvere
+  for (const s of [-1, 1]) {
+    A(new THREE.CapsuleGeometry(0.42, 4.8, 4, 12).rotateX(Math.PI / 2), C, s * 1.52, -0.85, -0.4);
+    for (let i = 0; i < 6; i++) A(cylX(0.2, 0.05, 14), MAT.glassDark, s * 1.385, 0.45, -3.9 + i * 1.45);
+  }
+  A(new THREE.BoxGeometry(0.04, 1.55, 0.95), MAT.metalDark, 1.385, 0.1, -4.6);
+  // podvozok (dvojkolesá)
+  for (const [x, z] of [[-1.25, -4.2], [1.25, -4.2], [-1.6, 3.6], [1.6, 3.6]]) {
+    A(new THREE.CylinderGeometry(0.07, 0.07, 0.75, 6), MAT.metalDark, x * 0.92, -1.3, z);
+    for (const o of [-0.12, 0.12]) A(cylX(0.4, 0.2, 16), MAT.rubber, x + o * Math.sign(x), -1.65, z);
+    A(cylX(0.18, 0.46, 8), MAT.metal, x, -1.65, z);
+  }
+  // raketnice na podvesníkoch
+  for (const s of [-1, 1]) {
+    A(new THREE.BoxGeometry(0.5, 0.12, 1.0), MAT.metalDark, s * 1.82, -0.55, -1.6);
+    A(cylZ(0.3, 0.3, 1.7, 12), MAT.olive, s * 2.1, -0.75, -1.6);
+    A(new THREE.CircleGeometry(0.28, 12), MAT.intake, s * 2.1, -0.75, -2.46, 0, Math.PI, 0);
+  }
+  // antény a maják
+  A(new THREE.BoxGeometry(0.05, 0.4, 0.3), MAT.metalDark, 0, 1.6, -2.0, -0.3);
+  A(new THREE.BoxGeometry(0.05, 0.3, 0.25), MAT.metalDark, 0, 1.55, 2.0, -0.3);
+  A(new THREE.SphereGeometry(0.1, 8, 6), MAT.lightRed, 0, 3.67, 6.4);
+  for (const s of [-1, 1]) A(new THREE.SphereGeometry(0.08, 6, 4), s < 0 ? MAT.lightRed : MAT.lightGreen, s * 1.95, -0.85, -0.6);
+  // označenie
+  const hMat = decalMat(textTex(256, 64, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#1c2418'; c.font = 'bold 44px Arial'; c.textAlign = 'center'; c.fillText('ARMÁDA · 07', w / 2, 46); }));
+  for (const s of [-1, 1]) A(new THREE.PlaneGeometry(2.4, 0.6), hMat, s * 1.386, -0.55, 2.5, 0, s * Math.PI / 2, 0);
+  // rotory
+  this.addRotor(0, 2.65, -5.0, 1, 7.6, 3);
+  this.addRotor(0, 3.95, 5.3, -1, 7.6, 3);
+  this.winchAttach = new THREE.Vector3(0, -1.3, 0);
+  this.rocketPods = [new THREE.Vector3(-2.1, -0.75, -2.5), new THREE.Vector3(2.1, -0.75, -2.5)];
+  this.seatOffset = new THREE.Vector3(0, 0.9, -6.3);
+  mergeChildrenByMaterial(R);
+  for (const r of this.rotors) mergeChildrenByMaterial(r.spin);
+};
+Helicopter.prototype.addRotor = function (x, y, z, dir, radius, blades) {
+  const g = new THREE.Group(); g.position.set(x, y, z); this.root.add(g);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.3, 0.45, 10), MAT.metalDark); hub.castShadow = true; g.add(hub);
+  const spin = new THREE.Group(); g.add(spin);
+  mkMesh(new THREE.CylinderGeometry(0.22, 0.22, 0.25, 8), MAT.metal, spin, 0, 0.3, 0);
+  for (let i = 0; i < blades; i++) {
+    const a = i / blades * Math.PI * 2;
+    const cx = Math.sin(a), cz = Math.cos(a);
+    // úchyt, list s miernym zošikmením, žltá špička
+    mkMesh(new THREE.BoxGeometry(0.22, 0.14, 0.7), MAT.metalDark, spin, cx * 0.55, 0.05, cz * 0.55, 0, a, 0);
+    mkMesh(new THREE.BoxGeometry(0.55, 0.05, radius - 1.2), MAT.rubber, spin, cx * (radius / 2 + 0.35), -0.02, cz * (radius / 2 + 0.35), 0, a, 0);
+    mkMesh(new THREE.BoxGeometry(0.56, 0.055, 0.4), MAT.yellow, spin, cx * (radius - 0.05), -0.05, cz * (radius - 0.05), 0, a, 0);
+  }
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(radius, 40).rotateX(-Math.PI / 2), MAT.rotorBlur.clone());
+  disc.material.opacity = 0; disc.material.userData.own = true; g.add(disc);
+  this.rotors.push({ spin, disc, dir });
+};

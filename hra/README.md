@@ -24,7 +24,7 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 - **Hranica mapy**: červená stena (viditeľná zblízka) podľa vyznačeného obrysu, na strane Váhu v strede rieky;
   pešo ani autom sa ďalej nedostaneš, lietadlom áno.
 - **Prvá osoba** pešo (rukavice, zbrane a predmety v rukách), tretia osoba vo vozidlách.
-- **Tab (podržať)** – koleso predmetov ako v GTA (spomalenie času): päste, pištoľ, puška, sekera, nožnice,
+- **Tab (podržať)** – koleso predmetov (spomalenie času): päste, pištoľ, puška, sekera, nožnice,
   baterka, nekonečná fľaša vodky (dúšok = štvrť fľaše, opitosť: kývanie, rozmazanie, hviezdičky), snack (+40 zdravia).
 - **Streľba**: rozptyl podľa pohybu, spätný ráz, záblesk osvetlí okolie; mierenie pravým tlačidlom.
 - **Autá**: ~10 s na 100 km/h, max ~180 km/h, brzdná dráha zo 100 km/h ~42 m, drift ručnou brzdou (medzerník);
@@ -116,7 +116,37 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 - Hráč pešo (puška, pištoľ, padák), džíp s guľometom, tank, stíhačka, transportný vrtuľník
   s navijakom, útočný vrtuľník. Nepriatelia, 5-hviezdičková hľadanosť s vlnami.
 
+## Vývoj (zdrojáky, build, testy)
+- Zdrojové moduly sú v `dev/src`, `index.html` sa skladá príkazom `bash dev/build.sh` (needituj ho ručne).
+- Testy v headless prehliadači: `dev/test` (`cd dev && npm install`, potom napr. `VW=800 VH=450 node test/bus.js`).
+- Nástroje na prípravu dát a terénu: `dev/tools` (len na dokumentáciu – mapa sa už znova nesťahuje).
+- **Prehľad projektu pre AI/vývojára: `AI_PREHLAD.md`** (architektúra, pravidlá, testovanie, analýza a plán).
+
+## Kolízie a tiene
+- **Hitboxy všetkých objektov**: pouličné lampy, lampy a zábradlia/zvodidlá mostov, lavičky, koše, kontajnery,
+  stĺpy a stožiare vedenia, hydranty, stĺpiky, prístrešky zastávok, fontány, automaty, nabíjačky, stojany na bicykle,
+  trafostanice, informačné tabule (plus už skôr budovy, ploty, obrubníky, stromy a značky). Kolízie sa prideľujú
+  v okolí hráča, aby fyzika ostala rýchla.
+- **Tiene**: kontaktné tiene pod každým autom, autobusom, lietadlom a postavou (veľkosť podľa skutočného tvaru,
+  slabnú s výškou), mesačné svetlo, viac lámp s tieňmi na vyšších kvalitách a ambientné zatienenie (GTAO) na ULTRA.
+
+## Nárazy a deformácie
+- **Auto sa deformuje v mieste nárazu** podľa rýchlosti: ľahký dotyk = škrabanec (odretý lak), od ~15 km/h preliačina,
+  pri vysokej rýchlosti pokrčená predná/zadná časť (až ~0,5 m). Pri zrážke dvoch áut sa deformujú obe.
+- **Lampy a stĺpy sa lámu**: pri náraze nad ~18 km/h sa lampa zlomí, zhasne a spadne v smere nárazu (auto stratí len
+  časť rýchlosti); informačné tabule a nabíjačky podobne, stožiare vedenia až pri vyššej rýchlosti.
+- **Mobiliár odletí**: koše, lavičky, stojany na bicykle, schránky, automaty a kontajnery (podľa hmotnosti),
+  zrazený hydrant strieka vodu. Stĺpiky, fontány, trafostanice a zvodidlá sú pevné (iskry pri šúchaní).
+- **Budovy**: tvrdý náraz zanechá na fasáde prasklinu a odletia úlomky omietky.
+
+## Cesty a chodníky
+- Za vodiacou čiarou je pár centimetrov asfaltu, obrubník a zvýšený chodník; ulice, pri ktorých je chodník v mape
+  zakreslený ako samostatná cestička, ho dostali tiež. Prerušovaná čiara cestičky sa pri uliciach nekreslí.
+- Oprava: pri pohľade nízko nad zemou (z auta, pešo) sa trávnik niekedy kreslil cez asfalt – cesta vyzerala zelená.
+
 ## Vegetácia
+- **Tráva bez holých plôch**: za hustou trávou okolo hráča pokračuje vzdialený prstenec väčších, redších trsov,
+  takže tráva nekončí ostrou hranou do prázdnej plochy.
 - **3D tráva po celej mape**: fotografické trsy trávy (GPU inštancie okolo kamery), plynulý prechod do plochej trávy
   (ďaleko riedka a nízka, pri obrubníkoch a múroch nižšia), farba zladená s plochým trávnikom vrátane škvŕn sucha.
   V parkoch udržiavaný nízky trávnik, na lúkach vysoká tráva a divé kvety, pri okrajoch burina.
