@@ -10972,20 +10972,28 @@ function groveTree(o,index,seed){
     const u=new _vV(Math.cos(angle),.22,Math.sin(angle)).cross(face).normalize();
     const axis=new _vV().crossVectors(u,face).normalize();
     const normal=outward.normalize().addScaledVector(face,.38).addScaledVector(UP,.56).normalize();
-    const level=.53+.42*depth+.18*rand()+.14*normal.y;
+    const level=.33+.52*depth+.23*rand()+.12*normal.y;
     const colour=[o.tint[0]*level*(.88+.39*rand()),o.tint[1]*level,o.tint[2]*level*.93];
-    if(i<855){
-      const size=(.25+rand()*.35)*Math.sqrt(sx*sy);
-      crown.card(a,u.multiplyScalar(size),axis.multiplyScalar(size*.84),UV_CROWN[i%2],normal,colour);
-    }else{
-      // Jednotlivé listy na vonkajšej strane, menší trojuholník podľa originálu.
-      if (leaves[i].distanceTo(leaves[i+1])>.16 || leaves[i].distanceTo(leaves[i+2])>.16) continue;
-      const id=crown.vc;
-      for(let j=0;j<3;j++){
-        const p=scale(leaves[i+j]);
-        crown.vert(p.x,p.y,p.z,normal.x,normal.y,normal.z,-1,0,colour);
+    if(i<1350){
+      const size=(.156+rand()*.293)*Math.sqrt(sx*sy);
+      crown.card(a,u.multiplyScalar(size),axis.multiplyScalar(size*(.6+.43*rand())),UV_CROWN[i%2],normal,colour);
+    }
+    if(i%6===0){
+      // Dva protiľahlé listy so zahnutím okolo stredovej žilky.
+      // Poloha a orientácia sú vzorkované z trojuholníkov pôvodného modelu.
+      const along=axis.normalize().multiplyScalar(.071+.089*rand());
+      const wide=u.normalize().multiplyScalar(.028+.027*rand());
+      for(const side of [-1,1]){
+        const mid=a.clone().addScaledVector(along,.56*side);
+        const tip=a.clone().addScaledVector(along,side);
+        tip.y-=.03;
+        const id=crown.vc;
+        for(const [p,f] of [[a,.52],[mid.clone().sub(wide),.88],[tip,1.],[mid.clone().add(wide),.68]]){
+          const col=colour.map(x=>x*f);
+          crown.vert(p.x,p.y,p.z,normal.x,normal.y,normal.z,-1,0,col);
+        }
+        crown.idx.push(id,id+1,id+2,id+2,id+3,id);
       }
-      crown.idx.push(id,id+1,id+2);
     }
   }
   return {bark:geo,leaves:crown.geo()};
@@ -11057,15 +11065,28 @@ function groveFloor(veg,want,ax,az) {
     }
     const litter=new THREE.InstancedMesh(leaves.geo(),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),160);
     for(const m of [stone,litter]){m.receiveShadow=true; m.count=0; m.frustumCulled=false; veg.group.add(m);}
-    veg.floor={stone,litter};
+    const shade=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),
+      new THREE.MeshBasicMaterial({color:0x100b06,transparent:true,opacity:.68,depthWrite:false,
+        map:canvasTex(64,(ctx,s)=>{
+          const g=ctx.createRadialGradient(s/2,s/2,1,s/2,s/2,s/2);
+          g.addColorStop(0,'#fff');g.addColorStop(.35,'#ffffff8c');g.addColorStop(1,'#ffffff00');
+          ctx.fillStyle=g;ctx.fillRect(0,0,s,s);
+        },{repeat:false})}),160);
+    shade.count=0;shade.frustumCulled=false;veg.group.add(shade);
+    veg.floor={stone,litter,shade};
   }
-  const {stone,litter}=veg.floor, items=veg.items;
-  stone.count=litter.count=0;
+  const {stone,litter,shade}=veg.floor, items=veg.items;
+  shade.count=stone.count=litter.count=0;
   if(game.settings.profile==='low') return;
   for(const [key,list] of want) for(const i of list){
     const x=items[i], z=items[i+1], y=TERR.hObj(x,z);
     if(Math.hypot(ax-x,az-z)>38 || Math.abs(y)>.009) continue;
     const r=pavementRandom(x,z), a=r()*6.28, size=.44+r()*.7;
+    if(shade.count<160 && items[i+3]>0) {
+      const span=size+items[i+3]*1.3;
+      _vegM4.compose(_vegP.set(x,y+.031,z),_vegQ.setFromAxisAngle(UP,a),_vegS.set(span,1,span*.86));
+      shade.setMatrixAt(shade.count++,_vegM4);
+    }
     if(litter.count<160 && !key.startsWith('spruce') && !key.startsWith('pine')){
       _vegM4.compose(_vegP.set(x,y+.033,z),_vegQ.setFromAxisAngle(UP,a),_vegS.set(size,1,size));
       litter.setMatrixAt(litter.count++,_vegM4);
@@ -11080,7 +11101,7 @@ function groveFloor(veg,want,ax,az) {
       stone.setColorAt(stone.count++,_vegCol.setHex([0x827769,0x646053,0x504d43,0x615f5a][j%4]));
     }
   }
-  for(const m of [stone,litter]){
+  for(const m of [stone,litter,shade]){
     m.instanceMatrix.needsUpdate=true;
     if(m.instanceColor) m.instanceColor.needsUpdate=true;
   }
@@ -11197,7 +11218,7 @@ function vegDeciduous(o, seed) {
   // karty listov: na koncoch vetiev a na plášti koruny
   const R = [o.cr, o.ch, o.cr], cards = [];
   for (const t of tips) cards.push(t.clone().add(rndDir(rnd).multiplyScalar(0.4)));
-  while (cards.length < Math.round(o.cards * 1.69)) {
+  while (cards.length < Math.round(o.cards * 2.26)) {
     const d = rndDir(rnd), r = 0.45 + Math.pow(rnd(), 0.6) * 0.55;
     cards.push(new _vV(C.x + d.x * R[0] * r, C.y + d.y * R[1] * r, C.z + d.z * R[2] * r));
   }
@@ -11214,7 +11235,7 @@ function vegDeciduous(o, seed) {
     const N = rel.clone().normalize().multiplyScalar(0.75).add(new _vV(0, 0.45, 0)).normalize();
     const f = rndDir(rnd).add(N.clone().multiplyScalar(0.8)).normalize();
     const u = new _vV().crossVectors(f, Math.abs(f.y) < 0.95 ? new _vV(0, 1, 0) : new _vV(1, 0, 0)).normalize(), v = new _vV().crossVectors(f, u).normalize();
-    const sz = o.cs * (0.42 + rnd() * 0.46) / 2, ao = 1.3 * (0.68 + 0.32 * sh * (0.75 + 0.25 * Math.max(0, rel.y)));
+    const sz = o.cs * (0.29 + rnd() * 0.49) / 2, ao = 1.3 * (0.68 + 0.32 * sh * (0.75 + 0.25 * Math.max(0, rel.y)));
     const col = [o.tint[0] * ao, o.tint[1] * ao, o.tint[2] * ao];
     leaf.card(P, u.multiplyScalar(sz), v.multiplyScalar(sz), UV_CROWN[(rnd() * 2) | 0], N, col);
   }
@@ -11301,6 +11322,12 @@ function vegMaterials() {
       sh.uniforms.uCam = VEG_UNI.uCam; sh.uniforms.uHiR = VEG_UNI.uHiR; sh.uniforms.uTime = CITY_UNI.uTime; sh.uniforms.uWind = CITY_UNI.uWind;
       if (m.map === VEGT.foliage) {
         softenFoliage(sh);
+        // Mäkké obmedzenie jasu listov priamo pri žiarovke.
+        sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`
+          float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+          outgoingLight*=.95/(1.+1.78*peak);
+          #include <opaque_fragment>
+        `);
         sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',`
           if(vMapUv.x<0.) diffuseColor.rgb*=vec3(.143,.231,.068);
           else {
@@ -11389,13 +11416,13 @@ function vegBushGeos() {
       const d = rndDir(rnd); d.y = Math.abs(d.y) * 0.8 + 0.05; d.normalize();
       const r = 0.29 + rnd() * 0.69, P = new _vV(d.x * r, 0.29 + d.y * r * 0.86, d.z * r);
       const f = rndDir(rnd).add(d).normalize(), u = new _vV().crossVectors(f, new _vV(0, 1, 0)).normalize(), v = new _vV().crossVectors(f, u).normalize();
-      const s = 0.32 + rnd() * 0.33, ao = (0.56 + 0.54 * (P.y / 1.1))*(.86+.37*rnd()), t = pink && rnd() < 0.35 ? [2.0, 1.05, 1.4] : tint;
+      const s = 0.24 + rnd() * 0.35, ao = (0.56 + 0.54 * (P.y / 1.1))*(.86+.37*rnd()), t = pink && rnd() < 0.35 ? [2.0, 1.05, 1.4] : tint;
       b.card(P, u.multiplyScalar(s), v.multiplyScalar(s), UV_CROWN[(rnd() * 2) | 0], d.clone().add(new _vV(0, 0.5, 0)).normalize(), [t[0] * ao, t[1] * ao, t[2] * ao]);
     }
     void C; return b.geo();
   };
-  out.bush = bush(24, [0.95, 1.05, 0.85]);
-  out.bloom = bush(24, [1.0, 1.05, 0.85], true);
+  out.bush = bush(30, [0.95, 1.05, 0.85]);
+  out.bloom = bush(30, [1.0, 1.05, 0.85], true);
   // strihaný živý plot: kvádr s textúrou listov + niekoľko kariet navrchu
   { const b = new VGB(), c = [0.82, 0.95, 0.78], R = [0.08, 0.58, 0.42, 0.92];
     const hx = 0.65, hy = 0.45, hz = 0.65;
@@ -11470,7 +11497,7 @@ class VegTrees {
     const ax = game.world.absX(cp.x), az = game.world.absZ(cp.z);
     const R = this.R;
     // vysoko nad mestom (lietadlo) len impostory
-    if (cp.y > Math.max(70, R * 0.7)) { if(this.floor) this.floor.stone.count=this.floor.litter.count=0; VEG_UNI.uHiR.value = 0; for (const [, h] of this.hi) h.bark.count = h.leaves.count = 0; this.last.set(1e9, 1e9); return; }
+    if (cp.y > Math.max(70, R * 0.7)) { if(this.floor) this.floor.shade.count=this.floor.stone.count=this.floor.litter.count=0; VEG_UNI.uHiR.value = 0; for (const [, h] of this.hi) h.bark.count = h.leaves.count = 0; this.last.set(1e9, 1e9); return; }
     VEG_UNI.uHiR.value = R;
     if (Math.hypot(ax - this.last.x, az - this.last.y) < 15) return;
     this.last.set(ax, az);

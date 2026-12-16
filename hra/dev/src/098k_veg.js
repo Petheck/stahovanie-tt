@@ -98,7 +98,7 @@ function vegDeciduous(o, seed) {
   // karty listov: na koncoch vetiev a na plášti koruny
   const R = [o.cr, o.ch, o.cr], cards = [];
   for (const t of tips) cards.push(t.clone().add(rndDir(rnd).multiplyScalar(0.4)));
-  while (cards.length < Math.round(o.cards * 1.69)) {
+  while (cards.length < Math.round(o.cards * 2.26)) {
     const d = rndDir(rnd), r = 0.45 + Math.pow(rnd(), 0.6) * 0.55;
     cards.push(new _vV(C.x + d.x * R[0] * r, C.y + d.y * R[1] * r, C.z + d.z * R[2] * r));
   }
@@ -115,7 +115,7 @@ function vegDeciduous(o, seed) {
     const N = rel.clone().normalize().multiplyScalar(0.75).add(new _vV(0, 0.45, 0)).normalize();
     const f = rndDir(rnd).add(N.clone().multiplyScalar(0.8)).normalize();
     const u = new _vV().crossVectors(f, Math.abs(f.y) < 0.95 ? new _vV(0, 1, 0) : new _vV(1, 0, 0)).normalize(), v = new _vV().crossVectors(f, u).normalize();
-    const sz = o.cs * (0.42 + rnd() * 0.46) / 2, ao = 1.3 * (0.68 + 0.32 * sh * (0.75 + 0.25 * Math.max(0, rel.y)));
+    const sz = o.cs * (0.29 + rnd() * 0.49) / 2, ao = 1.3 * (0.68 + 0.32 * sh * (0.75 + 0.25 * Math.max(0, rel.y)));
     const col = [o.tint[0] * ao, o.tint[1] * ao, o.tint[2] * ao];
     leaf.card(P, u.multiplyScalar(sz), v.multiplyScalar(sz), UV_CROWN[(rnd() * 2) | 0], N, col);
   }
@@ -202,6 +202,12 @@ function vegMaterials() {
       sh.uniforms.uCam = VEG_UNI.uCam; sh.uniforms.uHiR = VEG_UNI.uHiR; sh.uniforms.uTime = CITY_UNI.uTime; sh.uniforms.uWind = CITY_UNI.uWind;
       if (m.map === VEGT.foliage) {
         softenFoliage(sh);
+        // Mäkké obmedzenie jasu listov priamo pri žiarovke.
+        sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`
+          float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+          outgoingLight*=.95/(1.+1.78*peak);
+          #include <opaque_fragment>
+        `);
         sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',`
           if(vMapUv.x<0.) diffuseColor.rgb*=vec3(.143,.231,.068);
           else {
@@ -290,13 +296,13 @@ function vegBushGeos() {
       const d = rndDir(rnd); d.y = Math.abs(d.y) * 0.8 + 0.05; d.normalize();
       const r = 0.29 + rnd() * 0.69, P = new _vV(d.x * r, 0.29 + d.y * r * 0.86, d.z * r);
       const f = rndDir(rnd).add(d).normalize(), u = new _vV().crossVectors(f, new _vV(0, 1, 0)).normalize(), v = new _vV().crossVectors(f, u).normalize();
-      const s = 0.32 + rnd() * 0.33, ao = (0.56 + 0.54 * (P.y / 1.1))*(.86+.37*rnd()), t = pink && rnd() < 0.35 ? [2.0, 1.05, 1.4] : tint;
+      const s = 0.24 + rnd() * 0.35, ao = (0.56 + 0.54 * (P.y / 1.1))*(.86+.37*rnd()), t = pink && rnd() < 0.35 ? [2.0, 1.05, 1.4] : tint;
       b.card(P, u.multiplyScalar(s), v.multiplyScalar(s), UV_CROWN[(rnd() * 2) | 0], d.clone().add(new _vV(0, 0.5, 0)).normalize(), [t[0] * ao, t[1] * ao, t[2] * ao]);
     }
     void C; return b.geo();
   };
-  out.bush = bush(24, [0.95, 1.05, 0.85]);
-  out.bloom = bush(24, [1.0, 1.05, 0.85], true);
+  out.bush = bush(30, [0.95, 1.05, 0.85]);
+  out.bloom = bush(30, [1.0, 1.05, 0.85], true);
   // strihaný živý plot: kvádr s textúrou listov + niekoľko kariet navrchu
   { const b = new VGB(), c = [0.82, 0.95, 0.78], R = [0.08, 0.58, 0.42, 0.92];
     const hx = 0.65, hy = 0.45, hz = 0.65;
@@ -371,7 +377,7 @@ class VegTrees {
     const ax = game.world.absX(cp.x), az = game.world.absZ(cp.z);
     const R = this.R;
     // vysoko nad mestom (lietadlo) len impostory
-    if (cp.y > Math.max(70, R * 0.7)) { if(this.floor) this.floor.stone.count=this.floor.litter.count=0; VEG_UNI.uHiR.value = 0; for (const [, h] of this.hi) h.bark.count = h.leaves.count = 0; this.last.set(1e9, 1e9); return; }
+    if (cp.y > Math.max(70, R * 0.7)) { if(this.floor) this.floor.shade.count=this.floor.stone.count=this.floor.litter.count=0; VEG_UNI.uHiR.value = 0; for (const [, h] of this.hi) h.bark.count = h.leaves.count = 0; this.last.set(1e9, 1e9); return; }
     VEG_UNI.uHiR.value = R;
     if (Math.hypot(ax - this.last.x, az - this.last.y) < 15) return;
     this.last.set(ax, az);

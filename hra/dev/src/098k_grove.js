@@ -60,20 +60,28 @@ function groveTree(o,index,seed){
     const u=new _vV(Math.cos(angle),.22,Math.sin(angle)).cross(face).normalize();
     const axis=new _vV().crossVectors(u,face).normalize();
     const normal=outward.normalize().addScaledVector(face,.38).addScaledVector(UP,.56).normalize();
-    const level=.53+.42*depth+.18*rand()+.14*normal.y;
+    const level=.33+.52*depth+.23*rand()+.12*normal.y;
     const colour=[o.tint[0]*level*(.88+.39*rand()),o.tint[1]*level,o.tint[2]*level*.93];
-    if(i<855){
-      const size=(.25+rand()*.35)*Math.sqrt(sx*sy);
-      crown.card(a,u.multiplyScalar(size),axis.multiplyScalar(size*.84),UV_CROWN[i%2],normal,colour);
-    }else{
-      // Jednotlivé listy na vonkajšej strane, menší trojuholník podľa originálu.
-      if (leaves[i].distanceTo(leaves[i+1])>.16 || leaves[i].distanceTo(leaves[i+2])>.16) continue;
-      const id=crown.vc;
-      for(let j=0;j<3;j++){
-        const p=scale(leaves[i+j]);
-        crown.vert(p.x,p.y,p.z,normal.x,normal.y,normal.z,-1,0,colour);
+    if(i<1350){
+      const size=(.156+rand()*.293)*Math.sqrt(sx*sy);
+      crown.card(a,u.multiplyScalar(size),axis.multiplyScalar(size*(.6+.43*rand())),UV_CROWN[i%2],normal,colour);
+    }
+    if(i%6===0){
+      // Dva protiľahlé listy so zahnutím okolo stredovej žilky.
+      // Poloha a orientácia sú vzorkované z trojuholníkov pôvodného modelu.
+      const along=axis.normalize().multiplyScalar(.071+.089*rand());
+      const wide=u.normalize().multiplyScalar(.028+.027*rand());
+      for(const side of [-1,1]){
+        const mid=a.clone().addScaledVector(along,.56*side);
+        const tip=a.clone().addScaledVector(along,side);
+        tip.y-=.03;
+        const id=crown.vc;
+        for(const [p,f] of [[a,.52],[mid.clone().sub(wide),.88],[tip,1.],[mid.clone().add(wide),.68]]){
+          const col=colour.map(x=>x*f);
+          crown.vert(p.x,p.y,p.z,normal.x,normal.y,normal.z,-1,0,col);
+        }
+        crown.idx.push(id,id+1,id+2,id+2,id+3,id);
       }
-      crown.idx.push(id,id+1,id+2);
     }
   }
   return {bark:geo,leaves:crown.geo()};
@@ -145,15 +153,28 @@ function groveFloor(veg,want,ax,az) {
     }
     const litter=new THREE.InstancedMesh(leaves.geo(),new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}),160);
     for(const m of [stone,litter]){m.receiveShadow=true; m.count=0; m.frustumCulled=false; veg.group.add(m);}
-    veg.floor={stone,litter};
+    const shade=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),
+      new THREE.MeshBasicMaterial({color:0x100b06,transparent:true,opacity:.68,depthWrite:false,
+        map:canvasTex(64,(ctx,s)=>{
+          const g=ctx.createRadialGradient(s/2,s/2,1,s/2,s/2,s/2);
+          g.addColorStop(0,'#fff');g.addColorStop(.35,'#ffffff8c');g.addColorStop(1,'#ffffff00');
+          ctx.fillStyle=g;ctx.fillRect(0,0,s,s);
+        },{repeat:false})}),160);
+    shade.count=0;shade.frustumCulled=false;veg.group.add(shade);
+    veg.floor={stone,litter,shade};
   }
-  const {stone,litter}=veg.floor, items=veg.items;
-  stone.count=litter.count=0;
+  const {stone,litter,shade}=veg.floor, items=veg.items;
+  shade.count=stone.count=litter.count=0;
   if(game.settings.profile==='low') return;
   for(const [key,list] of want) for(const i of list){
     const x=items[i], z=items[i+1], y=TERR.hObj(x,z);
     if(Math.hypot(ax-x,az-z)>38 || Math.abs(y)>.009) continue;
     const r=pavementRandom(x,z), a=r()*6.28, size=.44+r()*.7;
+    if(shade.count<160 && items[i+3]>0) {
+      const span=size+items[i+3]*1.3;
+      _vegM4.compose(_vegP.set(x,y+.031,z),_vegQ.setFromAxisAngle(UP,a),_vegS.set(span,1,span*.86));
+      shade.setMatrixAt(shade.count++,_vegM4);
+    }
     if(litter.count<160 && !key.startsWith('spruce') && !key.startsWith('pine')){
       _vegM4.compose(_vegP.set(x,y+.033,z),_vegQ.setFromAxisAngle(UP,a),_vegS.set(size,1,size));
       litter.setMatrixAt(litter.count++,_vegM4);
@@ -168,7 +189,7 @@ function groveFloor(veg,want,ax,az) {
       stone.setColorAt(stone.count++,_vegCol.setHex([0x827769,0x646053,0x504d43,0x615f5a][j%4]));
     }
   }
-  for(const m of [stone,litter]){
+  for(const m of [stone,litter,shade]){
     m.instanceMatrix.needsUpdate=true;
     if(m.instanceColor) m.instanceColor.needsUpdate=true;
   }
