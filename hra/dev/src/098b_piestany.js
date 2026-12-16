@@ -668,7 +668,7 @@ Game.prototype.updateRoute = function (force) {
   const fp = this.focusPos, ax = this.world.absX(fp.x), az = this.world.absZ(fp.z);
   const dW = Math.hypot(w.x - ax, w.z - az);
   const el = document.getElementById('navinfo');
-  if (dW < 25) { this.clearWaypoint(); this.hud.message('<b>Cieľ dosiahnutý</b>', 2.5); this.audio.ui(880, 0.12, 'triangle', 0.1); return; }
+  if (dW < (w.label === 'Moje auto' ? 3.5 : 25)) { this.clearWaypoint(); this.hud.message('<b>Cieľ dosiahnutý</b>', 2.5); this.audio.ui(880, 0.12, 'triangle', 0.1); return; }
   if (el) el.textContent = 'Cieľ' + (w.label ? ' – ' + w.label : '') + ': ' + (dW > 1000 ? (dW / 1000).toFixed(1) + ' km' : Math.round(dW) + ' m');
   const v = this.player.inVehicle, air = v && (v.type === 'jet' || ((v.type === 'heli' || v.type === 'attack') && fp.y > 15));
   if (air) { this.route = [ax, az, w.x, w.z]; return; }

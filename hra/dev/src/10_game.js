@@ -789,6 +789,10 @@ class Game {
   enterVehicle(v) {
     const p = this.player;
     if (v.traffic) v.traffic.detach();
+    if (v===this.phone?.personal && this.waypoint?.label==='Moje auto'){
+      this.clearWaypoint();
+      if(this.phone.job)this.phone.navigate();
+    }
     if(v.paint){setOrionDetail(v,true);v.root.visible=true;v._fcHid=false;}
     if (v.parked) v.stolen = true;
     p.inVehicle = v; v.driver = p;

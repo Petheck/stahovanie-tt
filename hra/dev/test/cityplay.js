@@ -52,7 +52,7 @@ const path=require('node:path');
     await resume();
     await page.evaluate(()=>{
       g.player.body.position.set(g.world.localX(-3574),1,g.world.localZ(1243));
-      g.phone.wallet=100;
+      framesFor(5);g.phone.wallet=100;
     });
     await page.keyboard.press('p');
     for(const action of ['garage','tour','deliver'])await page.click('[data-action="'+action+'"]');
@@ -68,12 +68,25 @@ const path=require('node:path');
     await page.evaluate(()=>{
       const v=g.phone.personal;
       g.enterVehicle(v);g.hud.msgT=.05;
+      if(g.waypoint?.label==='Moje auto'||g.wpBeam?.visible)throw Error('Navigácia ostala po nastúpení zapnutá');
       framesFor(35);g.input.hits.add('KeyV');framesFor(3);
     });
     assert.equal(await page.evaluate(()=>g.cameraRig.mode),'cockpit');
     await capture('vodic');
     await page.evaluate(()=>{g.input.hits.add('KeyV');framesFor(3);});
     await capture('kombi');
+    await page.evaluate(()=>{
+      const v=g.phone.personal;
+      g.camera.position.set(3.35,1.52,-4.75).applyQuaternion(v.root.quaternion).add(v.root.position);
+      g.camera.lookAt(v.root.position);
+      document.getElementById('overlay').style.visibility='hidden';
+      document.getElementById('hud').style.visibility='hidden';
+    });
+    await capture('tour');
+    await page.evaluate(()=>{
+      document.getElementById('overlay').style.visibility='';
+      document.getElementById('hud').style.visibility='';
+    });
     await page.evaluate(()=>{
       g.exitVehicle(false);
       g.player.body.position.set(g.world.localX(-3574),1,g.world.localZ(1243));
