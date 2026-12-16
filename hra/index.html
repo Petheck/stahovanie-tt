@@ -3042,9 +3042,10 @@ class Car extends Vehicle {
   constructor(ax, az, rot, respawnable = true, variant = 'jeep', paintIdx = 0) {
     super('car', ax, az, rot, respawnable);
     this.variant = variant; this.paintIdx = paintIdx;
-    const sedan = variant === 'sedan';
+    const sedan = variant === 'sedan', bus = variant === 'bus';
     if (sedan) this.name = 'ORION GT';
-    this.maxHealth = sedan ? 220 : 320; this.health = this.maxHealth;
+    if (bus) { this.name = 'AUTOBUS MHD'; this.isBus = true; }
+    this.maxHealth = bus ? 900 : sedan ? 220 : 320; this.health = this.maxHealth;
     this.crashThreshold = 9; this.crashFactor = 3.5;
     this.soundKind = 'car';
     this.hookY = 1.6; this.aimOffsetY = 0.6; this.smokeY = 0.9;
@@ -3053,13 +3054,18 @@ class Car extends Vehicle {
     this.gears = [3.4, 2.15, 1.5, 1.12, 0.86];
     this.finalDrive = sedan ? 3.5 : 3.9; this.wheelR = sedan ? 0.36 : 0.46;
     if (sedan) { this.gears = [3.2, 2.1, 1.45, 1.08, 0.82]; this.hookY = 0.9; this.aimOffsetY = 0.2; this.smokeY = 0.5; }
+    if (bus) { this.gears = [3.4, 2.0, 1.35, 1.0, 0.75]; this.finalDrive = 12.4; this.wheelR = 0.5; this.hookY = 3.2; this.aimOffsetY = 1.2; this.smokeY = 1.6; this.crashThreshold = 12;
+      this.exitOffsets = [new THREE.Vector3(2.3, 0, -4.9), new THREE.Vector3(-2.3, 0, -4.9), new THREE.Vector3(0, 0, 7.4), new THREE.Vector3(0, 3.6, 0)]; }
     this.gripF = 1.6; this.gripR = 1.5; this.gripHB = 0.95; this.rollBase = 0.25; this.rollSlope = 0.5; this.steerK = 10; this.hbYaw = 0.28;
     // realistické jazdné vlastnosti: osobné auto ~10 s na 100 km/h, max ~180 km/h; džíp pomalší
-    this.torqueK = sedan ? 0.4 : 0.42; this.cdA = sedan ? 0.72 : 1.15; this.brakeHold = 0; this.rearGrip = this.gripR;
+    this.torqueK = bus ? 0.52 : sedan ? 0.4 : 0.42; this.cdA = bus ? 4.6 : sedan ? 0.72 : 1.15; this.brakeHold = 0; this.rearGrip = this.gripR;
     this.gunYaw = 0; this.gunPitch = 0; this.gunCooldown = 0;
     this.buildModel();
-    const body = new CANNON.Body({ mass: sedan ? 1350 : 1800, material: game.pmat.vehicle, collisionFilterGroup: CG.VEHICLE, collisionFilterMask: MASK_ALL });
-    if (sedan) {
+    const body = new CANNON.Body({ mass: bus ? 11000 : sedan ? 1350 : 1800, material: game.pmat.vehicle, collisionFilterGroup: CG.VEHICLE, collisionFilterMask: MASK_ALL });
+    if (bus) {
+      body.addShape(new CANNON.Box(new CANNON.Vec3(1.26, 1.3, 5.95)), new CANNON.Vec3(0, 0.75, 0));
+      body.position.y = 1.0;
+    } else if (sedan) {
       body.addShape(new CANNON.Box(new CANNON.Vec3(0.88, 0.4, 2.3)), new CANNON.Vec3(0, -0.12, 0));
       body.addShape(new CANNON.Box(new CANNON.Vec3(0.78, 0.22, 1.0)), new CANNON.Vec3(0, 0.52, 0.3));
       body.position.y = 0.85;
@@ -3076,7 +3082,7 @@ class Car extends Vehicle {
       frictionSlip: 2.6, dampingRelaxation: 2.4, dampingCompression: 4.4, maxSuspensionForce: 200000, rollInfluence: 0.45,
       axleLocal: new CANNON.Vec3(-1, 0, 0), chassisConnectionPointLocal: new CANNON.Vec3(), maxSuspensionTravel: 0.32,
       customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true };
-    for (const [x, z] of [[-0.86, -1.32], [0.86, -1.32], [-0.86, 1.32], [0.86, 1.32]]) {
+    for (const [x, z] of (bus ? [[-1.04, -3.55], [1.04, -3.55], [-1.04, 2.45], [1.04, 2.45]] : [[-0.86, -1.32], [0.86, -1.32], [-0.86, 1.32], [0.86, 1.32]])) {
       wo.chassisConnectionPointLocal = new CANNON.Vec3(x, 0, z);
       veh.addWheel(Object.assign({}, wo));
     }
@@ -3102,7 +3108,7 @@ class Car extends Vehicle {
     }
     // brzda nabieha postupne (~0,35 s), max. spomalenie ~1 g
     this.brakeHold = braking ? Math.min(1, this.brakeHold + dt / 0.35) : 0;
-    if (braking) brake = (12 + 42 * this.brakeHold) * this.body.mass / 1350;
+    if (braking) brake = (12 + 42 * this.brakeHold) * this.body.mass / 1350 * (this.isBus ? 0.62 : 1);
     const ratio = this.gear < 0 ? 3.0 : this.gears[this.gear - 1];
     const wheelRpm = absV / this.wheelR * 60 / (2 * Math.PI);
     let rpm = Math.max(850, wheelRpm * ratio * this.finalDrive);
@@ -3128,8 +3134,9 @@ class Car extends Vehicle {
     // pohon 4×4 (35/65)
     // cannon: kladná sila tlačí vozidlo v smere -Z pri našej orientácii osí → znamienko
     const F = force;
-    veh.applyEngineForce(F * 0.35 / 2, 0); veh.applyEngineForce(F * 0.35 / 2, 1);
-    veh.applyEngineForce(F * 0.65 / 2, 2); veh.applyEngineForce(F * 0.65 / 2, 3);
+    const fr = this.isBus ? 0 : 0.35;
+    veh.applyEngineForce(F * fr / 2, 0); veh.applyEngineForce(F * fr / 2, 1);
+    veh.applyEngineForce(F * (1 - fr) / 2, 2); veh.applyEngineForce(F * (1 - fr) / 2, 3);
     const hb = c.handbrake && this.driver;
     for (let i = 0; i < 4; i++) veh.setBrake(brake, i);
     if (!this.driver) for (let i = 0; i < 4; i++) veh.setBrake(18, i);
@@ -4670,7 +4677,7 @@ class CameraRig {
       const fv = v.forward(_v1); const vyaw = Math.atan2(-fv.x, -fv.z);
       const recenter = v.type === 'car' ? (g.time - this.lastMouseT > 1.6 && v.speed > 4 && !v.ctrl.fire) : (v.type !== 'tank' && g.time - this.lastMouseT > 2.2 && v.speed > 6);
       if (recenter) { this.yaw = smoothAngle(this.yaw, vyaw, 2.2, dt); this.pitch = smooth(this.pitch, -0.2, 1.5, dt); }
-      const cfg = { car: [7.5, 2.2], tank: [11, 3.4], heli: [24, 6], attack: [16, 4] }[v.type] || [10, 3];
+      const cfg = v.isBus ? [15, 4.2] : { car: [7.5, 2.2], tank: [11, 3.4], heli: [24, 6], attack: [16, 4] }[v.type] || [10, 3];
       const pivot = _v2.copy(v.renderPos); pivot.y += cfg[1];
       const f = _v3.set(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch));
       const want = _v4.copy(pivot).addScaledVector(f, -cfg[0]);
@@ -5363,7 +5370,7 @@ class Game {
     for (const v of this.vehicles) {
       if (v.destroyed || (v.driver && !v.traffic) || v.carriedBy) continue;
       const d = pp.distanceTo(v.body.position);
-      if (d < reach[v.type] && d < bd) { bd = d; best = v; }
+      if (d < (v.isBus ? 7.6 : reach[v.type]) && d < bd) { bd = d; best = v; }
     }
     return best;
   }
@@ -5555,7 +5562,7 @@ class Game {
       } else {
         const nv = this.nearestVehicle();
         if (nv) {
-          this.hud.prompt(nv.traffic ? '<b>[F]</b> Ukradnúť auto (vyhodiť vodiča)' : nv.parked && !nv.stolen ? '<b>[F]</b> Ukradnúť zaparkované auto' : `<b>[F]</b> Nastúpiť – ${nv.name}`);
+          this.hud.prompt(nv.isBus && nv.traffic ? '<b>[F]</b> Uniesť autobus (vodič a cestujúci utečú)' : nv.traffic ? '<b>[F]</b> Ukradnúť auto (vyhodiť vodiča)' : nv.parked && !nv.stolen ? '<b>[F]</b> Ukradnúť zaparkované auto' : `<b>[F]</b> Nastúpiť – ${nv.name}`);
           if (inp.hit('KeyF')) this.enterVehicle(nv);
         }
       }
@@ -5749,6 +5756,7 @@ Car.prototype.buildModel = function () {
   const g = new THREE.Group(); R.add(g); this.chassisGroup = g;
   const A = (geo, mat, x, y, z, rx, ry, rz) => mkMesh(geo, mat, g, x, y, z, rx, ry, rz);
   if (this.variant === 'sedan') return this.buildSedan(g, A);
+  if (this.variant === 'bus') return this.buildBus(g, A);
   const C = MAT.camoGreen;
   // karoséria (vanička + kapota)
   A(sideProfile([[-2.15, -0.02], [-2.2, 0.45], [-2.05, 0.62], [-0.75, 0.76], [-0.62, 0.84], [2.12, 0.9], [2.2, 0.72], [2.2, -0.02]], 1.5, 0.05), C);
@@ -8207,6 +8215,8 @@ Game.prototype.initTown = async function (prog) {
   const t0 = performance.now(); this.initPlots(); this.plotsMs = Math.round(performance.now() - t0);
   await prog(78, 'Pouličné vybavenie');
   this.initInfra();
+  this.initStreet();
+  this.initBus();
   this.initFPS();
   this.initGameplay();
   this.initMultiplayer();
@@ -8239,6 +8249,7 @@ Game.prototype.resetMap = function () {
   this.wanted.reset();
   this.city.reset();
   if (this.plots) this.plots.reset();
+  if (this.signs) this.signs.reset();
   for (const v of this.vehicles.slice()) { if (v.respawnable) { if (v.carriedBy && v.carriedBy.release) v.carriedBy.release(); v.respawn(); } else v.remove(); }
   this.trafficMgr.list.length = 0;
   for (const c of this.civilians) c.removeFromWorld();
@@ -9205,6 +9216,7 @@ Game.prototype.plotsTick = function (dt) {
   if (this.facade) this.facade.update();
   if (this.mpTick) this.mpTick(dt);
   if (this.infra) this.infra.update(dt);
+  if (this.streetTick) this.streetTick(dt);
   const p = this.player;
   if (!p.inVehicle && !p.dead) {
     const ax = this.world.absX(p.body.position.x), az = this.world.absZ(p.body.position.z);
@@ -9753,7 +9765,7 @@ class Infra {
     // smer najbližšej ulice (natočenie objektov)
     const roadDir = (x, z, maxCls = 9) => { const r = city.nearestRoad(x, z, maxCls, 1, 40); if (!r) return null; const p = city.lines[r.li].pts, k = r.seg * 2; const dx = p[k + 2] - p[k], dz = p[k + 3] - p[k + 1], L = Math.hypot(dx, dz) || 1; return { r, ux: dx / L, uz: dz / L, L: city.lines[r.li] }; };
     const faceRoad = (x, z) => { const rd = roadDir(x, z); if (!rd) return hash01(x | 0, z | 0) * 6.28; const vx = rd.r.x - x, vz = rd.r.z - z; return Math.atan2(vx, vz); };
-    this.busStops = [];
+    this.busStops = []; this.osmSigns = [];
     for (let i = 0; i < d.length; i += 4) {
       const t = d[i], x = d[i + 1] / 2, z = d[i + 2] / 2, nm = names[d[i + 3]] || '';
       if (this.city.occupied(x, z, 0.3) && t !== INF.TRAFO) continue;
@@ -9767,7 +9779,7 @@ class Infra {
           this.busStops.push([px, pz, rot, nm]); break; }
         case INF.GIVEWAY: case INF.STOP: { const rd = roadDir(x, z, 7); let rot = faceRoad(x, z);
           if (rd) { const p = rd.L.pts, n = p.length / 2, d0 = Math.hypot(p[0] - x, p[1] - z), d1 = Math.hypot(p[n * 2 - 2] - x, p[n * 2 - 1] - z); const toward = d1 < d0 ? 1 : -1; rot = Math.atan2(-rd.ux * toward, -rd.uz * toward); }
-          push('signpole', x, z, rot); push(t === INF.STOP ? 'stopP' : 'giveP', x, z, rot); break; }
+          this.osmSigns.push([x, z, rot, t === INF.STOP ? 'stop' : 'give']); break; }
         case INF.BIN: push('bin', x, z, 0); break;
         case INF.RECYCLE: push('recycle', x, z, faceRoad(x, z)); break;
         case INF.POST: push('post', x, z, faceRoad(x, z)); break;
@@ -12099,6 +12111,10 @@ City.prototype.buildRoads = function (group) {
     }
     junc.push({ N, poly, y: Math.max(...A.map((a) => a.y)) + 0.0006 });
   }
+  // je koniec čiary v križovatke (stupeň >= 3)? + informácie pre značky
+  const endJ = (L, end) => { const p = L.pts, n = p.length / 2, j = end ? n - 1 : 0, g = groupOf(L.cls); if (!g) return false; const N = nodes.get(nk(g, p[j * 2], p[j * 2 + 1])); return !!N && N.arms.length >= 3; };
+  this.roadNodes = [];
+  for (const [, N] of nodes) if (N.g === 'asphalt' && N.arms.length >= 3) this.roadNodes.push({ x: N.x, z: N.z, arms: N.arms.map((a) => ({ li: a.li, ux: a.ux, uz: a.uz, hw: a.hw, d: a.d || 0, cls: a.cls, walk: !!a.walk })) });
   // ------------------------------------------------ mriežka úsekov (test „bod leží na inej ceste")
   const SG = 16, sgrid = new Map(), sk = (ix, iz) => ix * 100003 + iz;
   this.lines.forEach((L, li) => {
@@ -12141,7 +12157,6 @@ City.prototype.buildRoads = function (group) {
     }
     return false;
   };
-  this._onOther = onOther;
   for (const J of junc) {
     const b = B(J.N.g, J.y), c = [J.N.x, J.N.z, 0, 0, 60];
     for (let i = 0; i < J.poly.length; i++) { const p = J.poly[i], q = J.poly[(i + 1) % J.poly.length]; tri(b, c, [p[0], p[1], 0, 0, 60], [q[0], q[1], 0, 0, 60], J.y); }
@@ -12207,8 +12222,17 @@ City.prototype.buildRoads = function (group) {
     return out;
   };
   // úsek chodníka s obrubníkom a čelami; uzavreté konce
-  const walkRun = (wb, Pw, sg, hw, wy, ry, cap0, cap1) => {
-    if (Pw.length < 2) return;
+  const walkRun = (wb, Pw0, sg, hw, wy, ry, cap0, cap1) => {
+    if (Pw0.length < 2) return;
+    // zjednodušenie: zhustené body ležia na priamkach – ponechať len zlomy
+    const Pw = [Pw0[0]];
+    for (let k = 1; k < Pw0.length - 1; k++) {
+      const a = Pw[Pw.length - 1], b = Pw0[k], c = Pw0[k + 1];
+      const ax = b[0] - a[0], az = b[1] - a[1], bx = c[0] - b[0], bz = c[1] - b[1], la = Math.hypot(ax, az), lb = Math.hypot(bx, bz);
+      if (la > 0.01 && lb > 0.01 && Math.abs(ax * bz - az * bx) / (la * lb) < 0.004 && ax * bx + az * bz > 0) continue;
+      Pw.push(b);
+    }
+    Pw.push(Pw0[Pw0.length - 1]);
     const off = band(wb, Pw, sg * hw, sg * (hw + WALK_W), wy, 99, 0);
     curbs.y = wy + 0.003;
     const at = (k, o) => [Pw[k][0] + off[k][0] * sg * o, Pw[k][1] + off[k][1] * sg * o];
@@ -12218,7 +12242,8 @@ City.prototype.buildRoads = function (group) {
       const ex = i1[0] - i0[0], ez = i1[1] - i0[1], el = Math.hypot(ex, ez) || 1, nnx = -ez / el, nnz = ex / el, sgn = (nnx * (o0[0] - i0[0]) + nnz * (o0[1] - i0[1])) > 0 ? -1 : 1;
       vquad(i0[0], i0[1], i1[0], i1[1], ry - 0.02, wy, nnx * sgn, nnz * sgn);
       vquad(o0[0], o0[1], o1[0], o1[1], 0, wy, -nnx * sgn, -nnz * sgn);
-      walkSegs.push(i0[0], i0[1], i1[0], i1[1], o1[0], o1[1], o0[0], o0[1], wy);
+      const pl = Math.hypot(i1[0] - i0[0], i1[1] - i0[1]), m = Math.max(1, Math.ceil(pl / 6));
+      for (let j = 0; j < m; j++) { const f0 = j / m, f1 = (j + 1) / m, L = (A, B, f) => A + (B - A) * f; walkSegs.push(L(i0[0], i1[0], f0), L(i0[1], i1[1], f0), L(i0[0], i1[0], f1), L(i0[1], i1[1], f1), L(o0[0], o1[0], f1), L(o0[1], o1[1], f1), L(o0[0], o1[0], f0), L(o0[1], o1[1], f0), wy); }
     }
     // čelá na koncoch (chodník sa nekončí „dutý")
     const n = Pw.length;
@@ -12271,27 +12296,83 @@ City.prototype.buildRoads = function (group) {
       }
     }
     void N0;
-    // vodorovné značenie (nie v plochách križovatiek)
-    if (L.cls <= 4 && !(L.flags & 4) && P.length >= 2) {
-      marks.y = c.y + 0.004; const li0 = LI;
-      const lanes = L.cls === 1 ? [-hw / 2, hw / 2] : [0];
+    // vodorovné značenie na KAŽDEJ ceste (nie v plochách križovatiek, nie na inej vozovke)
+    if (!(L.flags & 4) && P.length >= 2 && (c.m === 'asphalt' || L.cls === 8 || L.cls === 9)) {
+      const li0 = LI; marks.y = c.y + 0.004;
+      const tot = P[P.length - 1][2], s0 = P[0][2];
+      // plná stredová čiara pred križovatkou (posledných 12 m)
+      const j0 = endJ(L, 0), j1 = endJ(L, 1);
+      const solidAt = (sAlong) => (j0 && sAlong - s0 < 12) || (j1 && tot - sAlong < 12);
+      // kúsky čiary: súvislé (nadväzujúce) kúsky sa zlúčia do jedného pásu
+      const runs = new Map();
+      const flush = (key) => { const r = runs.get(key); if (r) { flatStrip(marks, r[0], r[1], r[2], r[3], r[4]); runs.delete(key); } };
+      const piece = (x1, z1, ux, uz, t, t2, off, w) => {
+        const ox = -uz * off, oz = ux * off, tm = (t + t2) / 2, key = off.toFixed(2);
+        if (c.m === 'asphalt' && onOther(x1 + ux * tm + ox, z1 + uz * tm + oz, li0, -1, -0.15)) { flush(key); return; }
+        const ax = x1 + ux * t + ox, az = z1 + uz * t + oz, bx = x1 + ux * t2 + ox, bz = z1 + uz * t2 + oz, r = runs.get(key);
+        if (r && Math.hypot(r[2] - ax, r[3] - az) < 0.02 && r[4] === w) { const dx1 = r[2] - r[0], dz1 = r[3] - r[1], dx2 = bx - ax, dz2 = bz - az, l1 = Math.hypot(dx1, dz1), l2 = Math.hypot(dx2, dz2); if (l1 > 0 && l2 > 0 && Math.abs(dx1 * dz2 - dz1 * dx2) / (l1 * l2) < 0.003) { r[2] = bx; r[3] = bz; return; } }
+        flush(key); runs.set(key, [ax, az, bx, bz, w]);
+      };
       for (let k = 0; k < P.length - 1; k++) {
         const x1 = P[k][0], z1 = P[k][1], x2 = P[k + 1][0], z2 = P[k + 1][1], a0 = P[k][2];
         const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz); if (len < 0.05) continue;
         const ux = dx / len, uz = dz / len;
-        for (const off of lanes) for (let t = ((3 - a0) % 9 + 9) % 9; t < len; t += 9) {
-          const t2 = Math.min(len, t + 3), ox = -uz * off, oz = ux * off;
-          const tm = (t + t2) / 2; if (onOther(x1 + ux * tm + ox, z1 + uz * tm + oz, li0, -1, -0.15)) continue;
-          flatStrip(marks, x1 + ux * t + ox, z1 + uz * t + oz, x1 + ux * t2 + ox, z1 + uz * t2 + oz, 0.08);
+        if (L.cls === 1) { // diaľnica: jazdné pruhy, stredný deliaci pás, okraje
+          for (const off of [-hw / 2, hw / 2]) for (let t = ((3 - a0) % 12 + 12) % 12; t < len; t += 12) piece(x1, z1, ux, uz, t, Math.min(len, t + 6), off, 0.08);
+          for (let t = 0; t < len; t += 1.5) { const t2 = Math.min(len, t + 1.5); piece(x1, z1, ux, uz, t, t2, 0, 0.12); for (const sg of [-1, 1]) piece(x1, z1, ux, uz, t, t2, sg * (hw - 0.5), 0.12); }
+          continue;
         }
-        if (L.cls <= 3) for (const sg of [-1, 1]) { const off = sg * (hw - 0.45), ox = -uz * off, oz = ux * off; for (let t = 0; t < len; t += 1.5) { const t2 = Math.min(len, t + 1.5), tm = (t + t2) / 2; if (onOther(x1 + ux * tm + ox, z1 + uz * tm + oz, li0, -1, -0.15)) continue; flatStrip(marks, x1 + ux * t + ox, z1 + uz * t + oz, x1 + ux * t2 + ox, z1 + uz * t2 + oz, 0.07); } }
-        if (L.cls === 1) flatStrip(marks, x1, z1, x2, z2, 0.12);
+        if (c.m === 'asphalt' && L.cls <= 6) {
+          // stredová čiara: prerušovaná 3/6 m, pred križovatkou plná
+          for (let t = 0; t < len; t += 1.5) {
+            const t2 = Math.min(len, t + 1.5), sA = a0 + (t + t2) / 2;
+            if (solidAt(sA) || (((sA - s0) % 9) + 9) % 9 < 3) piece(x1, z1, ux, uz, t, t2, 0, 0.065);
+          }
+          // vodiace čiary pri okraji (plné; na obytných uliciach prerušované 1,5/1,5)
+          const eo = hw - (L.cls <= 4 ? 0.4 : 0.3), dash = false;
+          for (let t = 0; t < len; t += 1.5) {
+            const t2 = Math.min(len, t + 1.5), sA = a0 + t;
+            if (dash && Math.floor((sA - s0) / 1.5) % 2) continue;
+            for (const sg of [-1, 1]) piece(x1, z1, ux, uz, t, t2, sg * eo, L.cls <= 4 ? 0.065 : 0.05);
+          }
+        } else if (L.cls === 7) { // obslužná: vodiace čiary prerušované
+          for (let t = 0; t < len; t += 1) { const sA = a0 + t; if (Math.floor((sA - s0) / 1) % 2) continue; for (const sg of [-1, 1]) piece(x1, z1, ux, uz, t, Math.min(len, t + 1), sg * (hw - 0.25), 0.05); }
+        } else if (L.cls === 9) { // chodník / cyklochodník: deliaca prerušovaná čiara
+          for (let t = ((1 - a0) % 4 + 4) % 4; t < len; t += 4) piece(x1, z1, ux, uz, t, Math.min(len, t + 1.5), 0, 0.05);
+        } else if (L.cls === 8) { // pešia zóna: okrajové čiary (prerušované)
+          for (let t = ((1 - a0) % 3 + 3) % 3; t < len; t += 3) for (const sg of [-1, 1]) piece(x1, z1, ux, uz, t, Math.min(len, t + 1), sg * (hw - 0.35), 0.06);
+        }
       }
+      for (const key of [...runs.keys()]) flush(key);
     }
     if ((L.flags & 2) && L.cls <= 9) for (let k = 0; k < p.length - 2; k += 2) {
       const x1 = p[k], z1 = p[k + 1], x2 = p[k + 2], z2 = p[k + 3], len = Math.hypot(x2 - x1, z2 - z1); if (len < 0.01) continue;
       const ux = (x2 - x1) / len, uz = (z2 - z1) / len;
       for (const sg of [-1, 1]) { const ox = -uz * (hw + 0.15) * sg, oz = ux * (hw + 0.15) * sg; rails.push(x1 + ox, z1 + oz, x2 + ox, z2 + oz); }
+    }
+  }
+  // križovatky: čiary „daj prednosť" na vedľajších cestách, vodiace čiary hlavnej cesty cez križovatku
+  for (const J of this.roadNodes) {
+    const A = J.arms; let minC = 99; for (const a of A) minC = Math.min(minC, a.cls);
+    if (minC > 7) continue;
+    marks.y = Math.max(...A.map((a) => ROAD_CLS[a.cls].y)) + 0.0046;
+    const major = A.filter((a) => a.cls === minC), minor = A.filter((a) => a.cls > minC && a.cls <= 7);
+    J.minC = minC;
+    for (const a of minor) {
+      const d = a.d + 0.3, cx = J.x + a.ux * d, cz = J.z + a.uz * d, rx = a.uz, rz = -a.ux;
+      for (let o = 0.15; o < a.hw - 0.2; o += 1.0) { const o2 = Math.min(a.hw - 0.2, o + 0.5); flatStrip(marks, cx + rx * o, cz + rz * o, cx + rx * o2, cz + rz * o2, 0.15); }
+    }
+    if (major.length === 2 && minor.length && minC <= 6) {
+      const [p, q] = major; if (p.ux * q.ux + p.uz * q.uz > -0.8) continue;
+      const Ep = [J.x + p.ux * p.d, J.z + p.uz * p.d], Eq = [J.x + q.ux * q.d, J.z + q.uz * q.d];
+      let Dx = Eq[0] - Ep[0], Dz = Eq[1] - Ep[1]; const Dl = Math.hypot(Dx, Dz); if (Dl < 1) continue; Dx /= Dl; Dz /= Dl;
+      let nx = -Dz, nz = Dx; const m = minor[0]; if (nx * m.ux + nz * m.uz < 0) { nx = -nx; nz = -nz; }
+      const eo = p.hw - 0.4;
+      for (let t = 0.5; t < Dl - 0.5; t += 2) {
+        const t2 = Math.min(Dl - 0.5, t + 1);
+        flatStrip(marks, Ep[0] + Dx * t + nx * eo, Ep[1] + Dz * t + nz * eo, Ep[0] + Dx * t2 + nx * eo, Ep[1] + Dz * t2 + nz * eo, 0.065);
+        flatStrip(marks, Ep[0] + Dx * t, Ep[1] + Dz * t, Ep[0] + Dx * t2, Ep[1] + Dz * t2, 0.065);
+      }
     }
   }
   // slepé konce: polkruh
@@ -12323,7 +12404,7 @@ City.prototype.buildRoads = function (group) {
       walkSegs.push(i0[0], i0[1], i1[0], i1[1], o1[0], o1[1], o0[0], o0[1], wy);
     }
   }
-  this.walkSegs = walkSegs; this.walkCorners = corners.length; this.junctions = junc.length;
+  this.walkSegs = new Float32Array(walkSegs); this.walkCorners = corners.length; this.junctions = junc.length;
   // ------------------------------------------------ meshe
   for (const key in buf) {
     const b = buf[key]; if (!b.pos.length) continue;
@@ -12374,6 +12455,585 @@ City.prototype.buildRoads = function (group) {
       if (k + 3 < p.length) { const L2 = Math.hypot(p[k + 2] - p[k], p[k + 3] - p[k + 1]), n = Math.floor(L2 / 40); for (let j = 1; j <= n; j++) add(p[k] + (p[k + 2] - p[k]) * j / (n + 1), p[k + 1] + (p[k + 3] - p[k + 1]) * j / (n + 1)); }
     }
   });
+};
+
+// =====================================================================
+//  ULICE 2: fyzicky zvýšené chodníky (obrubník 12 cm – kolesá ho cítia),
+//  dopravné značky pri každej križovatke / priechode (dajú sa zraziť – spadnú na zem)
+// =====================================================================
+// ---------------------------------------------------------------- obrubníky: statické kvádre okolo hráča
+class KerbPhysics {
+  constructor(city) {
+    this.segs = city.walkSegs || []; this.G = 16; this.grid = new Map();
+    const S = this.segs;
+    for (let i = 0; i < S.length; i += 9) {
+      const cx = (S[i] + S[i + 2] + S[i + 4] + S[i + 6]) / 4, cz = (S[i + 1] + S[i + 3] + S[i + 5] + S[i + 7]) / 4;
+      const k = Math.floor(cx / this.G) * 100003 + Math.floor(cz / this.G); let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(i);
+    }
+    this.pool = [];
+    for (let k = 0; k < 340; k++) {
+      const b = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, material: game.pmat.ground, collisionFilterGroup: CG.STATIC, collisionFilterMask: MASK_ALL });
+      b.addShape(new CANNON.Box(new CANNON.Vec3(1, 0.2, 1))); b.position.set(0, -600, 0); b.userData = { kind: 'kerb' };
+      game.physics.addBody(b); this.pool.push(b);
+    }
+    this.last = [1e9, 1e9]; this.count = 0;
+  }
+  update() {
+    const p = game.player, src = p.inVehicle ? p.inVehicle.body.position : p.body.position;
+    const ax = game.world.absX(src.x), az = game.world.absZ(src.z);
+    if (Math.hypot(ax - this.last[0], az - this.last[1]) < 6) return;
+    this.last = [ax, az];
+    const S = this.segs, G = this.G, R = 34, cand = [];
+    for (let gx = Math.floor((ax - R) / G); gx <= Math.floor((ax + R) / G); gx++) for (let gz = Math.floor((az - R) / G); gz <= Math.floor((az + R) / G); gz++) {
+      const a = this.grid.get(gx * 100003 + gz); if (!a) continue;
+      for (const i of a) { const cx = (S[i] + S[i + 4]) / 2, cz = (S[i + 1] + S[i + 5]) / 2, d = (cx - ax) ** 2 + (cz - az) ** 2; if (d < R * R) cand.push(d, i); }
+    }
+    const idx = []; for (let k = 0; k < cand.length; k += 2) idx.push(k); idx.sort((a, b) => cand[a] - cand[b]);
+    this.count = Math.min(idx.length, this.pool.length);
+    this.pool.forEach((b, k) => {
+      if (k >= idx.length) { if (b.position.y > -100) { b.position.set(0, -600, 0); b.aabbNeedsUpdate = true; } return; }
+      const i = cand[idx[k] + 1];
+      // štvoruholník i0,i1,o1,o0 → kváder (os z pozdĺž chodníka)
+      const mi0x = (S[i] + S[i + 6]) / 2, mi0z = (S[i + 1] + S[i + 7]) / 2, mi1x = (S[i + 2] + S[i + 4]) / 2, mi1z = (S[i + 3] + S[i + 5]) / 2;
+      let dx = mi1x - mi0x, dz = mi1z - mi0z; const len = Math.hypot(dx, dz) || 0.1;
+      const wx = (S[i + 4] + S[i + 6]) / 2 - (S[i] + S[i + 2]) / 2, wz = (S[i + 5] + S[i + 7]) / 2 - (S[i + 1] + S[i + 3]) / 2, wid = Math.hypot(wx, wz) || 2.6;
+      const wy = S[i + 8], h = wy + 0.3;
+      const sh = b.shapes[0]; sh.halfExtents.set(wid / 2, h / 2, len / 2 + 0.03);
+      sh.updateConvexPolyhedronRepresentation(); sh.updateBoundingSphereRadius(); b.updateBoundingRadius();
+      const cx = (S[i] + S[i + 2] + S[i + 4] + S[i + 6]) / 4, cz = (S[i + 1] + S[i + 3] + S[i + 5] + S[i + 7]) / 4;
+      b.position.set(game.world.localX(cx), wy - h / 2, game.world.localZ(cz));
+      b.quaternion.setFromAxisAngle(_kerbUp.set(0, 1, 0), Math.atan2(dx, dz));
+      b.aabbNeedsUpdate = true;
+    });
+  }
+  onShift() { this.last = [1e9, 1e9]; }
+}
+const _kerbUp = new CANNON.Vec3();
+
+// ---------------------------------------------------------------- dopravné značky
+function signTextures() {
+  const T = {};
+  const mk = (draw) => { const t = canvasTex(128, (g, s) => { g.clearRect(0, 0, s, s); draw(g, s); }, { repeat: false }); t.anisotropy = 4; return t; };
+  const poly = (g, pts) => { g.beginPath(); pts.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
+  T.give = mk((g, s) => { poly(g, [[4, 12], [s - 4, 12], [s / 2, s - 6]]); g.fillStyle = '#c4161c'; g.fill(); poly(g, [[25, 23], [s - 25, 23], [s / 2, s - 34]]); g.fillStyle = '#fff'; g.fill(); });
+  T.stop = mk((g, s) => { const oct = (r) => { g.beginPath(); for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * Math.PI * 2; g.lineTo(s / 2 + Math.cos(a) * r, s / 2 + Math.sin(a) * r); } g.closePath(); };
+    oct(s * 0.48); g.fillStyle = '#fff'; g.fill(); oct(s * 0.43); g.fillStyle = '#c4161c'; g.fill(); g.fillStyle = '#fff'; g.font = 'bold 34px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('STOP', s / 2, s / 2 + 2); });
+  T.main = mk((g, s) => { const d = (r) => poly(g, [[s / 2, s / 2 - r], [s / 2 + r, s / 2], [s / 2, s / 2 + r], [s / 2 - r, s / 2]]);
+    d(62); g.fillStyle = '#222'; g.fill(); d(59); g.fillStyle = '#fff'; g.fill(); d(40); g.fillStyle = '#f2b705'; g.fill(); });
+  T.zebra = mk((g, s) => { g.fillStyle = '#fff'; g.fillRect(4, 4, s - 8, s - 8); g.fillStyle = '#1d5aa6'; g.fillRect(8, 8, s - 16, s - 16);
+    poly(g, [[s / 2, 20], [s - 18, s - 24], [18, s - 24]]); g.fillStyle = '#fff'; g.fill();
+    g.fillStyle = '#111'; g.beginPath(); g.arc(s / 2 + 2, 50, 6, 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = '#111'; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(s / 2, 58); g.lineTo(s / 2 - 3, 78); g.lineTo(s / 2 - 12, 92); g.moveTo(s / 2 - 3, 78); g.lineTo(s / 2 + 8, 92); g.moveTo(s / 2 - 1, 64); g.lineTo(s / 2 - 12, 74); g.moveTo(s / 2 - 1, 64); g.lineTo(s / 2 + 10, 72); g.stroke();
+    g.fillStyle = '#111'; for (let k = 0; k < 4; k++) g.fillRect(30 + k * 18, 98, 10, 4); });
+  const speed = (n) => mk((g, s) => { g.beginPath(); g.arc(s / 2, s / 2, 60, 0, 7); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(s / 2, s / 2, 57, 0, 7); g.fillStyle = '#c4161c'; g.fill(); g.beginPath(); g.arc(s / 2, s / 2, 44, 0, 7); g.fillStyle = '#fff'; g.fill();
+    g.fillStyle = '#111'; g.font = 'bold 46px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), s / 2, s / 2 + 3); });
+  T.s50 = speed(50); T.s30 = speed(30);
+  T.noent = mk((g, s) => { g.beginPath(); g.arc(s / 2, s / 2, 60, 0, 7); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(s / 2, s / 2, 57, 0, 7); g.fillStyle = '#c4161c'; g.fill(); g.fillStyle = '#fff'; g.fillRect(22, s / 2 - 11, s - 44, 22); });
+  T.ped = mk((g, s) => { g.fillStyle = '#fff'; g.fillRect(4, 4, s - 8, s - 8); g.fillStyle = '#1d5aa6'; g.fillRect(8, 8, s - 16, s - 16); g.fillStyle = '#fff'; g.fillRect(16, 16, s - 32, s - 50);
+    g.fillStyle = '#111'; g.beginPath(); g.arc(50, 34, 6, 0, 7); g.arc(80, 30, 6, 0, 7); g.fill(); g.lineWidth = 5; g.strokeStyle = '#111'; g.lineCap = 'round'; g.beginPath(); g.moveTo(50, 42); g.lineTo(50, 60); g.lineTo(44, 74); g.moveTo(50, 60); g.lineTo(57, 74); g.moveTo(80, 38); g.lineTo(80, 58); g.lineTo(74, 72); g.moveTo(80, 58); g.lineTo(86, 72); g.stroke();
+    g.fillStyle = '#fff'; g.font = 'bold 15px Arial'; g.textAlign = 'center'; g.fillText('ZÓNA', s / 2, s - 22); });
+  T.round = mk((g, s) => { g.beginPath(); g.arc(s / 2, s / 2, 60, 0, 7); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(s / 2, s / 2, 57, 0, 7); g.fillStyle = '#1d5aa6'; g.fill();
+    g.strokeStyle = '#fff'; g.lineWidth = 9; for (let k = 0; k < 3; k++) { const a0 = k * 2.094 - 0.3; g.beginPath(); g.arc(s / 2, s / 2, 30, a0, a0 + 1.35); g.stroke(); const a1 = a0 + 1.35, hx = s / 2 + Math.cos(a1) * 30, hy = s / 2 + Math.sin(a1) * 30, tx = -Math.sin(a1), ty = Math.cos(a1);
+      g.fillStyle = '#fff'; poly(g, [[hx + tx * 12, hy + ty * 12], [hx - ty * 11 - tx * 3, hy + tx * 11 - ty * 3], [hx + ty * 11 - tx * 3, hy - tx * 11 - ty * 3]]); g.fill(); } });
+  T.bus = mk((g, s) => { g.fillStyle = '#fff'; g.fillRect(14, 4, s - 28, s - 8); g.fillStyle = '#1d5aa6'; g.fillRect(18, 8, s - 36, s - 16); g.fillStyle = '#fff'; g.fillRect(28, 34, s - 56, 40); g.fillStyle = '#1d5aa6'; g.fillRect(32, 40, s - 64, 16);
+    g.fillStyle = '#111'; g.beginPath(); g.arc(42, 78, 6, 0, 7); g.arc(s - 42, 78, 6, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 13px Arial'; g.textAlign = 'center'; g.fillText('ZASTÁVKA', s / 2, 104); });
+  return T;
+}
+class StreetSigns {
+  constructor(city, group) {
+    this.city = city; this.group = group; this.list = [];
+    const T = signTextures(), types = Object.keys(T);
+    const osm = (game.infra && game.infra.osmSigns) || [];
+    const near = (arr, x, z, r) => arr.some((q) => (q[0] - x) ** 2 + (q[1] - z) ** 2 < r * r);
+    const occ = (x, z) => city.occupied && city.occupied(x, z, 0.4);
+    const add = (x, z, rot, plates) => { if (occ(x, z)) return; this.list.push({ x, z, rot, plates, st: 0 }); };
+    for (const s of osm) add(s[0], s[1], s[2], [[s[3], 0]]);
+    const osmPos = osm.map((s) => [s[0], s[1]]);
+    // križovatky
+    for (const J of city.roadNodes || []) {
+      const A = J.arms; let minC = 99; for (const a of A) minC = Math.min(minC, a.cls);
+      if (minC > 7) continue;
+      const nMinor = A.filter((a) => a.cls > minC && a.cls <= 7).length;
+      const ring = A.length >= 3 && A.every((a) => city.lines[a.li].len < 45) && A.length <= 4 && minC <= 4;
+      for (const a of A) {
+        if (a.cls > 7) continue;
+        const L = city.lines[a.li]; if (!L || L.len < 14) continue;
+        const rx = a.uz, rz = -a.ux, off = a.hw + (a.walk ? 1.6 : 0.8);
+        const d = a.d + 2.0, x = J.x + a.ux * d + rx * off, z = J.z + a.uz * d + rz * off, rot = Math.atan2(a.ux, a.uz);
+        if (a.cls > minC && nMinor) { if (!near(osmPos, x, z, 14)) add(x, z, rot, [[a.cls >= 6 && hash01(J.x | 0, J.z | 0) < 0.12 ? 'stop' : 'give', 0]]); }
+        else if (nMinor && a.cls <= 5 && L.len > 25) add(x, z, rot, [['main', 0]]);
+        // opakovanie rýchlosti za križovatkou na hlavných cestách (pravá strana v smere jazdy od uzla)
+        if (a.cls <= 3 && L.len > 70 && hash01(a.li, 3) < 0.6) {
+          const lx = -a.uz, lz = a.ux, d2 = a.d + 14;
+          add(J.x + a.ux * d2 + lx * off, J.z + a.uz * d2 + lz * off, Math.atan2(-a.ux, -a.uz), [['s50', 0]]);
+        }
+        void ring;
+      }
+    }
+    // priechody pre chodcov (z dát): značka na oboch koncoch, obojstranná
+    for (const L of city.lines) {
+      if (L.cls !== 12) continue;
+      const p = L.pts, n = p.length / 2; if (n < 2) continue;
+      for (const [j, jj] of [[0, 1], [n - 1, n - 2]]) {
+        let ux = p[j * 2] - p[jj * 2], uz = p[j * 2 + 1] - p[jj * 2 + 1]; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l;
+        const x = p[j * 2] + ux * 0.9 - uz * 0.6, z = p[j * 2 + 1] + uz * 0.9 + ux * 0.6, rot = Math.atan2(-uz, ux);
+        add(x, z, rot, [['zebra', 0], ['zebra', Math.PI]]);
+      }
+    }
+    // pešie zóny: vjazd z vozovky na dlažbu
+    const cob = new Map();
+    for (const L of city.lines) { if (L.cls !== 8) continue; const p = L.pts, n = p.length / 2; for (const j of [0, n - 1]) cob.set(Math.round(p[j * 2]) + ',' + Math.round(p[j * 2 + 1]), [j, L]); }
+    for (const J of city.roadNodes || []) void J;
+    for (const L of city.lines) {
+      const c = ROAD_CLS[L.cls]; if (!c || c.m !== 'asphalt' || L.cls > 7) continue;
+      const p = L.pts, n = p.length / 2;
+      for (const [j, jj] of [[0, 1], [n - 1, n - 2]]) {
+        const hit = cob.get(Math.round(p[j * 2]) + ',' + Math.round(p[j * 2 + 1])); if (!hit) continue;
+        let ux = p[j * 2] - p[jj * 2], uz = p[j * 2 + 1] - p[jj * 2 + 1]; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l;
+        const hw = c.w / 2 + 0.9, x = p[j * 2] - ux * 2 + uz * hw, z = p[j * 2 + 1] - uz * 2 - ux * hw;
+        add(x, z, Math.atan2(-ux, -uz), [['ped', 0]]);
+      }
+    }
+    // zastávky MHD: označník
+    for (const b of (game.infra && game.infra.busStops) || []) { const [x, z, rot] = b; add(x + Math.cos(rot) * 2.4, z - Math.sin(rot) * 2.4, rot + Math.PI, [['bus', 0]]); }
+    // odstrániť tesné duplikáty
+    const G = 6, seen = new Map(), keep = [];
+    for (const s of this.list) { const k = Math.floor(s.x / G) * 100003 + Math.floor(s.z / G), a = seen.get(k) || []; if (a.some((o) => (o.x - s.x) ** 2 + (o.z - s.z) ** 2 < 1.2 && o.plates[0][0] === s.plates[0][0])) continue; a.push(s); seen.set(k, a); keep.push(s); }
+    this.list = keep;
+    // ---------------- meshe po dlaždiciach 300 m
+    const poleG = new THREE.CylinderGeometry(0.03, 0.03, 2.75, 6).translate(0, 1.375, 0);
+    const plateG = new THREE.PlaneGeometry(0.7, 0.7).translate(0, 2.3, 0.045);
+    const poleM = new THREE.MeshLambertMaterial({ color: 0x8d9296 });
+    const mats = {};
+    for (const t of types) {
+      const m = new THREE.MeshLambertMaterial({ map: T[t], transparent: false, alphaTest: 0.5, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: T[t], emissiveIntensity: 0.08 });
+      m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n if (!gl_FrontFacing) diffuseColor.rgb = vec3(0.42, 0.44, 0.46);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (!gl_FrontFacing) totalEmissiveRadiance *= 0.0;'); };
+      m.customProgramCacheKey = () => 'sign2';
+      mats[t] = m;
+    }
+    this.mats = mats;
+    const tiles = new Map();
+    this.list.forEach((s, i) => { const k = city.key(s.x, s.z, 300); let t = tiles.get(k); if (!t) tiles.set(k, t = []); t.push(i); });
+    this.tiles = []; this.grid = new Map(); this.G = 10;
+    const m4 = new THREE.Matrix4();
+    for (const [, idx] of tiles) {
+      const pole = new THREE.InstancedMesh(poleG, poleM, idx.length); pole.castShadow = true; pole.receiveShadow = true;
+      const byT = {}; for (const i of idx) for (const [t] of this.list[i].plates) byT[t] = (byT[t] || 0) + 1;
+      const pm = {}; for (const t in byT) { pm[t] = new THREE.InstancedMesh(plateG, mats[t], byT[t]); pm[t].castShadow = true; pm[t].count = 0; }
+      idx.forEach((i, c) => {
+        const s = this.list[i]; s.pole = [pole, c]; s.pm = [];
+        for (const [t, ro] of s.plates) { const im = pm[t]; s.pm.push([im, im.count++, ro]); }
+        this.setMat(s, null);
+        const gk = Math.floor(s.x / this.G) * 100003 + Math.floor(s.z / this.G); let a = this.grid.get(gk); if (!a) this.grid.set(gk, a = []); a.push(s);
+      });
+      for (const im of [pole, ...Object.values(pm)]) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); im.userData.far = 260; this.group.add(im); this.tiles.push(im); }
+    }
+    void m4;
+    this.counts = {}; for (const s of this.list) for (const [t] of s.plates) this.counts[t] = (this.counts[t] || 0) + 1;
+    this.falling = [];
+  }
+  // matica stĺpika + tabúľ (q = natočenie pri páde okolo päty)
+  setMat(s, q) {
+    const m = _sm1, r = _sm2;
+    m.makeRotationY(s.rot); if (q) m.premultiply(_sm3.makeRotationFromQuaternion(q)); m.setPosition(s.x, s.y0 || 0, s.z);
+    s.pole[0].setMatrixAt(s.pole[1], m); s.pole[0].instanceMatrix.needsUpdate = true;
+    for (const [im, c, ro] of s.pm) { r.makeRotationY(ro); r.premultiply(m); im.setMatrixAt(c, r); im.instanceMatrix.needsUpdate = true; }
+  }
+  knock(s, vx, vz, sp) {
+    if (s.st) return; s.st = 1;
+    let dx = vx, dz = vz; const l = Math.hypot(dx, dz); if (l < 0.01) { dx = 1; dz = 0; } else { dx /= l; dz /= l; }
+    s.axis = new THREE.Vector3(dz, 0, -dx); s.t = 0; s.w = Math.min(9, 2 + sp * 0.4); s.a = 0;
+    this.falling.push(s);
+    const lp = new THREE.Vector3(game.world.localX(s.x), 1, game.world.localZ(s.z));
+    game.audio.impact(lp, true);
+    if (game.effects) for (let k = 0; k < 3; k++) game.effects.addDebris(lp, 0.05);
+    this.knocked = (this.knocked || 0) + 1;
+  }
+  update(dt) {
+    // vozidlá zrážajú značky
+    for (const v of game.vehicles) {
+      if (!v.body || v.destroyed && v.body.velocity.lengthSquared() < 1) continue;
+      const bv = v.body.velocity, sp = Math.hypot(bv.x, bv.z); if (sp < 2.2) continue;
+      const ax = game.world.absX(v.body.position.x), az = game.world.absZ(v.body.position.z);
+      if (Math.abs(ax - game.world.absX(game.focusPos.x)) > 250 || Math.abs(az - game.world.absZ(game.focusPos.z)) > 250) continue;
+      const q = v.body.quaternion; _sv1.set(0, 0, -1).applyQuaternion(_sq1.set(q.x, q.y, q.z, q.w));
+      const fx = _sv1.x, fz = _sv1.z, fl = Math.hypot(fx, fz) || 1, hx = fx / fl, hz = fz / fl;
+      const hl = v.isBus ? 6.2 : (v.type === 'tank' ? 4 : 2.5), hw = v.isBus ? 1.4 : (v.type === 'tank' ? 1.9 : 1.05);
+      const G = this.G;
+      for (let gx = Math.floor((ax - 8) / G); gx <= Math.floor((ax + 8) / G); gx++) for (let gz = Math.floor((az - 8) / G); gz <= Math.floor((az + 8) / G); gz++) {
+        const a = this.grid.get(gx * 100003 + gz); if (!a) continue;
+        for (const s of a) {
+          if (s.st) continue;
+          const dx = s.x - ax, dz = s.z - az, lz = dx * hx + dz * hz, lx = -dx * hz + dz * hx;
+          if (Math.abs(lz) < hl + 0.1 && Math.abs(lx) < hw + 0.1) { this.knock(s, bv.x, bv.z, sp); bv.x *= 0.97; bv.z *= 0.97; }
+        }
+      }
+    }
+    // pád: zrýchľujúce otáčanie okolo päty, odraz pri dopade
+    for (let k = this.falling.length - 1; k >= 0; k--) {
+      const s = this.falling[k]; s.t += dt;
+      s.w += dt * 9 * Math.cos(s.a); s.a += s.w * dt;
+      if (s.a >= Math.PI / 2 - 0.06) { s.a = Math.PI / 2 - 0.06; s.w = -s.w * 0.25; if (Math.abs(s.w) < 0.3) { s.st = 2; this.falling.splice(k, 1); } }
+      s.y0 = 0.02;
+      this.setMat(s, _sq2.setFromAxisAngle(s.axis, s.a));
+    }
+    this.visT = (this.visT || 0) - dt; if (this.visT > 0) return; this.visT = 0.5;
+    const cx = game.camera.position.x, cz = game.camera.position.z, gx0 = this.group.position.x, gz0 = this.group.position.z, vs = game.viewScale || 1, air = game.camera.position.y > 60 ? 2 : 1;
+    for (const im of this.tiles) { const s = im.boundingSphere; if (!s) continue; const dx = s.center.x + gx0 - cx, dz = s.center.z + gz0 - cz; im.visible = dx * dx + dz * dz < ((im.userData.far || 260) * vs * air + s.radius) ** 2; }
+  }
+  // výbuch zvalí značky v okolí
+  blast(lx, lz, r) {
+    const ax = game.world.absX(lx), az = game.world.absZ(lz), G = this.G;
+    for (let gx = Math.floor((ax - r) / G); gx <= Math.floor((ax + r) / G); gx++) for (let gz = Math.floor((az - r) / G); gz <= Math.floor((az + r) / G); gz++) {
+      const a = this.grid.get(gx * 100003 + gz); if (!a) continue;
+      for (const s of a) if (!s.st && (s.x - ax) ** 2 + (s.z - az) ** 2 < r * r) this.knock(s, s.x - ax, s.z - az, 12);
+    }
+  }
+  reset() {
+    for (const s of this.list) if (s.st) { s.st = 0; s.y0 = 0; this.setMat(s, null); }
+    this.falling.length = 0;
+  }
+}
+const _sm1 = new THREE.Matrix4(), _sm2 = new THREE.Matrix4(), _sm3 = new THREE.Matrix4(), _sv1 = new THREE.Vector3(), _sq1 = new THREE.Quaternion(), _sq2 = new THREE.Quaternion();
+Game.prototype.initStreet = function () {
+  const t0 = performance.now();
+  this.kerbs = new KerbPhysics(this.city);
+  this.signs = new StreetSigns(this.city, this.base.group);
+  this.streetMs = Math.round(performance.now() - t0);
+  // výbuchy zvalia značky
+  if (!Effects.prototype._sigWrap) {
+    Effects.prototype._sigWrap = true;
+    const ex = Effects.prototype.explosion;
+    Effects.prototype.explosion = function (pos, size = 1, onGround = true) { const r = ex.call(this, pos, size, onGround); if (game.signs && pos.y < 8) game.signs.blast(pos.x, pos.z, 6 * size); return r; };
+  }
+};
+Game.prototype.streetTick = function (dt) {
+  if (this.kerbs) this.kerbs.update();
+  if (this.signs) this.signs.update(dt);
+  if (this.busLine) this.busLine.update(dt);
+};
+
+// =====================================================================
+//  MHD: mestský autobus jazdí pravidelne po linke cez skutočné zastávky,
+//  zastavuje, otvára dvere; dá sa uniesť – vodič aj cestujúci utečú
+// =====================================================================
+Car.prototype.buildBus = function (g, A) {
+  const y0 = -0.85, own = (m) => { m.userData.own = true; return m; };
+  const white = own(new THREE.MeshStandardMaterial({ color: 0xe9ece8, metalness: 0.25, roughness: 0.42 }));
+  const teal = own(new THREE.MeshStandardMaterial({ color: 0x0d7c8a, metalness: 0.3, roughness: 0.4 }));
+  const yel = own(new THREE.MeshStandardMaterial({ color: 0xf2b705, metalness: 0.2, roughness: 0.5 }));
+  const glass = own(new THREE.MeshStandardMaterial({ color: 0x223038, metalness: 0.6, roughness: 0.08, transparent: true, opacity: 0.38, depthWrite: false }));
+  const inner = own(new THREE.MeshBasicMaterial({ color: 0x8f7d5a, side: THREE.BackSide }));
+  const doorGlass = own(new THREE.MeshStandardMaterial({ color: 0x1a2329, metalness: 0.55, roughness: 0.12, emissive: 0x5a4c34, emissiveIntensity: 0.5 }));
+  const dark = MAT.metalDark, rub = MAT.rubber;
+  const led = (txt) => own(new THREE.MeshBasicMaterial({ map: textTex(256, 32, (c, w, h) => { c.fillStyle = '#120c04'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffae2a'; c.font = 'bold 22px monospace'; c.textAlign = 'center'; c.fillText(txt, w / 2, 24); }), toneMapped: false }));
+  // spodná časť karosérie, pás okien, strecha
+  A(rbox(2.55, 0.98, 11.9, 0.08), white, 0, y0 + 0.82, 0);
+  A(new THREE.BoxGeometry(2.57, 0.16, 11.92), teal, 0, y0 + 1.12, 0);
+  A(new THREE.BoxGeometry(2.5, 1.32, 11.7), glass, 0, y0 + 1.95, 0);
+  A(new THREE.BoxGeometry(2.36, 1.5, 11.5), inner, 0, y0 + 1.92, 0); // osvetlený interiér (vnútorné steny)
+  for (let z = -4.4; z <= 5.2; z += 0.9) for (const x of [-0.72, 0.72]) A(new THREE.BoxGeometry(0.44, 0.08, 0.42), MAT.metalDark, x, y0 + 1.42, z); // sedadlá
+  A(rbox(2.55, 0.4, 11.9, 0.1), white, 0, y0 + 2.78, 0);
+  A(new THREE.BoxGeometry(1.7, 0.26, 3.2), white, 0, y0 + 3.08, 0.8); // klimatizácia
+  A(new THREE.BoxGeometry(1.5, 0.2, 1.6), white, 0, y0 + 3.05, 4.6);
+  // stĺpiky okien
+  for (const s of [-1, 1]) for (let z = -5.4; z <= 5.6; z += 1.55) A(new THREE.BoxGeometry(0.06, 1.32, 0.1), white, s * 1.255, y0 + 1.95, z);
+  // čelo: sklo, LED panel s linkou, svetlá, nárazník
+  A(new THREE.BoxGeometry(2.3, 1.55, 0.04), MAT.glassDark || glass, 0, y0 + 1.85, -5.96);
+  A(new THREE.BoxGeometry(2.0, 0.26, 0.03), led('11  KÚPELE'), 0, y0 + 2.75, -5.97);
+  A(new THREE.BoxGeometry(2.56, 0.34, 0.2), dark, 0, y0 + 0.45, -5.95);
+  for (const s of [-1, 1]) { A(new THREE.BoxGeometry(0.34, 0.14, 0.05), MAT.lightWhite, s * 0.95, y0 + 0.78, -5.97); A(new THREE.BoxGeometry(0.05, 0.05, 0.5), dark, s * 1.3, y0 + 2.4, -5.75); A(new THREE.BoxGeometry(0.06, 0.32, 0.18), dark, s * 1.52, y0 + 2.2, -5.55); }
+  // zadok: motorový priestor, LED, svetlá
+  A(new THREE.BoxGeometry(2.0, 0.7, 0.03), dark, 0, y0 + 0.95, 5.96);
+  A(new THREE.BoxGeometry(1.3, 0.22, 0.03), led('11'), 0, y0 + 2.75, 5.97);
+  for (const s of [-1, 1]) A(new THREE.BoxGeometry(0.22, 0.5, 0.05), MAT.lightRed, s * 1.08, y0 + 0.95, 5.97);
+  A(new THREE.BoxGeometry(2.56, 0.3, 0.2), dark, 0, y0 + 0.42, 5.95);
+  // bočný LED panel + podbehy kolies
+  A(new THREE.BoxGeometry(0.03, 0.22, 1.6), led('11 KÚPELE'), 1.28, y0 + 2.75, -3.4);
+  for (const z of [-3.55, 2.45]) for (const s of [-1, 1]) A(new THREE.BoxGeometry(0.06, 0.62, 1.35), dark, s * 1.27, y0 + 0.6, z);
+  A(new THREE.BoxGeometry(0.02, 0.35, 0.9), yel, -1.28, y0 + 0.75, 4.6); // reklamná plocha
+  // dvere (pravá strana): pohyblivé krídla
+  this.busDoors = [];
+  for (const z of [-4.95, -0.5, 4.3]) for (const k of [-1, 1]) {
+    const d = new THREE.Group(); d.position.set(1.27, y0 + 1.42, z + k * 0.3); g.add(d);
+    const m1 = mkMesh(new THREE.BoxGeometry(0.05, 2.1, 0.58), doorGlass, d, 0, 0, 0); m1.userData.dyn = true;
+    const m2 = mkMesh(new THREE.BoxGeometry(0.06, 2.12, 0.06), dark, d, 0, 0, k * 0.28); m2.userData.dyn = true;
+    d.userData.dyn = true; d.userData.base = d.position.clone(); d.userData.k = k;
+    this.busDoors.push(d);
+  }
+  // cestujúci a vodič (siluety za oknami)
+  const pax = new THREE.Group(); g.add(pax); this.paxGroup = pax;
+  const skin = [0xe0b48f, 0xc99872, 0x8d5a3b, 0xf0c9a5], cloth = [0x2b3a55, 0x6b2b2b, 0x2f4a33, 0x555555, 0x7a6a4a, 0x1d1d22, 0x9a8a7a];
+  const head = new THREE.SphereGeometry(0.11, 8, 6), torso = new THREE.BoxGeometry(0.42, 0.55, 0.28);
+  const seats = [[-0.7, -5.0]];
+  for (let z = -3.0; z <= 5.0; z += 0.9) for (const x of [-0.72, 0.72]) seats.push([x, z]);
+  seats.forEach(([x, z], i) => {
+    if (i > 0 && hash01(i, this.paintIdx + 7) < 0.45) return;
+    const mc = new THREE.MeshLambertMaterial({ color: cloth[(i * 3 + this.paintIdx) % cloth.length] }), mh = new THREE.MeshLambertMaterial({ color: skin[(i + this.paintIdx) % skin.length] });
+    const t = mkMesh(torso, mc, pax, x, y0 + 1.72, z); t.userData.dyn = true; const h = mkMesh(head, mh, pax, x, y0 + 2.12, z); h.userData.dyn = true;
+  });
+  this.paxCount = Math.max(1, pax.children.length / 2 - 1);
+  mergeChildrenByMaterial(g);
+  this.gun = null;
+  this.addWheels(MAT.metal);
+  // svetlá: vlastná súprava podľa rozmerov autobusu
+  const M = carLightMats(), rig = new THREE.Group(); this.root.add(rig);
+  const q = new THREE.PlaneGeometry(1, 1);
+  for (const s of [-1, 1]) { const h = new THREE.Mesh(q, M.head); h.scale.set(0.36, 0.12, 1); h.position.set(s * 0.95, y0 + 0.78, -6.0); h.rotation.y = Math.PI; rig.add(h); }
+  const tailMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 0.05, 0.03), toneMapped: false });
+  for (const s of [-1, 1]) { const t = new THREE.Mesh(q, tailMat); t.scale.set(0.2, 0.46, 1); t.position.set(s * 1.08, y0 + 0.95, 6.0); rig.add(t); }
+  const revs = []; for (const s of [-1, 1]) { const r = new THREE.Mesh(q, M.rev); r.scale.set(0.12, 0.1, 1); r.position.set(s * 0.8, y0 + 0.7, 6.0); r.visible = false; rig.add(r); revs.push(r); }
+  const beam = new THREE.Mesh(q, M.beam); beam.rotation.x = -Math.PI / 2; beam.scale.set(4.6, 16, 1); beam.position.set(0, y0 + 0.05, -14.2); rig.add(beam);
+  const glowMat = new THREE.MeshBasicMaterial({ map: M.redTex, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
+  const glow = new THREE.Mesh(q, glowMat); glow.rotation.x = -Math.PI / 2; glow.scale.set(2.8, 1.8, 1); glow.position.set(0, y0 + 0.05, 6.9); rig.add(glow);
+  rig.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
+  this.lightRig = { rig, tailMat, revs, glowMat, beam };
+  this.doorOpen = 0;
+};
+// dvere: 0 = zatvorené, 1 = otvorené (vysunuté a odsunuté)
+Car.prototype.busDoorsTick = function (dt) {
+  if (!this.busDoors) return;
+  const want = this.doorWant ? 1 : 0; this.doorOpen = approach(this.doorOpen, want, dt * 1.6);
+  const o = this.doorOpen;
+  for (const d of this.busDoors) { const b = d.userData.base; d.position.set(b.x + Math.min(o * 2, 1) * 0.1, b.y, b.z + d.userData.k * Math.max(0, o * 2 - 1) * 0.52); }
+};
+
+// ---------------------------------------------------------------- vodič autobusu (sleduje trasu linky)
+class BusDriver {
+  constructor(bus, line, s) {
+    this.v = bus; this.line = line; this.s = s; this.dead = false; this.isTraffic = true; this.stuck = 0;
+    this.dwell = 0; this.nextStop = line.nextStopAfter(s); this.net = game.trafficMgr.net;
+    bus.driver = this; bus.traffic = this; bus.ctrl.collective = null; bus.body.allowSleep = false;
+  }
+  detach() {
+    const v = this.v; this.dead = true; v.traffic = null; v.doorWant = true;
+    if (v.driver === this) v.driver = null;
+    const from = tv(v.body.position, new THREE.Vector3()), q = v.bodyQuat(_q1);
+    // vodič + cestujúci vybehnú dverami a utekajú
+    const doors = [-4.95, -0.5, 4.3], n = v.paxCount || 0;
+    for (let i = 0; i <= n; i++) {
+      const z = doors[i === 0 ? 0 : i % 3], p = _v1.set(2.0 + (i % 2) * 0.5, 0, z + rand(-0.4, 0.4)).applyQuaternion(q).add(tv(v.body.position, _v2));
+      const ax = game.world.absX(p.x), az = game.world.absZ(p.z);
+      const c = new Civilian([ax, az, ax + 1, az], 0); c.scare(from, rand(12, 18)); c.dodge = 0;
+    }
+    if (v.paxGroup) v.paxGroup.visible = false;
+    v.paxCount = 0;
+    Civilian.scareAll(from, 30, from);
+    game.wanted.addHeat(20, 1);
+    game.hud.message('Autobus unesený – cestujúci utekajú!', 3);
+    this.line.onLost(this);
+  }
+  update(dt) {
+    const v = this.v, c = v.ctrl;
+    if (v.destroyed || v.traffic !== this) { if (!this.dead) { this.dead = true; this.line.onLost(this); } return; }
+    v.busDoorsTick(dt);
+    const L = this.line, b = v.body, p = b.position;
+    const ax = game.world.absX(p.x), az = game.world.absZ(p.z);
+    // poloha na trase (hľadanie v okne)
+    this.s = L.project(ax, az, this.s);
+    const q = v.bodyQuat(_q1), fwd = _v3.set(0, 0, -1).applyQuaternion(q); fwd.y = 0; fwd.normalize();
+    const sp = b.velocity.length(), vf = b.velocity.x * fwd.x + b.velocity.z * fwd.z;
+    const look = L.at(this.s + 7 + sp * 0.6, _bp1), tx = game.world.localX(look[0]) - p.x, tz = game.world.localZ(look[1]) - p.z;
+    const ang = Math.atan2(tx * -fwd.z + tz * fwd.x, tx * fwd.x + tz * fwd.z);
+    // zastávka
+    let dStop = L.dist(this.s, this.nextStop.s);
+    if (this.dwell > 0) {
+      this.dwell -= dt; v.doorWant = this.dwell > 1.2;
+      c.throttle = vf > 0.5 ? -1 : 0; c.handbrake = true; c.steer = 0;
+      if (this.dwell <= 0) { this.nextStop = L.nextStopAfter(this.nextStop.s + 1); v.doorWant = false; this.depart = 1.2; }
+      return;
+    }
+    if (this.depart > 0) { this.depart -= dt; c.throttle = 0; c.handbrake = true; return; }
+    let target = 11.5;
+    // zákruta vpredu
+    const curv = L.turn(this.s + 4, this.s + 20 + sp);
+    target = Math.min(target, 3.2 + 9 * Math.max(0, 1 - curv / 1.1));
+    if (Math.abs(ang) > 0.4) target = Math.min(target, 4);
+    // brzdenie k zastávke (~1,1 m/s²)
+    const passed = dStop > L.total - 8;
+    if (dStop < 70) target = Math.min(target, dStop < 1.2 ? 0 : Math.sqrt(2 * 1.0 * (dStop - 1.2)));
+    if ((dStop < 3 || passed) && sp < 1.5) { this.dwell = rand(7, 11); L.arrive(this, this.nextStop); return; }
+    if (passed) target = 0;
+    if (!passed && dStop > L.total - 40) this.nextStop = L.nextStopAfter(this.s);
+    // prekážky (rovnaký skener ako ostatná doprava)
+    const obs = TrafficDriver.prototype.scan.call(this, fwd, tx / (Math.hypot(tx, tz) || 1), tz / (Math.hypot(tx, tz) || 1), p, sp, dt);
+    if (obs < Infinity) target = Math.min(target, obs < 9 ? 0 : (obs - 9) * 0.6);
+    if (target < 0.3) { c.throttle = vf > 0.8 ? -1 : 0; c.handbrake = vf <= 0.8; }
+    else { c.throttle = clamp((target - vf) * (target < vf ? 0.6 : 0.3), -1, 1); if (c.throttle < 0 && vf < 1.0) c.throttle = 0; c.handbrake = false; }
+    c.steer = clamp(ang * 2.4, -1, 1); c.fire = false; c.hasAim = false;
+    this.dbg = { target: +target.toFixed(1), obs: obs === Infinity ? -1 : +obs.toFixed(1), ang: +ang.toFixed(2), dStop: +dStop.toFixed(0), thr: +c.throttle.toFixed(2), who: this.blockedBy ? (this.blockedBy.name || this.blockedBy.type || 'char') : '' };
+    this.stuck = sp < 0.4 && !this.blockedBy ? this.stuck + dt : 0;
+  }
+}
+const _bp1 = [0, 0];
+
+// ---------------------------------------------------------------- linka: trasa cez zastávky (slučka)
+class BusLine {
+  constructor() {
+    const city = game.city, stops = ((game.infra && game.infra.busStops) || []).filter((s) => !game.playBorder || game.playBorder.inside(s[0], s[1]));
+    this.ok = false; this.buses = []; this.respawnT = 0;
+    if (stops.length < 3) return;
+    const S = PDATA.spawn || [0, 0];
+    // každá zastávka: bod na vozovke + povinný smer jazdy (prístrešok vpravo)
+    const nav = game.nav, cand = [];
+    for (const sh of stops) {
+      const r = city.nearestRoad(sh[0], sh[1], 7, 1, 40); if (!r || nav.ends[r.li * 2] < 0) continue;
+      const p = city.lines[r.li].pts, k = r.seg * 2, dx = p[k + 2] - p[k], dz = p[k + 3] - p[k + 1];
+      const right = (sh[0] - r.x) * -dz + (sh[1] - r.z) * dx > 0; // prístrešok vpravo pri jazde ku koncu 1
+      cand.push({ li: r.li, seg: r.seg, t: r.t, x: r.x, z: r.z, exit: right ? 1 : 0, entry: right ? 0 : 1, sh, name: sh[3] || 'Zastávka' });
+    }
+    if (cand.length < 3) { this.why = 'cand'; return; }
+    // Dijkstra z uzla (bez okamžitého návratu po čiare ban)
+    const N = nav.nx.length;
+    const endDir = (li, end) => { const p = city.lines[li].pts, n = p.length / 2, k0 = end ? n - 1 : 0, k1 = end ? n - 2 : 1; const dx = p[k1 * 2] - p[k0 * 2], dz = p[k1 * 2 + 1] - p[k0 * 2 + 1], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; };
+    const dijk = (src, ban, maxC) => {
+      const dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1), prevL = new Int32Array(N).fill(-1), heap = new Heap();
+      dist[src] = 0; prevL[src] = ban; heap.push(0, src);
+      while (heap.size) {
+        const u = heap.pop(); const du = dist[u]; if (du > maxC) break;
+        const A = nav.adj[u];
+        const pl = prevL[u]; let ix = 0, iz = 0; if (pl >= 0) { const d = endDir(pl, nav.ends[pl * 2] === u ? 0 : 1); ix = -d[0]; iz = -d[1]; }
+        for (let i = 0; i < A.length; i += 3) { const v = A[i], li = A[i + 1]; if (li === pl) continue;
+          if (pl >= 0) { const o = endDir(li, nav.ends[li * 2] === u ? 0 : 1); if (ix * o[0] + iz * o[1] < -0.5) continue; }
+          const nd = du + A[i + 2]; if (nd < dist[v]) { dist[v] = nd; prev[v] = u; prevL[v] = li; heap.push(nd, v); } }
+      }
+      return { dist, prev, prevL };
+    };
+    const linePts = (li, from) => { const p = city.lines[li].pts, n = p.length / 2, out = []; if (nav.ends[li * 2] === from) for (let k = 0; k < n; k++) out.push(p[k * 2], p[k * 2 + 1]); else for (let k = n - 1; k >= 0; k--) out.push(p[k * 2], p[k * 2 + 1]); return out; };
+    // úsek A → B (vráti body alebo null)
+    const leg = (A, B, D) => {
+      if (A.li === B.li && A.exit === B.exit && (A.exit ? B.seg + B.t > A.seg + A.t + 0.01 : B.seg + B.t < A.seg + A.t - 0.01)) {
+        const p = city.lines[A.li].pts, out = [A.x, A.z];
+        if (A.exit) for (let k = A.seg + 1; k <= B.seg; k++) out.push(p[k * 2], p[k * 2 + 1]); else for (let k = A.seg; k > B.seg; k--) out.push(p[k * 2], p[k * 2 + 1]);
+        out.push(B.x, B.z); return { pts: out, cost: 0 };
+      }
+      const src = nav.ends[A.li * 2 + A.exit], dst = nav.ends[B.li * 2 + B.entry];
+      D = D || dijk(src, A.li, 3000);
+      if (!(D.dist[dst] < Infinity) || D.prevL[dst] === B.li) return null;
+      const chain = []; for (let v = dst; v !== src; v = D.prev[v]) { if (v < 0) return null; chain.push([D.prev[v], D.prevL[v]]); }
+      chain.reverse();
+      const out = nav.partial(A.li, A.seg, A.t, A.exit).pts.slice();
+      for (const [u, li] of chain) { const q = linePts(li, u); for (let k = 2; k < q.length; k += 2) out.push(q[k], q[k + 1]); }
+      const e = nav.partial(B.li, B.seg, B.t, B.entry).pts, eb = []; for (let k = e.length - 2; k >= 0; k -= 2) eb.push(e[k], e[k + 1]);
+      for (let k = 2; k < eb.length; k += 2) out.push(eb[k], eb[k + 1]);
+      return { pts: out, cost: D.dist[dst] };
+    };
+    // poradie zastávok: od najbližšej k štartu, ďalej vždy dostupná zastávka 250–750 m, ktorá vedie „ďalej“
+    const S0 = PDATA.spawn || [0, 0];
+    let cur = cand.reduce((a, b) => (Math.hypot(a.x - S0[0], a.z - S0[1]) < Math.hypot(b.x - S0[0], b.z - S0[1]) ? a : b));
+    const seq = [cur], used = new Set([cur.name + cur.li]), legs = [];
+    for (let k = 0; k < 9; k++) {
+      const D = dijk(nav.ends[cur.li * 2 + cur.exit], cur.li, 3000);
+      let best = null, bs = -1e9, bl = null;
+      for (const c of cand) {
+        if (used.has(c.name + c.li) || c.name === cur.name) continue;
+        const d = Math.hypot(c.x - cur.x, c.z - cur.z); if (d < 220 || d > 800) continue;
+        const l = leg(cur, c, D); if (!l) continue;
+        const len = l.pts.reduce((acc, v, i, a) => (i >= 2 && i % 2 === 0 ? acc + Math.hypot(a[i] - a[i - 2], a[i + 1] - a[i - 1]) : acc), 0);
+        if (len > d * 2.2) continue;
+        const back = Math.hypot(c.x - seq[0].x, c.z - seq[0].z);
+        const sc = -Math.abs(d - 450) * 0.5 - (len - d) * 0.8 + (k >= 4 ? -back * 0.6 : back * 0.15);
+        if (sc > bs) { bs = sc; best = c; bl = l; }
+      }
+      if (!best) break;
+      seq.push(best); legs.push(bl); used.add(best.name + best.li); cur = best;
+    }
+    // uzavretie slučky (ak nejde, ubrať posledné zastávky)
+    let close = null;
+    while (seq.length >= 3) { close = leg(seq[seq.length - 1], seq[0]); if (close) break; seq.pop(); legs.pop(); }
+    if (!close || seq.length < 3) { this.why = 'close ' + seq.length; return; }
+    legs.push(close);
+    const P = [];
+    for (const l of legs) for (let k = 0; k < l.pts.length; k += 2) { if (P.length && Math.hypot(P[P.length - 2] - l.pts[k], P[P.length - 1] - l.pts[k + 1]) < 0.5) continue; P.push(l.pts[k], l.pts[k + 1]); }
+    if (Math.hypot(P[0] - P[P.length - 2], P[1] - P[P.length - 1]) < 0.5) P.length -= 2;
+    for (let k = 2; k < P.length - 2; k += 2) { const ax = P[k] - P[k - 2], az = P[k + 1] - P[k - 1], bx = P[k + 2] - P[k], bz = P[k + 3] - P[k + 1], la = Math.hypot(ax, az), lb = Math.hypot(bx, bz); if (la > 0.5 && lb > 0.5 && (ax * bx + az * bz) / (la * lb) < -0.7) { this.uturns = (this.uturns || 0) + 1; (this.uturnAt = this.uturnAt || []).push([Math.round(P[k]), Math.round(P[k + 1]), +la.toFixed(1), +lb.toFixed(1)]); } }
+    const rp = seq.map((c) => [c.x, c.z, c.sh]);
+    // jazdný pruh vpravo (posun osi trasy)
+    const n = P.length / 2, Q = new Float32Array(n * 2);
+    for (let k = 0; k < n; k++) {
+      const a = (k - 1 + n) % n, c = (k + 1) % n;
+      let dx = P[c * 2] - P[a * 2], dz = P[c * 2 + 1] - P[a * 2 + 1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      const rx = dz, rz = -dx; // vľavo od smeru jazdy; vpravo = (-dz, dx) → posun doprava = odčítať ľavú normálu
+      Q[k * 2] = P[k * 2] - rx * 1.8; Q[k * 2 + 1] = P[k * 2 + 1] - rz * 1.8;
+    }
+    // vyhladenie (odstráni ostré zuby po posune)
+    for (let it = 0; it < 2; it++) for (let k = 0; k < n; k++) { const a = (k - 1 + n) % n, c = (k + 1) % n; Q[k * 2] = (Q[a * 2] + Q[k * 2] * 2 + Q[c * 2]) / 4; Q[k * 2 + 1] = (Q[a * 2 + 1] + Q[k * 2 + 1] * 2 + Q[c * 2 + 1]) / 4; }
+    // zhustenie na ~4 m a dĺžky
+    const D = [];
+    for (let k = 0; k < n; k++) {
+      const c = (k + 1) % n, x1 = Q[k * 2], z1 = Q[k * 2 + 1], x2 = Q[c * 2], z2 = Q[c * 2 + 1], l = Math.hypot(x2 - x1, z2 - z1), m = Math.max(1, Math.ceil(l / 4));
+      for (let j = 0; j < m; j++) D.push(x1 + (x2 - x1) * j / m, z1 + (z2 - z1) * j / m);
+    }
+    this.P = new Float32Array(D); this.n = D.length / 2;
+    this.S = new Float32Array(this.n + 1); for (let k = 0; k < this.n; k++) { const c = (k + 1) % this.n; this.S[k + 1] = this.S[k] + Math.hypot(this.P[c * 2] - this.P[k * 2], this.P[c * 2 + 1] - this.P[k * 2 + 1]); }
+    this.total = this.S[this.n];
+    // zastávky na trase (najbližší bod)
+    this.stops = rp.map((r) => { let bi = 0, bd = 1e18; for (let k = 0; k < this.n; k++) { const d = (this.P[k * 2] - r[0]) ** 2 + (this.P[k * 2 + 1] - r[1]) ** 2; if (d < bd) { bd = d; bi = k; } } return { s: this.S[bi], name: r[2][3] || 'Zastávka', shelter: r[2] }; }).sort((a, b) => a.s - b.s);
+    this.ok = this.total > 300;
+    this.grid = new Map(); this.G = 40;
+    for (let k = 0; k < this.n; k++) { const key = Math.floor(this.P[k * 2] / this.G) * 100003 + Math.floor(this.P[k * 2 + 1] / this.G); let a = this.grid.get(key); if (!a) this.grid.set(key, a = []); a.push(k); }
+  }
+  wrap(s) { return ((s % this.total) + this.total) % this.total; }
+  dist(s0, s1) { return this.wrap(s1 - s0); }
+  at(s, out) { s = this.wrap(s); let lo = 0, hi = this.n - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (this.S[m] <= s) lo = m; else hi = m - 1; } const k = lo, c = (k + 1) % this.n, f = (s - this.S[k]) / Math.max(0.01, this.S[k + 1] - this.S[k]); out[0] = this.P[k * 2] + (this.P[c * 2] - this.P[k * 2]) * f; out[1] = this.P[k * 2 + 1] + (this.P[c * 2 + 1] - this.P[k * 2 + 1]) * f; return out; }
+  dir(s, out) { const a = this.at(s - 2, [0, 0]), b = this.at(s + 2, [0, 0]); const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; out[0] = dx / l; out[1] = dz / l; return out; }
+  // celková zmena smeru medzi s0 a s1 (rad)
+  turn(s0, s1) { let t = 0; const a = [0, 0], b = [0, 0]; this.dir(s0, a); for (let s = s0 + 4; s <= s1; s += 4) { this.dir(s, b); t += Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1])); a[0] = b[0]; a[1] = b[1]; } return t; }
+  // priemet bodu na trasu v okolí s
+  project(x, z, s) {
+    let best = s, bd = 1e18;
+    for (let ds = -8; ds <= 30; ds += 1) { const q = this.at(s + ds, _bp2), d = (q[0] - x) ** 2 + (q[1] - z) ** 2; if (d < bd) { bd = d; best = s + ds; } }
+    if (bd > 900) { // ďaleko od trasy – globálne hľadanie
+      for (let k = 0; k < this.n; k++) { const d = (this.P[k * 2] - x) ** 2 + (this.P[k * 2 + 1] - z) ** 2; if (d < bd) { bd = d; best = this.S[k]; } }
+    }
+    return this.wrap(best);
+  }
+  nextStopAfter(s) { s = this.wrap(s); for (const st of this.stops) if (st.s > s + 0.5) return st; return this.stops[0]; }
+  arrive(drv, st) {
+    // pri hráčovi: vystúpia 1–2 cestujúci a idú na chodník
+    const v = drv.v, d = v.body.position.distanceTo(game.focusPos);
+    if (d < 140 && game.civilians.length < 60) {
+      const q = v.bodyQuat(_q1), k = randInt(1, 2);
+      for (let i = 0; i < k; i++) {
+        const p = _v1.set(2.1, 0, [-4.95, -0.5, 4.3][randInt(0, 2)]).applyQuaternion(q).add(tv(v.body.position, _v2));
+        const ax = game.world.absX(p.x), az = game.world.absZ(p.z), sh = st.shelter;
+        const c = new Civilian([ax, az, sh[0] + rand(-3, 3), sh[1] + rand(-3, 3)], 0); c.target = 1; c.waitT = 0;
+      }
+    }
+    this.lastStop = st.name;
+  }
+  spawnBus(s) {
+    const a = this.at(s, [0, 0]), dr = this.dir(s, [0, 0]);
+    const bus = new Car(a[0], a[1], Math.atan2(-dr[0], -dr[1]), false, 'bus', this.buses.length + 3);
+    game.vehicles.push(bus);
+    const drv = new BusDriver(bus, this, s); this.buses.push(drv);
+    return drv;
+  }
+  onLost(drv) { this.buses = this.buses.filter((b) => b !== drv); this.respawnT = 45; }
+  update(dt) {
+    if (!this.ok) return;
+    for (const b of this.buses) b.update(dt);
+    // zaseknutý autobus ďaleko od hráča → presun na ďalšiu zastávku
+    for (const b of this.buses) if (b.stuck > 25 && b.v.body.position.distanceTo(game.focusPos) > 160) {
+      const st = b.nextStop, a = this.at(st.s - 30, [0, 0]), dr = this.dir(st.s - 30, [0, 0]);
+      b.v.body.position.set(game.world.localX(a[0]), 1.0, game.world.localZ(a[1])); b.v.body.quaternion.setFromEuler(0, Math.atan2(-dr[0], -dr[1]), 0); b.v.body.velocity.set(0, 0, 0); b.v.body.angularVelocity.set(0, 0, 0); b.v.syncPrev(); b.s = this.wrap(st.s - 30); b.stuck = 0;
+    }
+    if (this.buses.length < 2) {
+      this.respawnT -= dt;
+      if (this.respawnT <= 0) {
+        // nový autobus na zastávke ďaleko od hráča
+        const fx = game.world.absX(game.focusPos.x), fz = game.world.absZ(game.focusPos.z);
+        let best = null, bd = -1; for (const st of this.stops) { const a = this.at(st.s - 25, [0, 0]), d = Math.hypot(a[0] - fx, a[1] - fz); if (d > bd) { bd = d; best = st; } }
+        if (best && bd > 220) this.spawnBus(this.wrap(best.s - 25));
+        this.respawnT = 20;
+      }
+    }
+  }
+}
+const _bp2 = [0, 0];
+Game.prototype.initBus = function () {
+  this.busLine = new BusLine();
+  if (this.busLine.ok) { this.busLine.spawnBus(this.busLine.wrap(this.busLine.stops[0].s - 40)); this.busLine.spawnBus(this.busLine.wrap(this.busLine.stops[Math.floor(this.busLine.stops.length / 2)].s - 40)); }
 };
 
 // =====================================================================
