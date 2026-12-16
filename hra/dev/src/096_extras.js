@@ -208,6 +208,7 @@ World.prototype._rebuildDecor = function (cx, cz) {
   const capB = this.bushes.instanceMatrix.count, capR = this.rocks.instanceMatrix.count, capT = this.tufts.instanceMatrix.count, capC = this.conifers.instanceMatrix.count, capD = this.decids.instanceMatrix.count;
   for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
     const ix = cx + dx, iz = cz + dz;
+    if (this._chunkInside && this._chunkInside(ix, iz)) continue; // kúsok celý vnútri mesta – nič by nevznikol
     const rnd = mulberry32(hash2(ix, iz));
     const nBush = Math.floor(rnd() * 9), nRock = Math.floor(rnd() * 3.2);
     const bigChance = rnd(), groveChance = rnd();

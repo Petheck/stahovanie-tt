@@ -21,6 +21,8 @@ async function open(opts = {}) {
   if (process.env.INIT) await page.addInitScript(process.env.INIT);
   await page.goto('file://' + HTML);
   await page.waitForFunction(() => window.__game || document.getElementById('loadtxt').textContent, null, { timeout: 240000 });
+  // počkať na koniec načítavacej obrazovky (percentá dobehnú na 100 %, objaví sa VSTÚPIŤ DO HRY) – okrem testu samotnej obrazovky
+  if (!opts.noWait) await page.waitForFunction(() => !window.__game || window.__game.loadedUI || document.getElementById('loadtxt').textContent, null, { timeout: 240000 }).catch(() => {});
   return { browser, page, errors };
 }
 module.exports = { open };

@@ -159,17 +159,35 @@ class BGeo {
 class City {
   constructor(base) {
     this.base = base;
-    const g = base.group;
     this.tile = 600; this.cell = 40;
+    if (City.deferBuild) return; // stavba po krokoch (buildAsync) – načítavacia obrazovka priebežne ukazuje percentá
+    for (const _ of this.buildGen()); // eslint-disable-line no-unused-vars
+  }
+  // stavba mesta po krokoch: [podiel 0–1, popis]
+  *buildGen() {
+    const g = this.base.group;
     this.buildMaterials();
-    this.buildRoads(g);
+    yield [0.02, 'Mesto – cesty'];
+    yield* this.buildRoadsGen(g);
+    yield [0.36, 'Mesto – parky a voda'];
     this.buildPolys(g);
-    this.buildBuildings(g);
+    yield [0.40, 'Mesto – budovy'];
+    yield* this.buildBuildingsGen(g);
+    yield [0.93, 'Mesto – stromy'];
     this.buildTrees(g);
+    yield [0.95, 'Mesto – pouličné lampy'];
     this.buildStreetDecor(g);
+    yield [0.98, 'Mesto – hranica mapy'];
     this.buildBorder(g);
     this.chunks = [];
     this.poolT = 0; this.lastPoolPos = new THREE.Vector2(1e9, 1e9);
+    yield [1, 'Mesto hotové'];
+  }
+  async buildAsync(prog, p0, p1) {
+    let t0 = performance.now();
+    for (const [f, label] of this.buildGen()) {
+      if (performance.now() - t0 > 24 || f >= 1) { await prog(p0 + (p1 - p0) * f, label); t0 = performance.now(); }
+    }
   }
   buildMaterials() {
     const flat = (o) => { const m = new THREE.MeshLambertMaterial(Object.assign({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }, o)); return m; };
@@ -420,7 +438,11 @@ class City {
         geos.push(g.index ? g.toNonIndexed() : g);
       }
       if (!geos.length) return;
-      const m = new THREE.Mesh(mergeGeometries(geos), mat); m.receiveShadow = true; group.add(m);
+      // dlaždice 512 m (orezávanie a dohľad po častiach namiesto jedného objektu pre celé mesto)
+      this.roadTiles = this.roadTiles || [];
+      const all = mergeGeometries(geos); for (const g of geos) g.dispose();
+      for (const g of splitGeoTiles(all, 1024)) { const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.userData.rk = 'far'; group.add(m); this.roadTiles.push(m); }
+      all.dispose();
     };
     make(PDATA.green, this.mats.green, 0.012);
     make(PDATA.water, this.mats.water, 0.02);
@@ -484,7 +506,8 @@ class City {
     }
   }
   // ------------------------------------------------ budovy: skutočné pôdorysy, strechy, detaily
-  buildBuildings(group) {
+  buildBuildings(group) { for (const _ of this.buildBuildingsGen(group)); } // eslint-disable-line no-unused-vars
+  *buildBuildingsGen(group) {
     const d = decodeI16(PDATA.b), n = PDATA.nb;
     this.n = n;
     const F = () => new Float32Array(n);
@@ -652,11 +675,16 @@ class City {
       for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const k = (x + 2000) * 5000 + (z + 2000); let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(i); }
     }
     this.stamp = new Int32Array(n); this.stampN = 1;
+    yield [0.44, 'Mesto – strechy'];
     this.fixRoofs();
+    yield [0.47, 'Mesto – pôdorysy budov'];
     this.buildRects();
     this.computeDoors();
     this.tiles = [];
+    let tN = 0; const tAll = tiles.size;
+    yield [0.5, 'Mesto – budovy'];
     for (const [, list] of tiles) {
+      yield [0.5 + 0.42 * (tN++ / Math.max(1, tAll)), 'Mesto – budovy (' + tN + ' / ' + tAll + ')'];
       const G = new BGeo();
       for (const i of list) this.buildOne(G, i);
       const m = G.mesh(mat, dmat); group.add(m); this.tiles.push(m);
@@ -1194,9 +1222,12 @@ class City {
       const lim = ((air ? clamp(game.scene.fog.far, 3200, 6500) : 1700) * vs) ** 2, limT = ((air ? 2500 : 1100) * vs) ** 2, limS = ((air ? 900 : 500) * vs) ** 2;
       const cx = game.camera.position.x, cz = game.camera.position.z, gx0 = this.base.group.position.x, gz0 = this.base.group.position.z;
       const vis = (im, L) => { const s = im.isInstancedMesh ? im.boundingSphere : im.geometry.boundingSphere; if (!s) return; const gx = s.center.x + gx0, gz = s.center.z + gz0; im.visible = (gx - cx) ** 2 + (gz - cz) ** 2 < L + s.radius * s.radius * 4; };
-      for (const im of this.tiles) { vis(im, lim); if (im.userData.ao) im.userData.ao.visible = im.visible; }
+      const limAO = ((air ? 900 : 600) * vs) ** 2; // tieňovanie pri zemi (AO) ďaleko nevidno
+      for (const im of this.tiles) { vis(im, lim); const ao = im.userData.ao; if (ao) { vis(ao, limAO); ao.visible = ao.visible && im.visible; } }
       for (const im of this.treeTiles) vis(im, limT);
       for (const im of this.lampTiles) vis(im, limS);
+      // dlaždice ciest, chodníkov, obrubníkov, značenia, trávnikov a vody – dohľad podľa druhu
+      if (this.roadTiles) { const lM = ((air ? 1600 : 850) * vs) ** 2, lN = ((air ? 600 : 420) * vs) ** 2; for (const m of this.roadTiles) vis(m, m.userData.rk === 'far' ? lim : m.userData.rk === 'mid' ? lM : lN); }
     }
   }
   fitBody(b, i, r = this.rOff[i]) {
@@ -1224,7 +1255,7 @@ class City {
     }
   }
   refit(i) { const bs = this.assigned.get(i); if (bs) bs.forEach((b, k) => this.fitBody(b, i, this.rOff[i] + k)); }
-  onShift() { this.lastPoolPos.set(1e9, 1e9); for (const i of this.assigned.keys()) this.refit(i); }
+  onShift() { this.lastPoolPos.set(1e9, 1e9); } // telesá posunul už Game.shiftOrigin (prepočet tvarov netreba)
   reset() {
     for (let i = 0; i < this.n; i++) {
       if (this.state[i] === 0 && this.hp[i] === this.maxHp[i]) continue;

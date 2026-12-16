@@ -118,5 +118,5 @@ Game.prototype.weatherTick = function (dt) {
   // plynúci čas: 1 herná hodina = 2 minúty
   this.wxT = (this.wxT || 0) - dt;
   if (this.timeFlow) this.timeH = (this.timeH + dt / 120) % 24;
-  if (this.wxT <= 0) { this.wxT = 0.5; this.setTime(this.timeH, true); }
+  if (this.wxT <= 0) { this.wxT = this.timeFlow ? 0.5 : 2.5; this.setTime(this.timeH, true); } // bez plynutia času stačí zriedka (zmena počasia je pomalá)
 };

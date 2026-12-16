@@ -156,6 +156,19 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 - **Výsadba**: parky (háje, aleje pozdĺž chodníkov, skupiny kríkov, záhony, živé ploty), voľné trávniky pri bytovkách,
   pásy kríkov a kvetov pod oknami, tuje na cintorínoch. Poloha skutočných stromov z mapy sa nemení.
 
+## Výkon (cieľ: stabilných 60 FPS bez sekania)
+- **Fyzika ~6× rýchlejšia**: vlastné rozdelenie priestoru (mriežka), rýchla kolízna matica, zaparkované autá „spia“.
+  Logika jednej snímky klesla z ~15 ms na ~3,5 ms (merané pri jazde 90 km/h naprieč mestom).
+- **Kreslenie**: cesty, chodníky, trávniky a voda sú rozdelené na dlaždice (kreslí sa len okolie v zábere),
+  objekty za hmlou a vzdialené autá sa nekreslia, tiene lámp len od áut, ľudí a stromov (striedavo) –
+  volaní kreslenia ~2× menej, trojuholníkov ~2,5× menej.
+- **Bez sekania pri presune**: všetky shadery, geometria a textúry sa pripravia už pri načítaní; autá sa skladajú
+  zo šablóny, chodci z pripraveného zásobníka, maska trávy sa kreslí po malých krokoch, posun súradníc je lacný.
+- **Dynamické rozlíšenie**: pri poklese pod ~55 FPS sa jemne zníži rozlíšenie (až na 60 %), pri rezerve sa vráti.
+- **Načítanie**: percentá idú postupne po jednom (0 → 100 %), čiara pod nimi sa posúva s nimi, popis ukazuje
+  práve pripravovanú časť (cesty, budovy x / 197, stromy…). Po načítaní sa zobrazí „Hra je úspešne načítaná“,
+  pole na prezývku a tlačidlo **VSTÚPIŤ DO HRY** (alebo Enter v prezývke).
+
 ## Výkon (slabé počítače)
 - Mapové dáta sú v stránke komprimované (gzip, ~1 MB) a rozbalí ich prehliadač.
 - Predvolene: bez post-processingu, stredné mäkké tiene, vyhladzovanie hrán (MSAA, dá sa vypnúť), rozlíšenie max. 1,5× (HiDPI),

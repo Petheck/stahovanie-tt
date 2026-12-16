@@ -316,7 +316,7 @@ class VegTrees {
     this.R = 120;
     this.loGeo = {}; for (const nm in imp.info) this.loGeo[nm] = vegImpostorGeo(imp.info[nm]);
     // dlaždice impostorov (200 m)
-    const tiles = new Map(), T = 200;
+    const tiles = new Map(), T = 400; // väčšie dlaždice = menej volaní kreslenia (impostory sú lacné)
     for (let i = 0; i < items.length; i += 4) { const k = (Math.floor(items[i] / T) + 200) * 1000 + Math.floor(items[i + 1] / T) + 200 + '|' + items[i + 2]; let a = tiles.get(k); if (!a) tiles.set(k, a = []); a.push(i); }
     for (const [k, idx] of tiles) {
       const sp = k.split('|')[1]; if (!this.loGeo[sp]) continue;
@@ -415,7 +415,7 @@ const VEG_NOISE = `
   float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh1(i), gh1(i + vec2(1.0, 0.0)), f.x), mix(gh1(i + vec2(0.0, 1.0)), gh1(i + vec2(1.0, 1.0)), f.x), f.y); }`;
 const VEG_GLSL = VEG_NOISE + `
   uniform sampler2D uMask; uniform vec2 uMaskC; uniform float uMaskS; uniform vec2 uOrigin; uniform float uTime; uniform float uWind; uniform vec3 uCam;
-  vec4 vegMask(vec2 p) { vec2 m = (p - uMaskC) / uMaskS + 0.5; float ins = step(0.0, m.x) * step(m.x, 1.0) * step(0.0, m.y) * step(m.y, 1.0); return texture2D(uMask, m) * ins; }`;
+  vec4 vegMask(vec2 p) { vec2 m = (p - uMaskC) / uMaskS + 0.5; float ins = step(0.0, m.x) * step(m.x, 1.0) * step(0.0, m.y) * step(m.y, 1.0); vec2 o = vec2(0.8 / 384.0); return (texture2D(uMask, m + o) + texture2D(uMask, m - o) + texture2D(uMask, m + vec2(o.x, -o.y)) + texture2D(uMask, m + vec2(-o.x, o.y))) * 0.25 * ins; }`; // vyhladenie 4 vzorkami (namiesto rozmazania plátna)
 function vegPatchLawn(mat) {
   const prev = mat.onBeforeCompile;
   mat.onBeforeCompile = (sh, r) => {

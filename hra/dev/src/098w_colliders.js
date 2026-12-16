@@ -81,18 +81,23 @@ class PropColliders {
       for (let k = 0; k < vs.length; k += 4) if (Math.abs(vs[k + 2] - L[i + 6]) < L[i + 4] + 2 && (vs[k] - x) ** 2 + (vs[k + 1] - z) ** 2 < (vs[k + 3] + r) ** 2) { cand.splice(c, 1); break; }
     }
     cand.sort((u, v) => u[0] - v[0]);
-    this.count = Math.min(cand.length, this.pool.length);
-    this.active = new Set(); for (let k = 0; k < this.count; k++) this.active.add(cand[k][1]);
-    this.pool.forEach((b, k) => {
-      if (k >= cand.length) { b.userData.ci = -1; if (b.userData.on) { game.physics.removeBody(b); b.userData.on = false; } return; }
-      if (!b.userData.on) { game.physics.addBody(b); b.userData.on = true; }
-      const i = cand[k][1] * 7, sh = b.shapes[0];
+    // prírastkovo: telesá ostávajú vo svete (nepotrebné sú odparkované pod mapou – broadphase ich ignoruje),
+    // nový tvar dostanú len novo pridané objekty
+    if (!this.asg) { this.asg = new Map(); this.free = []; for (const b of this.pool) { if (!b.userData.on) { game.physics.addBody(b); b.userData.on = true; } b.userData.ci = -1; this.free.push(b); } }
+    const want = new Set(); for (let k = 0; k < Math.min(cand.length, this.pool.length); k++) want.add(cand[k][1]);
+    for (const [ci, b] of this.asg) if (!want.has(ci)) this.park(ci);
+    for (const ci of want) {
+      if (this.asg.has(ci)) continue;
+      const b = this.free.pop(); if (!b) break;
+      const i = ci * 7, sh = b.shapes[0];
       sh.halfExtents.set(L[i + 3], L[i + 4], L[i + 5]); sh.updateConvexPolyhedronRepresentation(); sh.updateBoundingSphereRadius(); b.updateBoundingRadius();
       b.position.set(game.world.localX(L[i]), L[i + 6], game.world.localZ(L[i + 1]));
-      b.quaternion.setFromAxisAngle(_pcUp, L[i + 2]); b.aabbNeedsUpdate = true; b.userData.ci = cand[k][1];
-    });
+      b.quaternion.setFromAxisAngle(_pcUp, L[i + 2]); b.aabbNeedsUpdate = true; b.userData.ci = ci; this.asg.set(ci, b);
+    }
+    this.count = this.asg.size; this.active = new Set(this.asg.keys());
   }
-  onShift() { this.last = [1e9, 1e9]; }
+  park(ci) { const b = this.asg && this.asg.get(ci); if (!b) return; b.position.set(0, -700, 0); b.aabbNeedsUpdate = true; b.userData.ci = -1; this.asg.delete(ci); this.free.push(b); }
+  onShift() { this.last = [1e9, 1e9]; this.lastF = null; }
 }
 const _pcUp = new CANNON.Vec3(0, 1, 0);
 Game.prototype.initColliders = function () { const t0 = performance.now(); this.colliders = new PropColliders(); this.collMs = Math.round(performance.now() - t0); };
