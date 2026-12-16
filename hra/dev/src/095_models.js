@@ -576,3 +576,33 @@ Helicopter.prototype.addRotor = function (x, y, z, dir, radius, blades) {
   disc.material.opacity = 0; disc.material.userData.own = true; g.add(disc);
   this.rotors.push({ spin, disc, dir });
 };
+
+// Prístrojová doska sa vytvorí len pre auto, v ktorom sa vodič prepne do kabíny.
+Car.prototype.dashboard=function(){
+  if(this.dash)return this.dash;
+  const panel=new THREE.Group(), wheel=new THREE.Group();
+  this.root.add(panel);panel.add(wheel);
+  const dark=new THREE.MeshStandardMaterial({color:0x161b22,emissive:0x11151c,roughness:.7});
+  const rim=new THREE.MeshStandardMaterial({color:0x596572,metalness:.63,envMap:cityReflection(),roughness:.28});
+  const led=new THREE.MeshBasicMaterial({color:0x61dfd5});
+  for(const mat of [dark,rim,led])mat.userData.own=true;
+  mkMesh(rbox(1.59,.18,.39,.044),dark,panel,0,.298,-.735);
+  mkMesh(rbox(1.47,.009,.014,.003),led,panel,0,.323,-.536);
+  mkMesh(rbox(.43,.136,.075,.026),dark,panel,-.338,.386,-.652);
+  for(const x of [-.429,-.25]){
+    mkMesh(new THREE.TorusGeometry(.046,.002,5,32),led,panel,x,.395,-.612);
+    for(let i=0;i<9;i++){
+      const a=i*Math.PI/6-Math.PI/6;
+      mkMesh(new THREE.BoxGeometry(.002,.007,.002),led,panel,x+.037*Math.cos(a),.395+.037*Math.sin(a),-.611,0,0,a-Math.PI/2);
+    }
+  }
+  mergeChildrenByMaterial(panel,false);
+  const needle=mkMesh(new THREE.BoxGeometry(.003,.035,.002).translate(0,.017,0),MAT.lightRed,panel,-.429,.395,-.609);
+  const rpm=mkMesh(needle.geometry,MAT.lightRed,panel,-.25,.395,-.609);
+  wheel.position.set(-.34,.297,-.422);
+  mkMesh(new THREE.TorusGeometry(.156,.017,8,36),dark,wheel);
+  mkMesh(rbox(.114,.077,.046,.017),dark,wheel,0,0,.011);
+  for(let i=0;i<3;i++)mkMesh(new THREE.BoxGeometry(.024,.131,.017).translate(0,-.091,0),rim,wheel,0,0,0,0,0,[0,1.37,-1.37][i]);
+  mergeChildrenByMaterial(wheel,false);
+  return this.dash={panel,wheel,needle,rpm};
+};

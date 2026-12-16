@@ -258,7 +258,7 @@ class TrafficDriver {
     const L = this.net.city.lines[this.li], p = L.pts, n = p.length / 2;
     const jp = clamp(j - this.dir, 0, n - 1);
     const x = p[j * 2], z = p[j * 2 + 1], dx = x - p[jp * 2], dz = z - p[jp * 2 + 1], l = Math.hypot(dx, dz) || 1;
-    const off = L.cls === 1 ? 5 : L.cls === 7 ? 1.2 : 2.2;
+    const off = Math.min(5, ROAD_CLS[L.cls].w*.25);
     return out.set(game.world.localX(x - dz / l * off), 0, game.world.localZ(z + dx / l * off));
   }
   update(dt) {
@@ -278,7 +278,8 @@ class TrafficDriver {
     const q = v.bodyQuat(_q1);
     const fwd = _v3.set(0, 0, -1).applyQuaternion(q); fwd.y = 0; fwd.normalize();
     const ang = Math.atan2(dx * -fwd.z + dz * fwd.x, dx * fwd.x + dz * fwd.z);
-    let target = (ROAD_CLS[L.cls] || ROAD_CLS[5]).drive * (this.panic ? 1.4 : 1);
+    const wet=game.wx?.wet||0;
+    let target = (ROAD_CLS[L.cls] || ROAD_CLS[5]).drive * (this.panic ? 1.4 : 1-.22*wet);
     if (Math.abs(ang) > 0.45) target = Math.min(target, 5);
     if (dist < 25) { const nk = this.k + this.dir; if (nk < 0 || nk >= n) target = Math.min(target, 7); }
     const sp = b.velocity.length();
@@ -347,7 +348,7 @@ class TrafficManager {
   spawn() {
     const city = game.city, fp = game.focusPos, ax = game.world.absX(fp.x), az = game.world.absZ(fp.z);
     for (let tries = 0; tries < 10; tries++) {
-      const a = rand(0, 6.28), d = rand(160, 520), px = ax + Math.cos(a) * d, pz = az + Math.sin(a) * d;
+      const a = rand(0, 6.28), d = rand(76, 325), px = ax + Math.cos(a) * d, pz = az + Math.sin(a) * d;
       const lines = city.rgrid.get(city.key(px, pz, 100)); if (!lines) continue;
       const li = lines[randInt(0, lines.length - 1)], L = city.lines[li];
       if (!(L.cls >= 1 && L.cls <= 6)) continue;
@@ -356,9 +357,10 @@ class TrafficManager {
       const x1 = L.pts[j * 2], z1 = L.pts[j * 2 + 1], x2 = L.pts[j * 2 + 2], z2 = L.pts[j * 2 + 3];
       const sx = dir > 0 ? x1 : x2, sz = dir > 0 ? z1 : z2, hx = dir > 0 ? x2 - x1 : x1 - x2, hz = dir > 0 ? z2 - z1 : z1 - z2;
       if (Math.hypot(hx, hz) < 4) continue;
-      if (Math.hypot(sx - ax, sz - az) < 140) continue;
+      if (Math.hypot(sx - ax, sz - az) < 70) continue;
       if (this.list.some((t) => !t.dead && Math.hypot(game.world.absX(t.v.body.position.x) - sx, game.world.absZ(t.v.body.position.z) - sz) < 30)) continue;
-      const car = new Car(sx, sz, Math.atan2(-hx, -hz), false, 'sedan', randInt(0, 19));
+      const offset=ROAD_CLS[L.cls].w*.25/Math.hypot(hx,hz);
+      const car = new Car(sx-hz*offset, sz+hx*offset, Math.atan2(-hx, -hz), false, 'sedan', randInt(0, 19));
       game.vehicles.push(car);
       this.list.push(new TrafficDriver(car, this.net, li, dir, dir > 0 ? j + 1 : j));
       return;
@@ -366,7 +368,7 @@ class TrafficManager {
   }
   update(dt) {
     for (const td of this.list) if (!td.dead) td.update(dt);
-    this.t -= dt; if (this.t > 0) return; this.t = 1.5;
+    this.t -= dt; if (this.t > 0) return; this.t = this.list.length<5 ? .55 : 1.5;
     const fp = game.focusPos;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const td = this.list[i];

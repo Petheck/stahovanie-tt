@@ -19,6 +19,8 @@ Game.prototype.applyProfile = function (key, silent) {
   const p = PROFILES[key] || PROFILES.high, s = this.settings;
   s.profile = key; const msaaChanged = s.msaa !== p.msaa; s.msaa = p.msaa; s.res = p.res; s.post = p.post;
   this.viewScale = p.view;
+  if(this.trafficMgr)this.trafficMgr.target={low:6,medium:9,high:13,ultra:16}[key];
+  if(this.civMgr)this.civMgr.target={low:24,medium:32,high:40,ultra:48}[key];
   this.applyShadows(p.shadows);
   this.applyResolution(); this.onResize();
   if (this.gtaoPass) this.gtaoPass.enabled = p.ao;

@@ -47,6 +47,18 @@ class CameraRig {
       cam.up.set(0, 1, 0);
       cam.lookAt(_v4.copy(want).add(f));
       cam.near = 0.1;
+    } else if (v.paint && v.camMode==='cockpit') {
+      this.mode='cockpit';
+      const dash=v.dashboard();
+      dash.panel.visible=true;
+      dash.wheel.rotation.z=v.steerVal*3;
+      dash.needle.rotation.z=2.09-clamp(v.speed*3.6/240,0,1)*4.18;
+      dash.rpm.rotation.z=2.09-clamp(v.rpm/7500,0,1)*4.18;
+      v.look=clamp((v.look||0)-mouseDX,-1.21,1.21);
+      v.tilt=clamp((v.tilt||0)-mouseDY,-.28,.27);
+      cam.position.set(-.34,.602,.115).applyQuaternion(v.renderQuat).add(v.renderPos);
+      cam.quaternion.copy(v.renderQuat); cam.rotateY(v.look); cam.rotateX(-.095+v.tilt);
+      targetFov=74;cam.near=.038;
     } else if (v.type === 'jet' && v.camMode === 'chase') {
       this.mode = 'air';
       this.smoothQ.slerp(v.renderQuat, 1 - Math.exp(-5 * dt));
@@ -73,7 +85,7 @@ class CameraRig {
       const fv = v.forward(_v1); const vyaw = Math.atan2(-fv.x, -fv.z);
       const recenter = v.type === 'car' ? (g.time - this.lastMouseT > 1.6 && v.speed > 4 && !v.ctrl.fire) : (v.type !== 'tank' && g.time - this.lastMouseT > 2.2 && v.speed > 6);
       if (recenter) { this.yaw = smoothAngle(this.yaw, vyaw, 2.2, dt); this.pitch = smooth(this.pitch, -0.2, 1.5, dt); }
-      const cfg = v.isBus ? [15, 4.2] : { car: [7.5, 2.2], tank: [11, 3.4], heli: [24, 6], attack: [16, 4] }[v.type] || [10, 3];
+      const cfg = v.isBus ? [15, 4.2] : v.paint ? [5.65+clamp(v.speed/45,0,1),1.48] : { car: [7.5, 2.2], tank: [11, 3.4], heli: [24, 6], attack: [16, 4] }[v.type] || [10, 3];
       const pivot = _v2.copy(v.renderPos); pivot.y += cfg[1];
       const f = _v3.set(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch));
       const want = _v4.copy(pivot).addScaledVector(f, -cfg[0]);
@@ -152,7 +164,7 @@ class HUD {
     if (this.msgT > 0) { this.msgT -= dt; if (this.msgT <= 0) this.el.msg.style.opacity = 0; }
     this.set('zone', this.el.zone, 'className', g.playerInRestricted && !p.dead ? 'shadowtxt' : 'shadowtxt hidden');
     // zbraň / vozidlo
-    const showCross = !p.dead && (!v || v.type === 'car' || v.type === 'tank' || v.type === 'attack' || (v.type === 'heli' && v.camMode === 'chase'));
+    const showCross = !p.dead && !v?.paint && (!v || v.type === 'car' || v.type === 'tank' || v.type === 'attack' || (v.type === 'heli' && v.camMode === 'chase'));
     this.set('cross', this.el.cross.style, 'display', showCross && !(v && v.type === 'jet') ? 'block' : 'none');
     this.hitT -= dt;
     this.set('crossHit', this.el.cross, 'className', this.hitT > 0 ? 'hit' : '');
@@ -792,6 +804,7 @@ class Game {
   exitVehicle(forced) {
     const p = this.player, v = p.inVehicle;
     if (!v) return;
+    if(v.dash){v.dash.panel.visible=false;v.camMode='chase';}
     const pos = v.exitPosition(_v3);
     v.driver = null;
     v.ctrl.throttle = 0; v.ctrl.fire = false; v.ctrl.fire2 = false; v.ctrl.handbrake = true;
@@ -948,6 +961,12 @@ class Game {
     if (inp.hit('F9')) this.resetMap();
     if (inp.hit('KeyM') && inp.locked) this.toggleMap(true);
     if (inp.hit('KeyN')) this.setNight(!this.night);
+    if (inp.hit('KeyV') && p.inVehicle?.paint) {
+      const car=p.inVehicle;
+      car.camMode=car.camMode==='cockpit'?'chase':'cockpit';
+      car.look=car.tilt=0;
+      if(car.dash)car.dash.panel.visible=car.camMode==='cockpit';
+    }
     if (inp.hit('KeyL')) this.toggleFlashlight();
     if ((inp.hit('F1') || inp.hit('Backquote')) && inp.locked) this.toggleDebug();
     // --- nastupovanie / vystupovanie
