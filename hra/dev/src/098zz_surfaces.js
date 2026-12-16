@@ -278,6 +278,7 @@ Game.prototype.puddleView = function(){
     this.waterView={c,rt:new THREE.WebGLRenderTarget(384,216),dir:new THREE.Vector3(),wait:0};
     this.world.sky.layers.enable(layer);
     for(const t of this.nightTiles) if(t.glow) t.glow.layers.enable(layer);
+    for(const tile of this.plots?.bushTiles || []) tile.layers.enable(layer);
     for(const mesh of [...this.city.tiles,...this.city.treeTiles,...this.city.lampTiles]){
       mesh.layers.enable(layer);
     }

@@ -5,6 +5,10 @@
 
 ## Aktuálne rozšírenia
 
+- Povrchy po daždi sú v `098zz_surfaces.js`. Geometriu generuje `098s_roads.js`, zrkadlový pohľad sa volá po výbere viditeľných objektov v `098z_perf.js`. Vrstva 28 je vyhradená pre odrazy. Materiály čítajúce zrkadlovú textúru na ňu nepatria.
+- `098k_grove.js` dopĺňa rastliny z `098k_veg.js`. Kompaktná geometria z používateľových príloh je v `098k_meshdata.js`. Na bežné zostavenie stačí build.sh. Pri zmene modelov použi `tools/vegetation.py` s pôvodnými FBX podľa komentára v skripte.
+- V `hra/dev` spusti `node test/erosion.js` a `node test/grove.js`. Kontrolu hry cez HTTP s Playwrightom spustíš cez `GAME_URL=http://127.0.0.1:8080/ node test/environment.js`, prípadne doplň `--low`.
+
 - Ovládanie a server sú v `hra/README.md`. P otvorí mobil, V v Orione prepne kameru.
 - `098zz_phone.js` riadi zákazky, obchod, rádio, garáž a uložený postup. Server v `hra/server` je voliteľný. Statická stránka funguje samostatne.
 - `095_models.js` definuje Orion GT a Tour. Zdieľané geometrie podľa karosérie sú v `098z_perf.js`. Pri úprave jedného vozidla klonuj iba dotknutú geometriu.

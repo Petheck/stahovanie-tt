@@ -34,22 +34,7 @@ function fenceTextures() {
 let VEG_GEOS = null;
 function vegGeos() {
   if (VEG_GEOS) return VEG_GEOS;
-  const T = (r0, r1, h, col = 0x5a4128) => colorize(new THREE.CylinderGeometry(r0, r1, h, 5, 1, true).translate(0, h / 2, 0), col);
-  const blob = (r, x, y, z, col, sx = 1, sy = 1, sz = 1, det = 0) => colorize(new THREE.IcosahedronGeometry(r, det).scale(sx, sy, sz).translate(x, y, z), col, 0.22);
-  const cone = (r, h, y, col, seg = 7) => colorize(new THREE.ConeGeometry(r, h, seg).translate(0, y, 0), col, 0.15);
-  const M = (a) => mergeGeometries(a.map((g) => (g.index ? g.toNonIndexed() : g)));
-  VEG_GEOS = {
-    spruce: M([T(0.18, 0.28, 2.0, 0x4a3524), cone(2.3, 3.6, 3.2, 0x3a5e33), cone(1.8, 3.2, 5.2, 0x416a38), cone(1.2, 2.8, 7.0, 0x4a763e)]),
-    pine: M([T(0.16, 0.24, 7.0, 0x6b4a33), blob(2.0, 0, 7.6, 0, 0x4a6e3a, 1.3, 0.6, 1.2), blob(1.3, 0.9, 6.9, 0.4, 0x456836, 1, 0.6, 1)]),
-    round: M([T(0.16, 0.26, 2.6), blob(2.5, 0, 4.6, 0, 0x6a9a40, 1, 0.95, 1), blob(1.5, 1.3, 5.3, 0.6, 0x76a046)]),
-    lime: M([T(0.2, 0.3, 3.0), blob(2.4, 0, 5.4, 0, 0x5f8a3a, 1, 1.35, 1), blob(1.4, -0.6, 7.6, 0.3, 0x6c9640)]),
-    birch: M([T(0.1, 0.15, 6.5, 0xe8e6df), blob(1.3, 0.3, 5.6, 0, 0x7fa64a), blob(1.1, -0.6, 6.6, 0.4, 0x8ab152), blob(0.9, 0.4, 7.3, -0.4, 0x76a044)]),
-    poplar: M([T(0.16, 0.24, 2.5), blob(1.2, 0, 7.2, 0, 0x5a8838, 1, 4.6, 1)]),
-    maple: M([T(0.2, 0.3, 2.4), blob(2.9, 0, 4.9, 0, 0x7a9838, 1.15, 0.8, 1.15), blob(1.8, 1.8, 5.2, -0.6, 0x8a9a3a)]),
-    fruit: M([T(0.12, 0.18, 1.6, 0x5c4230), blob(1.9, 0, 3.0, 0, 0x74a044, 1.2, 0.75, 1.2)]),
-    ...vegBushGeos(),
-    flower: M([colorize(new THREE.OctahedronGeometry(0.32, 0).scale(1.3, 0.55, 1.3).translate(0, 0.22, 0), 0xffffff), colorize(new THREE.ConeGeometry(0.42, 0.2, 5, 1, true).translate(0, 0.08, 0), 0x3c6a2a)]),
-  };
+  VEG_GEOS = vegBushGeos();
   return VEG_GEOS;
 }
 // inštancie rastlín po dlaždiciach a druhoch: items = [x, z, druh, mierka, ...]
@@ -60,7 +45,7 @@ function plantInstances(group, items, mat, list, tileSize = 800, colFn = null, d
   for (const [k, idx] of tiles) {
     const sp = k.split('|')[1], im = new THREE.InstancedMesh(G[sp], mat, idx.length);
     idx.forEach((i, c) => {
-      const sc = items[i + 3]; m4.compose(pv.set(items[i], 0, items[i + 1]), q.setFromAxisAngle(UP, (i * 1.7) % 6.28), sv.set(sc, sc * (0.92 + (i % 7) * 0.03), sc)); im.setMatrixAt(c, m4);
+      const sc = items[i + 3]; m4.compose(pv.set(items[i], TERR.hObj(items[i],items[i+1]), items[i + 1]), q.setFromAxisAngle(UP, (i * 1.7) % 6.28), sv.set(sc, sc * (0.92 + (i % 7) * 0.03), sc)); im.setMatrixAt(c, m4);
       if (colFn) colFn(col, i, sp); else { const v = 0.86 + ((i * 13) % 17) / 70; col.setRGB(v * (0.97 + (i % 5) * 0.015), v, v * 0.95); }
       im.setColorAt(c, col);
     });
@@ -283,9 +268,12 @@ class Plots {
       if (w.decids) { w.decids.geometry = v.loGeo.round; w.decids.material = v.loMatFar; w.decids.customDepthMaterial = v.loDepthFar; } }
     const VM = vegMaterials();
     plantInstances(this.group, this.bushes, VM.leafBush, this.bushTiles, 250, null, VM.dBush);
+    // Aj záhony pred rodinnými domami používajú atlas rastlín. Nechávame ich na pôvodných miestach.
+    for(let i=0;i<this.flowers.length;i+=4){
+      const slot=10+Math.floor(hash01(i,308)*4)%4;
+      this.beds.push(this.flowers[i],this.flowers[i+1],slot,this.flowers[i+3]);
+    }
     this.bedTiles = []; vegBedInstances(this.group, this.beds, this.bedTiles);
-    const FL = [[1.6, 0.3, 0.3], [1.7, 1.4, 0.3], [1.6, 1.6, 1.6], [1.2, 0.5, 1.5], [1.7, 0.8, 0.2]];
-    plantInstances(this.group, this.flowers, city.mats.veg, this.bushTiles, 250, (col, i) => { const f = FL[(i / 4) % FL.length | 0]; col.setRGB(f[0], f[1], f[2]); });
     this.treeCount = allTrees.length / 4; this.bushCount = this.bushes.length / 4;
   }
   // ------------------------------------------------ za behu

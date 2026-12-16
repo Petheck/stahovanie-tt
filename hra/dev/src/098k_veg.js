@@ -39,7 +39,7 @@ class VGB {
     }
     for (let k = 0; k < rings.length - 1; k++) for (let j = 0; j < sides; j++) {
       const a = rings[k] + j, b = rings[k] + j + 1, c = rings[k + 1] + j, d = rings[k + 1] + j + 1;
-      this.idx.push(a, c, b, b, c, d);
+      this.idx.push(a, b, c, b, d, c);
     }
   }
   // karta: stred P, osi U a V (polovičné vektory), uv obdĺžnik [u0, v0, u1, v1], normála N
@@ -98,7 +98,7 @@ function vegDeciduous(o, seed) {
   // karty listov: na koncoch vetiev a na plášti koruny
   const R = [o.cr, o.ch, o.cr], cards = [];
   for (const t of tips) cards.push(t.clone().add(rndDir(rnd).multiplyScalar(0.4)));
-  while (cards.length < Math.round(o.cards * 1.2)) {
+  while (cards.length < Math.round(o.cards * 1.69)) {
     const d = rndDir(rnd), r = 0.45 + Math.pow(rnd(), 0.6) * 0.55;
     cards.push(new _vV(C.x + d.x * R[0] * r, C.y + d.y * R[1] * r, C.z + d.z * R[2] * r));
   }
@@ -115,7 +115,7 @@ function vegDeciduous(o, seed) {
     const N = rel.clone().normalize().multiplyScalar(0.75).add(new _vV(0, 0.45, 0)).normalize();
     const f = rndDir(rnd).add(N.clone().multiplyScalar(0.8)).normalize();
     const u = new _vV().crossVectors(f, Math.abs(f.y) < 0.95 ? new _vV(0, 1, 0) : new _vV(1, 0, 0)).normalize(), v = new _vV().crossVectors(f, u).normalize();
-    const sz = o.cs * (0.66 + rnd() * 0.34) / 2, ao = 1.3 * (0.68 + 0.32 * sh * (0.75 + 0.25 * Math.max(0, rel.y)));
+    const sz = o.cs * (0.42 + rnd() * 0.46) / 2, ao = 1.3 * (0.68 + 0.32 * sh * (0.75 + 0.25 * Math.max(0, rel.y)));
     const col = [o.tint[0] * ao, o.tint[1] * ao, o.tint[2] * ao];
     leaf.card(P, u.multiplyScalar(sz), v.multiplyScalar(sz), UV_CROWN[(rnd() * 2) | 0], N, col);
   }
@@ -127,17 +127,17 @@ function vegSpruce(o, seed) {
   bark.tube([new _vV(0, 0, 0), new _vV(0, H * 0.5, 0), new _vV(0, H * 0.98, 0)], o.r0, 0.03, 7, 0, [0.82, 0.74, 0.68]);
   const hb = H * o.base;
   let az = rnd() * 6.28;
-  for (let y = hb; y < H * 0.95; y += o.dy * (0.85 + rnd() * 0.3)) {
+  for (let y = hb; y < H * 0.95; y += o.dy * (0.64 + rnd() * 0.69)) {
     const t = (y - hb) / (H - hb), Rr = o.cr * Math.pow(1 - t, 0.85) + 0.3, nb = t > 0.8 ? 3 : 5;
-    az += 2.4;
+    az += 2.13 + rnd() * .68;
     for (let k = 0; k < nb; k++) {
-      const a = az + k / nb * Math.PI * 2 + (rnd() - 0.5) * 0.4, L = Rr * (0.85 + rnd() * 0.3);
+      const a = az + k / nb * Math.PI * 2 + (rnd() - 0.5) * 0.4, L = Rr * (0.62 + rnd() * 0.62);
       const D = new _vV(Math.cos(a), -0.12 - rnd() * 0.22 + t * 0.15, Math.sin(a)).normalize().multiplyScalar(L);
       const S = new _vV(0, y, 0), side = new _vV(-Math.sin(a), 0, Math.cos(a));
       if (L > 1.0 && t < 0.6) bark.tube([S, S.clone().addScaledVector(D, 0.85)], 0.05, 0.015, 3, 0, [0.7, 0.62, 0.55]);
       const ao = 1.3 * (0.62 + 0.38 * (0.35 + 0.65 * t) * (0.8 + rnd() * 0.25)), col = [o.tint[0] * ao, o.tint[1] * ao, o.tint[2] * ao];
       const out = D.clone().normalize(), N = out.clone().multiplyScalar(0.5).add(new _vV(0, 0.85, 0)).normalize();
-      const w = L * 0.42, uvr = UV_NEEDLE[(rnd() * 2) | 0];
+      const w = L * (.32 + .19*rnd()), uvr = UV_NEEDLE[(rnd() * 2) | 0];
       const Up1 = new _vV().crossVectors(side, out).normalize().multiplyScalar(w); // vodorovná karta (normála hore)
       leaf.strip(S, D, side.clone().multiplyScalar(w), uvr, N, col);
       leaf.strip(S, D, Up1, uvr, N, col);
@@ -200,6 +200,17 @@ function vegMaterials() {
   const patch = (m, mode, amp) => {
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uCam = VEG_UNI.uCam; sh.uniforms.uHiR = VEG_UNI.uHiR; sh.uniforms.uTime = CITY_UNI.uTime; sh.uniforms.uWind = CITY_UNI.uWind;
+      if (m.map === VEGT.foliage) {
+        softenFoliage(sh);
+        sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',`
+          if(vMapUv.x<0.) diffuseColor.rgb*=vec3(.143,.231,.068);
+          else {
+            #include <map_fragment>
+          }
+          float chlorophyll=dot(diffuseColor.rgb,vec3(.27,.58,.15));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(chlorophyll),.24)*vec3(1.11,1.02,.93);
+        `);
+      }
       let col = mode === 1 ? 'transformed *= step(vVegD, uHiR);' : mode === 2 ? 'transformed *= step(uHiR - 12.0, vVegD);' : '';
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + head)
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + center + '\n' + (amp ? wind(amp) : '') + '\n' + col);
@@ -213,8 +224,8 @@ function vegMaterials() {
     m.customProgramCacheKey = () => 'veg' + mode + '_' + amp + (m.userData.glow || 0);
     return m;
   };
-  const leafM = (mode, amp) => { const m = new THREE.MeshLambertMaterial({ map: VEGT.foliage, vertexColors: true, alphaTest: 0.45, side: THREE.DoubleSide }); m.userData.glow = 0.035; return patch(m, mode, amp); };
-  const barkM = (mode) => { const m = new THREE.MeshLambertMaterial({ map: VEGT.bark, vertexColors: true }); m.userData.glow = 0.02; return patch(m, mode, 0); };
+  const leafM = (mode, amp) => { const m = new THREE.MeshLambertMaterial({ map: VEGT.foliage, vertexColors: true, alphaTest: 0.45, side: THREE.DoubleSide }); m.userData.glow = 0.076; return patch(m, mode, amp); };
+  const barkM = (mode) => { const m = new THREE.MeshLambertMaterial({ map: VEGT.bark, vertexColors: true }); m.userData.glow = 0.051; return patch(m, mode, 0); };
   const depthM = (mode, map, amp) => patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: map ? 0.45 : 0 }), mode, amp);
   VEGT.mats = {
     leafHi: leafM(1, 0.025), barkHi: barkM(1), leafBush: leafM(0, 0.04),
@@ -277,15 +288,15 @@ function vegBushGeos() {
     const b = new VGB(), C = new _vV(0, 0.5, 0);
     for (let k = 0; k < n; k++) {
       const d = rndDir(rnd); d.y = Math.abs(d.y) * 0.8 + 0.05; d.normalize();
-      const r = 0.4 + rnd() * 0.45, P = new _vV(d.x * r, 0.5 + d.y * r * 0.65, d.z * r);
+      const r = 0.29 + rnd() * 0.69, P = new _vV(d.x * r, 0.29 + d.y * r * 0.86, d.z * r);
       const f = rndDir(rnd).add(d).normalize(), u = new _vV().crossVectors(f, new _vV(0, 1, 0)).normalize(), v = new _vV().crossVectors(f, u).normalize();
-      const s = 0.55 + rnd() * 0.25, ao = 1.2 * (0.7 + 0.3 * (P.y / 1.1)), t = pink && rnd() < 0.35 ? [2.0, 1.05, 1.4] : tint;
+      const s = 0.32 + rnd() * 0.33, ao = (0.56 + 0.54 * (P.y / 1.1))*(.86+.37*rnd()), t = pink && rnd() < 0.35 ? [2.0, 1.05, 1.4] : tint;
       b.card(P, u.multiplyScalar(s), v.multiplyScalar(s), UV_CROWN[(rnd() * 2) | 0], d.clone().add(new _vV(0, 0.5, 0)).normalize(), [t[0] * ao, t[1] * ao, t[2] * ao]);
     }
     void C; return b.geo();
   };
-  out.bush = bush(11, [0.95, 1.05, 0.85]);
-  out.bloom = bush(11, [1.0, 1.05, 0.85], true);
+  out.bush = bush(24, [0.95, 1.05, 0.85]);
+  out.bloom = bush(24, [1.0, 1.05, 0.85], true);
   // strihaný živý plot: kvádr s textúrou listov + niekoľko kariet navrchu
   { const b = new VGB(), c = [0.82, 0.95, 0.78], R = [0.08, 0.58, 0.42, 0.92];
     const hx = 0.65, hy = 0.45, hz = 0.65;
@@ -293,7 +304,7 @@ function vegBushGeos() {
       [new _vV(0, hy, hz), new _vV(-hx, 0, 0), new _vV(0, hy, 0), new _vV(0, 0, 1)], [new _vV(0, hy, -hz), new _vV(hx, 0, 0), new _vV(0, hy, 0), new _vV(0, 0, -1)],
       [new _vV(0, hy * 2, 0), new _vV(hx, 0, 0), new _vV(0, 0, hz), new _vV(0, 1, 0)]];
     for (const [P, U, Vv, N] of faces) b.card(P, U, Vv, R, N, c);
-    for (let k = 0; k < 6; k++) { const P = new _vV((rnd() - 0.5) * 1.1, 0.85 + rnd() * 0.15, (rnd() - 0.5) * 1.1), f = rndDir(rnd); f.y = Math.abs(f.y) + 0.5; f.normalize(); const u = new _vV().crossVectors(f, new _vV(1, 0, 0)).normalize(), v = new _vV().crossVectors(f, u).normalize(); b.card(P, u.multiplyScalar(0.32), v.multiplyScalar(0.32), UV_CROWN[k & 1], new _vV(0, 1, 0), c); }
+    for (let k = 0; k < 14; k++) { const P = new _vV((rnd() - 0.5) * 1.41, 0.64 + rnd() * 0.37, (rnd() - 0.5) * 1.41), f = rndDir(rnd); f.y = Math.abs(f.y) + 0.5; f.normalize(); const u = new _vV().crossVectors(f, new _vV(1, 0, 0)).normalize(), v = new _vV().crossVectors(f, u).normalize(); b.card(P, u.multiplyScalar(0.32), v.multiplyScalar(0.32), UV_CROWN[k & 1], new _vV(0, 1, 0), c); }
     out.box = b.geo(); }
   return out;
 }
@@ -302,13 +313,17 @@ class VegTrees {
   constructor(group, items) {
     this.group = group; this.items = items; this.tiles = []; this.hi = new Map(); this.last = new THREE.Vector2(1e9, 1e9);
     const M = vegMaterials();
-    // geometrie druhov (2 varianty listnatých, 1 ihličnatý)
+    // Dve siluety každého druhu, z prvej sa pripraví aj vzdialený pohľad.
     this.geos = {};
-    for (const nm in VEG_SPECIES) { const s = VEG_SPECIES[nm], nv = s.f === vegDeciduous ? 2 : 1; this.geos[nm] = []; for (let v = 0; v < nv; v++) this.geos[nm].push(s.f(s.o, 1000 + v * 77 + nm.length * 13)); }
+    for (const nm in VEG_SPECIES) { const s = VEG_SPECIES[nm], nv = 2; this.geos[nm] = []; for (let v = 0; v < nv; v++) this.geos[nm].push(s.f(s.o, 1000 + v * 77 + nm.length * 13)); }
+    // Jeden pôvodný variant a jeden z FBX. Spoločná mierka podľa druhu.
+    for(const [nm,i] of Object.entries({round:1,lime:2,maple:0,chestnut:2,oak:0,fruit:1})){
+      this.geos[nm][0]=groveTree(VEG_SPECIES[nm].o,i,145+i);
+    }
     const first = {}; for (const nm in this.geos) first[nm] = this.geos[nm][0];
     const imp = vegBakeImpostors(game.renderer, first);
     this.imp = imp;
-    const loMat = (mode) => { const m = new THREE.MeshLambertMaterial({ map: imp.tex, vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide }); m.userData.glow = 0.035; return m; };
+    const loMat = (mode) => { const m = new THREE.MeshLambertMaterial({ map: imp.tex, vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide }); m.userData.glow = 0.076; return m; };
     this.loMat = loMat(2); this.loMatFar = loMat(3);
     vegPatchLo(this.loMat, 2); vegPatchLo(this.loMatFar, 3);
     this.loDepth = vegPatchLo(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: imp.tex, alphaTest: 0.4 }), 2);
@@ -334,7 +349,8 @@ class VegTrees {
     const it = this.items, sc = it[i + 3], m4 = _vegM4, col = _vegCol;
     const th = TERR.hObj(it[i], it[i + 1]), ss = th < -6.5 ? 0 : sc; // strom v koryte rieky nekresliť
     m4.compose(_vegP.set(it[i], th, it[i + 1]), _vegQ.setFromAxisAngle(UP, (i * 1.7) % 6.28), _vegS.set(ss, ss * (0.92 + (i % 7) * 0.03), ss)); im.setMatrixAt(c, m4);
-    const v = 0.86 + ((i * 13) % 17) / 70; col.setRGB(v * (0.97 + (i % 5) * 0.015), v, v * 0.95); im.setColorAt(c, col);
+    const moisture=hash01(i,108), v=.77+.46*hash01(i,109);
+    col.setRGB(v*(.93+.37*moisture),v*(1.06-.18*moisture),v*(1.04-.37*moisture)); im.setColorAt(c, col);
   }
   hiMesh(sp, v, need) {
     const key = sp + v; let h = this.hi.get(key);
@@ -346,6 +362,7 @@ class VegTrees {
     bark.castShadow = leaves.castShadow = true; bark.receiveShadow = leaves.receiveShadow = true;
     bark.customDepthMaterial = this.M.dBarkHi; leaves.customDepthMaterial = this.M.dLeafHi;
     bark.frustumCulled = leaves.frustumCulled = false; bark.count = leaves.count = 0;
+    bark.layers.enable(28); leaves.layers.enable(28);
     this.group.add(bark, leaves);
     h = { bark, leaves, cap }; this.hi.set(key, h); return h;
   }
@@ -354,7 +371,7 @@ class VegTrees {
     const ax = game.world.absX(cp.x), az = game.world.absZ(cp.z);
     const R = this.R;
     // vysoko nad mestom (lietadlo) len impostory
-    if (cp.y > Math.max(70, R * 0.7)) { VEG_UNI.uHiR.value = 0; for (const [, h] of this.hi) h.bark.count = h.leaves.count = 0; this.last.set(1e9, 1e9); return; }
+    if (cp.y > Math.max(70, R * 0.7)) { if(this.floor) this.floor.stone.count=this.floor.litter.count=0; VEG_UNI.uHiR.value = 0; for (const [, h] of this.hi) h.bark.count = h.leaves.count = 0; this.last.set(1e9, 1e9); return; }
     VEG_UNI.uHiR.value = R;
     if (Math.hypot(ax - this.last.x, az - this.last.y) < 15) return;
     this.last.set(ax, az);
@@ -368,6 +385,7 @@ class VegTrees {
         const key = sp + ((i >> 2) % this.geos[sp].length); let l = want.get(key); if (!l) want.set(key, l = []); l.push(i);
       }
     }
+    groveFloor(this,want,ax,az);
     for (const [key, h] of this.hi) if (!want.has(key)) h.bark.count = h.leaves.count = 0;
     for (const [key, l] of want) {
       const sp = key.slice(0, -1), v = +key.slice(-1), h = this.hiMesh(sp, v, l.length);
@@ -402,7 +420,7 @@ function vegPatchLo(m, mode) {
 }
 // ---------------------------------------------------------------- 3D tráva a drobné rastliny po celej mape (GPU inštancie okolo kamery)
 // maska: R = tráva, G = park/záhrada (udržiavaný hustý trávnik), B = lúka (vyššia tráva, divé kvety); okraje sú rozmazané -> plynulý prechod
-const VEG_GRASS_COL = 'vec3(0.112, 0.172, 0.033)'; // cieľová priemerná farba trávnika (lineárne, ~ sRGB 96/117/52, ako plochá textúra)
+const VEG_GRASS_COL = 'vec3(0.127, 0.160, 0.058)'; // cieľová priemerná farba trávnika (lineárne, ~ sRGB 96/117/52, ako plochá textúra)
 // atlas rastlín (Poly Haven skeny, CC0): 0-1 púpava, 2-3 blatúch, 4-5 žihľava, 6 burina, 7 šťaveľ, 8 skorocel, 9 zimozeleň, 10 ursínia, 11 gazánia, 12 empódium, 13 heliofila, 14 papraď, 15 krovinka
 const VEG_PICK = [
   0, 0, 1, 1, 0, 0, 7, 7, 6, 2, 3, 2, 1, 0, 1, 7, // trávnik
@@ -427,7 +445,9 @@ function vegPatchLawn(mat) {
         vec2 lp = vLawn + uOrigin;
         float ldry = smoothstep(0.55, 0.85, gn(lp * 0.045 + 3.0));
         float ln2 = gn(lp * 0.17) * 0.6 + gn(lp * 0.7) * 0.4;
-        diffuseColor.rgb *= mix(vec3(1.0), vec3(1.26, 1.1, 0.64), ldry * 0.85) * (0.85 + 0.26 * ln2);`);
+        float soil=smoothstep(.63,.81,ln2+.15*(gn(lp*3.1)-.5));
+        diffuseColor.rgb *= mix(vec3(1.0),vec3(1.5,1.04,.59),ldry)*(.62+.64*ln2);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.093,.066,.046)*(.6+gn(lp*18.)),soil*.86);`);
   };
   mat.customProgramCacheKey = () => 'vegLawn';
   mat.needsUpdate = true;
@@ -455,6 +475,7 @@ class CityGrass {
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.mat); this.pmesh = new THREE.Mesh(new THREE.BufferGeometry(), this.pmat);
     this.fmesh = new THREE.Mesh(new THREE.BufferGeometry(), this.fmat);
     for (const m of [this.mesh, this.pmesh, this.fmesh]) { m.frustumCulled = false; m.receiveShadow = true; game.scene.add(m); }
+    this.blades = nearGrass(this);
     this.setQuality(42, 0.45);
   }
   common(sh) {
@@ -465,6 +486,7 @@ class CityGrass {
     mat.alphaToCoverage = !!game.settings.msaa;
     mat.onBeforeCompile = (sh) => {
       this.common(sh);
+      softenFoliage(sh);
       if (far) { sh.uniforms.uC0 = this.UF.uC0; sh.uniforms.uCell = this.UF.uCell; sh.uniforms.uR = this.UF.uR; sh.uniforms.uRin = this.UF.uRin; }
       TERR.uniforms(sh);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aG; uniform vec2 uC0; uniform float uCell; uniform float uR; varying vec3 vGT;\n' + (far ? 'uniform float uRin;\n' : '') + VEG_GLSL + TERR.GLSL)
@@ -492,17 +514,17 @@ class CityGrass {
           transformed.xz = mat2(cs, -sn, sn, cs) * transformed.xz;
           float hv = gn(pAbs * 0.08);
           transformed *= sc;
-          transformed.y *= (0.5 + 0.32 * hv) * mix(1.0, 0.85, park) * mix(1.0, 2.6, meadow);
+          transformed.y *= (0.5 + 0.32 * hv) * mix(1.0, 0.69, park)*(.62+.67*gn(pAbs*.51)) * mix(1.0, 2.6, meadow);
           float tip = uv.y * uv.y;
           transformed.x += (sin(uTime * 2.1 + pAbs.x * 0.35 + pAbs.y * 0.2) * 0.6 + 0.4) * uWind * 0.16 * tip * sc;
           transformed.z += sin(uTime * 1.7 + pAbs.y * 0.3) * uWind * 0.08 * tip * sc;
           transformed.xz += pLoc; transformed.y -= 0.03; transformed.y += terrH(pAbs);
           float dry = clamp(smoothstep(0.55, 0.85, gn(pAbs * 0.045 + 3.0)) * (1.0 - park * 0.8) + meadow * 0.3, 0.0, 1.0);
-          vGT = mix(vec3(1.0), vec3(1.28, 1.1, 0.62), dry) * (0.88 + 0.22 * gh1(cAbs + 9.0)) * mix(0.86, 1.0, uv.y) * mix(1.0, 1.05, park);`);
+          vGT = mix(vec3(1.0), vec3(1.59, 1.03, 0.57), dry) * (0.88 + 0.22 * gh1(cAbs + 9.0)) * mix(0.48, 1.2, uv.y) * mix(1.0, 1.05, park);`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGT;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           float gL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-          diffuseColor.rgb = mix(diffuseColor.rgb * 1.9, ${VEG_GRASS_COL} * ((0.07 + gL) / 0.155), 0.7) * vGT * 1.1;`)
+          diffuseColor.rgb = mix(diffuseColor.rgb * 1.9, ${VEG_GRASS_COL} * ((0.07 + gL) / 0.155), 0.7) * vGT * .85;`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.03;');
     };
     mat.customProgramCacheKey = () => far ? 'vegGrassFar' : 'vegGrass2';
@@ -513,6 +535,7 @@ class CityGrass {
     mat.alphaToCoverage = !!game.settings.msaa;
     mat.onBeforeCompile = (sh) => {
       this.common(sh);
+      softenFoliage(sh);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aG; uniform vec2 uPC0; uniform float uPCell; uniform float uPR; uniform float uPick[48]; uniform float uPSize[16];\n' + VEG_GLSL)
         .replace('#include <uv_vertex>', `#include <uv_vertex>
           vec2 cAbs = uPC0 + aG;
@@ -525,6 +548,7 @@ class CityGrass {
           float ctx = edge > 0.45 ? 2.0 : (mk.b > 0.5 ? 1.0 : 0.0);
           float prob = ctx > 1.5 ? 0.5 : ctx > 0.5 ? 0.55 : mix(0.07, 0.03, mk.g);
           prob *= step(0.45, mk.r) * (1.0 - smoothstep(uPR * 0.65, uPR, gd));
+          prob*=.31+1.29*smoothstep(.33,.74,gn(pAbs*.48));
           float keep = step(h3, prob);
           int si = int(uPick[int(ctx) * 16 + int(gh1(cAbs + 71.0) * 15.999)]);
           float slot = float(si);
@@ -609,6 +633,7 @@ class CityGrass {
   }
   update() {
     const cp = game.camera.position; VEG_UNI.uCam.value.copy(cp);
+    this.blades.visible=this.enabled!==false && cp.y<18 && game.settings.profile!=='low';
     if (this.enabled === false || cp.y > 60) { this.mesh.visible = this.pmesh.visible = this.fmesh.visible = false; return; }
     this.mesh.visible = this.pmesh.visible = true; this.fmesh.visible = this.NF > 0;
     const o = game.world.origin; this.U.uOrigin.value.set(o.x, o.y);
@@ -629,6 +654,7 @@ function vegBedInstances(group, beds, list) {
   const mat = new THREE.MeshLambertMaterial({ map: VEGT.plants, alphaTest: 0.45, side: THREE.DoubleSide });
   mat.alphaToCoverage = !!game.settings.msaa;
   mat.onBeforeCompile = (sh) => {
+    softenFoliage(sh);
     sh.uniforms.uTime = CITY_UNI.uTime; sh.uniforms.uWind = CITY_UNI.uWind;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSlot; uniform float uTime; uniform float uWind;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = (uv + vec2(mod(aSlot, 4.0), 3.0 - floor(aSlot / 4.0))) * 0.25;')
@@ -644,7 +670,7 @@ function vegBedInstances(group, beds, list) {
     const g = new THREE.InstancedBufferGeometry(); g.index = base.index; for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, base.attributes[k]);
     const sl = new Float32Array(idx.length);
     const im = new THREE.InstancedMesh(g, mat, idx.length);
-    idx.forEach((i, n) => { const s = VEG_PSIZE[beds[i + 2]] * beds[i + 3]; m4.compose(pv.set(beds[i], -0.02, beds[i + 1]), q.setFromAxisAngle(UP, (i * 2.39) % 6.28), sv.set(s, s, s)); im.setMatrixAt(n, m4); sl[n] = beds[i + 2]; });
+    idx.forEach((i, n) => { const s = VEG_PSIZE[beds[i + 2]] * beds[i + 3]; m4.compose(pv.set(beds[i], TERR.hObj(beds[i],beds[i+1])-.02, beds[i + 1]), q.setFromAxisAngle(UP, (i * 2.39) % 6.28), sv.set(s, s, s)); im.setMatrixAt(n, m4); sl[n] = beds[i + 2]; });
     g.setAttribute('aSlot', new THREE.InstancedBufferAttribute(sl, 1));
     im.computeBoundingSphere(); im.receiveShadow = true; group.add(im); list.push(im);
   }
