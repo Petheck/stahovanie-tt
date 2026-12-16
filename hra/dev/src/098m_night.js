@@ -8,7 +8,7 @@ const NIGHT_H = 23.5;
     _setTime.call(this, NIGHT_H, silent);
     // temnejšia atmosféra: menej rozptýleného svetla, svetelné zdroje vyniknú
     const w = this.world;
-    w.hemi.intensity = .84; w.sun.intensity = .32 * (1 - this.wx.cloud * .7);
+    w.hemi.intensity = 1.06; w.hemi.color.setHex(0x687c98); w.hemi.groundColor.setHex(0x413b32); w.sun.intensity = .32 * (1 - this.wx.cloud * .7);
     this.renderer.toneMappingExposure = 1.12;
     if (w.clouds) w.clouds.visible = false;
     if (this.bloomPass) { this.bloomPass.strength = 0.62; this.bloomPass.radius = 0.55; this.bloomPass.threshold = 1.2; }
@@ -84,10 +84,13 @@ Game.prototype.lifeTick = function (dt) {
     const b = best[i];
     if (!b) { l.intensity = 0; return; }
     const tall = b[3] > 10;
+    const zone = Math.sin(Math.floor(b[1]/81)*73.15+Math.floor(b[2]/88)*21.6);
+    l.color.setHex(zone > .44 ? 0xd8eaff : zone < -.52 ? 0xffb372 : 0xffdbad);
     const th = typeof TERR !== 'undefined' ? TERR.hObj(b[1], b[2]) : 0;
     l.position.set(b[1] + gx0, b[3] - 0.3 + th, b[2] + gz0);
     if (l.userData.spot) { l.intensity = tall ? 420 : 140; l.distance = tall ? 70 : 40; l.target.position.set(l.position.x, th, l.position.z); }
     else { l.intensity = tall ? 260 : 80; l.distance = tall ? 55 : 30; }
+    l.intensity *= .87+.2*Math.sin(b[1]*.62+b[2]*1.3);
   });
 };
 // ---------------------------------------------------------------- svetlá áut (všetky autá v premávke + auto hráča)

@@ -1189,7 +1189,7 @@ class World {
     this.ground.position.set(this.localX(sx), 0, this.localZ(sz));
     this.sky.position.copy(camPos);
     // hmla sa vo výške rozostupuje (z lietadla je vidieť ďalej)
-    { const hy = clamp(camPos.y, 0, 3000), f = this.scene.fog, fm = game.fogMul || 1; f.near = (500 + hy * 0.8) * fm * fm; f.far = (2600 + hy * 2.2) * fm; }
+    { const hy = clamp(camPos.y, 0, 3000), f = this.scene.fog, fm = game.fogMul || 1; const low = 1 - smoothstep01(12, 150, hy); f.near = (500 - 476 * low + hy * .8) * fm * fm; f.far = (2600 - 1880 * low + hy * 2.2) * fm; }
     // dekorácie – chunky okolo hráča
     const cx = Math.floor(this.absX(focus.x) / this.chunkSize), cz = Math.floor(this.absZ(focus.z) / this.chunkSize);
     if (cx !== this.curChunk.x || cz !== this.curChunk.z) { this.curChunk.x = cx; this.curChunk.z = cz; this._rebuildDecor(cx, cz); }
@@ -6489,7 +6489,7 @@ function buildMaterials2() {
 //  POST-PROCESSING – bloom, MSAA, farebné ladenie a vinetácia
 // =====================================================================
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uSat: { value: 1.1 }, uVig: { value: 0.28 } },
+  uniforms: { tDiffuse: { value: null }, uSat: { value: .93 }, uVig: { value: 0.28 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uSat; uniform float uVig; varying vec2 vUv;
     void main(){ vec4 c = texture2D(tDiffuse, vUv); if (any(isnan(c)) || any(isinf(c))) c = vec4(0.0, 0.0, 0.0, 1.0);
@@ -7492,9 +7492,9 @@ class City {
     this.mats = {
       asphalt: MAT.asphaltS || flat({ color: 0x55575a }),
       paving: MAT.concreteS || flat({ color: 0xc8c4bc }),
-      walk: flat({ map: cityTextures().paving, color: 0xe2ddd2, polygonOffsetFactor: -0.5, polygonOffsetUnits: -0.5 }),
+      walk: streetFinish(new THREE.MeshStandardMaterial({map:TEX.concrete, side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:-.5, polygonOffsetUnits:-.5}),'walk'),
       cobble: flat({ map: cityTextures().paving, color: 0xd6d0c6 }),
-      path: flat({ map: cityTextures().paving, color: 0xd8d4cc }),
+      path: streetFinish(new THREE.MeshStandardMaterial({map:TEX.concrete, side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:-.5, polygonOffsetUnits:-.5}),'path'),
       curb: new THREE.MeshLambertMaterial({ color: 0xc9c5bd, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
       curbV: new THREE.MeshLambertMaterial({ color: 0xa9a59e }),
       road: this.roadMaterial(),
@@ -7509,49 +7509,12 @@ class City {
         sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.04;'); }; return m; })(),
       veg: (() => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.04;'); }; return m; })(),
     };
+    for (const kind of ['curb','curbV','mark']) streetEdges(this.mats[kind],kind);
   }
-  // asfalt: opotrebenie, stopy kolies, záplaty, praskliny, kanály, mreže vpustí, špina pri obrubníku
   roadMaterial() {
-    const T = cityTextures(), m = (MAT.asphaltS || MAT.asphalt).clone();
+    const m = (MAT.asphaltS || MAT.asphalt).clone();
     m.envMap = cityReflection(); m.envMapIntensity = .22;
-    m.onBeforeCompile = (sh) => {
-      sh.uniforms.uNoise = { value: T.plaster }; sh.uniforms.uCrack = { value: T.crack }; sh.uniforms.uWet = CITY_UNI.uWet;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rd; varying vec3 vRd; varying vec2 vWp;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRd = rd; vWp = position.xz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRd; varying vec2 vWp; uniform sampler2D uNoise; uniform sampler2D uCrack; uniform float uWet;\nfloat rh1(float x) { return fract(sin(x * 12.9898) * 43758.5453); }')
-        .replace('#include <map_fragment>', `#include <map_fragment>
-          {
-          float ac = vRd.x, al = vRd.y, hw = max(vRd.z, 0.5), aa = abs(ac);
-          float dA = max(fwidth(al), 0.003), dC = max(fwidth(ac), 0.003);
-          float c = 0.86 + 0.26 * texture2D(uNoise, vWp / 41.0).r;
-          float lane = hw > 3.2 ? hw * 0.5 : 0.0;
-          float dl = abs(aa - lane);
-          c *= 1.0 - 0.12 * smoothstep(0.5, 0.15, abs(dl - 0.78)) * step(2.4, hw);
-          c *= 1.0 - 0.22 * smoothstep(hw - 1.0, hw, aa);
-          // záplaty čerstvého asfaltu
-          float pc = floor(al / 13.0), ph = rh1(pc + floor(hw) * 7.0);
-          if (ph < 0.22) { float pa = fract(al / 13.0); float px = (rh1(pc * 3.1) - 0.5) * hw; float pw = 0.6 + rh1(pc * 5.7) * 1.4;
-            float m1 = smoothstep(0.15 - dA / 13.0, 0.15, pa) * smoothstep(0.62 + dA / 13.0, 0.62, pa) * smoothstep(pw + dC, pw - dC, abs(ac - px));
-            c *= 1.0 - 0.2 * m1; }
-          c *= 1.0 - 0.45 * texture2D(uCrack, vWp / 13.0).r;
-          diffuseColor.rgb *= c;
-          // kanalizačný poklop v strede pruhu
-          float mz = mod(al + 9.0, 47.0) - 23.5, mx = ac - (lane > 0.0 ? lane : 0.0);
-          float md = length(vec2(mz, mx)), mw = max(fwidth(md), 0.003);
-          float mh = smoothstep(0.36 + mw, 0.36 - mw, md) * step(2.4, hw);
-          vec3 iron = vec3(0.13, 0.13, 0.13) * (0.8 + 0.4 * step(0.5, fract(md * 9.0)));
-          diffuseColor.rgb = mix(diffuseColor.rgb, iron, mh);
-          // mreže dažďových vpustí pri obrubníku
-          float gz = mod(al, 29.0) - 14.5;
-          float gm = smoothstep(0.32 + dA, 0.32 - dA, abs(gz)) * smoothstep(hw - 0.62 - dC, hw - 0.6, aa) * smoothstep(hw - 0.08 + dC, hw - 0.1, aa) * step(2.4, hw);
-          vec3 grate = vec3(0.1) + vec3(0.12) * step(0.5, fract(gz * 6.0));
-          diffuseColor.rgb = mix(diffuseColor.rgb, grate, gm);
-          }
-          float pud = smoothstep(0.58, 0.72, texture2D(uNoise, vWp / 23.0).r) * smoothstep(0.2, 0.5, texture2D(uNoise, vWp / 71.0 + 0.3).r);
-          diffuseColor.rgb *= 1.0 - uWet * (0.28 + 0.22 * pud);`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, mix(0.38, 0.095, pud), .24 + .76*uWet);');
-    };
-    return m;
+    return streetFinish(m,'asphalt');
   }
   key(x, z, s) { return (Math.floor(x / s) + 2000) * 5000 + (Math.floor(z / s) + 2000); }
   // ------------------------------------------------ ulice
@@ -7850,7 +7813,7 @@ class City {
     }
     this.baseTex = new THREE.DataTexture(bd, SW, SH, THREE.RedFormat, THREE.FloatType); this.baseTex.magFilter = this.baseTex.minFilter = THREE.NearestFilter; this.baseTex.needsUpdate = true;
     const T = cityTextures();
-    const uni = this.buildUni = { uState: { value: this.stateTex }, uBaseT: { value: this.baseTex }, uStateH: { value: SH }, uPlaster: { value: T.plaster }, uRoofT: { value: T.roof }, uWallT: { value: T.plaster }, uFlatT: { value: T.plaster }, uPbr: { value: 0 } };
+    const uni = this.buildUni = { uState: { value: this.stateTex }, uBaseT: { value: this.baseTex }, uStateH: { value: SH }, uPlaster: { value: T.plaster }, uRoofT: { value: T.roof }, uBrick: { value:T.plaster }, uPeel: { value:T.plaster }, uWallT: { value: T.plaster }, uFlatT: { value: T.plaster }, uPbr: { value: 0 } };
     const vtx = (sh) => {
       sh.uniforms.uState = uni.uState; sh.uniforms.uStateH = uni.uStateH; sh.uniforms.uBaseT = uni.uBaseT;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 bdat; attribute vec4 bcol; attribute vec2 bdoor; uniform sampler2D uState; uniform sampler2D uBaseT; uniform float uStateH;\nvarying vec4 vBCol; varying vec2 vLp; varying vec3 vSt; varying vec3 vXZ; varying vec2 vW; varying vec2 vDr;')
@@ -7862,9 +7825,10 @@ class City {
     };
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
     mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uAge=streetUniforms.uAge; sh.uniforms.uBrick=uni.uBrick; sh.uniforms.uPeel=uni.uPeel;
       vtx(sh); sh.uniforms.uWet = CITY_UNI.uWet; sh.uniforms.uPlaster = uni.uPlaster; sh.uniforms.uRoofT = uni.uRoofT; sh.uniforms.uWallT = uni.uWallT; sh.uniforms.uFlatT = uni.uFlatT; sh.uniforms.uPbr = uni.uPbr; sh.uniforms.uNight = CITY_UNI.uNight;
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec4 vBCol; varying vec2 vLp; varying vec3 vSt; varying vec3 vXZ; varying vec2 vW; varying vec2 vDr; uniform sampler2D uPlaster; uniform sampler2D uRoofT; uniform sampler2D uWallT; uniform sampler2D uFlatT; uniform float uPbr; uniform float uNight; uniform float uWet;
+        varying vec4 vBCol; varying vec2 vLp; varying vec3 vSt; varying vec3 vXZ; varying vec2 vW; varying vec2 vDr; uniform sampler2D uPlaster; uniform sampler2D uRoofT; uniform sampler2D uAge, uBrick, uPeel; uniform sampler2D uWallT; uniform sampler2D uFlatT; uniform float uPbr; uniform float uNight; uniform float uWet;
         float bh2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         // vyhladený obdĺžnik (bez zubatých hrán): x = vzdialenosť od stredu, y v rozsahu y0..y1
         float abox(float x, float hw, float y, float y0, float y1, float dx, float dy) { return smoothstep(hw + dx, hw - dx, abs(x)) * smoothstep(y0 - dy, y0 + dy, y) * smoothstep(y1 + dy, y1 - dy, y); }
@@ -7885,7 +7849,22 @@ class City {
               if (kind < 0.5 && L > 5.0) { float pp = min(abs(u - 0.3), abs(u - L + 0.3)); float pipe = smoothstep(0.055 + du, 0.055 - du, pp) * step(y, eave); col = mix(col, vec3(0.42, 0.42, 0.43) * (0.85 + 0.3 * smoothstep(0.05, 0.0, pp)), pipe); }
             }
             if (acc > 0 && L > 12.0) { float band = smoothstep(1.4 + du, 1.4 - du, abs(u - L * 0.5)); col = mix(col, ACC[acc], 0.85 * max(band, smoothstep(3.0 + dy, 3.0 - dy, y))); }
-            col = mix(col, vec3(0.47, 0.45, 0.42), smoothstep(0.55 + dy, 0.55 - dy, y) * 0.6);
+            // Vzlínajúca vlhkosť, lokálne opadaná omietka a tmavé pruhy pod odkvapmi.
+            float upkeep=bh2(floor(vBCol.rg*255.+.5));
+            vec2 wallUV=vec2(u,y);
+            vec3 erosion=texture2D(uAge,wallUV/5.6+upkeep).rgb;
+            float drip=texture2D(uAge,wallUV/vec2(1.37,16.)+upkeep).r;
+            float rising=1.-smoothstep(.15,2.4,y+(erosion.r-.5)*2.);
+            float crack=texture2D(uAge,wallUV/12.1).b;
+            float neglect=clamp(.17+upkeep*.69+.19*step(1.6,kind),0.,1.);
+            float leaks=smoothstep(.55,.74,drip)*(.36+.64*smoothstep(eave-4.,eave,y));
+            float loss=smoothstep(.66,.8,erosion.r*.72+.41*neglect+.23*rising+.15*leaks);
+            vec3 chipped=texture2D(uPeel,wallUV/3.6+upkeep).rgb;
+            vec3 brick=texture2D(uBrick,wallUV/2.95+upkeep).rgb;
+            col=mix(col,vec3(.39,.37,.33),.68*(1.-smoothstep(.51,.56,y)));
+            col=mix(col,mix(chipped,brick,smoothstep(.65,.94,neglect)),loss*uPbr);
+            col*=1.-neglect*(.44*leaks+.23*rising+.5*crack+.29*(.5-erosion.r));
+            col*=.67+.33*smoothstep(.0,.42,min(u,L-u));
           }
           if (kind < 4.5 && kind != 3.0 && L > 1.8) {
             // okná rozložené po stene: celý počet políčok, okno v strede políčka (nikdy nie v rohu)
@@ -9455,7 +9434,7 @@ function gpsText(ax, az) { const [la, lo] = gameToGPS(ax, az); return `${la.toFi
 Game.prototype.initLife = function () {
   const T = cityTextures(), g = this.base.group;
   // svetelné škvrny pod lampami (aditívne, bez tieňov – lacné)
-  this.poolMat = new THREE.MeshBasicMaterial({ map: T.pool, color: 0xffa858, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  this.poolMat = new THREE.MeshBasicMaterial({ map: T.pool, color: 0xffa858, transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
   const glowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.5, 1.5) });
   const poolGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const glowGeo = new THREE.BoxGeometry(0.28, 0.06, 0.5).translate(0, 6.24, 1.45);
@@ -10502,7 +10481,10 @@ Game.prototype.loadPBR = function () {
   };
   const set = (k, rep, grayscaleOnly) => { T[k] = { c: get(k + '_c', true, rep), n: grayscaleOnly ? null : get(k + '_n', false, rep), r: grayscaleOnly ? null : get(k + '_orm', false, rep) }; };
   // opakovanie podľa skutočnej veľkosti povrchu (UV ciest: 8 m, chodníkov: 3 m, pešej zóny: 8 m, zeme: 24 m)
-  set('road', 8 / 2.7); set('walk', 3 / 1.8); set('cobble', 3 / 1.6); set('grass', 24 / 2.4); set('concrete', 10 / 2.6);
+  set('road', 8 / 2.7); set('cobble', 3 / 1.6); set('grass', 24 / 2.4); set('concrete', 10 / 2.6);
+  T.fault = get('cracked_concrete_02',true); T.faultN = get('cracked_concrete_02_n',false);
+  T.stone = get('cracked_concrete',true); T.stoneN = get('cracked_concrete_n',false);
+  T.render = get('rough_plaster_broken',true); T.brick = get('damaged_plaster',true);
   set('plaster', 1, true); set('roof', 1, true);
   this.pbrState = 'loading';
 };
@@ -10523,9 +10505,13 @@ Game.prototype.applyPBR = function (T) {
   // chodníky, pešie zóny, cestičky – fyzikálne materiály s normálovou mapou
   const std = (t, color, po = -0.5) => { const m = new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: po, polygonOffsetUnits: po }); pbr(m, t, { color }); return m; };
   const swap = (oldM, newM) => { this.scene.traverse((o) => { if (o.material === oldM) o.material = newM; }); };
-  const walk = std(T.walk, 0xd9d5cd), cob = std(T.cobble, 0xe8e4dc, -1), path = std(T.walk, 0xcfcbc3, -1);
-  swap(city.mats.walk, walk); swap(city.mats.cobble, cob); swap(city.mats.path, path);
-  city.mats.walk = walk; city.mats.cobble = cob; city.mats.path = path;
+  streetUniforms.uFault.value=T.fault; streetUniforms.uFaultN.value=T.faultN;
+  streetUniforms.uStone.value=T.stone; streetUniforms.uStoneN.value=T.stoneN;
+  streetUniforms.uScan.value=1;
+  for(const mat of [city.mats.walk,city.mats.path]) pbr(mat,T.concrete,{color:0xffffff,ns:.65});
+  const cob=std(T.cobble,0xe8e4dc,-1);
+  swap(city.mats.cobble,cob);
+  city.mats.cobble=cob;
   // betónové plochy základne
   for (const m of [MAT.concrete, MAT.concreteS]) pbr(m, T.concrete, { color: 0xffffff, ns: 0.7 });
   // tráva: zem (opakovanie 2,4 m) aj parky
@@ -10536,6 +10522,7 @@ Game.prototype.applyPBR = function (T) {
   }
   if (city.mats.green) { city.mats.green.map = T.grass.c; city.mats.green.color.setHex(0xeaf5e2); city.mats.green.needsUpdate = true; }
   // fasády a strechy (sivé textúry, farbu určuje budova)
+  U.uBrick.value = T.brick; U.uPeel.value = T.render;
   U.uWallT.value = T.plaster.c; U.uRoofT.value = T.roof.c; U.uFlatT.value = T.concrete.c; U.uPbr.value = 1;
   this.pbrState = 'ok';
 };
@@ -11844,7 +11831,7 @@ const NIGHT_H = 23.5;
     _setTime.call(this, NIGHT_H, silent);
     // temnejšia atmosféra: menej rozptýleného svetla, svetelné zdroje vyniknú
     const w = this.world;
-    w.hemi.intensity = .84; w.sun.intensity = .32 * (1 - this.wx.cloud * .7);
+    w.hemi.intensity = 1.06; w.hemi.color.setHex(0x687c98); w.hemi.groundColor.setHex(0x413b32); w.sun.intensity = .32 * (1 - this.wx.cloud * .7);
     this.renderer.toneMappingExposure = 1.12;
     if (w.clouds) w.clouds.visible = false;
     if (this.bloomPass) { this.bloomPass.strength = 0.62; this.bloomPass.radius = 0.55; this.bloomPass.threshold = 1.2; }
@@ -11920,10 +11907,13 @@ Game.prototype.lifeTick = function (dt) {
     const b = best[i];
     if (!b) { l.intensity = 0; return; }
     const tall = b[3] > 10;
+    const zone = Math.sin(Math.floor(b[1]/81)*73.15+Math.floor(b[2]/88)*21.6);
+    l.color.setHex(zone > .44 ? 0xd8eaff : zone < -.52 ? 0xffb372 : 0xffdbad);
     const th = typeof TERR !== 'undefined' ? TERR.hObj(b[1], b[2]) : 0;
     l.position.set(b[1] + gx0, b[3] - 0.3 + th, b[2] + gz0);
     if (l.userData.spot) { l.intensity = tall ? 420 : 140; l.distance = tall ? 70 : 40; l.target.position.set(l.position.x, th, l.position.z); }
     else { l.intensity = tall ? 260 : 80; l.distance = tall ? 55 : 30; }
+    l.intensity *= .87+.2*Math.sin(b[1]*.62+b[2]*1.3);
   });
 };
 // ---------------------------------------------------------------- svetlá áut (všetky autá v premávke + auto hráča)
@@ -12429,7 +12419,19 @@ class FacadeDetail {
   constructor(city, group) {
     this.city = city; this.cap = 60000; this.R = 100; this.last = new THREE.Vector2(1e9, 1e9);
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-    mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.02;'); };
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.uAge=streetUniforms.uAge;
+      sh.vertexShader = 'varying vec3 vTrim;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+        `#include <begin_vertex>
+        vTrim=(instanceMatrix*vec4(position,1.)).xyz;`);
+      sh.fragmentShader = 'varying vec3 vTrim; uniform sampler2D uAge;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        vec2 face=vec2(dot(vTrim.xz,vec2(.81,.69)),vTrim.y);
+        vec3 wear=texture2D(uAge,face/3.16).rgb;
+        float wetBase=1.-smoothstep(.0,.91,vTrim.y+wear.r*.47);
+        diffuseColor.rgb*=(.58+.58*wear.r)*(1.-wetBase*.69-.3*wear.b);
+        totalEmissiveRadiance+=diffuseColor.rgb*.02;`);
+    };
     this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, this.cap);
     this.mesh.count = 0; this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.frustumCulled = false;
     this.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
@@ -12981,13 +12983,16 @@ City.prototype.buildRoadsGen = function* (group) {
   }
   inferSidewalks(this.lines);
   const buf = {};
-  const B = (m, y) => buf[m + y] || (buf[m + y] = { m, y, pos: [], uv: [], rd: [], al: m === 'walk' || m === 'cobble' || m === 'path' });
+  const sites = this.erosion = [];
+  let block = 0, canErode = false;
+  const B = (m, y) => buf[m + y] || (buf[m + y] = { m, y, pos: [], uv: [], rd: [], wear: [], al: m === 'walk' || m === 'cobble' || m === 'path' });
   const WALK_H = 0.08, WALK_W = 2.6;
   const tri = (b, a, c, d, y) => { // a,c,d = [x, z, across, along, hw]; vrchná strana hore
     const up = (c[1] - a[1]) * (d[0] - a[0]) - (c[0] - a[0]) * (d[1] - a[1]) > 0;
     for (const q of (up ? [a, c, d] : [a, d, c])) {
-      b.pos.push(q[0], y, q[1]);
-      if (b.al) b.uv.push(q[3] / 3, q[2] / 3); else b.uv.push(q[0] / 8, q[1] / 8);
+      b.pos.push(q[0], y + (q[5] || 0), q[1]);
+      b.wear.push(block, q[6] || 0);
+      if (b.al && q[4] !== 99) b.uv.push(q[3] / 3, q[2] / 3); else b.uv.push(q[0] / 8, q[1] / 8);
       b.rd.push(q[2], q[3], q[4]);
     }
   };
@@ -13150,6 +13155,9 @@ City.prototype.buildRoadsGen = function* (group) {
       const A0 = P[k], A1 = P[k + 1], N0 = off[k], N1 = off[k + 1];
       const q = (Pp, Nn, o) => [Pp[0] + Nn[0] * o, Pp[1] + Nn[1] * o, o > 0 ? Math.min(o, hwRd) : Math.max(o, -hwRd), Pp[2] + alongOff, hwRd];
       const a0 = q(A0, N0, o0), b0 = q(A0, N0, o1), a1 = q(A1, N1, o0), b1 = q(A1, N1, o1);
+      if (b.m === 'walk') for (const pt of [a0,b0,a1,b1]) pt[4] = Math.abs(o0);
+      if (canErode && (b.m === 'asphalt' || b.m === 'walk') &&
+          erodeBand(b, [a0,a1,b1,b0], y, tri, sites)) continue;
       tri(b, a0, a1, b1, y); tri(b, a0, b1, b0, y);
     }
     return off;
@@ -13164,6 +13172,13 @@ City.prototype.buildRoadsGen = function* (group) {
     return out;
   };
   // úsek chodníka s obrubníkom a čelami; uzavreté konce
+  const curbUV = [];
+  let curbRun = 0;
+  const curbJoint = (a,b) => {
+    const next = curbRun + Math.hypot(a[0]-b[0],a[1]-b[1]);
+    curbUV.push(curbRun,0, curbRun,1, next,1, curbRun,0, next,1, next,0);
+    curbRun = next;
+  };
   const walkRun = (wb, Pw0, sg, hw, wy, ry, cap0, cap1) => {
     if (Pw0.length < 2) return;
     // zjednodušenie: zhustené body ležia na priamkach – ponechať len zlomy
@@ -13180,6 +13195,7 @@ City.prototype.buildRoadsGen = function* (group) {
     const at = (k, o) => [Pw[k][0] + off[k][0] * sg * o, Pw[k][1] + off[k][1] * sg * o];
     for (let k = 0; k < Pw.length - 1; k++) {
       const i0 = at(k, hw), i1 = at(k + 1, hw), o0 = at(k, hw + WALK_W), o1 = at(k + 1, hw + WALK_W), cx0 = at(k, hw + 0.24), cx1 = at(k + 1, hw + 0.24);
+      curbJoint(i0, i1);
       curbs.pos.push(i0[0], curbs.y, i0[1], cx0[0], curbs.y, cx0[1], cx1[0], curbs.y, cx1[1], i0[0], curbs.y, i0[1], cx1[0], curbs.y, cx1[1], i1[0], curbs.y, i1[1]);
       const ex = i1[0] - i0[0], ez = i1[1] - i0[1], el = Math.hypot(ex, ez) || 1, nnx = -ez / el, nnz = ex / el, sgn = (nnx * (o0[0] - i0[0]) + nnz * (o0[1] - i0[1])) > 0 ? -1 : 1;
       vquad(i0[0], i0[1], i1[0], i1[1], ry - 0.02, wy, nnx * sgn, nnz * sgn);
@@ -13214,6 +13230,8 @@ City.prototype.buildRoadsGen = function* (group) {
     if ((LI & 255) === 0) yield [0.09 + 0.2 * LI / this.lines.length, 'Mesto – cesty a chodníky'];
     const L = this.lines[LI], c = ROAD_CLS[L.cls]; if (!c) continue;
     const p = L.pts, hw = c.w / 2;
+    block = pavementRandom(p[0], p[1])();
+    canErode = !(L.flags & 2);
     if (c.m === 'zebra') {
       for (let k = 0; k < p.length - 2; k += 2) {
         const x1 = p[k], z1 = p[k + 1], dx = p[k + 2] - x1, dz = p[k + 3] - z1, len = Math.hypot(dx, dz); if (len < 0.5) continue;
@@ -13307,6 +13325,7 @@ City.prototype.buildRoadsGen = function* (group) {
       for (const sg of [-1, 1]) { const ox = -uz * (hw + 0.15) * sg, oz = ux * (hw + 0.15) * sg; rails.push(x1 + ox, z1 + oz, x2 + ox, z2 + oz, LI); }
     }
   }
+  block = 0;
   // križovatky: čiary „daj prednosť" na vedľajších cestách, vodiace čiary hlavnej cesty cez križovatku
   for (const J of this.roadNodes) {
     const A = J.arms; let minC = 99; for (const a of A) minC = Math.min(minC, a.cls);
@@ -13354,6 +13373,7 @@ City.prototype.buildRoadsGen = function* (group) {
       const i0 = P[k], i1 = P[k + 1], o0 = outer[k], o1 = outer[k + 1];
       tri(wb, [i0[0], i0[1], 0, 0, 99], [i1[0], i1[1], 0, 0, 99], [o1[0], o1[1], 0, 0, 99], wy); tri(wb, [i0[0], i0[1], 0, 0, 99], [o1[0], o1[1], 0, 0, 99], [o0[0], o0[1], 0, 0, 99], wy);
       const c0 = [i0[0] + o0[2] * 0.24, i0[1] + o0[3] * 0.24], c1 = [i1[0] + o1[2] * 0.24, i1[1] + o1[3] * 0.24];
+      curbJoint(i0, i1);
       curbs.pos.push(i0[0], curbs.y, i0[1], c0[0], curbs.y, c0[1], c1[0], curbs.y, c1[1], i0[0], curbs.y, i0[1], c1[0], curbs.y, c1[1], i1[0], curbs.y, i1[1]);
       vquad(i0[0], i0[1], i1[0], i1[1], C.y - 0.02, wy, -o0[2], -o0[3]);
       vquad(o0[0], o0[1], o1[0], o1[1], 0, wy, o0[2], o0[3]);
@@ -13390,7 +13410,8 @@ City.prototype.buildRoadsGen = function* (group) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(b.pos.length).map((v, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    geo.computeVertexNormals();
+    geo.setAttribute('wear', new THREE.Float32BufferAttribute(b.wear, 2));
     geo.setAttribute('rd', new THREE.Float32BufferAttribute(b.rd, 3));
     addTiled(geo, b.m === 'asphalt' ? this.mats.road : this.mats[b.m], b.m === 'asphalt' || b.m === 'rail' ? 'far' : 'mid', (m) => { m.receiveShadow = true; });
   }
@@ -13398,6 +13419,7 @@ City.prototype.buildRoadsGen = function* (group) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(curbs.pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(curbs.pos.length).map((v, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    geo.setAttribute('kerb', new THREE.Float32BufferAttribute(curbUV,2));
     this.mats.curb.side = THREE.DoubleSide;
     addTiled(geo, this.mats.curb, 'near', (m) => { m.receiveShadow = true; });
   }
@@ -13740,6 +13762,10 @@ Game.prototype.initStreet = function () {
 };
 Game.prototype.streetTick = function (dt) {
   if (this.kerbs) this.kerbs.update();
+  if (this.kerbs && this.kerbs.asg) {
+    if (!this.gutterDetail) this.gutterDetail = new GutterDetail(this.base.group);
+    this.gutterDetail.update(this.kerbs, ...this.kerbs.last, this.city.erosion);
+  }
   if (this.colliders) this.colliders.update();
   if (this.terrTick) this.terrTick();
   if (this.signs) this.signs.update(dt);
@@ -14818,6 +14844,7 @@ Game.prototype.perfCull = function () {
   const _r = Game.prototype.render;
   Game.prototype.render = function () {
     this.perfCull();
+    this.puddleView();
     return _r.call(this);
   };
 }
@@ -15255,6 +15282,378 @@ class CityPhone {
       this.job=null;this.step=0;this.badge.textContent='';g.clearWaypoint();
     }
     g.audio.ui(780,.15,'triangle',.1);this.save();
+  }
+}
+
+// Po daždi. Všetky náhodné voľby sú viazané na geometriu ulice, aj po posune počiatku sveta.
+function pavementRandom(x, z) {
+  let n = Math.imul(Math.round(x * 32), 73856093) ^ Math.imul(Math.round(z * 32), 19349663);
+  return () => {
+    n = (n + 0x9e3779b9) | 0;
+    let a = Math.imul(n ^ (n >>> 16), 0x21f0aaad);
+    a = Math.imul(a ^ (a >>> 15), 0x735a2d97);
+    return ((a ^ (a >>> 15)) >>> 0) / 4294967296;
+  };
+}
+
+// Nahradí dvojicu trojuholníkov prstencami okolo skutočnej priehlbiny.
+// Vonkajšie hrany ostanú spoločné so susednými pásmi. Na svahu a na moste pás nemeníme.
+function erodeBand(b, quad, y, tri, sites) {
+  const [a,c,d,e] = quad, len = c[3]-a[3], width = Math.abs(e[2]-a[2]);
+  const walk = b.m === 'walk';
+  if (len < 7 || width > 12 || width < 2.4) return false;
+  const rand = pavementRandom(a[0]+e[0]*.63, a[1]+e[1]*.63);
+  if (rand() > Math.min(.95, len/(walk ? 61 : 44))) return false;
+  if (quad.some(q => Math.abs(TERR.h(q[0], q[1])) > .006)) return false;
+  // Iba konvexné štvoruholníky s približne rovnobežnými okrajmi.
+  if (Math.abs(Math.hypot(c[0]-a[0],c[1]-a[1])-len) > len*.18 ||
+      Math.abs(Math.hypot(d[0]-e[0],d[1]-e[1])-len) > len*.18) return false;
+  const mix = (x,z,t) => x + (z-x)*t;
+  function point(t,s,h=0,wear=0) {
+    return [0,1,2,3,4].map(i=>mix(mix(a[i],c[i],t),mix(e[i],d[i],t),s)).concat(h,wear);
+  }
+  const along = .19 + .62*rand(), side = rand()>.5 ? 1 : -1;
+  const across = walk ? .28+rand()*.45 : .5+side*(.21+rand()*.10);
+  const rx = (.23+rand()*(walk?.33:.58))/len;
+  const rz = (.15+rand()*(walk?.19:.25))/width;
+  const depth = walk ? .038+.019*rand() : .019+.012*rand();
+  const centre = point(along,across,-depth,1);
+  if (Math.abs(TERR.h(centre[0],centre[1])) > .006) return false;
+  const rings = [[],[],[]], n = 16;
+  for (let j=0; j<n; j++) {
+    const angle = j*2*Math.PI/n - 3*Math.PI/4;
+    const dx = Math.cos(angle)*rx, dz = Math.sin(angle)*rz;
+    const at = (f,h,w) => point(along+dx*f,across+dz*f,h,w);
+    const r = .69+rand()*.45;
+    rings[0].push(at(1.34,0,0));
+    rings[1].push(at(r, .004*rand(),.37));
+    rings[2].push(at(r*(.73+.19*rand()), -depth,.93));
+  }
+  for (let j=0; j<n; j++) {
+    const k=(j+1)%n, edge=Math.floor(j/4);
+    // Od rohu po dotyčnicu oválu a od nej k ďalšiemu rohu.
+    if (j%4===2) tri(b,quad[edge],quad[(edge+1)%4],rings[0][j],y);
+    tri(b,quad[(edge+(j%4>=2?1:0))%4],rings[0][j],rings[0][k],y);
+    for(let i=0;i<2;i++){
+      const lo=rings[i], hi=rings[i+1];
+      tri(b,lo[j],lo[k],hi[k],y); tri(b,lo[j],hi[k],hi[j],y);
+    }
+    tri(b,rings[2][j],rings[2][k],centre,y);
+  }
+  sites.push({x:centre[0],z:centre[1],y:y-depth,walk,depth,dx:(c[0]-a[0])/len,dz:(c[1]-a[1])/len});
+  return true;
+}
+
+// Spoločná bezšvová mapa. R = nerovnosti v niekoľkých mierkach, G = kamenivo, B = vlasové trhliny.
+function weatheringMap() {
+  const rand = pavementRandom(831,67);
+  const texture = canvasTex(512, (ctx,n) => {
+    ctx.fillStyle = '#000'; ctx.fillRect(0,0,n,n);
+    function fissure(x,y,angle,count,w) {
+      ctx.lineWidth=w; ctx.strokeStyle='#00f'; ctx.beginPath(); ctx.moveTo(x,y);
+      const branches=[];
+      for(let j=0;j<count;j++){
+        angle += (rand()-.5)*1.32;
+        x+=Math.cos(angle)*(1+rand()*5); y+=Math.sin(angle)*(1+rand()*5);
+        ctx.lineTo(x,y);
+        if(w>.75 && rand()<.067) branches.push([x,y,angle+rand()*2.5-1.25,8+rand()*21,w*.48]);
+      }
+      ctx.stroke();
+      for(const args of branches) fissure(...args);
+    }
+    for(let i=0;i<13;i++) fissure(36+rand()*440,36+rand()*440,rand()*6.28,17+rand()*68,.68+rand()*1.23);
+    const im=ctx.getImageData(0,0,n,n), a=im.data;
+    const heights=new Float32Array(n*n);
+    for(let scale=64;scale>=1;scale/=2){
+      const size=n/scale, field=Float32Array.from({length:size*size},()=>rand()-.5);
+      const get=(x,y)=>field[(x%size)+(y%size)*size];
+      const weight=13*Math.sqrt(scale);
+      for(let y=0;y<n;y++) for(let x=0;x<n;x++){
+        const i=Math.floor(x/scale), j=Math.floor(y/scale), u=x/scale-i, v=y/scale-j;
+        heights[x+y*n]+=weight*((1-v)*((1-u)*get(i,j)+u*get(i+1,j))+v*((1-u)*get(i,j+1)+u*get(i+1,j+1)));
+      }
+    }
+    for(let i=0;i<n*n;i++){ a[i*4]=128+heights[i]; a[i*4+1]=rand()*255; }
+    ctx.putImageData(im,0,0);
+  },{data:true});
+  texture.anisotropy=2;
+  return texture;
+}
+
+const streetUniforms = {
+  uAge:{value:null}, uFault:{value:null}, uFaultN:{value:null},
+  uStone:{value:null}, uStoneN:{value:null}, uScan:{value:0},
+  uStreetVP:{value:new THREE.Matrix4()}, uStreetRT:{value:null}, uStreetReflection:{value:0},
+  uWet:CITY_UNI.uWet
+};
+
+const roadFinish = `
+  float edge = hw-abs(ac);
+  float verge = 1.-smoothstep(.06,.68,edge+.28*(reliefNoise-.5));
+  float lane = hw>3.2 ? hw*.5 : 0.;
+  float rut = 1.-smoothstep(.025,.36,abs(abs(abs(ac)-lane)-.78+(roughPatch-.5)*.24));
+  float offset = seed*131.;
+  // Výkopy: pás po potrubí, kratšia lokálna oprava, samostatné zaliatie škáry.
+  float along = al+offset;
+  float zone = floor(along/18.);
+  float pick = stHash(zone+offset);
+  vec2 cut = vec2(ac-(pick-.5)*hw*1.25,mod(along,18.)-9.);
+  cut.x += cut.y*(stHash(zone+4.)-.5)*.13;
+  vec2 rect = abs(cut)-vec2(.36+stHash(zone+offset+19.)*1.17, .7+stHash(zone+offset+8.)*5.2);
+  float seam = max(rect.x,rect.y)+chip;
+  float trench = max(abs(ac+(seed-.5)*hw)-.32,abs(mod(along+7.,51.)-25.)-15.) + chip*.71;
+  seam = min(seam, trench+6.*step(.52,seed));
+  float repair = 1.-smoothstep(-aa,aa,seam);
+  float tar = 1.-smoothstep(.013,.029+aa,abs(seam));
+  float worn = smoothstep(.34,.66,.54*reliefNoise+.25*roughPatch+.21*seed+.12*verge);
+  broken = worn*(1.-repair)*uScan;
+  vec3 colour = diffuseColor.rgb * mix(vec3(.81,.85,.89), vec3(1.45,1.34,1.19),seed);
+  colour = mix(colour, scan, broken*.92);
+  colour *= mix(1.,mix(.37,1.47,pick),repair) * (1.-.69*tar);
+  colour *= (1.-.19*rut)*(1.-.59*verge);
+  // Liatinový poklop, prstenec a mreža vpustu.
+  vec2 ironUV = vec2(ac-lane,mod(al+offset,47.)-23.5);
+  float r = length(ironUV);
+  float cover = 1.-smoothstep(.343-aa,.343+aa,r);
+  float grid = step(.67,fract((ironUV.x+ironUV.y)*22.))*step(.35,fract((ironUV.x-ironUV.y)*22.));
+  float relief = mix(.38+.45*grid, .08+.73*step(.313,r), step(.285,r));
+  float gz=mod(al+offset+step(0.,ac)*13.,31.)-15.5;
+  float drain = 1.-smoothstep(-aa,aa,max(abs(edge-.31)-.215,abs(gz)-.30));
+  float slots = step(.4,fract(gz*11.))*step(.046,abs(edge-.31))*step(abs(edge-.31),.176)*step(abs(gz),.26);
+  float iron = max(cover,drain)*step(2.4,hw);
+  colour = mix(colour, vec3(.108,.094,.084)*mix(relief,.58-.56*slots,drain),iron);
+  diffuseColor.rgb = colour;
+  basin += .062*rut+.095*verge+.033*tar-.055*repair-.16*iron;
+  polish += .11*rut+.18*iron+.09*tar;
+`;
+
+const pavementFinish = `
+  // Dĺžka a typ panelov sa menia po blokoch aj na protiľahlej strane ulice.
+  float dist = hw>90. ? 1. : abs(ac)-hw;
+  #ifdef FOOTPATH
+    dist = ac+hw;
+  #endif
+  float house = fract(seed+step(ac,0.)*.379);
+  float station = al+house*81.;
+  float stretch = floor(station/32.);
+  float style = stHash(house*53.+stretch);
+  float bitumen = step(.8,style);
+  float narrow = 1.-step(.3,style);
+  float outside = smoothstep(2.24,2.60,dist+.14*(reliefNoise-.5));
+  vec2 pitch=vec2(mix(1.61+house,.76,narrow),mix(2.36,1.18,step(style,.55)));
+  vec2 panel=vec2(station,dist-.24)/pitch;
+  vec2 joint=abs(fract(panel+.5)-.5)*pitch;
+  float line = min(joint.x,joint.y) + chip*.21;
+  float slab=stHash(floor(panel.x)+floor(panel.y)*13.+seed*71.);
+  float gap = (1.-smoothstep(.004,.012+aa*.65,line))*(1.-bitumen);
+  float lip = (1.-smoothstep(.014,.032+aa,line))*(1.-bitumen);
+  float slabCut = max(abs(mod(station,12.)-4.)-.48,abs(dist-1.7)-.71)+chip*.69;
+  float fill = 1.-smoothstep(-aa,aa,slabCut);
+  broken = smoothstep(.39,.66,reliefNoise*.51+roughPatch*.22+slab*.27+.15*outside)*(1.-fill)*uScan;
+  vec3 colour=mix(diffuseColor.rgb*1.55,scan,broken);
+  colour*=mix(vec3(.88,.9,.95),vec3(1.15,1.04,.89),house);
+  colour*=mix(.72+.56*slab,.43,bitumen);
+  colour*=1.+.21*lip-.87*gap;
+  colour=mix(colour,diffuseColor.rgb*(.64+.44*style),fill);
+  float curbDirt=1.-smoothstep(.22,.41,dist+chip);
+  diffuseColor.rgb=colour*(1.-.54*curbDirt-.42*outside);
+  basin += .05*gap+.055*outside+.06*curbDirt-.055;
+`;
+
+function streetFinish(m,kind) {
+  const road = kind==='asphalt';
+  if (!streetUniforms.uAge.value) streetUniforms.uAge.value=weatheringMap();
+  m.customProgramCacheKey=()=> 'post-rain-'+kind;
+  m.onBeforeCompile=sh=>{
+    Object.assign(sh.uniforms,streetUniforms);
+    const vars='varying vec3 vStreet; varying vec2 vWear; varying vec3 vPaving; varying vec4 vGlassPos;\n';
+    sh.vertexShader=vars+`attribute vec3 rd; attribute vec2 wear; uniform mat4 uStreetVP;\n`+
+      sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vStreet=position; vWear=wear; vPaving=rd;
+        vGlassPos=uStreetVP*modelMatrix*vec4(transformed,1.);`);
+    sh.fragmentShader=(kind==='path'?'#define FOOTPATH\n':'')+vars+`
+      uniform sampler2D uAge, uFault, uFaultN, uStone, uStoneN, uStreetRT;
+      uniform float uScan, uWet, uStreetReflection;
+      float stHash(float t){return fract(sin(t*37.41+4.1)*1781.713);}
+    `+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      vec2 p = vStreet.xz;
+      float ac=vPaving.x, al=vPaving.y, hw=vPaving.z, seed=vWear.x;
+      float aa=clamp(length(fwidth(p))*.47,.002,.081);
+      vec3 grit=texture2D(uAge,p/4.3).rgb;
+      float reliefNoise=texture2D(uAge,p/19.73).r;
+      float roughPatch=texture2D(uAge,p.yx/8.87).r;
+      float chip=(grit.x-.5)*.116+(grit.y-.5)*.032;
+      float basin=.53*reliefNoise+.31*roughPatch+.16*grit.r;
+      float broken=0., polish=0.;
+      vec2 scanUV=p/${road?'4.13':'3.34'}+seed;
+      vec3 scan=texture2D(${road?'uFault':'uStone'},scanUV).rgb;
+      scan=mix(vec3(dot(scan,vec3(.28,.57,.15))),scan,.23)*${road?'.64':'1.19'};
+      ${road?roadFinish:pavementFinish}
+      float fracture=max(grit.b,texture2D(uAge,p.yx/9.81).b*broken);
+      float pit=smoothstep(.02,.38,vWear.y);
+      float floorWet=smoothstep(.78,.93,vWear.y);
+      float puddle=max(smoothstep(.586,.618,basin+uWet*.077),floorWet);
+      float damp=smoothstep(.43,.64,basin+uWet*.115);
+      diffuseColor.rgb*=max(.10,(.71+.57*reliefNoise)*(.71+.58*grit.g)*(1.-.87*fracture));
+      diffuseColor.rgb*=1.-.46*pit-.16*floorWet;
+      diffuseColor.rgb*=1.-.24*damp-.27*puddle;
+    `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+      roughnessFactor=mix(clamp(roughnessFactor*.84-.23*damp-polish-.15*uWet,.24,.89),.092,puddle);
+    `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+      #ifdef USE_NORMALMAP_TANGENTSPACE
+        vec3 faultN=texture2D(${road?'uFaultN':'uStoneN'},scanUV).xyz*2.-1.;
+        vec3 raised=normalize(mat3(viewMatrix)*vec3(faultN.x,faultN.z,faultN.y));
+        normal=normalize(mix(normal,raised,broken*.83*(1.-pit)));
+      #endif
+      normal=normalize(mix(normal,nonPerturbedNormal,puddle*.96));
+    `).replace('#include <opaque_fragment>',`
+      if(uStreetReflection>0. && vGlassPos.w>0. && puddle>.001){
+        vec2 st=vGlassPos.xy/vGlassPos.w*.5+.5;
+        float border=min(min(st.x,st.y),min(1.-st.x,1.-st.y));
+        float fade=smoothstep(.0,.062,border)*(1.-smoothstep(27.,67.,vGlassPos.w));
+        float fresnel=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);
+        vec2 ripple=(grit.rg-.5)*vec2(.011,.026)*(1.12-.73*puddle+.27*uWet);
+        vec3 bounced=texture2D(uStreetRT,st+ripple).rgb;
+        float reflectance=(.21+.68*fresnel)*fade*puddle*uStreetReflection;
+        outgoingLight=outgoingLight*(1.-.55*reflectance)+bounced*reflectance;
+      }
+      #include <opaque_fragment>`);
+  };
+  return m;
+}
+
+function streetEdges(m,kind){
+  const curb=kind==='curb';
+  m.customProgramCacheKey=()=> 'street-'+kind;
+  m.onBeforeCompile=sh=>{
+    sh.uniforms.uAge=streetUniforms.uAge;
+    sh.vertexShader='varying vec4 vEdge;\n'+(curb?'attribute vec2 kerb;\n':'')+
+      sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        vEdge=vec4(position.xz,${curb?'kerb':'vec2(0.)'});`);
+    sh.fragmentShader='varying vec4 vEdge; uniform sampler2D uAge;\n'+
+      sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+        vec3 fleck=texture2D(uAge,vEdge.xy/3.3).rgb;
+        float age=texture2D(uAge,vEdge.xy/12.3).r;
+        ${kind==='mark'?`
+          float paint=age*.47+fleck.g*.27+fleck.r*.26-fleck.b*.45;
+          if(paint<.35) discard;
+          diffuseColor.rgb*=mix(.12,.83,smoothstep(.33,.63,paint));
+        `:`
+          diffuseColor.rgb*=(.15+.68*age)*(.46+fleck.g)*(1.-.77*fleck.b);
+        `}
+        ${curb?`
+          float joint=abs(fract(vEdge.z/1.04+.5)-.5);
+          float seam=1.-smoothstep(.004,.012+min(.04,fwidth(vEdge.z)),joint);
+          float bevel=smoothstep(.34,.52,abs(vEdge.w-.5));
+          diffuseColor.rgb*=(1.-.87*seam-.11*bevel)*(.75+fract(floor(vEdge.z/1.04)*.713)*.48);
+        `:''}`);
+  };
+}
+
+// Jeden zrkadlový pohľad pre všetky malé vodné plochy pri hráčovi.
+// V samostatnej vrstve sú len okolité objekty. Žiaden z nich nečíta tento render target.
+Game.prototype.puddleView = function(){
+  const profile=this.settings.profile, cam=this.camera, u=streetUniforms;
+  if (!this.started || profile==='low' || cam.position.y>16 || cam.position.y<.12) {
+    u.uStreetReflection.value=0;
+    return;
+  }
+  const layer=28;
+  if(!this.waterView){
+    const c=new THREE.PerspectiveCamera();
+    c.layers.set(layer);
+    this.waterView={c,rt:new THREE.WebGLRenderTarget(384,216),dir:new THREE.Vector3(),wait:0};
+    this.world.sky.layers.enable(layer);
+    for(const t of this.nightTiles) if(t.glow) t.glow.layers.enable(layer);
+    for(const mesh of [...this.city.tiles,...this.city.treeTiles,...this.city.lampTiles]){
+      mesh.layers.enable(layer);
+    }
+  }
+  const v=this.waterView, {c,rt,dir}=v;
+  const moved=Math.hypot(c.position.x-cam.position.x,c.position.z-cam.position.z);
+  if(u.uStreetReflection.value && --v.wait>0 && moved<.38 && !this.testMode) return;
+  v.wait=profile==='ultra'?1:profile==='medium'?4:2;
+  for(const light of this.scene.children) if(light.isLight) light.layers.enable(layer);
+  c.position.copy(cam.position); c.position.y=.084-cam.position.y;
+  cam.getWorldDirection(dir); dir.y*=-1;
+  c.up.set(0,1,0).applyQuaternion(cam.quaternion); c.up.y*=-1;
+  c.lookAt(dir.add(c.position));
+  c.fov=cam.fov; c.aspect=cam.aspect; c.zoom=cam.zoom; c.near=cam.near; c.far=145; c.updateProjectionMatrix();
+  c.updateMatrixWorld();
+  const r=this.renderer, old=r.getRenderTarget(), shadows=r.shadowMap.render;
+  try {
+    r.shadowMap.render=()=>{}; // použiť tiene z poslednej hlavnej snímky
+    r.setRenderTarget(rt);
+    r.render(this.scene,c);
+    u.uStreetVP.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse);
+    u.uStreetRT.value=rt.texture;
+    u.uStreetReflection.value=1;
+  } finally {
+    r.shadowMap.render=shadows;
+    r.setRenderTarget(old);
+  }
+};
+
+// Drobný štrk a burina len v okolí hráča. Jedna dávka pre všetky črepiny a trsy.
+class GutterDetail {
+  constructor(parent){
+    const material=new THREE.MeshLambertMaterial({flatShading:true});
+    const mesh=this.mesh=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),material,2400);
+    mesh.frustumCulled=false; mesh.receiveShadow=true; mesh.count=0;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    parent.add(mesh);
+    this.matrix=new THREE.Matrix4(); this.q=new THREE.Quaternion(); this.angles=new THREE.Euler();
+    this.p=new THREE.Vector3(); this.s=new THREE.Vector3(); this.color=new THREE.Color();
+  }
+  chip(x,y,z,w,h,d,pitch,yaw,col){
+    const m=this.mesh;
+    if(m.count>=m.instanceMatrix.count) return;
+    this.q.setFromEuler(this.angles.set(pitch,yaw,0,'YXZ'));
+    m.setMatrixAt(m.count,this.matrix.compose(this.p.set(x,y,z),this.q,this.s.set(w,h,d)));
+    m.setColorAt(m.count++,this.color.setHex(col));
+  }
+  update(kerbs,ax,az,sites){
+    const mesh=this.mesh;
+    mesh.visible=game.settings.profile!=='low';
+    if(!mesh.visible) return;
+    if(this.last===kerbs.last) return;
+    this.last=kerbs.last;
+    mesh.count=0;
+    const stones=[0x8c8275,0x645e51,0x504941,0x343130,0xac9f87,0x34373a];
+    const grass=[0x6a713b,0x536129,0x434d21,0x868049];
+    for(const hole of sites){
+      if(Math.abs(hole.x-ax)>30 || Math.abs(hole.z-az)>30) continue;
+      const r=pavementRandom(hole.x,hole.z);
+      for(let j=0;j<23;j++){
+        const a=r()*6.28, rad=r()*.165, h=.005+r()*.014;
+        this.chip(hole.x+Math.cos(a)*rad,hole.y+.003,hole.z+Math.sin(a)*rad,
+          h*(1+r()),h,h*.84,r()*.3,a,stones[Math.floor(r()*6)]);
+      }
+    }
+    const s=kerbs.segs;
+    for(const i of kerbs.asg.keys()){
+      const x=s[i], z=s[i+1], y=s[i+8], dx=s[i+2]-x, dz=s[i+3]-z;
+      if(Math.hypot(dx,dz)<1.4 || Math.abs(y-.12)>.009) continue;
+      const r=pavementRandom(x,z), f=.17+.66*r(), nx=(s[i+6]-x)/2.6, nz=(s[i+7]-z)/2.6;
+      const cx=x+f*dx, cz=z+f*dz, angle=Math.atan2(dx,dz);
+      if(r()<.59){
+        const off=r()>.45?.235:2.55, count=6+Math.floor(20*r());
+        for(let j=0;j<count;j++){
+          const a=r()*6.28, h=.018+.073*r(), t=r()*.22-.11;
+          this.chip(cx+nx*off+t*Math.sin(angle),y+.51*h,cz+nz*off+t*Math.cos(angle),
+            .005,h,.002,r()*1.23,a,grass[Math.floor(r()*4)]);
+        }
+      }
+      const n=Math.floor(23*r()*r());
+      for(let j=0;j<n;j++){
+        const across=.03+r()*.17, t=(r()-.5)*1.6, w=.006+r()*.018;
+        const gx=cx+Math.sin(angle)*t-nx*across, gz=cz+Math.cos(angle)*t-nz*across;
+        if(r()<.18) this.chip(gx,y-.074,gz,.024,.004,.054,.06,r()*6.28,r()<.5?0x886336:0x654222);
+        else this.chip(gx,y-.08,gz,w,w*.53,w*.78,.21,r()*6.28,stones[Math.floor(r()*6)]);
+      }
+    }
+    mesh.instanceMatrix.needsUpdate=true;
+    if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true;
   }
 }
 

@@ -16,13 +16,16 @@ City.prototype.buildRoadsGen = function* (group) {
   }
   inferSidewalks(this.lines);
   const buf = {};
-  const B = (m, y) => buf[m + y] || (buf[m + y] = { m, y, pos: [], uv: [], rd: [], al: m === 'walk' || m === 'cobble' || m === 'path' });
+  const sites = this.erosion = [];
+  let block = 0, canErode = false;
+  const B = (m, y) => buf[m + y] || (buf[m + y] = { m, y, pos: [], uv: [], rd: [], wear: [], al: m === 'walk' || m === 'cobble' || m === 'path' });
   const WALK_H = 0.08, WALK_W = 2.6;
   const tri = (b, a, c, d, y) => { // a,c,d = [x, z, across, along, hw]; vrchná strana hore
     const up = (c[1] - a[1]) * (d[0] - a[0]) - (c[0] - a[0]) * (d[1] - a[1]) > 0;
     for (const q of (up ? [a, c, d] : [a, d, c])) {
-      b.pos.push(q[0], y, q[1]);
-      if (b.al) b.uv.push(q[3] / 3, q[2] / 3); else b.uv.push(q[0] / 8, q[1] / 8);
+      b.pos.push(q[0], y + (q[5] || 0), q[1]);
+      b.wear.push(block, q[6] || 0);
+      if (b.al && q[4] !== 99) b.uv.push(q[3] / 3, q[2] / 3); else b.uv.push(q[0] / 8, q[1] / 8);
       b.rd.push(q[2], q[3], q[4]);
     }
   };
@@ -185,6 +188,9 @@ City.prototype.buildRoadsGen = function* (group) {
       const A0 = P[k], A1 = P[k + 1], N0 = off[k], N1 = off[k + 1];
       const q = (Pp, Nn, o) => [Pp[0] + Nn[0] * o, Pp[1] + Nn[1] * o, o > 0 ? Math.min(o, hwRd) : Math.max(o, -hwRd), Pp[2] + alongOff, hwRd];
       const a0 = q(A0, N0, o0), b0 = q(A0, N0, o1), a1 = q(A1, N1, o0), b1 = q(A1, N1, o1);
+      if (b.m === 'walk') for (const pt of [a0,b0,a1,b1]) pt[4] = Math.abs(o0);
+      if (canErode && (b.m === 'asphalt' || b.m === 'walk') &&
+          erodeBand(b, [a0,a1,b1,b0], y, tri, sites)) continue;
       tri(b, a0, a1, b1, y); tri(b, a0, b1, b0, y);
     }
     return off;
@@ -199,6 +205,13 @@ City.prototype.buildRoadsGen = function* (group) {
     return out;
   };
   // úsek chodníka s obrubníkom a čelami; uzavreté konce
+  const curbUV = [];
+  let curbRun = 0;
+  const curbJoint = (a,b) => {
+    const next = curbRun + Math.hypot(a[0]-b[0],a[1]-b[1]);
+    curbUV.push(curbRun,0, curbRun,1, next,1, curbRun,0, next,1, next,0);
+    curbRun = next;
+  };
   const walkRun = (wb, Pw0, sg, hw, wy, ry, cap0, cap1) => {
     if (Pw0.length < 2) return;
     // zjednodušenie: zhustené body ležia na priamkach – ponechať len zlomy
@@ -215,6 +228,7 @@ City.prototype.buildRoadsGen = function* (group) {
     const at = (k, o) => [Pw[k][0] + off[k][0] * sg * o, Pw[k][1] + off[k][1] * sg * o];
     for (let k = 0; k < Pw.length - 1; k++) {
       const i0 = at(k, hw), i1 = at(k + 1, hw), o0 = at(k, hw + WALK_W), o1 = at(k + 1, hw + WALK_W), cx0 = at(k, hw + 0.24), cx1 = at(k + 1, hw + 0.24);
+      curbJoint(i0, i1);
       curbs.pos.push(i0[0], curbs.y, i0[1], cx0[0], curbs.y, cx0[1], cx1[0], curbs.y, cx1[1], i0[0], curbs.y, i0[1], cx1[0], curbs.y, cx1[1], i1[0], curbs.y, i1[1]);
       const ex = i1[0] - i0[0], ez = i1[1] - i0[1], el = Math.hypot(ex, ez) || 1, nnx = -ez / el, nnz = ex / el, sgn = (nnx * (o0[0] - i0[0]) + nnz * (o0[1] - i0[1])) > 0 ? -1 : 1;
       vquad(i0[0], i0[1], i1[0], i1[1], ry - 0.02, wy, nnx * sgn, nnz * sgn);
@@ -249,6 +263,8 @@ City.prototype.buildRoadsGen = function* (group) {
     if ((LI & 255) === 0) yield [0.09 + 0.2 * LI / this.lines.length, 'Mesto – cesty a chodníky'];
     const L = this.lines[LI], c = ROAD_CLS[L.cls]; if (!c) continue;
     const p = L.pts, hw = c.w / 2;
+    block = pavementRandom(p[0], p[1])();
+    canErode = !(L.flags & 2);
     if (c.m === 'zebra') {
       for (let k = 0; k < p.length - 2; k += 2) {
         const x1 = p[k], z1 = p[k + 1], dx = p[k + 2] - x1, dz = p[k + 3] - z1, len = Math.hypot(dx, dz); if (len < 0.5) continue;
@@ -342,6 +358,7 @@ City.prototype.buildRoadsGen = function* (group) {
       for (const sg of [-1, 1]) { const ox = -uz * (hw + 0.15) * sg, oz = ux * (hw + 0.15) * sg; rails.push(x1 + ox, z1 + oz, x2 + ox, z2 + oz, LI); }
     }
   }
+  block = 0;
   // križovatky: čiary „daj prednosť" na vedľajších cestách, vodiace čiary hlavnej cesty cez križovatku
   for (const J of this.roadNodes) {
     const A = J.arms; let minC = 99; for (const a of A) minC = Math.min(minC, a.cls);
@@ -389,6 +406,7 @@ City.prototype.buildRoadsGen = function* (group) {
       const i0 = P[k], i1 = P[k + 1], o0 = outer[k], o1 = outer[k + 1];
       tri(wb, [i0[0], i0[1], 0, 0, 99], [i1[0], i1[1], 0, 0, 99], [o1[0], o1[1], 0, 0, 99], wy); tri(wb, [i0[0], i0[1], 0, 0, 99], [o1[0], o1[1], 0, 0, 99], [o0[0], o0[1], 0, 0, 99], wy);
       const c0 = [i0[0] + o0[2] * 0.24, i0[1] + o0[3] * 0.24], c1 = [i1[0] + o1[2] * 0.24, i1[1] + o1[3] * 0.24];
+      curbJoint(i0, i1);
       curbs.pos.push(i0[0], curbs.y, i0[1], c0[0], curbs.y, c0[1], c1[0], curbs.y, c1[1], i0[0], curbs.y, i0[1], c1[0], curbs.y, c1[1], i1[0], curbs.y, i1[1]);
       vquad(i0[0], i0[1], i1[0], i1[1], C.y - 0.02, wy, -o0[2], -o0[3]);
       vquad(o0[0], o0[1], o1[0], o1[1], 0, wy, o0[2], o0[3]);
@@ -425,7 +443,8 @@ City.prototype.buildRoadsGen = function* (group) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(b.pos.length).map((v, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    geo.computeVertexNormals();
+    geo.setAttribute('wear', new THREE.Float32BufferAttribute(b.wear, 2));
     geo.setAttribute('rd', new THREE.Float32BufferAttribute(b.rd, 3));
     addTiled(geo, b.m === 'asphalt' ? this.mats.road : this.mats[b.m], b.m === 'asphalt' || b.m === 'rail' ? 'far' : 'mid', (m) => { m.receiveShadow = true; });
   }
@@ -433,6 +452,7 @@ City.prototype.buildRoadsGen = function* (group) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(curbs.pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(curbs.pos.length).map((v, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    geo.setAttribute('kerb', new THREE.Float32BufferAttribute(curbUV,2));
     this.mats.curb.side = THREE.DoubleSide;
     addTiled(geo, this.mats.curb, 'near', (m) => { m.receiveShadow = true; });
   }

@@ -377,7 +377,7 @@ class World {
     this.ground.position.set(this.localX(sx), 0, this.localZ(sz));
     this.sky.position.copy(camPos);
     // hmla sa vo výške rozostupuje (z lietadla je vidieť ďalej)
-    { const hy = clamp(camPos.y, 0, 3000), f = this.scene.fog, fm = game.fogMul || 1; f.near = (500 + hy * 0.8) * fm * fm; f.far = (2600 + hy * 2.2) * fm; }
+    { const hy = clamp(camPos.y, 0, 3000), f = this.scene.fog, fm = game.fogMul || 1; const low = 1 - smoothstep01(12, 150, hy); f.near = (500 - 476 * low + hy * .8) * fm * fm; f.far = (2600 - 1880 * low + hy * 2.2) * fm; }
     // dekorácie – chunky okolo hráča
     const cx = Math.floor(this.absX(focus.x) / this.chunkSize), cz = Math.floor(this.absZ(focus.z) / this.chunkSize);
     if (cx !== this.curChunk.x || cz !== this.curChunk.z) { this.curChunk.x = cx; this.curChunk.z = cz; this._rebuildDecor(cx, cz); }

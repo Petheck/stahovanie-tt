@@ -91,7 +91,7 @@ function buildMaterials2() {
 //  POST-PROCESSING – bloom, MSAA, farebné ladenie a vinetácia
 // =====================================================================
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uSat: { value: 1.1 }, uVig: { value: 0.28 } },
+  uniforms: { tDiffuse: { value: null }, uSat: { value: .93 }, uVig: { value: 0.28 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uSat; uniform float uVig; varying vec2 vUv;
     void main(){ vec4 c = texture2D(tDiffuse, vUv); if (any(isnan(c)) || any(isinf(c))) c = vec4(0.0, 0.0, 0.0, 1.0);
