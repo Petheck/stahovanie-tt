@@ -488,7 +488,8 @@ Minimap.prototype.drawCity = function (g, ax, az, span, z) {
 Game.prototype.autoQuality = function () {
   const s = this.settings;
   if (!s.autoQ || !this.started || this.paused || this.overlay || this.testMode) { this.aqLow = 0; return; }
-  if (this.fps < 28) this.aqLow = (this.aqLow || 0) + 1; else this.aqLow = Math.max(0, (this.aqLow || 0) - 1);
+  // najprv pracuje dynamické rozlíšenie (098z); ďalšie zníženie kvality až keď nestačí
+  if (this.fps < 45 && (this.drs || 1) <= 0.61) this.aqLow = (this.aqLow || 0) + 1; else this.aqLow = Math.max(0, (this.aqLow || 0) - 1);
   if (this.aqLow < 6) return; // ~3 s pod hranicou
   this.aqLow = 0;
   const $ = (id) => document.getElementById(id);

@@ -124,7 +124,7 @@ class CrashWorld {
     while (this.queue.length) {
       const q = this.queue.shift();
       // telesá zásobníka priradené tomuto objektu vypnúť hneď
-      if (C) for (const b of C.pool) if (b.userData.on && b.userData.ci >= 0 && C.dead[b.userData.ci]) { game.physics.removeBody(b); b.userData.on = false; b.userData.ci = -1; }
+      if (C && C.asg) for (const [ci] of [...C.asg]) if (C.dead[ci]) C.park(ci);
       if (C) C.last = [1e9, 1e9];
       // auto pri zlomení objektu stratí len časť rýchlosti (kontakt ho na okamih zastavil)
       const vb = q.veh.body; if (!q.veh.destroyed) { vb.velocity.set(q.vx * q.P.keep, q.vy * 0.5 + vb.velocity.y * 0.5, q.vz * q.P.keep); }

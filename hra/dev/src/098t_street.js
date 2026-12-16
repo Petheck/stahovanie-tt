@@ -30,11 +30,13 @@ class KerbPhysics {
       for (const i of a) { const cx = (S[i] + S[i + 4]) / 2, cz = (S[i + 1] + S[i + 5]) / 2, d = (cx - ax) ** 2 + (cz - az) ** 2; if (d < R * R) cand.push(d, i); }
     }
     const idx = []; for (let k = 0; k < cand.length; k += 2) idx.push(k); idx.sort((a, b) => cand[a] - cand[b]);
-    this.count = Math.min(idx.length, this.pool.length);
-    this.pool.forEach((b, k) => {
-      if (k >= idx.length) { if (b.userData.on) { game.physics.removeBody(b); b.userData.on = false; } return; }
-      if (!b.userData.on) { game.physics.addBody(b); b.userData.on = true; }
-      const i = cand[idx[k] + 1];
+    // prírastkovo: telesá ostávajú vo svete (nepotrebné odparkované pod mapou), tvar sa počíta len pre nové úseky
+    if (!this.asg) { this.asg = new Map(); this.free = []; for (const b of this.pool) { if (!b.userData.on) { game.physics.addBody(b); b.userData.on = true; } this.free.push(b); } }
+    const want = new Set(); for (let k = 0; k < Math.min(idx.length, this.pool.length); k++) want.add(cand[idx[k] + 1]);
+    for (const [i, b] of this.asg) if (!want.has(i)) { b.position.set(0, -600, 0); b.aabbNeedsUpdate = true; this.asg.delete(i); this.free.push(b); }
+    for (const i of want) {
+      if (this.asg.has(i)) continue;
+      const b = this.free.pop(); if (!b) break;
       // štvoruholník i0,i1,o1,o0 → kváder (os z pozdĺž chodníka)
       const mi0x = (S[i] + S[i + 6]) / 2, mi0z = (S[i + 1] + S[i + 7]) / 2, mi1x = (S[i + 2] + S[i + 4]) / 2, mi1z = (S[i + 3] + S[i + 5]) / 2;
       let dx = mi1x - mi0x, dz = mi1z - mi0z; const len = Math.hypot(dx, dz) || 0.1;
@@ -45,8 +47,9 @@ class KerbPhysics {
       const cx = (S[i] + S[i + 2] + S[i + 4] + S[i + 6]) / 4, cz = (S[i + 1] + S[i + 3] + S[i + 5] + S[i + 7]) / 4;
       b.position.set(game.world.localX(cx), wy - h / 2, game.world.localZ(cz));
       b.quaternion.setFromAxisAngle(_kerbUp.set(0, 1, 0), Math.atan2(dx, dz));
-      b.aabbNeedsUpdate = true;
-    });
+      b.aabbNeedsUpdate = true; this.asg.set(i, b);
+    }
+    this.count = this.asg.size;
   }
   onShift() { this.last = [1e9, 1e9]; }
 }

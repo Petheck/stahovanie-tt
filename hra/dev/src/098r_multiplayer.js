@@ -13,7 +13,7 @@ Game.prototype.initMultiplayer = function () {
     box.innerHTML = '<input id="nick" maxlength="16" placeholder="Tvoja prezývka" autocomplete="off" spellcheck="false"><div id="mpstat">Multiplayer: pripájam…</div>';
     inner.insertBefore(box, btn);
     const inp = box.querySelector('#nick');
-    for (const ev of ['click', 'mousedown', 'keydown']) inp.addEventListener(ev, (e) => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Enter') document.getElementById('start').click(); });
+    for (const ev of ['click', 'mousedown', 'keydown']) inp.addEventListener(ev, (e) => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Enter') document.getElementById('startbtn').click(); });
   }
   document.getElementById('start').addEventListener('click', () => {
     if (!this.ready) return;

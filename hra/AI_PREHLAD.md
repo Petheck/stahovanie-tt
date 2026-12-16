@@ -65,6 +65,7 @@ a `node --check`.
 | `06_vehicles.js` | `Vehicle`, `Car` (RaycastVehicle; sedan/džíp/**bus**), `Tank` – motor, prevody, brzdy, drift |
 | `07_jet.js`, `08_heli.js` | lietadlo, vrtuľníky |
 | `09_ai.js`, `097_town.js` | vojaci/AI, pôvodné mestečko a diaľnica |
+| `097z_perf.js` | **výkon fyziky**: `HashBroadphase` (mriežka 8 m v absolútnych súradniciach), `FastCollisionMatrix`, uspávanie áut bez vodiča, `splitGeoTiles`, rýchlejšie `updateMatrixWorld` |
 | `10_game.js` | hlavná trieda `Game`: boot, slučka, kamera, HUD, nastupovanie, reset |
 | `095_models.js`, `096_extras.js` | detailné modely vozidiel, post-processing (bloom, grading, ochrana NaN) |
 | `098_pdata.js` | **mapové dáta** (budovy, cesty, voda, zeleň, stromy, mobiliár) – gzip+base64 |
@@ -90,7 +91,8 @@ a `node --check`.
 | `098w_colliders.js` | **hitboxy** všetkých objektov (lampy, mobiliár, zvodidlá) – zásobník telies okolo hráča |
 | `098x_shadows.js` | kontaktné tiene áut a ľudí, mesačné tiene, počet tieňových svetiel |
 | `098y_crash.js` | **nárazy**: preliačiny a škrabance áut podľa rýchlosti v mieste nárazu, lámanie lámp/stĺpov, odhodenie mobiliáru, hydrant, praskliny budov |
-| `99_start.js` | štart: rozbalenie dát, boot, predhriatie shaderov |
+| `098z_perf.js` | **výkon vykresľovania a plynulosť**: tiene lámp, skrývanie za hmlou, maska trávy po krokoch, šablóny áut, zásobník postáv, predpríprava (`prewarm`), dynamické rozlíšenie |
+| `99_start.js` | štart: rozbalenie dát, boot, načítavacia obrazovka (percentá po jednom), správa „hra je načítaná“ + prezývka |
 
 ## 4. Kľúčové technické princípy
 - **Súradnice**: herné metre, os x/z, mapa otočená o 13,9° (dráha letiska = os). Prevod GPS ↔ hra v `tools/data/proj.py`
@@ -119,6 +121,22 @@ a `node --check`.
   pohľade nepresnú hĺbku a zem „prerazila“ asfalt (cesta vyzerala ako trávnik s čiarami).
 - **Tiene**: tieňové mapy len od reflektorov/lámp (noc), preto pod autami a postavami sú navyše kontaktné tiene
   (`098x_shadows.js`, instancované, veľkosť z fyzikálneho tvaru) a mesačné svetlo; profil ULTRA má GTAO.
+- **Výkon – pravidlá (cieľ 60 FPS, žiadne sekanie pri presune mestom)**:
+  - Fyzika: `HashBroadphase` namiesto SAP (páry aj lúče len v okolí, statické telesá pod y < −60 sa ignorujú →
+    zásobníky telies telesá **neodoberajú**, len ich odparkujú pod mapu), `FastCollisionMatrix` (cannon-es inak
+    nuluje N²/2 položiek každý krok). Autá bez vodiča po ustálení zaspia a nepočítajú lúče kolies.
+    Zásobníky (obrubníky, objekty, budovy) menia tvar len novým telesám; posun počiatku mriežku neprestavuje.
+  - Kreslenie: veľké statické siete sa delia `splitGeoTiles` (cesty 512/1024 m, trávniky a voda 1024 m) s dohľadom
+    podľa druhu; terén a statické objekty za hmlou sa nekreslia; vozidlá ďalej ako 750 m sa skryjú;
+    tiene lámp (reflektory) kreslia len autá, ľudí a blízke stromy a prepočítavajú sa striedavo (každá 2. snímka).
+  - Bez sekania: všetko, čo by sa vytváralo počas jazdy, je pripravené vopred alebo rozložené – `prewarm()`
+    pri načítaní (všetky shadery vrátane tieňových, geometria a textúry naraz), šablóny áut (zdieľaná geometria),
+    zásobník modelov chodcov, najviac 1 nový chodec/auto za snímku, maska trávy sa kreslí po krokoch ≤ 1 ms,
+    brány pozemkov cez mriežku. Nové materiály počas hry pridávaj do `prewarm()`.
+  - Dynamické rozlíšenie (`drs`) drží ~60 FPS; až keď nestačí (FPS < 45 pri 60 % rozlíšení), automatická kvalita
+    vypne efekty/zníži dohľad/tiene.
+  - Meranie: `test/prof.js` (rozpis snímky po systémoch + špičky pri jazde mestom), `test/cpuprof.js` (CPU profil),
+    `test/callbreak.js` (volania kreslenia podľa systému), `test/rendstat.js`, `test/spawncost.js`.
 - **Výkon**: statická geometria je zlúčená/instancovaná po dlaždiciach s vypínaním podľa vzdialenosti;
   pamäť geometrie sa po nahratí do GPU uvoľní (`freeAfterUpload`). **Nikdy neukladaj closure z `buildRoads`**
   (podrží celý rozsah s poliami geometrie – stovky MB).
@@ -137,7 +155,8 @@ a `node --check`.
 - `cd hra/dev && npm install` (three, cannon-es); Playwright + Chromium sú v prostredí predinštalované.
 - `node test/run.js` – štart hry; `test/*.js` – špecializované testy (fyzika `phys`, doprava `traffic`,
   polícia `police`, poškodenie `damage`, hranica `border`, 1. osoba `fps`, obrubníky+značky `street`,
-  breh `bank`, most `bridgedrive`, autobus `bus`, kolízie `colliders`, nárazy `crash`, výkon `perf`, chodníky `walkshot`, snímky `cams.js`
+  breh `bank`, most `bridgedrive`, autobus `bus`, kolízie `colliders`, nárazy `crash`, výkon `perf`/`prof`, chodníky `walkshot`,
+  načítavacia obrazovka `loadui`, snímky `cams.js`
   (`CAMS='[["meno",px,py,pz,tx,ty,tz]]' DAY=1 node test/cams.js`)).
 - Headless beží na SwiftShader (pomalé). **Kontajner má ~6–8 GB limit**: dlhé synchrónne simulácie
   (tisíce `g.frame()` v jednom `evaluate`) a veľké okno vyčerpajú pamäť → používaj `VW=800 VH=450`,

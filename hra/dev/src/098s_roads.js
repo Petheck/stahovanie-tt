@@ -2,7 +2,9 @@
 //  CESTY 2: súvislé pásy so skosenými spojmi, križovatky ako vlastné polygóny so zaoblenými rohmi
 //  (polomer obrubníka), zaoblené konce, chodníky s obrubníkmi aj v oblúkoch – bez prekrývania textúr
 // =====================================================================
-City.prototype.buildRoads = function (group) {
+City.prototype.buildRoads = function (group) { for (const _ of this.buildRoadsGen(group)); }; // eslint-disable-line no-unused-vars
+// stavba ciest po krokoch (yield [podiel mesta 0–1, popis]) – percentá na načítavacej obrazovke
+City.prototype.buildRoadsGen = function* (group) {
   const r = decodeI16(PDATA.r);
   this.lines = [];
   for (let i = 0; i < r.length;) {
@@ -88,6 +90,7 @@ City.prototype.buildRoads = function (group) {
   const endJ = (L, end) => { const p = L.pts, n = p.length / 2, j = end ? n - 1 : 0, g = groupOf(L.cls); if (!g) return false; const N = nodes.get(nk(g, p[j * 2], p[j * 2 + 1])); return !!N && N.arms.length >= 3; };
   this.roadNodes = [];
   for (const [, N] of nodes) if (N.g === 'asphalt' && N.arms.length >= 3) this.roadNodes.push({ x: N.x, z: N.z, arms: N.arms.map((a) => ({ li: a.li, ux: a.ux, uz: a.uz, hw: a.hw, d: a.d || 0, cls: a.cls, walk: !!a.walk })) });
+  yield [0.06, 'Mesto – križovatky'];
   // ------------------------------------------------ mriežka úsekov (test „bod leží na inej ceste")
   const SG = 16, sgrid = new Map(), sk = (ix, iz) => ix * 100003 + iz;
   this.lines.forEach((L, li) => {
@@ -134,6 +137,7 @@ City.prototype.buildRoads = function (group) {
     const b = B(J.N.g, J.y), c = [J.N.x, J.N.z, 0, 0, 60];
     for (let i = 0; i < J.poly.length; i++) { const p = J.poly[i], q = J.poly[(i + 1) % J.poly.length]; tri(b, c, [p[0], p[1], 0, 0, 60], [q[0], q[1], 0, 0, 60], J.y); }
   }
+  yield [0.09, 'Mesto – cesty a chodníky'];
   // ------------------------------------------------ pásy ciest (súvislé, skosené spoje)
   const marks = { pos: [], uv: [], m: 'mark', y: 0 }, curbs = { pos: [], uv: [], m: 'curb', y: 0 };
   const vert = { pos: [], nrm: [] };
@@ -242,6 +246,7 @@ City.prototype.buildRoads = function (group) {
   };
   const rails = [];
   for (let LI = 0; LI < this.lines.length; LI++) {
+    if ((LI & 255) === 0) yield [0.09 + 0.2 * LI / this.lines.length, 'Mesto – cesty a chodníky'];
     const L = this.lines[LI], c = ROAD_CLS[L.cls]; if (!c) continue;
     const p = L.pts, hw = c.w / 2;
     if (c.m === 'zebra') {
@@ -390,6 +395,7 @@ City.prototype.buildRoads = function (group) {
       walkSegs.push(i0[0], i0[1], i1[0], i1[1], o1[0], o1[1], o0[0], o0[1], wy);
     }
   }
+  yield [0.30, 'Mesto – značenie a terén ciest'];
   // ------------------------------------------------ terén: všetko okrem mostov sleduje výšku terénu
   const BG = 32, bgrid = new Map();
   this.lines.forEach((L, li) => {
@@ -407,7 +413,13 @@ City.prototype.buildRoads = function (group) {
   drape(curbs.pos); drape(vert.pos); drape(marks.pos);
   for (let i = 0; i < walkSegs.length; i += 9) { const cx = (walkSegs[i] + walkSegs[i + 4]) / 2, cz = (walkSegs[i + 1] + walkSegs[i + 5]) / 2; if (!onBridge(cx, cz)) walkSegs[i + 8] += TERR.h(cx, cz); }
   this.walkSegs = new Float32Array(walkSegs); this.walkCorners = corners.length; this.junctions = junc.length;
-  // ------------------------------------------------ meshe
+  yield [0.33, 'Mesto – geometria ciest'];
+  // ------------------------------------------------ meshe (rozdelené do dlaždíc 512 m – kreslí sa len okolie v zábere)
+  this.roadTiles = this.roadTiles || [];
+  const addTiled = (geo, mat, kind, setup) => {
+    for (const g of splitGeoTiles(geo, kind === 'far' ? 1024 : 512)) { freeAfterUpload(g); const m = new THREE.Mesh(g, mat); if (setup) setup(m); m.userData.rk = kind; group.add(m); this.roadTiles.push(m); }
+    geo.dispose();
+  };
   for (const key in buf) {
     const b = buf[key]; if (!b.pos.length) continue;
     const geo = new THREE.BufferGeometry();
@@ -415,27 +427,26 @@ City.prototype.buildRoads = function (group) {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(b.pos.length).map((v, i) => (i % 3 === 1 ? 1 : 0)), 3));
     geo.setAttribute('rd', new THREE.Float32BufferAttribute(b.rd, 3));
-    freeAfterUpload(geo);
-    const m = new THREE.Mesh(geo, b.m === 'asphalt' ? this.mats.road : this.mats[b.m]); m.receiveShadow = true; group.add(m);
+    addTiled(geo, b.m === 'asphalt' ? this.mats.road : this.mats[b.m], b.m === 'asphalt' || b.m === 'rail' ? 'far' : 'mid', (m) => { m.receiveShadow = true; });
   }
   if (curbs.pos.length) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(curbs.pos, 3));
-    geo.computeVertexNormals(); const nr = geo.attributes.normal; for (let i = 0; i < nr.count; i++) nr.setXYZ(i, 0, 1, 0);
-    freeAfterUpload(geo);
-    const m = new THREE.Mesh(geo, this.mats.curb); m.material.side = THREE.DoubleSide; m.receiveShadow = true; group.add(m);
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(curbs.pos.length).map((v, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    this.mats.curb.side = THREE.DoubleSide;
+    addTiled(geo, this.mats.curb, 'near', (m) => { m.receiveShadow = true; });
   }
   if (vert.pos.length) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(vert.pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(vert.nrm, 3));
-    freeAfterUpload(geo);
-    const m = new THREE.Mesh(geo, this.mats.curbV); m.receiveShadow = true; group.add(m);
+    addTiled(geo, this.mats.curbV, 'near', (m) => { m.receiveShadow = true; });
   }
   if (marks.pos.length) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(marks.pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(marks.pos.length).map((v, i) => (i % 3 === 1 ? 1 : 0)), 3));
-    const mm = new THREE.Mesh(geo, this.mats.mark); mm.material.side = THREE.DoubleSide; group.add(mm);
+    this.mats.mark.side = THREE.DoubleSide;
+    addTiled(geo, this.mats.mark, 'near');
   }
   this.rgrid = new Map();
   this.lines.forEach((L, li) => {
@@ -471,7 +482,8 @@ City.prototype.buildRoads = function (group) {
       for (let t = 0; t < len - 0.3; t += 2) { const x = x1 + (x2 - x1) * t / len, z = z1 + (z2 - z1) * t / len; pos.push(x - 0.04, 0, z, x + 0.04, 0, z, x + 0.04, 1.1, z, x - 0.04, 0, z, x + 0.04, 1.1, z, x - 0.04, 1.1, z); }
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
-    group.add(new THREE.Mesh(geo, this.mats.rail2));
+    for (const g of splitGeoTiles(geo, 512)) { freeAfterUpload(g); const m = new THREE.Mesh(g, this.mats.rail2); m.userData.rk = 'mid'; group.add(m); this.roadTiles.push(m); }
+    geo.dispose();
   }
 };
 // chodníky zmapované ako samostatné cestičky tesne pri ulici (bez príznaku chodníka): ulica dostane

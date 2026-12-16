@@ -550,7 +550,8 @@ class Game {
     this.god = false;
     // fyzika
     const w = new CANNON.World({ gravity: new CANNON.Vec3(0, -GRAVITY, 0) });
-    w.broadphase = new CANNON.SAPBroadphase(w);
+    w.broadphase = new HashBroadphase(w); // mriežka 8 m (097z_perf.js) namiesto SAP – páry aj lúče len v okolí
+    w.collisionMatrix = new FastCollisionMatrix(); w.collisionMatrixPrevious = new FastCollisionMatrix();
     w.allowSleep = true;
     w.solver.iterations = 8;
     w.defaultContactMaterial.friction = 0.35;
@@ -571,8 +572,10 @@ class Game {
     buildMaterials2();
     await prog(12, 'Svet a obloha');
     this.world = new World(this.scene, this.physics);
-    await prog(16, 'Mesto Pieščany – cesty a budovy');
+    await prog(14, 'Letisko a základňa');
+    if (typeof City !== 'undefined') City.deferBuild = true; // mesto sa stavia po krokoch (plynulé percentá)
     this.base = new Base(this.scene, this.physics);
+    if (this.base.city && this.base.city.buildAsync) { City.deferBuild = false; await this.base.city.buildAsync(prog, 16, 50); }
     await prog(50, 'Vozidlá a postavy');
     this.effects = new Effects(this.scene);
     this.projectiles = new Projectiles();
@@ -632,8 +635,9 @@ class Game {
     const $ = (id) => document.getElementById(id);
     const s = this.settings;
     const start = $('start');
-    start.addEventListener('click', () => {
-      if (!this.ready) return;
+    start.addEventListener('click', (e) => {
+      // do hry sa vstupuje až po načítaní, tlačidlom „VSTÚPIŤ DO HRY“ (alebo Enter v prezývke)
+      if (!this.ready || !this.loadedUI || !(e.target && e.target.closest && e.target.closest('#startbtn'))) return;
       this.audio.init(s.volume);
       this.audio.setVolume(s.volume);
       this.input.lock();

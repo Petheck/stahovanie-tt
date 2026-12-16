@@ -94,7 +94,7 @@ class TerrainMesh {
     this.build(TERR.F, true); this.build(TERR.C, false);
   }
   build(G, fine) {
-    const T = 32, F = TERR.F;
+    const T = fine ? 64 : 32, F = TERR.F; // jemné dlaždice 512 m (menej volaní kreslenia)
     const inFine = (x, z) => x > F.x0 + F.s && z > F.z0 + F.s && x < F.x0 + (F.nx - 1) * F.s && z < F.z0 + (F.nz - 1) * F.s;
     for (let tj = 0; tj < G.nz - 1; tj += T) for (let ti = 0; ti < G.nx - 1; ti += T) {
       const i1 = Math.min(G.nx - 1, ti + T), j1 = Math.min(G.nz - 1, tj + T), W = i1 - ti + 1;
@@ -147,7 +147,7 @@ Game.prototype.terrTick = function () {
   TERR.physTick();
   this.terrVisT = (this.terrVisT || 0) - 1; if (this.terrVisT > 0) return; this.terrVisT = 20;
   const c = this.camera.position, g = this.base.group.position, air = c.y > 60 ? 2.5 : 1;
-  for (const m of this.terrain.tiles) { const s = m.geometry.boundingSphere; const dx = s.center.x + g.x - c.x, dz = s.center.z + g.z - c.z; m.visible = dx * dx + dz * dz < (m.userData.far * air + s.radius) ** 2; }
+  for (const m of this.terrain.tiles) { const s = m.geometry.boundingSphere; const dx = s.center.x + g.x - c.x, dz = s.center.z + g.z - c.z; m.visible = dx * dx + dz * dz < (Math.min(m.userData.far * air, (this.scene.fog ? this.scene.fog.far : 9000) + 200) + s.radius) ** 2; } // za hmlou sa nekreslí
 };
 
 // ---------------------------------------------------------------- fyzika terénu: výškové polia (jemné + hrubé)

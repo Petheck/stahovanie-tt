@@ -363,12 +363,14 @@ class Plots {
       if (this.gateOf(i)) continue; // krídla brán majú vlastné telesá
       const b = free.pop(); if (!b) break; this.fit(b, i); this.assigned.set(i, b);
     }
-    // brány v okolí: načítať / uvoľniť živé objekty
-    for (const g of this.gates) {
-      const d = Math.hypot(g.x - ax, g.z - az);
-      if (!g.broken && d < 60 && !g.live) this.loadGate(g);
-      else if (g.live && d > 80) this.unloadGate(g);
+    // brány v okolí: načítať / uvoľniť živé objekty (mriežka 50 m namiesto všetkých brán mesta; najviac 3 za snímku)
+    if (!this.gateGrid) { this.gateGrid = new Map(); for (const g of this.gates) { const k = this.city.key(g.x, g.z, 50); let a = this.gateGrid.get(k); if (!a) this.gateGrid.set(k, a = []); a.push(g); } }
+    let loads = 0;
+    for (let dx = -50; dx <= 50; dx += 50) for (let dz = -50; dz <= 50; dz += 50) {
+      const a = this.gateGrid.get(this.city.key(ax + dx, az + dz, 50)); if (!a) continue;
+      for (const g of a) if (!g.broken && !g.live && Math.hypot(g.x - ax, g.z - az) < 60) { if (loads >= 3) { this.lastPos.set(1e9, 1e9); continue; } this.loadGate(g); loads++; }
     }
+    for (const g of [...this.live.keys()]) if (Math.hypot(g.x - ax, g.z - az) > 80) this.unloadGate(g);
   }
   gateOf(i) { const S = this.secs; return S.t[i] === F_GATE_BARS || S.t[i] === F_GATE_WOOD; }
   fit(b, i) {
