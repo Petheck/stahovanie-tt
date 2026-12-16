@@ -1,3 +1,41 @@
+// Samostatný server je voliteľný. Statická stránka neotvára žiadny socket.
+const CITY_HOST = JSON.parse(decodeURIComponent(document.querySelector('meta[name="city-room"]')?.content||'null'));
+function cityConnect(g,status){
+  const box=document.querySelector('#start .nickbox');
+  if(box){
+    const link=document.createElement('a');
+    link.style.cssText='font-size:13px;color:#99efd6;text-decoration:underline;cursor:pointer';
+    if(CITY_HOST.user){
+      document.getElementById('nick').value=CITY_HOST.user;
+      link.textContent=CITY_HOST.user+' · Odhlásiť sa';link.href='#';
+      link.onclick=async e=>{e.preventDefault();const r=await fetch('/logout',{method:'POST'});if(r.ok)location.reload();};
+    }else{link.href='/ucet';link.textContent='Prihlásiť sa alebo vytvoriť účet';}
+    box.append(link);
+  }
+  let delay=1500;
+  function connect(){
+    const socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/room');
+    const transport={async presence(s){
+      if(socket.readyState===1&&socket.bufferedAmount<16384)socket.send(JSON.stringify({n:s.n,p:s.p,y:s.y,s:s.s,dd:s.dd,hp:s.hp,v:s.v,o:s.o}));
+    }};
+    socket.onmessage=({data})=>{
+      const msg=JSON.parse(data);
+      if(msg.id){MP.me=msg.id;MP.room=transport;delay=1500;status('online');return;}
+      if(!g.started)return;
+      const peers=msg.players.filter(p=>p.peer!==MP.me);
+      const ids=new Set(peers.map(p=>p.peer));
+      const left=[...MP.peers.keys()].filter(id=>!ids.has(id)).map(peer=>({peer}));
+      g.mpPeers({peers,left});
+    };
+    socket.onclose=()=>{
+      MP.room=null; MP.me=null;
+      g.mpPeers({peers:[],left:[...MP.peers.keys()].map(peer=>({peer}))});
+      status('offline');
+      setTimeout(connect,delay); delay=Math.min(delay*2,30000);
+    };
+  }
+  connect();
+}
 // =====================================================================
 //  MULTIPLAYER – všetci, kto majú hru práve otvorenú (capability `room`, len presence):
 //  prezývka bez ukladania, hráči na mape, avatary s menom, PvP streľba, zabitia
@@ -23,8 +61,9 @@ Game.prototype.initMultiplayer = function () {
   // zoznam hráčov online
   const list = document.createElement('div'); list.id = 'mplist'; list.className = 'shadowtxt'; document.getElementById('hud').appendChild(list); this.mpList = list;
   this.mpProxies = new Map();
-  const setStat = (t) => { MP.status = t; const el = document.getElementById('mpstat'); if (el) el.textContent = t === 'online' ? 'Multiplayer: pripojený – hráči v meste sa uvidia na mape' : t === 'offline' ? 'Multiplayer nie je dostupný (otvor hru cez Claude prihlásený) – hráš sám' : 'Multiplayer: pripájam…'; };
+  const setStat = (t) => { MP.status = t; const el = document.getElementById('mpstat'); if (el) el.textContent = t === 'online' ? 'Multiplayer: pripojený – hráči v meste sa uvidia na mape' : t === 'offline' ? 'Režim pre jedného hráča' : 'Multiplayer: pripájam…'; };
   setStat('connecting');
+  if(CITY_HOST){cityConnect(this,setStat);return;}
   (async () => {
     try {
       if (!window.claude || !window.claude.use) { setStat('offline'); return; }

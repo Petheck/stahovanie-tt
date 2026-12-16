@@ -24,7 +24,7 @@ class CityPhone {
     ].filter(job=>job.route.every(i=>this.places[i]));
     this.wallet=30; this.done=0; this.job=null; this.step=0;
     try {
-      const data=JSON.parse(localStorage.getItem(CITY_SAVE));
+      const data=CITY_HOST?.user ? CITY_HOST.save : JSON.parse(localStorage.getItem(CITY_SAVE));
       if(data && Number.isSafeInteger(data.wallet) && data.wallet>=0 && Number.isSafeInteger(data.done) && data.done>=0){
         this.wallet=data.wallet; this.done=data.done;
         const job=this.jobs.find(j=>j.name===data.job);
@@ -48,7 +48,15 @@ class CityPhone {
     },true);
   }
   save(){
-    try{localStorage.setItem(CITY_SAVE,JSON.stringify({wallet:this.wallet,done:this.done,job:this.job?.name,step:this.step}));}
+    const body=JSON.stringify({wallet:this.wallet,done:this.done,job:this.job?.name,step:this.step});
+    if(CITY_HOST?.user){
+      this.pending=(this.pending||Promise.resolve()).then(async()=>{
+        const r=await fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true});
+        this.temporary=!r.ok;
+      }).catch(()=>{this.temporary=true;});
+      return;
+    }
+    try{localStorage.setItem(CITY_SAVE,body);}
     catch {this.temporary=true;}
   }
   get stop(){return this.job && this.places[this.job.route[this.step]];}
@@ -103,9 +111,9 @@ class CityPhone {
     const g=this.g;
     if(['home','jobs','places','shop'].includes(key))return this.render(key);
     if(key==='map'||key==='close')return this.close(key==='map');
-    if(key==='cancel'){this.job=null; this.step=0;this.badge.textContent='';g.clearWaypoint();this.save();return this.render();}
+    if(key==='cancel'){this.job=null; this.step=0;this.hold=0;this.badge.textContent='';g.clearWaypoint();this.save();return this.render();}
     if(/^job\d+$/.test(key) && !this.job){
-      this.job=this.jobs[Number(key.slice(3))];this.step=0;this.save();key='resume';
+      this.job=this.jobs[Number(key.slice(3))];this.restored=true;this.step=0;this.save();key='resume';
     }
     if(key==='resume'){this.navigate();return this.close();}
     if(key.startsWith('place')){

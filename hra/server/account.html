@@ -1,0 +1,13 @@
+<!doctype html><html lang="sk"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pieščany · Účet</title>
+<style>
+body{background:radial-gradient(ellipse at top,#234455,#0a1220);min-height:100vh;display:grid;place-items:center;margin:0;color:#e8faff;font:16px/1.5 system-ui}
+main{width:min(85vw,360px)}input,button{box-sizing:border-box;font:inherit;width:100%;margin:5px 0 15px;padding:12px;border:1px solid #ffffff36;border-radius:12px;background:#ffffff0a;color:inherit}
+button{cursor:pointer}button:first-of-type{background:#96efcf;color:#142942;font-weight:bold}a,small{color:#96efcf}small{letter-spacing:.18em}
+</style><main><small>PIEŠČANY　 /　 CITY</small><h1>Tvoj účet</h1>
+<p>Prihlás sa pre prístup k peňaženke a zákazkám na iných zariadeniach. Hosťovský postup zostáva v prehliadači.</p>
+<form method="post" action="/login">
+<label>Meno (3 až 16 znakov bez diakritiky)<input required name="name" autocomplete="username" pattern="[a-zA-Z0-9_\-]{3,16}"></label>
+<label>Heslo (aspoň 10 znakov)<input required type="password" minlength="10" maxlength="128" name="pass" autocomplete="current-password"></label>
+<button>Prihlásiť sa</button><button formaction="/register">Vytvoriť nový účet</button></form>
+<a href="/">Späť do hry</a></main></html>
