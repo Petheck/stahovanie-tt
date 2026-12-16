@@ -70,6 +70,7 @@ Game.prototype.perfCull = function () {
   for (const v of this.vehicles) {
     if (!v.root || v === pv) continue;
     const p = v.body.position, d2 = (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2, far = d2 > lim2;
+    if (v.paint && !far) setOrionDetail(v,v.destroyed || d2 < (v.farModel?.visible ? 72*72 : 87*87));
     if (far && v.root.visible) { v.root.visible = false; v._fcHid = true; } else if (!far && v._fcHid) { v.root.visible = true; v._fcHid = false; }
   }
 };
@@ -267,4 +268,26 @@ World.prototype._chunkInside = function (ix, iz) {
 {
   const _so = Game.prototype.shiftOrigin;
   Game.prototype.shiftOrigin = function (dx, dz) { const bp = this.physics.broadphase; if (bp && bp.onShift) bp.onShift(dx, dz, () => _so.call(this, dx, dz)); else _so.call(this, dx, dz); };
+}
+
+// Za 87 m prepneme na spoločnú siluetu s dvoma materiálmi.
+// Hysterézia bráni prepínaniu detailov pri jazde okolo hranice.
+const orionFarShapes = new Map();
+function setOrionDetail(car,near){
+  if(!near && !car.farModel){
+    const tour=car.paintIdx%3===0;
+    if(!orionFarShapes.has(tour)){
+      const steel=new THREE.BoxGeometry(1.81,.764,4.59).translate(0,-.106,0);
+      const dark=[sideProfile([[-1,.27],[-.2,.77],[tour?1.77:1,.77],[tour?2.16:1.9,.27]],1.52)];
+      for(const x of [-.86,.86])for(const z of [-1.32,1.32])dark.push(cylX(.36,.25,8).translate(x,-.35,z).toNonIndexed());
+      const shape=mergeGeometries([steel.toNonIndexed(),mergeGeometries(dark)],true);
+      shape.userData.shared=true;orionFarShapes.set(tour,shape);
+    }
+    car.farModel=new THREE.Mesh(orionFarShapes.get(tour),[car.paint,MAT.glassDark]);
+    car.farModel.userData.origMat=car.farModel.material;
+    car.root.add(car.farModel);
+  }
+  if(car.farModel)car.farModel.visible=!near;
+  car.chassisGroup.visible=near;
+  for(const w of car.wheelMeshes)w.visible=near;
 }

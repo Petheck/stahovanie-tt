@@ -50,10 +50,11 @@ const server=createServer(async(req,res)=>{
     for await(const part of req){body+=part;if(body.length>2048)return reply(413);}
     if(path==='/save'){
       if(!user)return reply(401);
-      const {wallet,done,job,step}=JSON.parse(body);
+      const {wallet,done,job,step,garage}=JSON.parse(body);
       if(![wallet,done,step].every(n=>Number.isSafeInteger(n)&&n>=0)||step>3||
         (job!==undefined&&(typeof job!=='string'||job.length>50)))return reply(400);
-      db.prepare('UPDATE players SET progress=? WHERE name=?').run(JSON.stringify({wallet,done,job,step}),user.name);
+      if(garage && (![1,3].includes(garage.index)||!Number.isInteger(garage.color)||garage.color<0||garage.color>0xffffff))return reply(400);
+      db.prepare('UPDATE players SET progress=? WHERE name=?').run(JSON.stringify({wallet,done,job,step,garage:garage?{index:garage.index,color:garage.color}:undefined}),user.name);
       return reply(204);
     }
     const redirect=token=>{

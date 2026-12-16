@@ -604,5 +604,6 @@ Car.prototype.dashboard=function(){
   mkMesh(rbox(.114,.077,.046,.017),dark,wheel,0,0,.011);
   for(let i=0;i<3;i++)mkMesh(new THREE.BoxGeometry(.024,.131,.017).translate(0,-.091,0),rim,wheel,0,0,0,0,0,[0,1.37,-1.37][i]);
   mergeChildrenByMaterial(wheel,false);
+  panel.traverse(o=>{if(o.isMesh)o.userData.origMat=o.material;});
   return this.dash={panel,wheel,needle,rpm};
 };

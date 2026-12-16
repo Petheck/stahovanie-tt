@@ -22,10 +22,11 @@ class CityPhone {
       {name:'Taxi po záverečnej',msg:'Vyzdvihni Lenku autom na Sasinkovej. Zavezieš ju na Winterovu.',route:[2,0],pay:42,taxi:true},
       {name:'Stratené kľúče',msg:'Na námestí ťa čaká recepčný. Zanes kľúče na Winterovu a potom k mostu.',route:[3,0,4],pay:55}
     ].filter(job=>job.route.every(i=>this.places[i]));
-    this.wallet=30; this.done=0; this.job=null; this.step=0;
+    this.station=0; this.wallet=30; this.done=0; this.job=null; this.step=0;
     try {
       const data=CITY_HOST?.user ? CITY_HOST.save : JSON.parse(localStorage.getItem(CITY_SAVE));
       if(data && Number.isSafeInteger(data.wallet) && data.wallet>=0 && Number.isSafeInteger(data.done) && data.done>=0){
+        if([1,3].includes(data.garage?.index) && Number.isInteger(data.garage.color))this.garage=data.garage;
         this.wallet=data.wallet; this.done=data.done;
         const job=this.jobs.find(j=>j.name===data.job);
         if(job && Number.isInteger(data.step) && job.route[data.step]!==undefined){
@@ -48,7 +49,7 @@ class CityPhone {
     },true);
   }
   save(){
-    const body=JSON.stringify({wallet:this.wallet,done:this.done,job:this.job?.name,step:this.step});
+    const body=JSON.stringify({wallet:this.wallet,garage:this.garage,done:this.done,job:this.job?.name,step:this.step});
     if(CITY_HOST?.user){
       this.pending=(this.pending||Promise.resolve()).then(async()=>{
         const r=await fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true});
@@ -84,7 +85,14 @@ class CityPhone {
       body='<h2>Nočná zmena</h2><p>Pieščany · Dokončené zákazky: '+this.done+'</p>';
       if(this.job)body+=button('resume',this.job.name,this.stop.label);
       body+=button('jobs','Zákazky',this.job?'1 aktívna':this.jobs.length+' voľné')+
-        button('places','Navigácia','Miesta')+button('shop','Obchod a servis','€')+button('map','Mapa mesta','M');
+        button('places','Navigácia','Miesta')+button('shop','Obchod a servis','€')+button('garage','Garáž',this.garage?'1 auto':'Predajňa')+button('radio','Autorádio',['Vypnuté','Váh FM','Pulz 92'][this.station])+button('map','Mapa mesta','↗');
+    }else if(section==='garage'){
+      body='<h2>Garáž</h2><p>'+(notice||'Jedno miesto. Lak vlastného auta sa ukladá spolu s postupom.')+'</p>';
+      if(this.garage){
+        const active=this.personal && this.g.vehicles.includes(this.personal) && !this.personal.destroyed;
+        body+=button('deliver',active?'Nájsť moje auto':'Pristaviť auto',this.garage.index===3?'Tour':'GT',!!this.g.player.inVehicle);
+        body+=button('sell','Predať auto','+45 €',!!this.g.player.inVehicle);
+      }else body+=button('gt','Orion GT','60 €',this.wallet<60)+button('tour','Orion Tour','75 €',this.wallet<75);
     }else if(section==='jobs'){
       if(this.job){
         body='<h2>'+this.job.name+'</h2><p>'+this.job.msg+'</p>'+button('resume','Pokračovať',this.stop.label)+button('cancel','Zrušiť zákazku','Bez odmeny');
@@ -109,7 +117,19 @@ class CityPhone {
   }
   choose(key){
     const g=this.g;
-    if(['home','jobs','places','shop'].includes(key))return this.render(key);
+    if(['home','jobs','places','shop','garage'].includes(key))return this.render(key);
+    if(key==='radio'){this.station=(this.station+1)%3;return this.render();}
+    if(key==='deliver')return this.deliver();
+    if(key==='sell'&&this.garage&&!g.player.inVehicle){
+      if(this.personal && g.vehicles.includes(this.personal))this.personal.remove();
+      this.personal=this.garage=null;this.wallet+=45;this.save();return this.render('garage');
+    }
+    if((key==='gt'||key==='tour')&&!this.garage){
+      const cost=key==='gt'?60:75;
+      if(this.wallet<cost)return;
+      this.wallet-=cost;this.garage={index:key==='gt'?1:3,color:key==='gt'?0x497eab:0x9b373b};
+      this.save();return this.render('garage');
+    }
     if(key==='map'||key==='close')return this.close(key==='map');
     if(key==='cancel'){this.job=null; this.step=0;this.hold=0;this.badge.textContent='';g.clearWaypoint();this.save();return this.render();}
     if(/^job\d+$/.test(key) && !this.job){
@@ -128,12 +148,56 @@ class CityPhone {
     }else{
       if(!v?.paint||v.destroyed||v.body.velocity.length()>=1)return;
       if(key==='service'&&v.health<v.maxHealth)v.health=v.maxHealth;
-      else if(colors[key])v.paint.color.setHex(colors[key]);
+      else if(colors[key]){v.paint.color.setHex(colors[key]);if(v===this.personal)this.garage.color=colors[key];}
       else return;
     }
     this.wallet-=price; this.save();this.render('shop','Zaplatené · '+price+' €');
   }
+  // Výdaj auta na najbližšom voľnom úseku vozovky, vždy mimo hráča.
+  deliver(){
+    const g=this.g, p=g.player.body.position;
+    if(!this.garage || g.player.inVehicle)return;
+    const old=this.personal;
+    if(old && g.vehicles.includes(old) && !old.destroyed){
+      g.setWaypoint(g.world.absX(old.body.position.x),g.world.absZ(old.body.position.z),'Moje auto');
+      this.close();return;
+    }
+    const ax=g.world.absX(p.x),az=g.world.absZ(p.z);
+    for(let i=0;i<32;i++){
+      const a=i*2.4,r=12+i;
+      const road=g.city.nearestRoad(ax+r*Math.cos(a),az+r*Math.sin(a),6,4,16);
+      if(!road || Math.hypot(ax-road.x,az-road.z)<8)continue;
+      const line=g.city.lines[road.li],q=line.pts,j=road.seg*2;
+      if(line.flags&2)continue;
+      const dx=q[j+2]-q[j],dz=q[j+3]-q[j+1],len=Math.hypot(dx,dz);
+      if(len*Math.min(road.t,1-road.t)<3)continue;
+      const offset=ROAD_CLS[line.cls].w*.25/len;
+      const x=road.x-dz*offset,z=road.z+dx*offset;
+      if(g.city.occupied(x,z,2.4)||Math.abs(TERR.h(x,z))>.3)continue;
+      const lx=g.world.localX(x),lz=g.world.localZ(z);
+      if([...g.vehicles,...g.civilians].some(v=>Math.hypot(v.body.position.x-lx,v.body.position.z-lz)<7))continue;
+      const car=new Car(x,z,Math.atan2(-dx,-dz),false,'sedan',this.garage.index);
+      car.paint.color.setHex(this.garage.color);car.ctrl.handbrake=true;
+      g.vehicles.push(car);this.personal=car;
+      g.setWaypoint(x,z,'Moje auto');this.close();return;
+    }
+    this.render('garage','Nenašlo sa miesto. Skús to pri dlhšej ulici.');
+  }
+  radio(dt){
+    if(!this.station || this.g.player.inVehicle?.type!=='car')return;
+    this.beatT=(this.beatT||0)-dt;
+    if(this.beatT>0)return;
+    const slow=this.station===1, i=this.beat||0;
+    this.beatT+=slow ? .275 : .205;
+    const root=(slow?[45,41,48,43]:[38,45,41,43])[i>>3];
+    const play=(n,t,type,vol)=>this.g.audio.ui(440*Math.pow(2,(n-69)/12),t,type,vol);
+    if(i%4===0)play(root,.66,'sine',.16);
+    const note=(slow?[12,19,24,27,19,24,31,19]:[24,31,36,31,27,19,22,19])[i%8];
+    play(root+note,.39,slow?'sine':'triangle',.064);
+    this.beat=(i+1)%32;
+  }
   tick(dt){
+    this.radio(dt);
     if(!this.job)return;
     if(!this.restored){this.restored=true;this.navigate();}
     const g=this.g,v=g.player.inVehicle, p=(v||g.player).body.position,dest=this.stop;

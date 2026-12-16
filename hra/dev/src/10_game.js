@@ -789,6 +789,7 @@ class Game {
   enterVehicle(v) {
     const p = this.player;
     if (v.traffic) v.traffic.detach();
+    if(v.paint){setOrionDetail(v,true);v.root.visible=true;v._fcHid=false;}
     if (v.parked) v.stolen = true;
     p.inVehicle = v; v.driver = p;
     this.physics.removeBody(p.body);
@@ -932,19 +933,8 @@ class Game {
     dt = Math.min(dt, 0.1);
     this.fpsT += dt; this.fpsN++;
     if (this.fpsT > 0.5) { this.fps = this.fpsN / this.fpsT; this.fpsT = 0; this.fpsN = 0; if (this.autoQuality) this.autoQuality(); }
-    if (!this.started) {
-      // pozadie štartovacej obrazovky – pomalý prelet nad základňou
-      const t = now * 0.00004;
-      this.camera.position.set(Math.cos(t) * 420, 120, Math.sin(t) * 420 + 50);
-      this.camera.lookAt(0, 0, -80);
-      this.world.update(this.camera.position, this.camera.position, dt);
-      this.base.update(dt, now / 1000);
-      for (const v of this.vehicles) v.interpolate(1);
-      for (const c of this.characters) c.animate(dt, 1);
-      for (const p of this.props) p.sync(1);
-      this.render();
-      return;
-    }
+    // Úvod je nepriehľadný. Scénu pod ním už pripravila warmup().
+    if (!this.started) return;
     if (this.testMode) return;
     if (this.paused) { this.render(); this.input.endFrame(); return; }
     this.frame(dt);
