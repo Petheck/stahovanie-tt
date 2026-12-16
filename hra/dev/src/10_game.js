@@ -974,6 +974,7 @@ class Game {
     this.trafficMgr.update(dt);
     this.parkedMgr.update(dt);
     this.navTick(dt);
+    this.phone.tick(dt);
     this.weatherTick(dt);
     this.lifeTick(dt);
     this.plotsTick(dt);

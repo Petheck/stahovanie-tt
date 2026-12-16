@@ -409,6 +409,7 @@ Game.prototype.initTown = async function (prog) {
   this.initFPS();
   this.initGameplay();
   this.initMultiplayer();
+  this.phone = new CityPhone(this);
   await prog(82, 'Textúry');
   this.loadPBR();
   for (let i = 0; this.pbrState === 'loading' && i < 600; i++) await prog(82 + Math.min(8, i * 0.08), 'Textúry');
