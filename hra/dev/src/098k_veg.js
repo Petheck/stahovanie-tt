@@ -600,23 +600,28 @@ class CityGrass {
     mat.customProgramCacheKey = () => 'vegPlants';
     return mat;
   }
-  inst(base, N) {
+  inst(base, N, radius = Infinity, inner = 0) {
     const g = new THREE.InstancedBufferGeometry();
     g.index = base.index; for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, base.attributes[k]);
     const a = new Float32Array(N * N * 2); let o = 0;
-    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { a[o++] = i; a[o++] = j; }
-    g.setAttribute('aG', new THREE.InstancedBufferAttribute(a, 2)); g.instanceCount = N * N; return g;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      // Shader tieto bunky úplne skryje aj po posune kamery a náhodnom rozptyle.
+      const d2 = (i - (N >> 1)) ** 2 + (j - (N >> 1)) ** 2;
+      if (d2 > (radius + 2) ** 2 || d2 < Math.max(0, inner - 2) ** 2) continue;
+      a[o++] = i; a[o++] = j;
+    }
+    g.setAttribute('aG', new THREE.InstancedBufferAttribute(a.subarray(0, o), 2)); g.instanceCount = o / 2; return g;
   }
   setQuality(R, cell) {
     this.U.uR.value = R; this.U.uPR.value = R * 1.45;
     const N = Math.ceil(2 * R / cell) + 1, NP = Math.ceil(2 * R * 1.45 / this.U.uPCell.value) + 1;
-    if (this.N !== N || this.U.uCell.value !== cell) { this.N = N; this.U.uCell.value = cell; const old = this.mesh.geometry; this.mesh.geometry = this.inst(this.geoBase, N); old.dispose(); }
-    if (this.NP !== NP) { this.NP = NP; const old = this.pmesh.geometry; this.pmesh.geometry = this.inst(this.pGeoBase, NP); old.dispose(); }
+    if (this.N !== N || this.U.uCell.value !== cell) { this.N = N; this.U.uCell.value = cell; const old = this.mesh.geometry; this.mesh.geometry = this.inst(this.geoBase, N, R / cell); old.dispose(); }
+    if (this.NP !== NP) { this.NP = NP; const old = this.pmesh.geometry; this.pmesh.geometry = this.inst(this.pGeoBase, NP, R * 1.45 / this.U.uPCell.value); old.dispose(); }
     // vzdialený prstenec (redšie väčšie trsy) – tráva siaha ďaleko, bez holej plochy
     const RF = R >= 25 ? Math.min(112, R * 2.2) : 0, cf = this.UF.uCell.value;
     this.UF.uR.value = RF; this.UF.uRin.value = R;
     const NF = RF ? Math.ceil(2 * RF / cf) + 1 : 0;
-    if (this.NF !== NF) { this.NF = NF; const old = this.fmesh.geometry; this.fmesh.geometry = NF ? this.inst(this.geoBase, NF) : new THREE.BufferGeometry(); old.dispose(); }
+    if (this.NF !== NF) { this.NF = NF; const old = this.fmesh.geometry; this.fmesh.geometry = NF ? this.inst(this.geoBase, NF, RF / cf, R * .75 / cf) : new THREE.BufferGeometry(); old.dispose(); }
     this.maskS = Math.max(192, Math.ceil((RF || R * 1.45) * 2 + 20)); this.U.uMaskS.value = this.maskS;
     this.last.set(1e9, 1e9);
   }

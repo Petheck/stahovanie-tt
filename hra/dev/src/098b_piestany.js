@@ -419,13 +419,13 @@ Game.prototype.initTown = async function (prog) {
   this.initLife();
   this.initWeather();
   this.initNight();
-  this.initProfiles();
   this.initPolice();
   await prog(60, 'Stromy, tráva a výsadba');
   const t0 = performance.now(); this.initPlots(); this.plotsMs = Math.round(performance.now() - t0);
   await prog(78, 'Pouličné vybavenie');
   this.initInfra();
   this.initTerrain();
+  this.initProfiles();
   await prog(79,'Mosty a ulice');
   this.initBridges();
   this.initStreet();
@@ -445,6 +445,7 @@ Game.prototype.initTown = async function (prog) {
   if (this.initCrash) this.initCrash();
   this.initGameplay();
   await prog(84, 'Okolie hráča');
+  this.loadPBR();
 };
 Game.prototype.enforceBorder = function (dt) {
   const v = this.player.inVehicle, b = v ? v.body : this.player.body;
@@ -518,29 +519,27 @@ Minimap.prototype.drawCity = function (g, ax, az, span, z) {
   g.strokeStyle = 'rgba(255,60,40,0.9)'; g.lineWidth = lw(8, 2); g.stroke(this.borderPath);
 };
 // automatická kvalita – pri dlhodobo nízkom FPS postupne vypína drahé veci
+// Rozlíšenie ostáva pod kontrolou hráča. Dlhšie zaťaženie zmení iba
+// dosah detailov a interval obnovy odrazov, bez prestavby shaderov.
 Game.prototype.autoQuality = function () {
-  const s = this.settings;
-  if (!s.autoQ || !this.started || this.paused || this.overlay || this.testMode) { this.aqLow = 0; return; }
-  // najprv pracuje dynamické rozlíšenie (098z); ďalšie zníženie kvality až keď nestačí
-  if (this.fps < 45 && (this.drs || 1) <= 0.61) this.aqLow = (this.aqLow || 0) + 1; else this.aqLow = Math.max(0, (this.aqLow || 0) - 1);
-  if (this.aqLow < 6) return; // ~3 s pod hranicou
-  this.aqLow = 0;
-  const $ = (id) => document.getElementById(id);
-  let what = '';
-  if (s.post) { s.post = false; $('setPost').checked = false; what = 'efekty vypnuté'; }
-  else if ((this.viewScale || 1) > 0.7) { this.viewScale = 0.7; this.city.visT = 0; what = 'kratšia dohľadnosť mesta'; }
-  else if (s.shadows > 1) { s.shadows = 1; what = 'tiene znížené'; }
-  else if (s.res > 0.6) { s.res = s.res > 0.75 ? 0.75 : 0.6; what = 'rozlíšenie ' + Math.round(s.res * 100) + ' %'; }
-  else if (s.shadows > 0) { s.shadows = 0; what = 'tiene vypnuté'; }
-  else if (s.res > 0.5) { s.res = 0.5; what = 'rozlíšenie 50 %'; }
-  else return;
-  if (what.startsWith('tiene')) {
-    this.world.setShadowQuality(s.shadows); this.renderer.shadowMap.enabled = s.shadows > 0; $('setShadow').value = String(s.shadows);
-    this.scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { m.needsUpdate = true; }); } });
+  if(!this.started || this.paused || this.overlay || this.testMode || document.hidden)return;
+  const level=this.detailPressure||0;
+  let next=level;
+  if(!this.settings.autoQ)next=0;
+  else if(this.fps<45){
+    this.goodSamples=0;
+    this.badSamples=(this.badSamples||0)+1;
+    if(this.badSamples>=5)next=Math.min(2,level+1);
+  }else{
+    this.badSamples=0;
+    this.goodSamples=this.fps>56?(this.goodSamples||0)+1:0;
+    if(this.goodSamples>=24)next=Math.max(0,level-1);
   }
-  if (what.startsWith('rozl')) { $('setRes').value = String(s.res); this.applyResolution(); this.onResize(); }
-  s.save();
-  this.hud.message('Automatická kvalita: ' + what, 2);
+  if(next!==level){
+    this.goodSamples=this.badSamples=0;
+    this.detailPressure=next;
+    this.setDetailRanges();
+  }
 };
 
 // ---------------------------------------------------------------- zaparkované autá (dajú sa ukradnúť)

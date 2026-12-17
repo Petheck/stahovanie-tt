@@ -222,11 +222,66 @@ Game.prototype.warmup = async function (prog) {
     if (this.infra) { this.infra.visT = 0; this.infra.update(0); }
     this.lifeT = 0; this.lifeTick(0.3);
   } catch (e) { console.warn('warmup', e); }
-  // Three pripraví programy pri prvom použití viditeľných materiálov.
-  // Ponecháme aktívne dlaždice, orezanie kamerou aj bežný rozsah tieňov.
   this.initPerf();
-  await prog(96, 'Prvý pohľad na mesto');
-  this.render();
-  this.ready = true;
-  await prog(100, 'Pripravené');
+  await prog(93,'Vozidlá, svetlá a chodci');
+  this.prebuildCivilians(12);
+  await this.prepareDrive(prog);
+  this.ready=true;
+  await prog(100,'Pripravené');
+};
+
+// Prvý priechod s rovnakým osvetlením a postprocesom ako počas jazdy.
+// Malé pomocné modely za úvodnou obrazovkou zaručia nahratie dát do GPU
+// aj pre autá, ktoré pri štarte stoja mimo zorného poľa.
+Game.prototype.prepareDrive=async function(prog){
+  const samples=new THREE.Group(), peopleSamples=[];
+  samples.position.copy(this.camera.position).addScaledVector(this.camera.getWorldDirection(new THREE.Vector3()),-3);
+  samples.scale.setScalar(.012);
+  const reference=this.vehicles.find(v=>v.spec);
+  if(reference){
+    for(const spec of FLEET){
+      for(const lod of [0,1]){
+        for(const {type,geo} of fleetParts(spec.id,lod)){
+          const mat=type==='paint'?reference.paint:type==='glass'?fleetGlass:fleetTrim;
+          samples.add(new THREE.Mesh(geo,mat));
+        }
+      }
+    }
+    reference.lightRig ||= carLightRig(reference);
+    if(reference.lightRig){
+      reference.lightRig.rig.visible=false;
+      const lights=reference.lightRig.rig.clone();
+      lights.traverse(o=>o.visible=true);
+      samples.add(lights);
+    }
+  }
+  for(let id=0;id<people.length;id++){
+    const person=humanMesh(id);
+    person.castShadow=false;
+    peopleSamples.push(person);samples.add(person);
+  }
+  this.preparingDrive=true;
+  samples.traverse(o=>o.frustumCulled=false);
+  this.scene.add(samples);
+  try{
+    await prog(95,'Príprava nočných odrazov');
+    this.render();
+    await prog(97,'Dokončujem grafiku');
+    // Počkať bez blokovania formulára aj na asynchrónne príkazy grafiky.
+    const gl=this.renderer.getContext();
+    if(gl.fenceSync){
+      const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+      if(sync){
+        gl.flush();
+        const until=performance.now()+30000;
+        while(performance.now()<until && gl.clientWaitSync(sync,0,0)===gl.TIMEOUT_EXPIRED)
+          await new Promise(resolve=>setTimeout(resolve,32));
+        gl.deleteSync(sync);
+      }
+    }
+  } finally{
+    this.preparingDrive=false;
+    this.scene.remove(samples);
+    for(const person of peopleSamples)person.skeleton.dispose();
+  }
 };

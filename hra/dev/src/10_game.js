@@ -576,9 +576,8 @@ class Game {
       else if(cores<=4 || memory<=4)s.profile='medium';
     }
     if(s.profile && PROFILES[s.profile]){
-      const preset=PROFILES[s.profile];
       if(s.profile==='low')s.msaa=false;
-      s.res=Math.min(s.res,preset.res);
+
     }
     this.canvas = document.getElementById('game');
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !!this.settings.msaa, powerPreference: 'high-performance' });

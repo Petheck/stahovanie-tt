@@ -647,7 +647,10 @@ class FacadeDetail {
         const noCol = new Set(['glass', 'reveal', 'bulb', 'gpanel', 'lampGlow', 'plate', 'lamp', 'bell', 'vent', 'ac', 'dish', 'gasbox', 'elbox', 'bwin', 'wlamp', 'wlampGlow', 'planter', 'chair', 'rack']);
         if (!noCol.has(k)) { m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); }
         if (k === 'reveal') m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
-        m.visible = false; m.layers.enable(28); this.mesh.add(m); S[k] = { m, n: 0, cap }; // vrstva 28 = odrazy v mlákach
+        m.visible = false;
+        // V mlákach sa prejavia najmä presvetlené okná a vstupy.
+        if (['glass','gpanel','lampGlow','wlampGlow','bulb','panel','slab'].includes(k))m.layers.enable(28);
+        this.mesh.add(m); S[k] = { m, n: 0, cap }; // vrstva 28 = odrazy v mlákach
       }
       return S;
     });
@@ -679,7 +682,7 @@ class FacadeDetail {
       px = x; py = y; pz = z;
     }
   }
-  building(i) {
+  building(i, ax, az) {
     if(i===4541||i===6339||i===PRIOR.id)return false;
     const C = this.city, cls = C.cls[i];
     if (cls === 3 || cls === 4 || C.state[i] !== 0) return false;
@@ -697,6 +700,9 @@ class FacadeDetail {
         const k2 = (k + 1) % m, x1 = R[k * 2], z1 = R[k * 2 + 1], x2 = R[k2 * 2], z2 = R[k2 * 2 + 1];
         const L = Math.hypot(x2 - x1, z2 - z1); if (L < 1.8) continue;
         const ux = (x2 - x1) / L, uz = (z2 - z1) / L, nx = uz * sgn, nz = -ux * sgn, ang = Math.atan2(nx, nz);
+        // Vzdialenú odvrátenú stenu zakryje samotná budova. Rezerva
+        // pokrýva pohyb kamery počas zostavovania ďalšej sady.
+        if ((ax-x1)*nx+(az-z1)*nz < -32) continue;
         const at = (u, off) => [x1 + ux * u + nx * off, z1 + uz * u + nz * off];
         // rímsa pod strechou, sokel, zvod
         if (h > 4.5 && cls !== 5) { const [cx, cz] = at(L / 2, 0); this.put('cornice', cx, by + h, cz, ang, L + 0.3, st.type === 'D' ? 1.25 : 1, st.type === 'D' ? 1.3 : 1, st.trim ? st.trimCol : new THREE.Color(fcol).multiplyScalar(1.04).getHex()); }
@@ -849,7 +855,7 @@ class FacadeDetail {
       }
       const nb = Math.max(2, Math.round((w - 0.1) / 0.12)), stp = (w - 0.1) / nb;
       for (let b = 1; b < nb; b++) { const xx = -hw + 0.05 + b * stp, [bx, bz] = P(xx, zf); this.put('bar', bx, y + 0.12, bz, ang, 1, rh - 0.14, 1, railCol); }
-      for (let b = 0; b < nb; b++) {
+      if ((ox-this.centerX)**2+(oz-this.centerZ)**2+y*y<36*36) for (let b = 0; b < nb; b++) {
         const xx = -hw + 0.05 + (b + 0.5) * stp, [ax, az] = P(xx, zf), sc = stp / 0.104;
         this.put('arcD', ax, y + rh - 0.02, az, ang, sc, sc * 0.9, 1, railCol); // oblúky pod madlom
         if (bi.rail === 0 && b % 2 === 0) this.put('arc', ax, y + 0.14, az, ang, sc, sc * 0.9, 1, railCol); // vlnka nad spodnou tyčou
@@ -866,23 +872,33 @@ class FacadeDetail {
     }
   }
   *build(ax, az) {
+    this.centerX=ax; this.centerZ=az;
     const list = []; this.city.near(ax, az, this.R, (i) => { const d = this.city.dist2D(i, ax, az); if (d < this.R) list.push([d, i]); });
     list.sort((a, b) => a[0] - b[0]);
     const done = new Set(); let t0 = performance.now();
     for (const [, i] of list) {
       if (this.B.glass.n > this.capWin) break;
-      if (this.building(i)) done.add(i);
-      if (performance.now() - t0 > 2.5) { yield; t0 = performance.now(); }
+      if (this.building(i,ax,az)) done.add(i);
+      if (performance.now() - t0 > 1.25) { yield; t0 = performance.now(); }
     }
     return done;
   }
   commit(done) {
     const S = this.B;
     for (const e of Object.values(S)) {
-      e.m.count = e.n; e.m.instanceMatrix.needsUpdate = true; if (e.m.instanceColor) e.m.instanceColor.needsUpdate = true;
-      if (e.m.geometry.attributes.aWin) { e.m.geometry.attributes.aWin.needsUpdate = true; e.m.geometry.attributes.aSize.needsUpdate = true; }
-      if (e.m.geometry.attributes.aNum) e.m.geometry.attributes.aNum.needsUpdate = true;
-      e.m.geometry.attributes.aBid.needsUpdate = true;
+      const m=e.m;
+      m.count=e.n;
+      if(e.n){
+        const upload=a=>{
+          if(!a)return;
+          a.clearUpdateRanges();
+          a.addUpdateRange(0,e.n*a.itemSize);
+          a.needsUpdate=true;
+        };
+        upload(m.instanceMatrix);upload(m.instanceColor);
+        const attrs=m.geometry.attributes;
+        upload(attrs.aWin);upload(attrs.aSize);upload(attrs.aNum);upload(attrs.aBid);
+      }
       e.m.visible = e.n > 0;
     }
     for (const e of Object.values(this.sets[this.front])) e.m.visible = false;

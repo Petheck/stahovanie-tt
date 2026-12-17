@@ -17,13 +17,28 @@ try {
   await __prog(9, 'Grafika');
   const __g = new Game();
   await __g.boot(__prog);
+  await __prog(86,'Textúry ciest a budov');
+  const until=performance.now()+30000;
+  while(__g.pbrState==='loading' && performance.now()<until)
+    await new Promise(resolve=>setTimeout(resolve,50));
+  if(__g.pbrState==='loading')__g.pbrState='error';
+  await __prog(89,'Stromy a mestská zeleň');
+  // Priprav aj druhy mimo štartovacej štvrte, bez ich vykresľovania.
+  for(const variants of Object.values(__g.plots.veg.geos)){
+    for(const geo of variants){
+      geo.bark.computeBoundingSphere();
+      geo.leaves.computeBoundingSphere();
+    }
+    await new Promise(resolve=>setTimeout(resolve,0));
+  }
   await __g.warmup(__prog);
   window.__game = __g;
   window.__dbg = { physRay, CG, PDATA, THREE, Missile, Car, TrafficDriver, VEG_UNI, VEGT, TERR, ROAD_CLS, RaycastResult: CANNON.RaycastResult };
   __el('start').classList.add('loaded');
   __g.loadedUI=true;
   window.dispatchEvent(new Event('city-ready'));
-  setTimeout(()=>__g.loadPBR(),0);
+  __el('loadEstimate').hidden=true;
+  try{localStorage.setItem('city-load-v2',String(Math.round(performance.now()/1000)));}catch{}
 } catch (e) {
   console.error(e);
   const lt = document.getElementById('loadtxt');

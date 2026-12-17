@@ -152,13 +152,13 @@ a `node --check`.
   - Kreslenie: veľké statické siete sa delia `splitGeoTiles` (cesty 512/1024 m, trávniky a voda 1024 m) s dohľadom
     podľa druhu; terén a statické objekty za hmlou sa nekreslia; vozidlá ďalej ako 750 m sa skryjú;
     tiene lámp (reflektory) kreslia len autá, ľudí a blízke stromy a prepočítavajú sa striedavo (každá 2. snímka).
-  - Pri štarte sa vykreslí viditeľné okolie. Dohľad sa rozšíri počas prvých piatich sekúnd.
-    Detailné stromy vznikajú podľa potreby. Po zmene modelov stromov obnov atlas vzdialených stromov
+  - Pri štarte sa pripraví okolie, autá, postavy, materiály a odrazy pred vstupom.
+    Varianty stromov sa pripravujú pri štarte. Po zmene modelov stromov obnov atlas vzdialených stromov
     cez `node test/bake-trees.js` so statickým GAME_URL a znova spusti `bash build.sh`.
     Server posiela herný modul oddelene s kompresiou gzip a adresou odvodenou z obsahu.
     Používateľské údaje sú len v necachovanej vstupnej stránke a odpovediach API.
-  - Dynamické rozlíšenie (`drs`) drží ~60 FPS; až keď nestačí (FPS < 45 pri 60 % rozlíšení), automatická kvalita
-    vypne efekty/zníži dohľad/tiene.
+  - Rozlíšenie riadi hráč. Automatika upravuje dohľad detailov a frekvenciu odrazov.
+    Vstup do auta a čas simulácie preverí node test/drive-cost.js (PROFILE=low alebo high).
   - Meranie: `test/prof.js` (rozpis snímky po systémoch + špičky pri jazde mestom), `test/cpuprof.js` (CPU profil),
     `test/callbreak.js` (volania kreslenia podľa systému), `test/rendstat.js`, `test/spawncost.js`.
 - **Výkon**: statická geometria je zlúčená/instancovaná po dlaždiciach s vypínaním podľa vzdialenosti;

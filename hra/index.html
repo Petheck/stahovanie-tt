@@ -58,6 +58,7 @@
  #portrait{height:clamp(175px,32vh,350px)}
  #casting{padding:14px}
 }
+#loadEstimate{margin-top:10px;font-size:13px;color:#c3cbd3}
 
   @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @keyframes kenburns { from { transform: scale(1.02) translate(0,0); } to { transform: scale(1.1) translate(-1.5%, -1%); } }
@@ -223,7 +224,7 @@
     </section>
   </div>
   <div class="loading"><div><span id="loadlbl">Pripájam sa k mestu…</span><b id="loadpct">0 %</b></div>
-    <div class="track"><i id="loadbar"></i></div><div id="loadtxt" role="alert"></div></div>
+    <div class="track"><i id="loadbar"></i></div><div id="loadEstimate">Odhad načítania · 1 až 2 minúty podľa zariadenia</div><div id="loadtxt" role="alert"></div></div>
 </div>
 <script>
 // Formulár funguje už pri sťahovaní herného modulu.
@@ -231,6 +232,10 @@
   const el=id=>document.getElementById(id);
   const host=window.cityAccount=JSON.parse(decodeURIComponent(document.querySelector('meta[name="city-room"]')?.content||'null'));
   const form=el('access'), nick=el('nick'), pass=el('pass'), start=el('startbtn'), error=el('accessError');
+  try{
+    const seconds=Number(localStorage.getItem('city-load-v2'));
+    if(seconds>0 && seconds<600)el('loadEstimate').textContent='Odhad podľa posledného štartu · približne '+(5*Math.ceil(seconds/5))+' s';
+  }catch{}
   function refresh(){
     form.hidden=!!host?.user;
     el('credentials').hidden=!host||!!host.user;
@@ -306,7 +311,7 @@
     <div class="row"><span>Čas dňa <b id="timeLbl"></b></span><input type="range" id="setTime" min="0" max="24" step="0.25"></div>
     <div class="row"><span>Plynúci čas (1 h = 2 min)</span><input type="checkbox" id="setTimeFlow"></div>
     <div class="row"><span>Počasie</span><select id="setWeather"><option value="clear">Jasno</option><option value="partly">Polooblačno</option><option value="overcast">Zamračené</option><option value="rain">Dážď</option><option value="fog">Hmla</option></select></div>
-    <div class="row"><span>Automatická kvalita (pri nízkom FPS)</span><input type="checkbox" id="setAutoQ"></div>
+    <div class="row"><span>Automatický dosah detailov (pevné rozlíšenie)</span><input type="checkbox" id="setAutoQ"></div>
     <div class="row"><span>Rozlíšenie vykresľovania</span>
       <select id="setRes"><option value="0.5">50 %</option><option value="0.6">60 %</option><option value="0.75">75 %</option><option value="1">100 %</option><option value="1.5">150 %</option><option value="2">200 %</option></select></div>
     <div>
@@ -5841,9 +5846,8 @@ class Game {
       else if(cores<=4 || memory<=4)s.profile='medium';
     }
     if(s.profile && PROFILES[s.profile]){
-      const preset=PROFILES[s.profile];
       if(s.profile==='low')s.msaa=false;
-      s.res=Math.min(s.res,preset.res);
+
     }
     this.canvas = document.getElementById('game');
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !!this.settings.msaa, powerPreference: 'high-performance' });
@@ -9274,9 +9278,7 @@ class City {
     if (this.visT <= 0) {
       this.visT = 0.5;
       const air = game.cameraRig.mode === 'air' || game.cameraRig.mode === 'cockpit' || game.camera.position.y > 60;
-      // Začneme najbližšími dlaždicami. Po vstupe rozšírime dohľad
-      // pri pravidelných aktualizáciách, v lietadle ihneď.
-      const vs = (game.viewScale || 1) * (air ? 1 : .36+.64*clamp((game.time||0)/5,0,1));
+      const vs = game.viewScale || 1;
       const lim = ((air ? clamp(game.scene.fog.far, 3200, 6500) : 1700) * vs) ** 2, limT = ((air ? 2500 : 1100) * vs) ** 2, limS = ((air ? 900 : 500) * vs) ** 2;
       const cx = game.camera.position.x, cz = game.camera.position.z, gx0 = this.base.group.position.x, gz0 = this.base.group.position.z;
       const vis = (im, L) => { const s = im.isInstancedMesh ? im.boundingSphere : im.geometry.boundingSphere; if (!s) return; const gx = s.center.x + gx0, gz = s.center.z + gz0; im.visible = (gx - cx) ** 2 + (gz - cz) ** 2 < L + s.radius * s.radius * 4; };
@@ -9794,13 +9796,13 @@ Game.prototype.initTown = async function (prog) {
   this.initLife();
   this.initWeather();
   this.initNight();
-  this.initProfiles();
   this.initPolice();
   await prog(60, 'Stromy, tráva a výsadba');
   const t0 = performance.now(); this.initPlots(); this.plotsMs = Math.round(performance.now() - t0);
   await prog(78, 'Pouličné vybavenie');
   this.initInfra();
   this.initTerrain();
+  this.initProfiles();
   await prog(79,'Mosty a ulice');
   this.initBridges();
   this.initStreet();
@@ -9820,6 +9822,7 @@ Game.prototype.initTown = async function (prog) {
   if (this.initCrash) this.initCrash();
   this.initGameplay();
   await prog(84, 'Okolie hráča');
+  this.loadPBR();
 };
 Game.prototype.enforceBorder = function (dt) {
   const v = this.player.inVehicle, b = v ? v.body : this.player.body;
@@ -9893,29 +9896,27 @@ Minimap.prototype.drawCity = function (g, ax, az, span, z) {
   g.strokeStyle = 'rgba(255,60,40,0.9)'; g.lineWidth = lw(8, 2); g.stroke(this.borderPath);
 };
 // automatická kvalita – pri dlhodobo nízkom FPS postupne vypína drahé veci
+// Rozlíšenie ostáva pod kontrolou hráča. Dlhšie zaťaženie zmení iba
+// dosah detailov a interval obnovy odrazov, bez prestavby shaderov.
 Game.prototype.autoQuality = function () {
-  const s = this.settings;
-  if (!s.autoQ || !this.started || this.paused || this.overlay || this.testMode) { this.aqLow = 0; return; }
-  // najprv pracuje dynamické rozlíšenie (098z); ďalšie zníženie kvality až keď nestačí
-  if (this.fps < 45 && (this.drs || 1) <= 0.61) this.aqLow = (this.aqLow || 0) + 1; else this.aqLow = Math.max(0, (this.aqLow || 0) - 1);
-  if (this.aqLow < 6) return; // ~3 s pod hranicou
-  this.aqLow = 0;
-  const $ = (id) => document.getElementById(id);
-  let what = '';
-  if (s.post) { s.post = false; $('setPost').checked = false; what = 'efekty vypnuté'; }
-  else if ((this.viewScale || 1) > 0.7) { this.viewScale = 0.7; this.city.visT = 0; what = 'kratšia dohľadnosť mesta'; }
-  else if (s.shadows > 1) { s.shadows = 1; what = 'tiene znížené'; }
-  else if (s.res > 0.6) { s.res = s.res > 0.75 ? 0.75 : 0.6; what = 'rozlíšenie ' + Math.round(s.res * 100) + ' %'; }
-  else if (s.shadows > 0) { s.shadows = 0; what = 'tiene vypnuté'; }
-  else if (s.res > 0.5) { s.res = 0.5; what = 'rozlíšenie 50 %'; }
-  else return;
-  if (what.startsWith('tiene')) {
-    this.world.setShadowQuality(s.shadows); this.renderer.shadowMap.enabled = s.shadows > 0; $('setShadow').value = String(s.shadows);
-    this.scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { m.needsUpdate = true; }); } });
+  if(!this.started || this.paused || this.overlay || this.testMode || document.hidden)return;
+  const level=this.detailPressure||0;
+  let next=level;
+  if(!this.settings.autoQ)next=0;
+  else if(this.fps<45){
+    this.goodSamples=0;
+    this.badSamples=(this.badSamples||0)+1;
+    if(this.badSamples>=5)next=Math.min(2,level+1);
+  }else{
+    this.badSamples=0;
+    this.goodSamples=this.fps>56?(this.goodSamples||0)+1:0;
+    if(this.goodSamples>=24)next=Math.max(0,level-1);
   }
-  if (what.startsWith('rozl')) { $('setRes').value = String(s.res); this.applyResolution(); this.onResize(); }
-  s.save();
-  this.hud.message('Automatická kvalita: ' + what, 2);
+  if(next!==level){
+    this.goodSamples=this.badSamples=0;
+    this.detailPressure=next;
+    this.setDetailRanges();
+  }
 };
 
 // ---------------------------------------------------------------- zaparkované autá (dajú sa ukradnúť)
@@ -11572,9 +11573,21 @@ Game.prototype.applyShadows = function (q) {
   this.scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { m.needsUpdate = true; }); } });
   const el = document.getElementById('setShadow'); if (el) el.value = String(q);
 };
+Game.prototype.setDetailRanges = function(){
+  const key=this.settings.profile, p=PROFILES[key]||PROFILES.high;
+  const k=[1,.84,.68][this.detailPressure||0];
+  this.viewScale=p.view*k;
+  this.facade.enabled=key!=='low';
+  this.facade.R=({low:0,medium:54,high:72,ultra:105}[key]??72)*k;
+  this.facade.dirty=true;
+  const veg=this.plots.veg;
+  veg.R=Math.round(p.treeR*k);
+  veg.last.set(1e9,1e9);
+  this.city.visT=this.plots.visT=0;
+};
 Game.prototype.applyProfile = function (key, silent) {
   const p = PROFILES[key] || PROFILES.high, s = this.settings;
-  s.profile = key; const msaaChanged = s.msaa !== p.msaa; s.msaa = p.msaa; s.res = p.res; s.post = p.post;
+  s.profile = key; const msaaChanged = s.msaa !== p.msaa; s.msaa = p.msaa; s.post = p.post;
   this.viewScale = p.view;
   if(this.trafficMgr)this.trafficMgr.target={low:6,medium:9,high:13,ultra:16}[key];
   if(this.civMgr)this.civMgr.target={low:24,medium:32,high:40,ultra:48}[key];
@@ -11582,13 +11595,13 @@ Game.prototype.applyProfile = function (key, silent) {
   this.applyResolution(); this.onResize();
   if (this.gtaoPass) this.gtaoPass.enabled = p.ao;
   if (this.cityGrass) { this.cityGrass.enabled = p.grass; this.cityGrass.setQuality(p.grassR, p.grassCell); }
-  if (this.facade) { this.facade.enabled = key !== 'low'; this.facade.R = { low: 0, medium: 70, high: 100, ultra: 150 }[key] || 100; this.facade.dirty = true; }
-  if (this.plots && this.plots.veg) { this.plots.veg.R = p.treeR; this.plots.veg.last.set(1e9, 1e9); }
+  this.detailPressure=0;
+  this.setDetailRanges();
   if (p.pbr && this.pbrState === 'off') this.loadPBR();
   if (this.city) this.city.visT = 0; if (this.plots) this.plots.visT = 0;
   s.save();
   const $ = (id) => document.getElementById(id);
-  if ($('setRes')) $('setRes').value = String(p.res); if ($('setPost')) $('setPost').checked = p.post; if ($('setMsaa')) $('setMsaa').checked = p.msaa; if ($('setProfile')) $('setProfile').value = key;
+  if ($('setRes')) $('setRes').value = String(s.res); if ($('setPost')) $('setPost').checked = p.post; if ($('setMsaa')) $('setMsaa').checked = p.msaa; if ($('setProfile')) $('setProfile').value = key;
   if (!silent) this.hud.message('Grafický profil: ' + p.name + (msaaChanged ? ' (vyhladzovanie sa zmení po obnovení stránky)' : ''), 2.5);
 };
 Game.prototype.initProfiles = function () {
@@ -12417,23 +12430,28 @@ class CityGrass {
     mat.customProgramCacheKey = () => 'vegPlants';
     return mat;
   }
-  inst(base, N) {
+  inst(base, N, radius = Infinity, inner = 0) {
     const g = new THREE.InstancedBufferGeometry();
     g.index = base.index; for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, base.attributes[k]);
     const a = new Float32Array(N * N * 2); let o = 0;
-    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { a[o++] = i; a[o++] = j; }
-    g.setAttribute('aG', new THREE.InstancedBufferAttribute(a, 2)); g.instanceCount = N * N; return g;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      // Shader tieto bunky úplne skryje aj po posune kamery a náhodnom rozptyle.
+      const d2 = (i - (N >> 1)) ** 2 + (j - (N >> 1)) ** 2;
+      if (d2 > (radius + 2) ** 2 || d2 < Math.max(0, inner - 2) ** 2) continue;
+      a[o++] = i; a[o++] = j;
+    }
+    g.setAttribute('aG', new THREE.InstancedBufferAttribute(a.subarray(0, o), 2)); g.instanceCount = o / 2; return g;
   }
   setQuality(R, cell) {
     this.U.uR.value = R; this.U.uPR.value = R * 1.45;
     const N = Math.ceil(2 * R / cell) + 1, NP = Math.ceil(2 * R * 1.45 / this.U.uPCell.value) + 1;
-    if (this.N !== N || this.U.uCell.value !== cell) { this.N = N; this.U.uCell.value = cell; const old = this.mesh.geometry; this.mesh.geometry = this.inst(this.geoBase, N); old.dispose(); }
-    if (this.NP !== NP) { this.NP = NP; const old = this.pmesh.geometry; this.pmesh.geometry = this.inst(this.pGeoBase, NP); old.dispose(); }
+    if (this.N !== N || this.U.uCell.value !== cell) { this.N = N; this.U.uCell.value = cell; const old = this.mesh.geometry; this.mesh.geometry = this.inst(this.geoBase, N, R / cell); old.dispose(); }
+    if (this.NP !== NP) { this.NP = NP; const old = this.pmesh.geometry; this.pmesh.geometry = this.inst(this.pGeoBase, NP, R * 1.45 / this.U.uPCell.value); old.dispose(); }
     // vzdialený prstenec (redšie väčšie trsy) – tráva siaha ďaleko, bez holej plochy
     const RF = R >= 25 ? Math.min(112, R * 2.2) : 0, cf = this.UF.uCell.value;
     this.UF.uR.value = RF; this.UF.uRin.value = R;
     const NF = RF ? Math.ceil(2 * RF / cf) + 1 : 0;
-    if (this.NF !== NF) { this.NF = NF; const old = this.fmesh.geometry; this.fmesh.geometry = NF ? this.inst(this.geoBase, NF) : new THREE.BufferGeometry(); old.dispose(); }
+    if (this.NF !== NF) { this.NF = NF; const old = this.fmesh.geometry; this.fmesh.geometry = NF ? this.inst(this.geoBase, NF, RF / cf, R * .75 / cf) : new THREE.BufferGeometry(); old.dispose(); }
     this.maskS = Math.max(192, Math.ceil((RF || R * 1.45) * 2 + 20)); this.U.uMaskS.value = this.maskS;
     this.last.set(1e9, 1e9);
   }
@@ -12997,13 +13015,68 @@ Game.prototype.warmup = async function (prog) {
     if (this.infra) { this.infra.visT = 0; this.infra.update(0); }
     this.lifeT = 0; this.lifeTick(0.3);
   } catch (e) { console.warn('warmup', e); }
-  // Three pripraví programy pri prvom použití viditeľných materiálov.
-  // Ponecháme aktívne dlaždice, orezanie kamerou aj bežný rozsah tieňov.
   this.initPerf();
-  await prog(96, 'Prvý pohľad na mesto');
-  this.render();
-  this.ready = true;
-  await prog(100, 'Pripravené');
+  await prog(93,'Vozidlá, svetlá a chodci');
+  this.prebuildCivilians(12);
+  await this.prepareDrive(prog);
+  this.ready=true;
+  await prog(100,'Pripravené');
+};
+
+// Prvý priechod s rovnakým osvetlením a postprocesom ako počas jazdy.
+// Malé pomocné modely za úvodnou obrazovkou zaručia nahratie dát do GPU
+// aj pre autá, ktoré pri štarte stoja mimo zorného poľa.
+Game.prototype.prepareDrive=async function(prog){
+  const samples=new THREE.Group(), peopleSamples=[];
+  samples.position.copy(this.camera.position).addScaledVector(this.camera.getWorldDirection(new THREE.Vector3()),-3);
+  samples.scale.setScalar(.012);
+  const reference=this.vehicles.find(v=>v.spec);
+  if(reference){
+    for(const spec of FLEET){
+      for(const lod of [0,1]){
+        for(const {type,geo} of fleetParts(spec.id,lod)){
+          const mat=type==='paint'?reference.paint:type==='glass'?fleetGlass:fleetTrim;
+          samples.add(new THREE.Mesh(geo,mat));
+        }
+      }
+    }
+    reference.lightRig ||= carLightRig(reference);
+    if(reference.lightRig){
+      reference.lightRig.rig.visible=false;
+      const lights=reference.lightRig.rig.clone();
+      lights.traverse(o=>o.visible=true);
+      samples.add(lights);
+    }
+  }
+  for(let id=0;id<people.length;id++){
+    const person=humanMesh(id);
+    person.castShadow=false;
+    peopleSamples.push(person);samples.add(person);
+  }
+  this.preparingDrive=true;
+  samples.traverse(o=>o.frustumCulled=false);
+  this.scene.add(samples);
+  try{
+    await prog(95,'Príprava nočných odrazov');
+    this.render();
+    await prog(97,'Dokončujem grafiku');
+    // Počkať bez blokovania formulára aj na asynchrónne príkazy grafiky.
+    const gl=this.renderer.getContext();
+    if(gl.fenceSync){
+      const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+      if(sync){
+        gl.flush();
+        const until=performance.now()+30000;
+        while(performance.now()<until && gl.clientWaitSync(sync,0,0)===gl.TIMEOUT_EXPIRED)
+          await new Promise(resolve=>setTimeout(resolve,32));
+        gl.deleteSync(sync);
+      }
+    }
+  } finally{
+    this.preparingDrive=false;
+    this.scene.remove(samples);
+    for(const person of peopleSamples)person.skeleton.dispose();
+  }
 };
 
 // =====================================================================
@@ -15187,7 +15260,10 @@ class FacadeDetail {
         const noCol = new Set(['glass', 'reveal', 'bulb', 'gpanel', 'lampGlow', 'plate', 'lamp', 'bell', 'vent', 'ac', 'dish', 'gasbox', 'elbox', 'bwin', 'wlamp', 'wlampGlow', 'planter', 'chair', 'rack']);
         if (!noCol.has(k)) { m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); }
         if (k === 'reveal') m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
-        m.visible = false; m.layers.enable(28); this.mesh.add(m); S[k] = { m, n: 0, cap }; // vrstva 28 = odrazy v mlákach
+        m.visible = false;
+        // V mlákach sa prejavia najmä presvetlené okná a vstupy.
+        if (['glass','gpanel','lampGlow','wlampGlow','bulb','panel','slab'].includes(k))m.layers.enable(28);
+        this.mesh.add(m); S[k] = { m, n: 0, cap }; // vrstva 28 = odrazy v mlákach
       }
       return S;
     });
@@ -15219,7 +15295,7 @@ class FacadeDetail {
       px = x; py = y; pz = z;
     }
   }
-  building(i) {
+  building(i, ax, az) {
     if(i===4541||i===6339||i===PRIOR.id)return false;
     const C = this.city, cls = C.cls[i];
     if (cls === 3 || cls === 4 || C.state[i] !== 0) return false;
@@ -15237,6 +15313,9 @@ class FacadeDetail {
         const k2 = (k + 1) % m, x1 = R[k * 2], z1 = R[k * 2 + 1], x2 = R[k2 * 2], z2 = R[k2 * 2 + 1];
         const L = Math.hypot(x2 - x1, z2 - z1); if (L < 1.8) continue;
         const ux = (x2 - x1) / L, uz = (z2 - z1) / L, nx = uz * sgn, nz = -ux * sgn, ang = Math.atan2(nx, nz);
+        // Vzdialenú odvrátenú stenu zakryje samotná budova. Rezerva
+        // pokrýva pohyb kamery počas zostavovania ďalšej sady.
+        if ((ax-x1)*nx+(az-z1)*nz < -32) continue;
         const at = (u, off) => [x1 + ux * u + nx * off, z1 + uz * u + nz * off];
         // rímsa pod strechou, sokel, zvod
         if (h > 4.5 && cls !== 5) { const [cx, cz] = at(L / 2, 0); this.put('cornice', cx, by + h, cz, ang, L + 0.3, st.type === 'D' ? 1.25 : 1, st.type === 'D' ? 1.3 : 1, st.trim ? st.trimCol : new THREE.Color(fcol).multiplyScalar(1.04).getHex()); }
@@ -15389,7 +15468,7 @@ class FacadeDetail {
       }
       const nb = Math.max(2, Math.round((w - 0.1) / 0.12)), stp = (w - 0.1) / nb;
       for (let b = 1; b < nb; b++) { const xx = -hw + 0.05 + b * stp, [bx, bz] = P(xx, zf); this.put('bar', bx, y + 0.12, bz, ang, 1, rh - 0.14, 1, railCol); }
-      for (let b = 0; b < nb; b++) {
+      if ((ox-this.centerX)**2+(oz-this.centerZ)**2+y*y<36*36) for (let b = 0; b < nb; b++) {
         const xx = -hw + 0.05 + (b + 0.5) * stp, [ax, az] = P(xx, zf), sc = stp / 0.104;
         this.put('arcD', ax, y + rh - 0.02, az, ang, sc, sc * 0.9, 1, railCol); // oblúky pod madlom
         if (bi.rail === 0 && b % 2 === 0) this.put('arc', ax, y + 0.14, az, ang, sc, sc * 0.9, 1, railCol); // vlnka nad spodnou tyčou
@@ -15406,23 +15485,33 @@ class FacadeDetail {
     }
   }
   *build(ax, az) {
+    this.centerX=ax; this.centerZ=az;
     const list = []; this.city.near(ax, az, this.R, (i) => { const d = this.city.dist2D(i, ax, az); if (d < this.R) list.push([d, i]); });
     list.sort((a, b) => a[0] - b[0]);
     const done = new Set(); let t0 = performance.now();
     for (const [, i] of list) {
       if (this.B.glass.n > this.capWin) break;
-      if (this.building(i)) done.add(i);
-      if (performance.now() - t0 > 2.5) { yield; t0 = performance.now(); }
+      if (this.building(i,ax,az)) done.add(i);
+      if (performance.now() - t0 > 1.25) { yield; t0 = performance.now(); }
     }
     return done;
   }
   commit(done) {
     const S = this.B;
     for (const e of Object.values(S)) {
-      e.m.count = e.n; e.m.instanceMatrix.needsUpdate = true; if (e.m.instanceColor) e.m.instanceColor.needsUpdate = true;
-      if (e.m.geometry.attributes.aWin) { e.m.geometry.attributes.aWin.needsUpdate = true; e.m.geometry.attributes.aSize.needsUpdate = true; }
-      if (e.m.geometry.attributes.aNum) e.m.geometry.attributes.aNum.needsUpdate = true;
-      e.m.geometry.attributes.aBid.needsUpdate = true;
+      const m=e.m;
+      m.count=e.n;
+      if(e.n){
+        const upload=a=>{
+          if(!a)return;
+          a.clearUpdateRanges();
+          a.addUpdateRange(0,e.n*a.itemSize);
+          a.needsUpdate=true;
+        };
+        upload(m.instanceMatrix);upload(m.instanceColor);
+        const attrs=m.geometry.attributes;
+        upload(attrs.aWin);upload(attrs.aSize);upload(attrs.aNum);upload(attrs.aBid);
+      }
       e.m.visible = e.n > 0;
     }
     for (const e of Object.values(this.sets[this.front])) e.m.visible = false;
@@ -18617,8 +18706,8 @@ Game.prototype.initPerf = function () {
   if (this._perf) return; const P = this._perf = { n: 0, cullT: 0 };
   const R = this.renderer, sm = R.shadowMap, _r = sm.render.bind(sm);
   // objekty, ktoré nevrhajú tieň do reflektorov lámp (budovy, dlaždice stromov a kríkov, mobiliár, ploty)
-  const heavy = P.heavy = [];
-  const add = (arr) => { for (const o of arr || []) if (o && o.isObject3D) heavy.push(o); };
+  const heavy = P.heavy = [], seen = new Set();
+  const add = (arr) => { for (const o of arr || []) if (o && o.isObject3D && !seen.has(o)) { seen.add(o); heavy.push(o); } };
   const C = this.city, PL = this.plots;
   if (C) { add(C.tiles); add(C.treeTiles); add(C.lampTiles); add(C.roadTiles); }
   if (this.infra) add(this.infra.tiles);
@@ -18626,14 +18715,28 @@ Game.prototype.initPerf = function () {
   if (this.terrain) add(this.terrain.tiles);
   P.heavyOn = heavy.map((o) => o.castShadow);
   sm.render = (lights, scene, camera) => {
+    if (!sm.enabled || !lights.length) return;
     P.n++;
     const dir = [], spot = [];
     for (const l of lights) (l.isDirectionalLight ? dir : spot).push(l);
-    if (dir.length) _r(dir, scene, camera);
+    if (dir.length) {
+      // Nočná smerová mapa sa mení pomaly. Kontaktné tiene idú každú snímku.
+      for(const light of dir){
+        const sh=light.shadow, pos=light.position;
+        const prev=sh._lastLight ||= new THREE.Vector3(Infinity,0,0);
+        sh.autoUpdate=false;
+        if(!sh.map || prev.distanceToSquared(pos)>4 || P.n%3===0){
+          sh.needsUpdate=true;
+          prev.copy(pos);
+        }
+      }
+      _r(dir,scene,camera);
+    }
     if (!spot.length) return;
     // striedanie: každá lampa sa prepočíta každú 2. snímku (hneď, ak sa presunula)
     for (let k = 0; k < spot.length; k++) {
       const l = spot[k], sh = l.shadow; sh.autoUpdate = false;
+      if (!l.intensity && sh.map) continue;
       const p = l.getWorldPosition(_v1), lp = sh._lp || (sh._lp = new THREE.Vector3(1e9, 0, 0));
       if (lp.distanceToSquared(p) > 0.04 || ((k + P.n) & 1) === 0) { sh.needsUpdate = true; lp.copy(p); }
     }
@@ -18668,7 +18771,7 @@ Game.prototype.initPerf = function () {
 };
 Game.prototype.perfCull = function () {
   const P = this._perf; if (!P) return;
-  P.cullT = (P.cullT || 0) - 1; if (P.cullT > 0) return; P.cullT = 15;
+  P.cullT = (P.cullT || 0) - 1; if (P.cullT > 0) return; P.cullT = 6;
   const cam = this.camera.position, gx = this.base.group.position.x, gz = this.base.group.position.z;
   const fogFar = this.scene.fog ? this.scene.fog.far : 6000, air = cam.y > 60;
   // statické objekty za hmlou
@@ -18681,7 +18784,11 @@ Game.prototype.perfCull = function () {
   for (const v of this.vehicles) {
     if (!v.root || v === pv) continue;
     const p = v.body.position, d2 = (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2, far = d2 > lim2;
-    if (v.paint && !far) setOrionDetail(v,v.destroyed || d2 < (v.farModel?.visible ? 72*72 : 87*87));
+    if (v.paint && !far){
+      const detailed=v.spec? (this.settings.profile==='ultra'?52:36) : 72;
+      const limit=(v.farModel?.visible?detailed:detailed+8)/(1+.18*(this.detailPressure||0));
+      setOrionDetail(v,v.destroyed || d2<limit*limit);
+    }
     if (far && v.root.visible) { v.root.visible = false; v._fcHid = true; } else if (!far && v._fcHid) { v.root.visible = true; v._fcHid = false; }
   }
 };
@@ -18817,29 +18924,6 @@ Game.prototype.perfCull = function () {
 for (const M of [CivilianManager, TrafficManager, ParkedManager]) {
   const _s = M.prototype.spawn;
   M.prototype.spawn = function () { if (game._spawnT === game.time) return; game._spawnT = game.time; return _s.call(this); };
-}
-// ---------------------------------------------------------------- dynamické rozlíšenie: drží ~60 FPS (pri poklese zníži rozlíšenie, pri rezerve zvýši)
-Game.prototype.applyResolution = function () {
-  const pr = Math.min(window.devicePixelRatio || 1, 1.5) * this.settings.res * (this.drs || 1);
-  this.renderer.setPixelRatio(clamp(pr, 0.4, 2));
-};
-{
-  const _loop = Game.prototype.loop;
-  Game.prototype.loop = function (now) {
-    const D = this._drs || (this._drs = { last: now, ema: 16.7, t: 0, bad: 0, good: 0, cool: 0, ceil: 1 });
-    const dt = Math.min(100, now - D.last); D.last = now;
-    if (this.started && !this.paused && !this.testMode && this.settings.autoQ !== false && document.visibilityState !== 'hidden') {
-      D.ema = D.ema * 0.92 + dt * 0.08; D.t += dt; D.cool -= dt;
-      if (D.t > 500) {
-        D.t = 0;
-        const drs = this.drs || 1;
-        if (D.ema > 18.4) { D.bad++; D.good = 0; } else if (D.ema < 17.2) { D.good++; D.bad = 0; } else { D.bad = 0; D.good = 0; }
-        if (D.cool <= 0 && D.bad >= 3 && drs > 0.62) { if (D.upAt && performance.now() - D.upAt < 6000) D.ceil = Math.max(0.6, drs - 0.1); this.drs = Math.max(0.6, +(drs - 0.1).toFixed(2)); this.applyResolution(); this.onResize(); D.bad = 0; D.cool = 3000; }
-        else if (D.cool <= 0 && D.good >= 24 && drs < D.ceil - 0.01) { this.drs = Math.min(D.ceil, +(drs + 0.1).toFixed(2)); this.applyResolution(); this.onResize(); D.good = 0; D.cool = 3000; D.upAt = performance.now(); }
-      }
-    }
-    return _loop.call(this, now);
-  };
 }
 // ---------------------------------------------------------------- základňa: vlajky sa animujú len nablízku (inak každú snímku prepočet + nahrávanie do GPU)
 {
@@ -19410,7 +19494,7 @@ function streetEdges(m,kind){
 // V samostatnej vrstve sú len okolité objekty. Žiaden z nich nečíta tento render target.
 Game.prototype.puddleView = function(){
   const profile=this.settings.profile, cam=this.camera, u=streetUniforms;
-  if (!this.started || profile==='low' || cam.position.y>16 || cam.position.y<.12) {
+  if ((!this.started && !this.preparingDrive) || profile==='low' || cam.position.y>16 || cam.position.y<.12) {
     u.uStreetReflection.value=0;
     return;
   }
@@ -19427,9 +19511,11 @@ Game.prototype.puddleView = function(){
     }
   }
   const v=this.waterView, {c,rt,dir}=v;
+  // Odraz má vlastnú projekčnú maticu, medzi snímkami zostáva ukotvený vo svete.
   const moved=Math.hypot(c.position.x-cam.position.x,c.position.z-cam.position.z);
-  if(u.uStreetReflection.value && --v.wait>0 && moved<.38 && !this.testMode) return;
-  v.wait=profile==='ultra'?1:profile==='medium'?4:2;
+  const interval=(profile==='ultra'?1:profile==='medium'?4:2)+(this.detailPressure||0);
+  if(u.uStreetReflection.value && --v.wait>0 && moved<4 && !this.testMode)return;
+  v.wait=interval;
   for(const light of this.scene.children) if(light.isLight) light.layers.enable(layer);
   c.position.copy(cam.position); c.position.y=.084-cam.position.y;
   cam.getWorldDirection(dir); dir.y*=-1;
@@ -24379,13 +24465,28 @@ try {
   await __prog(9, 'Grafika');
   const __g = new Game();
   await __g.boot(__prog);
+  await __prog(86,'Textúry ciest a budov');
+  const until=performance.now()+30000;
+  while(__g.pbrState==='loading' && performance.now()<until)
+    await new Promise(resolve=>setTimeout(resolve,50));
+  if(__g.pbrState==='loading')__g.pbrState='error';
+  await __prog(89,'Stromy a mestská zeleň');
+  // Priprav aj druhy mimo štartovacej štvrte, bez ich vykresľovania.
+  for(const variants of Object.values(__g.plots.veg.geos)){
+    for(const geo of variants){
+      geo.bark.computeBoundingSphere();
+      geo.leaves.computeBoundingSphere();
+    }
+    await new Promise(resolve=>setTimeout(resolve,0));
+  }
   await __g.warmup(__prog);
   window.__game = __g;
   window.__dbg = { physRay, CG, PDATA, THREE, Missile, Car, TrafficDriver, VEG_UNI, VEGT, TERR, ROAD_CLS, RaycastResult: CANNON.RaycastResult };
   __el('start').classList.add('loaded');
   __g.loadedUI=true;
   window.dispatchEvent(new Event('city-ready'));
-  setTimeout(()=>__g.loadPBR(),0);
+  __el('loadEstimate').hidden=true;
+  try{localStorage.setItem('city-load-v2',String(Math.round(performance.now()/1000)));}catch{}
 } catch (e) {
   console.error(e);
   const lt = document.getElementById('loadtxt');

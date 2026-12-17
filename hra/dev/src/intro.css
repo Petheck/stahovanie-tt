@@ -43,3 +43,4 @@
  #portrait{height:clamp(175px,32vh,350px)}
  #casting{padding:14px}
 }
+#loadEstimate{margin-top:10px;font-size:13px;color:#c3cbd3}

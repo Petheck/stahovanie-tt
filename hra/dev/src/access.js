@@ -3,6 +3,10 @@
   const el=id=>document.getElementById(id);
   const host=window.cityAccount=JSON.parse(decodeURIComponent(document.querySelector('meta[name="city-room"]')?.content||'null'));
   const form=el('access'), nick=el('nick'), pass=el('pass'), start=el('startbtn'), error=el('accessError');
+  try{
+    const seconds=Number(localStorage.getItem('city-load-v2'));
+    if(seconds>0 && seconds<600)el('loadEstimate').textContent='Odhad podľa posledného štartu · približne '+(5*Math.ceil(seconds/5))+' s';
+  }catch{}
   function refresh(){
     form.hidden=!!host?.user;
     el('credentials').hidden=!host||!!host.user;
