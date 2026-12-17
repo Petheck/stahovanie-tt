@@ -85,7 +85,7 @@ class CameraRig {
       const fv = v.forward(_v1); const vyaw = Math.atan2(-fv.x, -fv.z);
       const recenter = v.type === 'car' ? (g.time - this.lastMouseT > 1.6 && v.speed > 4 && !v.ctrl.fire) : (v.type !== 'tank' && g.time - this.lastMouseT > 2.2 && v.speed > 6);
       if (recenter) { this.yaw = smoothAngle(this.yaw, vyaw, 2.2, dt); this.pitch = smooth(this.pitch, -0.2, 1.5, dt); }
-      const cfg = v.isBus ? [15, 4.2] : v.paint ? [5.65+clamp(v.speed/45,0,1),1.48] : { car: [7.5, 2.2], tank: [11, 3.4], heli: [24, 6], attack: [16, 4] }[v.type] || [10, 3];
+      const cfg = v.isBus ? [12.5, 4.0] : v.paint ? [5.65+clamp(v.speed/45,0,1),1.48] : { car: [7.5, 2.2], tank: [11, 3.4], heli: [24, 6], attack: [16, 4] }[v.type] || [10, 3];
       const pivot = _v2.copy(v.renderPos); pivot.y += cfg[1];
       const f = _v3.set(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch));
       const want = _v4.copy(pivot).addScaledVector(f, -cfg[0]);

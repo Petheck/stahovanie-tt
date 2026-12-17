@@ -314,7 +314,7 @@ class TrafficDriver {
     const rx = -dirz, rz = dirx; // vpravo
     const look = 9 + sp * 1.3 + sp * sp / 9;
     const mvx = this.v.body.velocity.x, mvz = this.v.body.velocity.z;
-    let best = Infinity, who = null;
+    let best = Infinity, who = null; const me = this.v;
     const test = (ox, oz, vx, vz, halfW, isVeh, ent) => {
       const rxp = ox - p.x, rzp = oz - p.z;
       if (rxp * rxp + rzp * rzp > (look + 12) ** 2) return;
@@ -331,11 +331,10 @@ class TrafficDriver {
       }
       if (hit && f < best) { best = Math.max(0, f); who = ent; }
     };
-    const me = this.v;
     // postavy (hráč pešo, chodci, vojaci)
     const pl = game.player;
     if (!pl.inVehicle && !pl.dead) test(pl.body.position.x, pl.body.position.z, pl.body.velocity.x, pl.body.velocity.z, 1.9, false, pl);
-    for (const c of game.civilians) if (!c.dead && !c.frozen) test(c.body.position.x, c.body.position.z, c.body.velocity.x, c.body.velocity.z, 1.8, false, c);
+    for (const c of game.civilians) if (!c.dead && !c.frozen && !(c.mhdIgnore && me.isBus && !c.boarding)) test(c.body.position.x, c.body.position.z, c.body.velocity.x, c.body.velocity.z, 1.8, false, c);
     for (const s of game.soldiers) if (!s.dead) test(s.body.position.x, s.body.position.z, s.body.velocity.x, s.body.velocity.z, 1.8, false, s);
     // vozidlá (po čakaní > 5 s sa na chvíľu „prepchá“, aby nevznikol zámok)
     if (this.creepT > 0) this.creepT -= dt;
@@ -343,6 +342,7 @@ class TrafficDriver {
       if (o === me || o.destroyed) continue;
       const ob = o.body.position;
       test(ob.x, ob.z, o.body.velocity.x, o.body.velocity.z, o.type === 'tank' ? 2.6 : o.speed < 0.5 ? 1.9 : 2.1, true, o);
+      if (o.isBus && !o.sleeping) { const of = o.forward(_scanF); for (const k of [-3.6, 3.6]) test(ob.x + of.x * k, ob.z + of.z * k, o.body.velocity.x, o.body.velocity.z, 1.9, true, o); } // dlhý autobus: predok a zadok
     }
     this.blockedBy = best < Infinity ? who : null;
     if (who && who.isVehicle && sp < 0.6) { this.waitVeh = (this.waitVeh || 0) + dt; if (this.waitVeh > 5 && !(who === game.player.inVehicle)) { this.creepT = 2.2; this.waitVeh = 0; } } else this.waitVeh = 0;
@@ -563,6 +563,7 @@ class ParkedManager {
 }
 
 // ---------------------------------------------------------------- navigácia (graf ulíc, A*)
+const _scanF = new THREE.Vector3();
 class Heap {
   constructor() { this.k = []; this.v = []; }
   push(key, val) { const k = this.k, v = this.v; let i = k.length; k.push(key); v.push(val); while (i > 0) { const p = (i - 1) >> 1; if (k[p] <= key) break; k[i] = k[p]; v[i] = v[p]; i = p; } k[i] = key; v[i] = val; }

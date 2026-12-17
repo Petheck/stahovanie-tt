@@ -203,7 +203,7 @@ class StreetSigns {
       if (Math.abs(ax - game.world.absX(game.focusPos.x)) > 250 || Math.abs(az - game.world.absZ(game.focusPos.z)) > 250) continue;
       const q = v.body.quaternion; _sv1.set(0, 0, -1).applyQuaternion(_sq1.set(q.x, q.y, q.z, q.w));
       const fx = _sv1.x, fz = _sv1.z, fl = Math.hypot(fx, fz) || 1, hx = fx / fl, hz = fz / fl;
-      const hl = v.isBus ? 6.2 : (v.type === 'tank' ? 4 : 2.5), hw = v.isBus ? 1.4 : (v.type === 'tank' ? 1.9 : 1.05);
+      const hl = v.isBus ? 4.9 : (v.type === 'tank' ? 4 : 2.5), hw = v.isBus ? 1.4 : (v.type === 'tank' ? 1.9 : 1.05);
       const G = this.G;
       for (let gx = Math.floor((ax - 8) / G); gx <= Math.floor((ax + 8) / G); gx++) for (let gz = Math.floor((az - 8) / G); gz <= Math.floor((az + 8) / G); gz++) {
         const a = this.grid.get(gx * 100003 + gz); if (!a) continue;

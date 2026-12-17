@@ -238,7 +238,7 @@ class Car extends Vehicle {
     this.buildModel();
     const body = new CANNON.Body({ mass: bus ? 11000 : sedan ? 1350 : 1800, material: game.pmat.vehicle, collisionFilterGroup: CG.VEHICLE, collisionFilterMask: MASK_ALL });
     if (bus) {
-      body.addShape(new CANNON.Box(new CANNON.Vec3(1.26, 1.3, 5.95)), new CANNON.Vec3(0, 0.75, 0));
+      body.addShape(new CANNON.Box(new CANNON.Vec3(1.21, 1.3, 4.8)), new CANNON.Vec3(0, 0.75, 0));
       body.position.y = 1.0;
     } else if (sedan) {
       body.addShape(new CANNON.Box(new CANNON.Vec3(0.88, 0.4, 2.3)), new CANNON.Vec3(0, -0.12, 0));
@@ -257,7 +257,7 @@ class Car extends Vehicle {
       frictionSlip: 2.6, dampingRelaxation: 2.4, dampingCompression: 4.4, maxSuspensionForce: 200000, rollInfluence: 0.45,
       axleLocal: new CANNON.Vec3(-1, 0, 0), chassisConnectionPointLocal: new CANNON.Vec3(), maxSuspensionTravel: 0.32,
       customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true };
-    for (const [x, z] of (bus ? [[-1.04, -3.55], [1.04, -3.55], [-1.04, 2.45], [1.04, 2.45]] : [[-0.86, -1.32], [0.86, -1.32], [-0.86, 1.32], [0.86, 1.32]])) {
+    for (const [x, z] of (bus ? [[-1.0, -2.7], [1.0, -2.7], [-1.0, 2.75], [1.0, 2.75]] : [[-0.86, -1.32], [0.86, -1.32], [-0.86, 1.32], [0.86, 1.32]])) {
       wo.chassisConnectionPointLocal = new CANNON.Vec3(x, 0, z);
       veh.addWheel(Object.assign({}, wo));
     }
