@@ -153,7 +153,7 @@ class Infra {
       if (n >= MAX) break;
       // budova pri podniku
       let bi = -1, bd = 14; city.near(x, z, 16, (j) => { const dd = city.dist2D(j, x, z); if (dd < bd && city.cls[j] !== 4) { bd = dd; bi = j; } });
-      if (bi < 0) continue;
+      if (bi < 0 || bi === PRIOR.id) continue;
       const R = city.rings(bi)[0], m = R.length / 2;
       // stena: so vchodom, inak najbližšia k podniku/ulici
       const doors = city.doorOf.get(bi); let k = -1, u0 = 0;

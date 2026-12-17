@@ -18,6 +18,10 @@
   (`098p_facade.js`). Budova pokrytá stavebnicou má príznak v kanáli A stavovej textúry a shader v nej vyreže otvory okien
   a dverí. Rozvrh okien, balkónov a svietenia je spoločný pre shader aj stavebnicu (rovnaké hashe), preto sa pri prechode
   vzdialenosti nič nemení. Ďaleké okná majú v shaderi paralaxu ostenia, balkóny sú statické (druh 6). Stav: `dev/BUDOVY_STAV.md`.
+- **OD Prior (december 2026)** – budova 6511 je nahradená ručným modelom podľa fotiek používateľa: `098zz_prior.js` (rámec s/t,
+  materiály so vzormi v shaderi, stavebnica `PriorKit`, kolízie), `_ext` (fasády, nápisy, schodisko), `_int` (prechodný interiér
+  prízemia aj poschodia, eskalátory), `_lot` (parkovisko, značenie, lampy, stojany), `_life` (dvere, jazda eskalátorom, svetlo
+  a slabší bloom vo vnútri, nakupujúci na poschodí). Mesto budovu 6511 nekreslí (`buildOne`, fasády, infra). Test: `node test/prior.js`.
 - **Predmety z kolesa (nôž, vodka, baterka)** – realistické modely 1:1 podľa predlôh sú v `hra/predmety/` (zatiaľ nezapojené, návod v `hra/predmety/README.md`).
 
 ## 1. O čo ide
@@ -174,7 +178,7 @@ a `node --check`.
 - `node test/run.js` – štart hry; `test/*.js` – špecializované testy (fyzika `phys`, doprava `traffic`,
   polícia `police`, poškodenie `damage`, hranica `border`, 1. osoba `fps`, obrubníky+značky `street`,
   breh `bank`, most `bridgedrive`, autobus `bus`, kolízie `colliders`, nárazy `crash`, výkon `perf`/`prof`, chodníky `walkshot`,
-  načítavacia obrazovka `loadui`, snímky `cams.js`
+  načítavacia obrazovka `loadui`, OD Prior `prior`, snímky `cams.js`
   (`CAMS='[["meno",px,py,pz,tx,ty,tz]]' DAY=1 node test/cams.js`)).
 - Headless beží na SwiftShader (pomalé). **Kontajner má ~6–8 GB limit**: dlhé synchrónne simulácie
   (tisíce `g.frame()` v jednom `evaluate`) a veľké okno vyčerpajú pamäť → používaj `VW=800 VH=450`,
