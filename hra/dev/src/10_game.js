@@ -59,6 +59,14 @@ class CameraRig {
       cam.position.set(-.34,.602,.115).applyQuaternion(v.renderQuat).add(v.renderPos);
       cam.quaternion.copy(v.renderQuat); cam.rotateY(v.look); cam.rotateX(-.095+v.tilt);
       targetFov=74;cam.near=.038;
+    } else if (v.type === 'heli' && v.camMode === 'cargo') {
+      // Stabilizovaná kamera na spodku trupu. Vrch záberu vždy ukazuje smer nosa.
+      this.mode = 'cargo';
+      cam.position.set(.66,-1.51,0).applyQuaternion(v.renderQuat).add(v.renderPos);
+      const dir = v.forward(_v1); dir.y = 0;
+      cam.up.copy(dir.normalize());
+      cam.lookAt(_v2.copy(cam.position).addScaledVector(UP,-1));
+      cam.near = .06; targetFov = 77;
     } else if (v.type === 'jet' && v.camMode === 'chase') {
       this.mode = 'air';
       this.smoothQ.slerp(v.renderQuat, 1 - Math.exp(-5 * dt));
@@ -85,7 +93,7 @@ class CameraRig {
       const fv = v.forward(_v1); const vyaw = Math.atan2(-fv.x, -fv.z);
       const recenter = v.type === 'car' ? (g.time - this.lastMouseT > 1.6 && v.speed > 4 && !v.ctrl.fire) : (v.type !== 'tank' && g.time - this.lastMouseT > 2.2 && v.speed > 6);
       if (recenter) { this.yaw = smoothAngle(this.yaw, vyaw, 2.2, dt); this.pitch = smooth(this.pitch, -0.2, 1.5, dt); }
-      const cfg = v.isBus ? [15, 4.2] : v.paint ? [5.65+clamp(v.speed/45,0,1),1.48] : { car: [7.5, 2.2], tank: [11, 3.4], heli: [24, 6], attack: [16, 4] }[v.type] || [10, 3];
+      const cfg = v.isBus ? [12.5, 4.0] : v.paint ? [5.65+clamp(v.speed/45,0,1),1.48] : { car: [7.5, 2.2], tank: [11, 3.4], heli: [24, 6], attack: [16, 4] }[v.type] || [10, 3];
       const pivot = _v2.copy(v.renderPos); pivot.y += cfg[1];
       const f = _v3.set(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch));
       const want = _v4.copy(pivot).addScaledVector(f, -cfg[0]);
@@ -164,15 +172,15 @@ class HUD {
     if (this.msgT > 0) { this.msgT -= dt; if (this.msgT <= 0) this.el.msg.style.opacity = 0; }
     this.set('zone', this.el.zone, 'className', g.playerInRestricted && !p.dead ? 'shadowtxt' : 'shadowtxt hidden');
     // zbraň / vozidlo
-    const showCross = !p.dead && !v?.paint && (!v || v.type === 'car' || v.type === 'tank' || v.type === 'attack' || (v.type === 'heli' && v.camMode === 'chase'));
-    this.set('cross', this.el.cross.style, 'display', showCross && !(v && v.type === 'jet') ? 'block' : 'none');
+    const showCross=!p.dead&&!v&&!g.wheel?.open&&!p.chuteOpen&&['rifle','pistol'].includes(p.weapon.key);
+    this.set('cross',this.el.cross.style,'display',showCross?'block':'none');
     this.hitT -= dt;
     this.set('crossHit', this.el.cross, 'className', this.hitT > 0 ? 'hit' : '');
     if (!v) {
       this.set('wvis', this.el.weapon.style, 'display', 'block');
       const wp = p.weapon;
       this.set('wname', this.el.wname, 'textContent', wp.name + (wp.reloading > 0 ? ' – NABÍJAM' : ''));
-      this.set('wammo', this.el.wammo, 'innerHTML', wp.melee ? `<small>${wp.melee === 'axe' ? 'drevené ploty, živé ploty, brány' : 'pletivo'}</small>` : `${wp.ammo} <small>/ ${wp.reserve}</small>`);
+      this.set('wammo', this.el.wammo, 'innerHTML', wp.melee ? '' : `${wp.ammo} <small>/ ${wp.reserve}</small>`);
       this.set('vehvis', this.el.veh, 'className', 'shadowtxt hidden');
       this.set('vehhpvis', this.el.vehhp, 'className', 'shadowtxt hidden');
     } else {
@@ -244,8 +252,21 @@ class HUD {
     ctx.restore();
     ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(cx - 28, cy); ctx.lineTo(cx - 8, cy); ctx.lineTo(cx, cy + 6); ctx.lineTo(cx + 8, cy); ctx.lineTo(cx + 28, cy); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-    // hák
-    if (h.winch && h.winch !== 'stowed') {
+    if (h.camMode === 'cargo') {
+      ctx.save();
+      ctx.fillStyle = '#d7faee'; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('BYVOL   /   KAMERA POD TRUPOM   ↑', W/2, 46);
+      ctx.strokeStyle = '#d7faee'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(W/2,H/2,16,0,Math.PI*2); ctx.stroke();
+      ctx.restore();
+    }
+    if (h.hookMesh && h.hookMesh.visible) {
+      const target = !h.cargo && h.winch==='lowering' && h.nearestCargo(32);
+      const roof = {};
+      if (target && this.project(target.hookPoint(_v3,true),roof)) {
+        ctx.strokeStyle = '#73eaff'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(roof.x,roof.y,17,0,Math.PI*2); ctx.stroke();
+      }
       const o = {};
       if (this.project(h.hookMesh.position, o)) { ctx.strokeStyle = h.cargo ? '#7dff9a' : '#ffcc55'; ctx.lineWidth = 2; ctx.strokeRect(o.x - 10, o.y - 10, 20, 20); }
     }
@@ -547,6 +568,17 @@ class Game {
   async boot(prog) {
     game = this;
     this.settings = new Settings();
+    // Prvá návšteva na slabších zariadeniach. Uložený profil má prednosť.
+    const s=this.settings;
+    if(!s.profile && s.autoQ){
+      const cores=navigator.hardwareConcurrency||8, memory=navigator.deviceMemory||8;
+      if(cores<=2 || memory<=2)s.profile='low';
+      else if(cores<=4 || memory<=4)s.profile='medium';
+    }
+    if(s.profile && PROFILES[s.profile]){
+      if(s.profile==='low')s.msaa=false;
+
+    }
     this.canvas = document.getElementById('game');
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !!this.settings.msaa, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -620,7 +652,7 @@ class Game {
   makeVehicle(type, ax, az, rot, respawnable) {
     if (type === 'car') return new Car(ax, az, rot, respawnable);
     if (type === 'tank') return new Tank(ax, az, rot, respawnable);
-    if (type === 'sedan') return new Car(ax, az, rot, respawnable, 'sedan', (this.sedanCount = (this.sedanCount || 0) + 1));
+    if (type === 'sedan') return streetCar(ax,az,rot,true,respawnable);
     if (type === 'jet') return new Jet(ax, az, rot, respawnable);
     if (type === 'attack') return new Helicopter(ax, az, rot, respawnable, 'attack');
     return new Helicopter(ax, az, rot, respawnable, 'heli');
@@ -649,7 +681,11 @@ class Game {
     const start = $('start');
     start.addEventListener('click', (e) => {
       // do hry sa vstupuje až po načítaní, tlačidlom „VSTÚPIŤ DO HRY“ (alebo Enter v prezývke)
-      if (!this.ready || !this.loadedUI || !(e.target && e.target.closest && e.target.closest('#startbtn'))) return;
+      if (this.started || !this.ready || !this.loadedUI || (CITY_HOST && !CITY_HOST.user) || !(e.target && e.target.closest && e.target.closest('#startbtn'))) return;
+      this.initMultiplayer();
+      this.phone = new CityPhone(this);
+      this.phone.resume();
+      window.dispatchEvent(new Event('city-enter'));
       this.audio.init(s.volume);
       this.audio.setVolume(s.volume);
       this.input.lock();
@@ -809,6 +845,10 @@ class Game {
   exitVehicle(forced) {
     const p = this.player, v = p.inVehicle;
     if (!v) return;
+    if (v.type === 'heli') {
+      if (v.cargo || v.winch==='lowering') v.release();
+      v.camMode = 'chase';
+    }
     if(v.dash){v.dash.panel.visible=false;v.camMode='chase';}
     const pos = v.exitPosition(_v3);
     v.driver = null;
@@ -961,7 +1001,7 @@ class Game {
       car.look=car.tilt=0;
       if(car.dash)car.dash.panel.visible=car.camMode==='cockpit';
     }
-    if (inp.hit('KeyL')) this.toggleFlashlight();
+    if (inp.hit('KeyL')&&this.player.weapon.key==='torch') this.toggleFlashlight();
     if ((inp.hit('F1') || inp.hit('Backquote')) && inp.locked) this.toggleDebug();
     // --- nastupovanie / vystupovanie
     if (!p.dead) {
@@ -1040,8 +1080,7 @@ class Game {
     if (Math.abs(this.focusPos.x) > ORIGIN_SHIFT_DIST || Math.abs(this.focusPos.z) > ORIGIN_SHIFT_DIST) {
       this.shiftOrigin(-Math.round(this.focusPos.x), -Math.round(this.focusPos.z));
     }
-    const fa = { x: this.world.absX(this.focusPos.x), z: this.world.absZ(this.focusPos.z) };
-    this.playerInRestricted = fa.x > RESTRICTED.minX && fa.x < RESTRICTED.maxX && fa.z > RESTRICTED.minZ && fa.z < RESTRICTED.maxZ;
+    this.playerInRestricted = this.wanted.inBase((fv || p).body.position);
     // --- kamera, svet, efekty
     this.cameraRig.update(dt);
     this.world.update(this.focusPos, this.camera.position, dt);

@@ -106,7 +106,14 @@ class StreetSigns {
         const rx = a.uz, rz = -a.ux, off = a.hw + (a.walk ? 1.6 : 0.8);
         const d = a.d + 2.0, x = J.x + a.ux * d + rx * off, z = J.z + a.uz * d + rz * off, rot = Math.atan2(a.ux, a.uz);
         if (a.cls > minC && nMinor) { if (!near(osmPos, x, z, 14)) add(x, z, rot, [[a.cls >= 6 && hash01(J.x | 0, J.z | 0) < 0.12 ? 'stop' : 'give', 0]]); }
-        else if (nMinor && a.cls <= 5 && L.len > 25) add(x, z, rot, [['main', 0]]);
+        else if (nMinor && a.cls <= 5 && L.len > 25) {
+          // Na námestí výpočet šírky bežnej ulice kládol značky do státí a na vstupné schody.
+          const [u,v]=SNP.local(x,z);
+          if(Math.abs(v)>26&&Math.abs(v)<51&&Math.abs(u)<24){
+            const edge=v<-42?-48.68:v<-30?-26.68:v<38?28.03:46.92;
+            add(...SNP.world(u,edge),rot,[['main',0]]);
+          }else add(x,z,rot,[['main',0]]);
+        }
         // opakovanie rýchlosti za križovatkou na hlavných cestách (pravá strana v smere jazdy od uzla)
         if (a.cls <= 3 && L.len > 70 && hash01(a.li, 3) < 0.6) {
           const lx = -a.uz, lz = a.ux, d2 = a.d + 14;
@@ -115,6 +122,8 @@ class StreetSigns {
         void ring;
       }
     }
+    for(const [x,z] of [[24.54,-22.3],[32.58,-26.16],[24.6,20.8],[32.67,24.53]])
+      add(...SNP.world(x,z),SNP.angle,[['zebra',0],['zebra',Math.PI]]);
     // priechody pre chodcov (z dát): značka na oboch koncoch, obojstranná
     for (const L of city.lines) {
       if (L.cls !== 12) continue;
@@ -203,7 +212,7 @@ class StreetSigns {
       if (Math.abs(ax - game.world.absX(game.focusPos.x)) > 250 || Math.abs(az - game.world.absZ(game.focusPos.z)) > 250) continue;
       const q = v.body.quaternion; _sv1.set(0, 0, -1).applyQuaternion(_sq1.set(q.x, q.y, q.z, q.w));
       const fx = _sv1.x, fz = _sv1.z, fl = Math.hypot(fx, fz) || 1, hx = fx / fl, hz = fz / fl;
-      const hl = v.isBus ? 6.2 : (v.type === 'tank' ? 4 : 2.5), hw = v.isBus ? 1.4 : (v.type === 'tank' ? 1.9 : 1.05);
+      const hl = v.isBus ? 4.9 : (v.type === 'tank' ? 4 : 2.5), hw = v.isBus ? 1.4 : (v.type === 'tank' ? 1.9 : 1.05);
       const G = this.G;
       for (let gx = Math.floor((ax - 8) / G); gx <= Math.floor((ax + 8) / G); gx++) for (let gz = Math.floor((az - 8) / G); gz <= Math.floor((az + 8) / G); gz++) {
         const a = this.grid.get(gx * 100003 + gz); if (!a) continue;

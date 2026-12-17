@@ -17,6 +17,8 @@ class CityPhone {
       }
       return place;
     });
+    this.places.push({label:'Letecká základňa · brána',x:GATE_W.x-36,z:GATE_W.z-11},
+      {label:'Hangáre · Sokol',x:-180,z:-64}, {label:'Heliport · Byvol',x:250,z:-65});
     this.jobs=[
       {name:'Nočný kuriér',msg:'Vyzdvihni zásielku na Winterovej a doruč ju na Teplickú.',route:[0,1],pay:24},
       {name:'Taxi po záverečnej',msg:'Vyzdvihni Lenku autom na Sasinkovej. Zavezieš ju na Winterovu.',route:[2,0],pay:42,taxi:true},
@@ -48,8 +50,35 @@ class CityPhone {
       }
     },true);
   }
+  resume(){
+    if(!CITY_HOST?.user)return;
+    const g=this.g, p=g.player, place=CITY_HOST.save?.place;
+    if(place){
+      const [x,z,yaw]=place;
+      if(g.city.outside(x,z,new THREE.Vector3())<=0&&!g.city.occupied(x,z,.5)&&Math.abs(TERR.h(x,z))<.25){
+        const X=g.world.localX(x),Z=g.world.localZ(z);
+        if(!g.vehicles.some(v=>Math.hypot(v.body.position.x-X,v.body.position.z-Z)<3)){
+          p.body.position.set(X,1.05,Z);
+          p.body.velocity.setZero();p.body.aabbNeedsUpdate=true;p.body.wakeUp();
+          p.syncPrev();p.renderPos.copy(p.prevPos);g.cameraRig.yaw=yaw;
+          g.focusPos.copy(p.renderPos);this.place=place;
+        }
+      }
+    }
+    this.save();
+    const checkpoint=()=>{if(g.started)this.save();};
+    window.addEventListener('pagehide',checkpoint);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint();});
+    setInterval(checkpoint,15000);
+  }
   save(){
-    const body=JSON.stringify({wallet:this.wallet,garage:this.garage,done:this.done,job:this.job?.name,step:this.step});
+    const g=this.g,p=g.player;
+    if(CITY_HOST?.user && !p.dead && !p.inVehicle && p.grounded){
+      const x=g.world.absX(p.body.position.x),z=g.world.absZ(p.body.position.z);
+      if(Math.abs(p.body.position.y-.9)<.35 && Math.abs(TERR.h(x,z))<.25 && !g.city.occupied(x,z,.5))
+        this.place=[x,z,g.cameraRig.yaw];
+    }
+    const body=JSON.stringify({owner:CITY_HOST?.user,look:selectedLook,place:this.place,wallet:this.wallet,garage:this.garage,done:this.done,job:this.job?.name,step:this.step});
     if(CITY_HOST?.user){
       this.pending=(this.pending||Promise.resolve()).then(async()=>{
         const r=await fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true});

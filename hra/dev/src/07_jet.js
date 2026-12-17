@@ -53,11 +53,16 @@ class Jet extends Vehicle {
   fixedUpdate(dt) {
     const b = this.body, c = this.ctrl;
     const dead = this.destroyed;
+    const onGround = this.gear.some(g => g.contact);
+    // Pomalé rolovanie z hangára. Regulátor riadi iba ťah, žiadny posun polohy.
+    if (!onGround || c.thrUp || c.thrDown || c.brake || !this.driver) this.taxi = false;
     // plyn
     if (!dead && this.driver) {
-      if (c.collective !== null) this.throttle = c.collective;
+      if (this.taxi) this.throttle = clamp(.045 + .103 * (7.5 - this.speed), 0, .34);
+      else if (c.collective !== null) this.throttle = c.collective;
       else { if (c.thrUp) this.throttle = Math.min(1, this.throttle + dt * 0.55); if (c.thrDown) this.throttle = Math.max(0, this.throttle - dt * 0.55); }
     }
+    if (onGround && c.brake && this.driver === game.player && !c.thrUp) this.throttle = 0;
     const thrTarget = dead || !this.driver ? 0 : this.throttle;
     const tgt = thrTarget <= 0.9 ? AIR.thrustDry * thrTarget / 0.9 : AIR.thrustDry + (AIR.thrustAB - AIR.thrustDry) * (thrTarget - 0.9) / 0.1;
     this.thrust = approach(this.thrust, tgt, dt * (tgt > this.thrust ? 45000 : 60000));
@@ -89,12 +94,16 @@ class Jet extends Vehicle {
       this.stalled = true;
     } else { CL = AIR.CL0 + clFl + AIR.CLa * alpha; this.stalled = false; }
     const mach = V / 340;
-    let CD = AIR.CD0 + AIR.K * CL * CL + AIR.CDgear * this.gearPos + AIR.CDflaps * this.flaps;
+    // Vplyv blízkosti dráhy na indukovaný odpor (výška krídla / rozpätie).
+    const hSpan = 16 * Math.max(.25,alt) / 10.6;
+    const groundEffect = hSpan*hSpan / (1 + hSpan*hSpan);
+    let CD = AIR.CD0 + groundEffect * AIR.K * CL * CL + AIR.CDgear * this.gearPos + AIR.CDflaps * this.flaps;
     if (this.stalled) CD += 0.9 * Math.sin(Math.abs(alpha)) ** 2;
     if (mach > 0.85) CD += 0.12 * (mach - 0.85) * (mach - 0.85) * 10;
     if (dead) CD += 0.15;
     // brzdiace klapky pri brzdení na zemi
-    if (c.brake && this.gear.some((g) => g.contact)) CD += 0.09;
+    if (c.brake && onGround) CD += 0.09;
+    if (this.driver === game.player && !onGround && c.brake) CD += .058; // aerodynamická brzda
     // sily v súradniciach lietadla
     _jF.set(0, 0, 0);
     if (V > 2) {
@@ -121,7 +130,6 @@ class Jet extends Vehicle {
     const pitchIn = dead ? 0.3 : clamp(c.pitch, -1, 1), rollIn = dead ? 0.4 : clamp(c.roll, -1, 1), yawIn = dead ? 0 : clamp(c.yaw, -1, 1);
     // automatické vyváženie na 1G a obmedzovač preťaženia (FCS)
     const W = AIR.mass * GRAVITY;
-    const onGround = this.gear.some((g) => g.contact);
     this.airborne = !onGround && alt > 3;
     let trimT = 0;
     if (qd > 200 && this.airborne) trimT = clamp((W / (qd * AIR.S) - AIR.CL0 - clFl) / AIR.CLa, -2 * DEG, 9 * DEG);
@@ -137,7 +145,7 @@ class Jet extends Vehicle {
     if (this.stalled && this.airborne) wzDot += (Math.random() - 0.5) * 6 * Math.min(1, V / 40);
     // smerovka + stabilita v smere (weathervane)
     let wyDot = -eff * 3.2 * yawIn - eff * 7 * beta - sq * 2.4 * wB.y;
-    if (onGround) wyDot = -eff * 3.2 * yawIn - sq * 1.5 * wB.y;
+    if (onGround) wyDot = -eff * 3.2 * yawIn - (sq * 1.5 + (yawIn ? .2 : 2.8)) * wB.y;
     wB.x += wxDot * dt; wB.y += wyDot * dt; wB.z += wzDot * dt;
     // na zemi nech prevládne podvozok (bez náklonu)
     const wW = wB.applyQuaternion(_jq);
@@ -187,7 +195,8 @@ class Jet extends Vehicle {
       let wf = fwd, wr = right;
       const fwdN = _jgF.set(fwd.x, fwd.y, fwd.z), rightN = _jgR.set(right.x, right.y, right.z);
       if (g.nose) {
-        const steer = clamp(c.yaw + c.steer, -1, 1) * 0.7 / (1 + sp / 8);
+        const steer = clamp(c.yaw + c.steer, -1, 1) * .50 / (1 + (sp / 15) ** 2);
+        this.noseSteer = steer;
         const cs = Math.cos(steer), sn = Math.sin(steer);
         fwdN.set(fwd.x * cs + right.x * sn, fwd.y * cs + right.y * sn, fwd.z * cs + right.z * sn);
         rightN.set(right.x * cs - fwd.x * sn, right.y * cs - fwd.y * sn, right.z * cs - fwd.z * sn);
@@ -196,11 +205,13 @@ class Jet extends Vehicle {
       const vf = _cpv.dot(wf), vl = _cpv.dot(wr);
       const mShare = b.mass * (g.nose ? 0.15 : 0.425);
       const braking = !g.nose && (c.brake || !this.driver);
-      const mu = braking ? 1.0 : 0.025;
+      const mu = braking ? .78 : .025;
       let fl = -vf * mShare / dt * 0.5;
       fl = clamp(fl, -mu * fs, mu * fs);
       let fa = -vl * mShare / dt * 0.5;
-      fa = clamp(fa, -g.mu * fs, g.mu * fs);
+      // Trecia elipsa: pri brzdení ostáva menej priľnavosti na zatáčanie.
+      const lateral = g.mu * fs * Math.sqrt(Math.max(0, 1 - (fl / Math.max(1, g.mu * fs)) ** 2));
+      fa = clamp(fa,-lateral,lateral);
       _cF.set(up.x * fs + wf.x * fl + wr.x * fa, up.y * fs + wf.y * fl + wr.y * fa, up.z * fs + wf.z * fl + wr.z * fa);
       b.applyForce(_cF, _cr);
     }
@@ -213,10 +224,16 @@ class Jet extends Vehicle {
   update(dt, alpha) {
     this.interpolate(alpha);
     this.commonUpdate(dt);
+    for (const {s,flap,aileron,tail} of this.controls) {
+      flap.rotation.x = .52 * this.flaps;
+      aileron.rotation.x = approach(aileron.rotation.x,-s*.34*this.ctrl.roll,dt*2);
+      tail.rotation.x = approach(tail.rotation.x,-.32*this.ctrl.pitch,dt*1.65);
+    }
     // podvozok – animácia
     for (let i = 0; i < this.gear.length; i++) {
       const g = this.gear[i], m = this.gearMeshes[i];
       m.visible = this.gearPos > 0.02;
+      if (g.nose) m.rotation.y = g.contact ? -(this.noseSteer || 0) : 0;
       m.rotation.x = (1 - this.gearPos) * (g.nose ? 1.5 : -1.5);
       const ext = g.contact ? clamp(g.len - g.comp - 0.35, 0.3, 1.3) : g.len - 0.35;
       m.userData.wheel.position.y = -ext + 0.05; m.userData.strut.scale.y = ext; m.userData.strut.position.y = -ext / 2;
@@ -265,6 +282,10 @@ class Jet extends Vehicle {
   }
   // ovládanie viazané na udalosti (hráč)
   handleInput(inp) {
+    if (inp.hit('KeyB') && this.gear.some(g=>g.contact) && this.speed<13) {
+      this.taxi = !this.taxi;
+      this.throttle = 0;
+    }
     if (inp.hit('KeyG')) {
       if (this.gearDown && this.gear.some((g) => g.contact)) game.hud.message('Podvozok nemožno zasunúť na zemi', 1.5);
       else { this.gearDown = !this.gearDown; game.hud.message(this.gearDown ? 'Podvozok VYSUNUTÝ' : 'Podvozok ZASUNUTÝ', 1.2); game.audio.ui(320, 0.2, 'sawtooth', 0.05); }
@@ -310,11 +331,19 @@ class Jet extends Vehicle {
     s += `Plyn: <span class="gauge"><i style="width:${this.throttle * 100}%;background:${this.throttle > 0.9 ? '#ff8a3a' : '#f5c542'}"></i></span> ${Math.round(this.throttle * 100)} %${this.throttle > 0.9 ? ' <b style="color:#ff8a3a">PS</b>' : ''}`;
     s += `<br>Podvozok: <b>${this.gearPos > 0.98 ? 'VON' : this.gearPos < 0.02 ? 'ZASUNUTÝ' : 'POHYB'}</b> &nbsp; Klapky: <b>${Math.round(this.flaps * 100)} %</b>`;
     s += `<br>Kanón: ${this.ammo} &nbsp; Strely: ${this.missiles} &nbsp; Rušičky: ${this.flares}`;
-    if (this.gear.some((g) => g.contact) && this.ctrl.brake) s += '<br><span class="warn">BRZDY</span>';
+    if (this.gear.some(g => g.contact)) {
+      const z = game.world.absZ(this.body.position.z);
+      if (Math.abs(z-RUNWAY.z)<RUNWAY.w/2 && Math.abs(game.world.absX(this.body.position.x))<730) {
+        const vr = Math.ceil(3.6 * Math.sqrt(2*AIR.mass*GRAVITY / (1.225*AIR.S*(AIR.CL0+AIR.CLa*11*DEG+AIR.CLflaps*this.flaps))) * 1.1);
+        s += `<br>Vzlet · Z klapky · ${this.speed*3.6 >= vr ? '<b>S ↑ ZDVIHNI NOS</b>' : 'rotácia pri '+vr+' km/h'}`;
+      } else if (this.speed<13) s += this.taxi ? '<br><b>ROLOVANIE</b> · Q / E smer · Space brzda' : '<br>B · pomalé rolovanie   Q / E · smer';
+      if (this.ctrl.brake) s += '<br><span class="warn">BRZDY</span>';
+    } else if (this.ctrl.brake) s += '<br>VZDUŠNÁ BRZDA';
     s += `<br><small>V – ${this.camMode === 'chase' ? 'kokpit' : 'vonkajšia kamera'}</small>`;
     return s;
   }
   onRespawn() {
+    this.taxi = false; this.noseSteer = 0; this.alphaTrim = 0;
     this.throttle = 0; this.thrust = 0; this.gearDown = true; this.gearPos = 1; this.flaps = 0; this.flapsTarget = 0;
     this.ammo = 600; this.missiles = 6; this.flares = 40; this.lockTarget = null; this.locked = false;
     for (const m of this.pylonMeshes) m.visible = true;

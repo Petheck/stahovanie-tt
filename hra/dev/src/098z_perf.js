@@ -6,8 +6,8 @@ Game.prototype.initPerf = function () {
   if (this._perf) return; const P = this._perf = { n: 0, cullT: 0 };
   const R = this.renderer, sm = R.shadowMap, _r = sm.render.bind(sm);
   // objekty, ktoré nevrhajú tieň do reflektorov lámp (budovy, dlaždice stromov a kríkov, mobiliár, ploty)
-  const heavy = P.heavy = [];
-  const add = (arr) => { for (const o of arr || []) if (o && o.isObject3D) heavy.push(o); };
+  const heavy = P.heavy = [], seen = new Set();
+  const add = (arr) => { for (const o of arr || []) if (o && o.isObject3D && !seen.has(o)) { seen.add(o); heavy.push(o); } };
   const C = this.city, PL = this.plots;
   if (C) { add(C.tiles); add(C.treeTiles); add(C.lampTiles); add(C.roadTiles); }
   if (this.infra) add(this.infra.tiles);
@@ -15,14 +15,28 @@ Game.prototype.initPerf = function () {
   if (this.terrain) add(this.terrain.tiles);
   P.heavyOn = heavy.map((o) => o.castShadow);
   sm.render = (lights, scene, camera) => {
+    if (!sm.enabled || !lights.length) return;
     P.n++;
     const dir = [], spot = [];
     for (const l of lights) (l.isDirectionalLight ? dir : spot).push(l);
-    if (dir.length) _r(dir, scene, camera);
+    if (dir.length) {
+      // Nočná smerová mapa sa mení pomaly. Kontaktné tiene idú každú snímku.
+      for(const light of dir){
+        const sh=light.shadow, pos=light.position;
+        const prev=sh._lastLight ||= new THREE.Vector3(Infinity,0,0);
+        sh.autoUpdate=false;
+        if(!sh.map || prev.distanceToSquared(pos)>4 || P.n%3===0){
+          sh.needsUpdate=true;
+          prev.copy(pos);
+        }
+      }
+      _r(dir,scene,camera);
+    }
     if (!spot.length) return;
     // striedanie: každá lampa sa prepočíta každú 2. snímku (hneď, ak sa presunula)
     for (let k = 0; k < spot.length; k++) {
       const l = spot[k], sh = l.shadow; sh.autoUpdate = false;
+      if (!l.intensity && sh.map) continue;
       const p = l.getWorldPosition(_v1), lp = sh._lp || (sh._lp = new THREE.Vector3(1e9, 0, 0));
       if (lp.distanceToSquared(p) > 0.04 || ((k + P.n) & 1) === 0) { sh.needsUpdate = true; lp.copy(p); }
     }
@@ -57,7 +71,7 @@ Game.prototype.initPerf = function () {
 };
 Game.prototype.perfCull = function () {
   const P = this._perf; if (!P) return;
-  P.cullT = (P.cullT || 0) - 1; if (P.cullT > 0) return; P.cullT = 15;
+  P.cullT = (P.cullT || 0) - 1; if (P.cullT > 0) return; P.cullT = 6;
   const cam = this.camera.position, gx = this.base.group.position.x, gz = this.base.group.position.z;
   const fogFar = this.scene.fog ? this.scene.fog.far : 6000, air = cam.y > 60;
   // statické objekty za hmlou
@@ -70,7 +84,11 @@ Game.prototype.perfCull = function () {
   for (const v of this.vehicles) {
     if (!v.root || v === pv) continue;
     const p = v.body.position, d2 = (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2, far = d2 > lim2;
-    if (v.paint && !far) setOrionDetail(v,v.destroyed || d2 < (v.farModel?.visible ? 72*72 : 87*87));
+    if (v.paint && !far){
+      const detailed=v.spec? (this.settings.profile==='ultra'?52:36) : 72;
+      const limit=(v.farModel?.visible?detailed:detailed+8)/(1+.18*(this.detailPressure||0));
+      setOrionDetail(v,v.destroyed || d2<limit*limit);
+    }
     if (far && v.root.visible) { v.root.visible = false; v._fcHid = true; } else if (!far && v._fcHid) { v.root.visible = true; v._fcHid = false; }
   }
 };
@@ -112,7 +130,7 @@ Game.prototype.perfCull = function () {
     for (let ox = -R2; ox <= R2; ox += 100) for (let oz = -R2; oz <= R2; oz += 100) for (const li of city.rgrid.get(city.key(ax + ox, az + oz, 100)) || []) {
       if (seen.has(li)) continue; seen.add(li);
       const L = city.lines[li], rc = ROAD_CLS[L.cls]; if (!rc) continue;
-      const half = rc.w / 2 + ((L.flags & 1) && L.cls <= 6 ? 2.65 : 0.1), p = L.pts;
+      const half = rc.w / 2 + (L.baySides ? 4.12 : (L.flags & 1) && L.cls <= 6 ? 2.65 : 0.1), p = L.pts;
       c.lineWidth = half * 2 * k; c.beginPath(); c.moveTo(X(p[0]), Z(p[1])); for (let q = 2; q < p.length; q += 2) c.lineTo(X(p[q]), Z(p[q + 1])); c.stroke();
       if (++n % 80 === 0) yield;
     }
@@ -130,6 +148,12 @@ Game.prototype.perfCull = function () {
       path(PDATA.water[wi]); c.fill('evenodd'); c.lineWidth = 1.2 * k; c.stroke();
       if (++n % 10 === 0) yield;
     }
+    if(Math.abs(ax+3631)<S && Math.abs(az-987)<S){
+      c.save();c.translate(X(-3631),Z(987));c.scale(k,k);c.rotate(-SNP.angle);
+      for(const r of [[-3.8,-4.4,8,9],[-23,-42,50,9],[-22,34,48,7],[31,-43,12,76],[-22,-54,65,8],[-24,-29,50,5],[-24,24,51,6],[-24,-25,5,50],[21,-25,5,50]])c.fillRect(...r);
+      c.restore();
+    }
+    if (Math.abs(ax - PRIOR.ox) < S + 120 && Math.abs(az - PRIOR.oz) < S + 120) priorGrassMask(c, X, Z, k);
     c.fillRect(X(-700), Z(-420), 1400 * k, 840 * k);
     yield;
     this.maskTex.needsUpdate = true; this.U.uMaskC.value.set(ax, az);
@@ -200,53 +224,6 @@ Game.prototype.perfCull = function () {
 for (const M of [CivilianManager, TrafficManager, ParkedManager]) {
   const _s = M.prototype.spawn;
   M.prototype.spawn = function () { if (game._spawnT === game.time) return; game._spawnT = game.time; return _s.call(this); };
-}
-// ---------------------------------------------------------------- predpríprava pri načítaní: všetky shadery, geometria a textúry naraz
-Game.prototype.prewarm = function () {
-  const R = this.renderer, scene = this.scene, saved = [], fc = [];
-  const extra = new THREE.Group(); scene.add(extra);
-  try {
-    // materiály, ktoré vznikajú až počas hry (škrabance, praskliny, padajúce stromy, brány)
-    const T = crashTex(), pl = new THREE.PlaneGeometry(1, 1);
-    for (const m of [T.scratchMat, T.crackMat]) { const x = new THREE.Mesh(pl, m); x.position.copy(this.camera.position); extra.add(x); }
-    const V = this.plots && this.plots.veg;
-    if (V) { const fb = V.fallBark || (V.fallBark = new THREE.MeshLambertMaterial({ map: VEGT.bark, vertexColors: true })); const fl = V.fallLeaf || (V.fallLeaf = new THREE.MeshLambertMaterial({ map: VEGT.foliage, vertexColors: true, alphaTest: 0.45, side: THREE.DoubleSide })); for (const m of [fb, fl]) { const x = new THREE.Mesh(pl, m); x.castShadow = true; extra.add(x); } }
-    let gate = null; if (this.plots && this.plots.gates) { gate = this.plots.gates.find((g) => !g.live && !g.broken); if (gate) this.plots.loadGate(gate); }
-    scene.traverse((o) => { if (!o.visible) { saved.push(o); o.visible = true; } if ((o.isMesh || o.isPoints || o.isLine) && o.frustumCulled) { fc.push(o); o.frustumCulled = false; } });
-    // tieň mesiaca dočasne cez celé mesto → pripravia sa aj tieňové shadery všetkých druhov objektov
-    const sun = this.world.sun, sc = sun && sun.castShadow ? sun.shadow.camera : null, ext = sc ? [sc.left, sc.right, sc.top, sc.bottom, sc.far] : null;
-    if (sc) { sc.left = sc.bottom = -7000; sc.right = sc.top = 7000; sc.far = Math.max(sc.far, 9000); sc.updateProjectionMatrix(); }
-    const rt = new THREE.WebGLRenderTarget(64, 64);
-    R.setRenderTarget(rt); R.render(scene, this.camera); R.setRenderTarget(null); rt.dispose();
-    if (sc) { [sc.left, sc.right, sc.top, sc.bottom, sc.far] = ext; sc.updateProjectionMatrix(); }
-    if (gate) this.plots.unloadGate(gate);
-  } catch (e) { console.warn('prewarm', e); }
-  for (const o of saved) o.visible = false; for (const o of fc) o.frustumCulled = true;
-  scene.remove(extra);
-  scene.traverse((o) => { if (o.isLight && o.shadow) o.shadow.needsUpdate = true; });
-};
-// ---------------------------------------------------------------- dynamické rozlíšenie: drží ~60 FPS (pri poklese zníži rozlíšenie, pri rezerve zvýši)
-Game.prototype.applyResolution = function () {
-  const pr = Math.min(window.devicePixelRatio || 1, 1.5) * this.settings.res * (this.drs || 1);
-  this.renderer.setPixelRatio(clamp(pr, 0.4, 2));
-};
-{
-  const _loop = Game.prototype.loop;
-  Game.prototype.loop = function (now) {
-    const D = this._drs || (this._drs = { last: now, ema: 16.7, t: 0, bad: 0, good: 0, cool: 0, ceil: 1 });
-    const dt = Math.min(100, now - D.last); D.last = now;
-    if (this.started && !this.paused && !this.testMode && this.settings.autoQ !== false && document.visibilityState !== 'hidden') {
-      D.ema = D.ema * 0.92 + dt * 0.08; D.t += dt; D.cool -= dt;
-      if (D.t > 500) {
-        D.t = 0;
-        const drs = this.drs || 1;
-        if (D.ema > 18.4) { D.bad++; D.good = 0; } else if (D.ema < 17.2) { D.good++; D.bad = 0; } else { D.bad = 0; D.good = 0; }
-        if (D.cool <= 0 && D.bad >= 3 && drs > 0.62) { if (D.upAt && performance.now() - D.upAt < 6000) D.ceil = Math.max(0.6, drs - 0.1); this.drs = Math.max(0.6, +(drs - 0.1).toFixed(2)); this.applyResolution(); this.onResize(); D.bad = 0; D.cool = 3000; }
-        else if (D.cool <= 0 && D.good >= 24 && drs < D.ceil - 0.01) { this.drs = Math.min(D.ceil, +(drs + 0.1).toFixed(2)); this.applyResolution(); this.onResize(); D.good = 0; D.cool = 3000; D.upAt = performance.now(); }
-      }
-    }
-    return _loop.call(this, now);
-  };
 }
 // ---------------------------------------------------------------- základňa: vlajky sa animujú len nablízku (inak každú snímku prepočet + nahrávanie do GPU)
 {

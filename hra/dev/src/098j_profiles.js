@@ -15,9 +15,21 @@ Game.prototype.applyShadows = function (q) {
   this.scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { m.needsUpdate = true; }); } });
   const el = document.getElementById('setShadow'); if (el) el.value = String(q);
 };
+Game.prototype.setDetailRanges = function(){
+  const key=this.settings.profile, p=PROFILES[key]||PROFILES.high;
+  const k=[1,.84,.68][this.detailPressure||0];
+  this.viewScale=p.view*k;
+  this.facade.enabled=key!=='low';
+  this.facade.R=({low:0,medium:54,high:72,ultra:105}[key]??72)*k;
+  this.facade.dirty=true;
+  const veg=this.plots.veg;
+  veg.R=Math.round(p.treeR*k);
+  veg.last.set(1e9,1e9);
+  this.city.visT=this.plots.visT=0;
+};
 Game.prototype.applyProfile = function (key, silent) {
   const p = PROFILES[key] || PROFILES.high, s = this.settings;
-  s.profile = key; const msaaChanged = s.msaa !== p.msaa; s.msaa = p.msaa; s.res = p.res; s.post = p.post;
+  s.profile = key; const msaaChanged = s.msaa !== p.msaa; s.msaa = p.msaa; s.post = p.post;
   this.viewScale = p.view;
   if(this.trafficMgr)this.trafficMgr.target={low:6,medium:9,high:13,ultra:16}[key];
   if(this.civMgr)this.civMgr.target={low:24,medium:32,high:40,ultra:48}[key];
@@ -25,13 +37,13 @@ Game.prototype.applyProfile = function (key, silent) {
   this.applyResolution(); this.onResize();
   if (this.gtaoPass) this.gtaoPass.enabled = p.ao;
   if (this.cityGrass) { this.cityGrass.enabled = p.grass; this.cityGrass.setQuality(p.grassR, p.grassCell); }
-  if (this.facade) { this.facade.enabled = key !== 'low'; this.facade.R = { low: 0, medium: 70, high: 100, ultra: 150 }[key] || 100; this.facade.dirty = true; }
-  if (this.plots && this.plots.veg) { this.plots.veg.R = p.treeR; this.plots.veg.last.set(1e9, 1e9); }
+  this.detailPressure=0;
+  this.setDetailRanges();
   if (p.pbr && this.pbrState === 'off') this.loadPBR();
   if (this.city) this.city.visT = 0; if (this.plots) this.plots.visT = 0;
   s.save();
   const $ = (id) => document.getElementById(id);
-  if ($('setRes')) $('setRes').value = String(p.res); if ($('setPost')) $('setPost').checked = p.post; if ($('setMsaa')) $('setMsaa').checked = p.msaa; if ($('setProfile')) $('setProfile').value = key;
+  if ($('setRes')) $('setRes').value = String(s.res); if ($('setPost')) $('setPost').checked = p.post; if ($('setMsaa')) $('setMsaa').checked = p.msaa; if ($('setProfile')) $('setProfile').value = key;
   if (!silent) this.hud.message('Grafický profil: ' + p.name + (msaaChanged ? ' (vyhladzovanie sa zmení po obnovení stránky)' : ''), 2.5);
 };
 Game.prototype.initProfiles = function () {

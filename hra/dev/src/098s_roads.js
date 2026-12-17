@@ -15,6 +15,10 @@ City.prototype.buildRoadsGen = function* (group) {
     this.lines.push({ cls, name: PDATA.names[name] || '', flags, pts });
   }
   inferSidewalks(this.lines);
+  this.bays = [];
+  this.walkRoutes = [];
+  // Medzi oboma jednosmerkami je parkovací ostrov, nie dvojica chodníkov.
+  for(const L of this.lines) if(L.name==='Námestie SNP') L.flags &= ~1;
   const buf = {};
   const sites = this.erosion = [];
   let block = 0, canErode = false;
@@ -187,7 +191,8 @@ City.prototype.buildRoadsGen = function* (group) {
     for (let k = 0; k < n - 1; k++) {
       const A0 = P[k], A1 = P[k + 1], N0 = off[k], N1 = off[k + 1];
       const q = (Pp, Nn, o) => [Pp[0] + Nn[0] * o, Pp[1] + Nn[1] * o, o > 0 ? Math.min(o, hwRd) : Math.max(o, -hwRd), Pp[2] + alongOff, hwRd];
-      const a0 = q(A0, N0, o0), b0 = q(A0, N0, o1), a1 = q(A1, N1, o0), b1 = q(A1, N1, o1);
+      const edge=(pt,N,o)=>q(pt,N,o+(pt.recess||0)*Math.sign(o)*(o===o0?1:.64));
+      const a0=edge(A0,N0,o0), b0=edge(A0,N0,o1), a1=edge(A1,N1,o0), b1=edge(A1,N1,o1);
       if (b.m === 'walk') for (const pt of [a0,b0,a1,b1]) pt[4] = Math.abs(o0);
       if (canErode && (b.m === 'asphalt' || b.m === 'walk') &&
           erodeBand(b, [a0,a1,b1,b0], y, tri, sites)) continue;
@@ -212,7 +217,7 @@ City.prototype.buildRoadsGen = function* (group) {
     curbUV.push(curbRun,0, curbRun,1, next,1, curbRun,0, next,1, next,0);
     curbRun = next;
   };
-  const walkRun = (wb, Pw0, sg, hw, wy, ry, cap0, cap1) => {
+  const walkRun = (wb, Pw0, sg, hw, wy, ry, cap0, cap1, li) => {
     if (Pw0.length < 2) return;
     // zjednodušenie: zhustené body ležia na priamkach – ponechať len zlomy
     const Pw = [Pw0[0]];
@@ -223,9 +228,51 @@ City.prototype.buildRoadsGen = function* (group) {
       Pw.push(b);
     }
     Pw.push(Pw0[Pw0.length - 1]);
+    // Na rovnom úseku odsuň skutočný obrubník aj jeho fyziku, aby zostal voľný jazdný pruh.
+    const road=this.lines[li];
+    if(Pw.length===2 && road.cls>=4 && road.cls<=6 && !(road.flags&6)){
+      const [a,b]=Pw, length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      const ux=(b[0]-a[0])/length, uz=(b[1]-a[1])/length;
+      const point=(t,w)=>[a[0]+t*ux-sg*w*uz,a[1]+t*uz+sg*w*ux];
+      const count=Math.min(6,Math.floor((length-14)/6.1));
+      const start=(length-count*6.1)/2, end=length-start;
+      let free=count>=2 && hash01(li,sg+52)<.63;
+      for(let t=start-2;free && t<=end+2;t+=1.8){
+        const [x,z]=point(t,hw+2);
+        free=!onOther(x,z,li,-1,2.2)&&Math.abs(TERR.h(x,z))<.015;
+      }
+      if(free){
+        const pts=[[start-2,0],[start,2.3],[end,2.3],[end+2,0]];
+        const asphalt=B('asphalt',ry);
+        const corner=(t,w)=>[...point(t,hw+w),w,t,60];
+        for(let i=0;i<pts.length;i++){
+          const [t,w]=pts[i];
+          Pw.splice(i+1,0,Object.assign([...point(t,0),a[2]+t],{recess:w}));
+          if(!i)continue;
+          const [u,h]=pts[i-1];
+          if(w)tri(asphalt,corner(u,0),corner(t,0),corner(t,w),ry);
+          if(h)tri(asphalt,corner(u,0),corner(t,w),corner(u,h),ry);
+        }
+        marks.y=ry+.008;
+        for(let j=0;j<=count;j++){
+          const t=start+6.1*j;
+          flatStrip(marks,...point(t,hw+.01),...point(t,hw+2.17),.053);
+          if(j===count)break;
+          flatStrip(marks,...point(t,hw+.05),...point(t+6.1,hw+.05),.046);
+          const [x,z]=point(t+3.05,hw+1.12);
+          this.bays.push({x,z,rot:Math.atan2(-sg*ux,-sg*uz),paint:Math.floor(hash01(li+sg,j+17)*20),taken:hash01(li+sg,j+44)<.59});
+        }
+        const path=[...point(start,hw+3.2),...point(end,hw+3.2)];
+        this.walkRoutes.push(path);
+        road.baySides=(road.baySides||0)|(sg===1?1:2);
+      }
+    }
     const off = band(wb, Pw, sg * hw, sg * (hw + WALK_W), wy, 99, 0);
     curbs.y = wy + 0.003;
-    const at = (k, o) => [Pw[k][0] + off[k][0] * sg * o, Pw[k][1] + off[k][1] * sg * o];
+    const at = (k, o) => {
+      const w=o+(Pw[k].recess||0)*(o>hw+1?.64:1);
+      return [Pw[k][0]+off[k][0]*sg*w,Pw[k][1]+off[k][1]*sg*w];
+    };
     for (let k = 0; k < Pw.length - 1; k++) {
       const i0 = at(k, hw), i1 = at(k + 1, hw), o0 = at(k, hw + WALK_W), o1 = at(k + 1, hw + WALK_W), cx0 = at(k, hw + 0.24), cx1 = at(k + 1, hw + 0.24);
       curbJoint(i0, i1);
@@ -296,7 +343,7 @@ City.prototype.buildRoadsGen = function* (group) {
           while (k0 < ok.length) {
             if (!ok[k0]) { k0++; continue; }
             let k1 = k0; while (k1 < ok.length && ok[k1]) k1++;
-            walkRun(wb, Pw.slice(k0, k1 + 1), sg, hw, wy, c.y, k0 > 0 || L.trim[0] < 0.5 || true, k1 < ok.length || true);
+            walkRun(wb, Pw.slice(k0, k1 + 1), sg, hw, wy, c.y, k0 > 0 || L.trim[0] < 0.5 || true, k1 < ok.length || true, LI);
             k0 = k1;
           }
         }
@@ -413,6 +460,8 @@ City.prototype.buildRoadsGen = function* (group) {
       walkSegs.push(i0[0], i0[1], i1[0], i1[1], o1[0], o1[1], o0[0], o0[1], wy);
     }
   }
+  const apron=B('asphalt',.032);
+  squareWalkPhysics(walkSegs,(a,b,c)=>tri(apron,a,b,c,apron.y));
   yield [0.30, 'Mesto – značenie a terén ciest'];
   // ------------------------------------------------ terén: všetko okrem mostov sleduje výšku terénu
   const BG = 32, bgrid = new Map();

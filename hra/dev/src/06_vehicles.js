@@ -101,18 +101,21 @@ class Vehicle {
     game.wanted.onVehicleDestroyed(this);
   }
   respawn() {
+    if (this.carriedBy) this.carriedBy.release();
+    if (game.wanted) game.wanted.thefts.delete(this);
     this.destroyed = false; this.health = this.maxHealth; this.burnTimer = 0; this.lastHitBy = null;
     this.root.traverse((o) => { if (o.isMesh) { o.material = o.userData.origMat || o.material; o.visible = true; } });
     const b = this.body;
     b.position.set(game.world.localX(this.spawn.ax), this.spawnY, game.world.localZ(this.spawn.az));
     b.quaternion.setFromEuler(0, this.spawn.rot, 0);
     b.velocity.setZero(); b.angularVelocity.setZero();
-    b.angularDamping = this.defaultAngDamp || 0.01; b.linearDamping = this.defaultLinDamp || 0.01;
+    b.angularDamping = this.defaultAngDamp ?? 0.01; b.linearDamping = this.defaultLinDamp ?? 0.01;
     b.wakeUp();
     this.syncPrev();
     if (this.onRespawn) this.onRespawn();
   }
   remove() {
+    if (this.carriedBy) this.carriedBy.release();
     game.physics.removeBody(this.body);
     game.scene.remove(this.root);
     disposeObject(this.root);
@@ -201,8 +204,11 @@ class Vehicle {
     this.prevPos.x += dx; this.prevPos.z += dz; this.renderPos.x += dx; this.renderPos.z += dz;
     if (this.onShift) this.onShift(dx, dz);
   }
-  // pre AI hľadáčiky a zameriavanie
-  hookPoint(out) { return out.set(this.body.position.x, this.body.position.y + (this.hookY || 1), this.body.position.z); }
+  // Bod uchytenia sa otáča spolu s karosériou, aj pri výkyvoch pod lanom.
+  hookPoint(out,render=false) {
+    const q = render ? this.renderQuat : this.body.quaternion;
+    return out.set(0,this.hookY || 1,0).applyQuaternion(q).add(render ? this.renderPos : this.body.position);
+  }
 }
 
 function cylWheel(r, w, mat) {
@@ -214,7 +220,7 @@ function cylWheel(r, w, mat) {
 //  DŽÍP „RYS“ – RaycastVehicle, prevodovka, guľomet na streche
 // =====================================================================
 class Car extends Vehicle {
-  constructor(ax, az, rot, respawnable = true, variant = 'jeep', paintIdx = 0) {
+  constructor(ax, az, rot, respawnable = true, variant = 'jeep', paintIdx = 0, model = -1) {
     super('car', ax, az, rot, respawnable);
     this.variant = variant; this.paintIdx = paintIdx;
     const sedan = variant === 'sedan', bus = variant === 'bus';
@@ -235,11 +241,19 @@ class Car extends Vehicle {
     // realistické jazdné vlastnosti: osobné auto ~10 s na 100 km/h, max ~180 km/h; džíp pomalší
     this.torqueK = bus ? 0.52 : sedan ? 0.4 : 0.42; this.cdA = bus ? 4.6 : sedan ? 0.72 : 1.15; this.brakeHold = 0; this.rearGrip = this.gripR;
     this.gunYaw = 0; this.gunPitch = 0; this.gunCooldown = 0;
-    this.buildModel();
-    const body = new CANNON.Body({ mass: bus ? 11000 : sedan ? 1350 : 1800, material: game.pmat.vehicle, collisionFilterGroup: CG.VEHICLE, collisionFilterMask: MASK_ALL });
+    const spec = this.spec = sedan ? FLEET[model] : null;
+    if (spec) buildFleetCar(this,spec);
+    else this.buildModel();
+    const body = new CANNON.Body({ mass: spec ? spec.mass : bus ? 11000 : sedan ? 1350 : 1800, material: game.pmat.vehicle, collisionFilterGroup: CG.VEHICLE, collisionFilterMask: MASK_ALL });
     if (bus) {
-      body.addShape(new CANNON.Box(new CANNON.Vec3(1.26, 1.3, 5.95)), new CANNON.Vec3(0, 0.75, 0));
+      body.addShape(new CANNON.Box(new CANNON.Vec3(1.21, 1.3, 4.8)), new CANNON.Vec3(0, 0.75, 0));
       body.position.y = 1.0;
+    } else if (spec) {
+      const {width,height,length,base} = spec;
+      const belt = height*.64;
+      body.addShape(new CANNON.Box(new CANNON.Vec3(width*.445,(belt-.13)/2,length/2)), new CANNON.Vec3(0,(belt+.13)/2-base,0));
+      body.addShape(new CANNON.Box(new CANNON.Vec3(width*.36,(height-belt)/2,length*.235)), new CANNON.Vec3(0,(height+belt)/2-base,.24));
+      body.position.y = base+.12;
     } else if (sedan) {
       body.addShape(new CANNON.Box(new CANNON.Vec3(0.88, 0.4, 2.3)), new CANNON.Vec3(0, -0.12, 0));
       body.addShape(new CANNON.Box(new CANNON.Vec3(0.78, 0.22, 1.0)), new CANNON.Vec3(0, 0.52, 0.3));
@@ -257,7 +271,8 @@ class Car extends Vehicle {
       frictionSlip: 2.6, dampingRelaxation: 2.4, dampingCompression: 4.4, maxSuspensionForce: 200000, rollInfluence: 0.45,
       axleLocal: new CANNON.Vec3(-1, 0, 0), chassisConnectionPointLocal: new CANNON.Vec3(), maxSuspensionTravel: 0.32,
       customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true };
-    for (const [x, z] of (bus ? [[-1.04, -3.55], [1.04, -3.55], [-1.04, 2.45], [1.04, 2.45]] : [[-0.86, -1.32], [0.86, -1.32], [-0.86, 1.32], [0.86, 1.32]])) {
+    for (const [x, z, radius] of (spec ? spec.wheels : bus ? [[-1.0, -2.7], [1.0, -2.7], [-1.0, 2.75], [1.0, 2.75]] : [[-0.86, -1.32], [0.86, -1.32], [-0.86, 1.32], [0.86, 1.32]])) {
+      if (spec) wo.radius = radius;
       wo.chassisConnectionPointLocal = new CANNON.Vec3(x, 0, z);
       veh.addWheel(Object.assign({}, wo));
     }
@@ -308,8 +323,10 @@ class Car extends Vehicle {
     veh.setSteeringValue(this.steerVal, 0); veh.setSteeringValue(this.steerVal, 1);
     // pohon 4×4 (35/65)
     // cannon: kladná sila tlačí vozidlo v smere -Z pri našej orientácii osí → znamienko
-    const F = force;
-    const fr = this.isBus ? 0 : 0.35;
+    const spec = this.spec;
+    if (spec && braking) brake = spec.mass * spec.stop * dt * (.35 + .65*this.brakeHold) / 4;
+    const F = spec && force ? Math.abs(thr)*fleetForce(spec,absV,this.gear<0) : force;
+    const fr = spec ? spec.front : this.isBus ? 0 : 0.35;
     veh.applyEngineForce(F * fr / 2, 0); veh.applyEngineForce(F * fr / 2, 1);
     veh.applyEngineForce(F * (1 - fr) / 2, 2); veh.applyEngineForce(F * (1 - fr) / 2, 3);
     const hb = c.handbrake && this.driver;

@@ -145,7 +145,8 @@ class Civilian extends Character {
           const danger = game.vehicles.some((v) => !v.destroyed && v.speed > 9 && v.body.position.distanceTo(p) < 22);
           if (danger) { this.waitT = 0.6; return; }
           this.target = this.target < 0.5 ? 1 : 0; this.waitT = rand(2, 8);
-        } else { this.target = Math.random(); this.waitT = rand(1, 7); }
+        } else if(this.solo){this.target=this.target<.5?1:0;this.waitT=rand(.4,2.4);}
+        else { this.target = Math.random(); this.waitT = rand(1, 7); }
       }
       return;
     }
@@ -174,9 +175,20 @@ class Civilian extends Character {
 
 // ---------------------------------------------------------------- chodci okolo hráča
 class CivilianManager {
-  constructor() { this.t = 0; this.target = 34; }
+  constructor() { this.t = 0; this.target = 37; }
+  walk(route,t){
+    const c=new Civilian(route,t);
+    c.solo=true;c.target=t<.5?1:0;c.waitT=rand(.3,2);
+  }
   spawn() {
     const city = game.city, fp = game.focusPos, ax = game.world.absX(fp.x), az = game.world.absZ(fp.z);
+    if(Math.random()<.48){
+      const routes=city.walkRoutes.filter(r=>{
+        const d=Math.hypot((r[0]+r[2])*.5-ax,(r[1]+r[3])*.5-az);
+        return d>26&&d<140&&!game.civilians.some(c=>c.line===r);
+      });
+      if(routes.length)return this.walk(routes[randInt(0,routes.length-1)],rand(.1,.9));
+    }
     for (let tries = 0; tries < 8; tries++) {
       const a = rand(0, 6.28), d = rand(35, 200), px = ax + Math.cos(a) * d, pz = az + Math.sin(a) * d;
       const lines = city.rgrid.get(city.key(px, pz, 100)); if (!lines) continue;
@@ -194,7 +206,8 @@ class CivilianManager {
         return;
       }
       if (len < 8) continue;
-      if (L.cls === 5 || L.cls === 6) { const s = Math.random() < 0.5 ? -1 : 1, o = 4.6 * s; const nx = -(z2 - z1) / len * o, nz = (x2 - x1) / len * o; x1 += nx; z1 += nz; x2 += nx; z2 += nz; }
+      if (L.cls === 5 || L.cls === 6) { const s = Math.random() < 0.5 ? -1 : 1, o = (ROAD_CLS[L.cls].w/2+1.35)*s;
+        if(!(L.flags&1)||(L.baySides&(s===1?1:2)))continue; const nx = -(z2 - z1) / len * o, nz = (x2 - x1) / len * o; x1 += nx; z1 += nz; x2 += nx; z2 += nz; }
       if (city.occupied(x1, z1, 0.5) || city.occupied(x2, z2, 0.5)) continue;
       new Civilian([x1, z1, x2, z2], Math.random());
       return;
@@ -314,7 +327,7 @@ class TrafficDriver {
     const rx = -dirz, rz = dirx; // vpravo
     const look = 9 + sp * 1.3 + sp * sp / 9;
     const mvx = this.v.body.velocity.x, mvz = this.v.body.velocity.z;
-    let best = Infinity, who = null;
+    let best = Infinity, who = null; const me = this.v;
     const test = (ox, oz, vx, vz, halfW, isVeh, ent) => {
       const rxp = ox - p.x, rzp = oz - p.z;
       if (rxp * rxp + rzp * rzp > (look + 12) ** 2) return;
@@ -331,11 +344,10 @@ class TrafficDriver {
       }
       if (hit && f < best) { best = Math.max(0, f); who = ent; }
     };
-    const me = this.v;
     // postavy (hráč pešo, chodci, vojaci)
     const pl = game.player;
     if (!pl.inVehicle && !pl.dead) test(pl.body.position.x, pl.body.position.z, pl.body.velocity.x, pl.body.velocity.z, 1.9, false, pl);
-    for (const c of game.civilians) if (!c.dead && !c.frozen) test(c.body.position.x, c.body.position.z, c.body.velocity.x, c.body.velocity.z, 1.8, false, c);
+    for (const c of game.civilians) if (!c.dead && !c.frozen && !(c.mhdIgnore && me.isBus && !c.boarding)) test(c.body.position.x, c.body.position.z, c.body.velocity.x, c.body.velocity.z, 1.8, false, c);
     for (const s of game.soldiers) if (!s.dead) test(s.body.position.x, s.body.position.z, s.body.velocity.x, s.body.velocity.z, 1.8, false, s);
     // vozidlá (po čakaní > 5 s sa na chvíľu „prepchá“, aby nevznikol zámok)
     if (this.creepT > 0) this.creepT -= dt;
@@ -343,6 +355,7 @@ class TrafficDriver {
       if (o === me || o.destroyed) continue;
       const ob = o.body.position;
       test(ob.x, ob.z, o.body.velocity.x, o.body.velocity.z, o.type === 'tank' ? 2.6 : o.speed < 0.5 ? 1.9 : 2.1, true, o);
+      if (o.isBus && !o.sleeping) { const of = o.forward(_scanF); for (const k of [-3.6, 3.6]) test(ob.x + of.x * k, ob.z + of.z * k, o.body.velocity.x, o.body.velocity.z, 1.9, true, o); } // dlhý autobus: predok a zadok
     }
     this.blockedBy = best < Infinity ? who : null;
     if (who && who.isVehicle && sp < 0.6) { this.waitVeh = (this.waitVeh || 0) + dt; if (this.waitVeh > 5 && !(who === game.player.inVehicle)) { this.creepT = 2.2; this.waitVeh = 0; } } else this.waitVeh = 0;
@@ -371,7 +384,8 @@ class TrafficManager {
       if (Math.hypot(sx - ax, sz - az) < 70) continue;
       if (this.list.some((t) => !t.dead && Math.hypot(game.world.absX(t.v.body.position.x) - sx, game.world.absZ(t.v.body.position.z) - sz) < 30)) continue;
       const offset=ROAD_CLS[L.cls].w*.25/Math.hypot(hx,hz);
-      const car = new Car(sx-hz*offset, sz+hx*offset, Math.atan2(-hx, -hz), false, 'sedan', randInt(0, 19));
+      const args = [sx-hz*offset, sz+hx*offset, Math.atan2(-hx, -hz)];
+      const car = Math.random()<.12 ? makePolice(new Car(...args,false,'sedan',0)) : streetCar(...args);
       game.vehicles.push(car);
       this.list.push(new TrafficDriver(car, this.net, li, dir, dir > 0 ? j + 1 : j));
       return;
@@ -405,27 +419,33 @@ Game.prototype.initTown = async function (prog) {
   this.initLife();
   this.initWeather();
   this.initNight();
-  this.initProfiles();
   this.initPolice();
   await prog(60, 'Stromy, tráva a výsadba');
   const t0 = performance.now(); this.initPlots(); this.plotsMs = Math.round(performance.now() - t0);
   await prog(78, 'Pouličné vybavenie');
   this.initInfra();
   this.initTerrain();
+  this.initProfiles();
+  await prog(79,'Mosty a ulice');
   this.initBridges();
   this.initStreet();
+  await prog(80,'Mestská doprava');
   this.initBus();
   this.terrainDrop();
   this.initColliders();
+  await prog(81,'Námestie SNP');
+  buildSquare(this);
+  await prog(82,'Obchodný dom Prior');
+  buildPrior(this);
+  checkParking(this);
+  this.city.walkRoutes.push(...this.prior.walks, ...this.prior.walksIn); // trasy pri a v OD Prior (obrys budovy by ich odfiltroval)
+  this.parkedMgr.fill(PDATA.spawn[0],PDATA.spawn[1],16);
+  for(const [route,t] of this.city.squareWalks) this.civMgr.walk(route,t);
   this.initShadows();
   if (this.initCrash) this.initCrash();
-  this.initFPS();
   this.initGameplay();
-  this.initMultiplayer();
-  this.phone = new CityPhone(this);
-  await prog(82, 'Textúry');
+  await prog(84, 'Okolie hráča');
   this.loadPBR();
-  for (let i = 0; this.pbrState === 'loading' && i < 600; i++) await prog(82 + Math.min(8, i * 0.08), 'Textúry');
 };
 Game.prototype.enforceBorder = function (dt) {
   const v = this.player.inVehicle, b = v ? v.body : this.player.body;
@@ -441,7 +461,7 @@ Game.prototype.enforceBorder = function (dt) {
     this.streetT = 0.5;
     const ax = this.world.absX(this.focusPos.x), az = this.world.absZ(this.focusPos.z);
     const inBase = ax > BASE.minX && ax < BASE.maxX && az > BASE.minZ && az < BASE.maxZ;
-    const name = inBase ? 'Objekt 7 (letisko)' : this.city.streetAt(ax, az);
+    const name = inBase ? 'Letecká základňa Kobalt' : this.city.streetAt(ax, az);
     const el = document.getElementById('street');
     if (el && el.textContent !== name) el.textContent = name;
   }
@@ -499,53 +519,52 @@ Minimap.prototype.drawCity = function (g, ax, az, span, z) {
   g.strokeStyle = 'rgba(255,60,40,0.9)'; g.lineWidth = lw(8, 2); g.stroke(this.borderPath);
 };
 // automatická kvalita – pri dlhodobo nízkom FPS postupne vypína drahé veci
+// Rozlíšenie ostáva pod kontrolou hráča. Dlhšie zaťaženie zmení iba
+// dosah detailov a interval obnovy odrazov, bez prestavby shaderov.
 Game.prototype.autoQuality = function () {
-  const s = this.settings;
-  if (!s.autoQ || !this.started || this.paused || this.overlay || this.testMode) { this.aqLow = 0; return; }
-  // najprv pracuje dynamické rozlíšenie (098z); ďalšie zníženie kvality až keď nestačí
-  if (this.fps < 45 && (this.drs || 1) <= 0.61) this.aqLow = (this.aqLow || 0) + 1; else this.aqLow = Math.max(0, (this.aqLow || 0) - 1);
-  if (this.aqLow < 6) return; // ~3 s pod hranicou
-  this.aqLow = 0;
-  const $ = (id) => document.getElementById(id);
-  let what = '';
-  if (s.post) { s.post = false; $('setPost').checked = false; what = 'efekty vypnuté'; }
-  else if ((this.viewScale || 1) > 0.7) { this.viewScale = 0.7; this.city.visT = 0; what = 'kratšia dohľadnosť mesta'; }
-  else if (s.shadows > 1) { s.shadows = 1; what = 'tiene znížené'; }
-  else if (s.res > 0.6) { s.res = s.res > 0.75 ? 0.75 : 0.6; what = 'rozlíšenie ' + Math.round(s.res * 100) + ' %'; }
-  else if (s.shadows > 0) { s.shadows = 0; what = 'tiene vypnuté'; }
-  else if (s.res > 0.5) { s.res = 0.5; what = 'rozlíšenie 50 %'; }
-  else return;
-  if (what.startsWith('tiene')) {
-    this.world.setShadowQuality(s.shadows); this.renderer.shadowMap.enabled = s.shadows > 0; $('setShadow').value = String(s.shadows);
-    this.scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { m.needsUpdate = true; }); } });
+  if(!this.started || this.paused || this.overlay || this.testMode || document.hidden)return;
+  const level=this.detailPressure||0;
+  let next=level;
+  if(!this.settings.autoQ)next=0;
+  else if(this.fps<45){
+    this.goodSamples=0;
+    this.badSamples=(this.badSamples||0)+1;
+    if(this.badSamples>=5)next=Math.min(2,level+1);
+  }else{
+    this.badSamples=0;
+    this.goodSamples=this.fps>56?(this.goodSamples||0)+1:0;
+    if(this.goodSamples>=24)next=Math.max(0,level-1);
   }
-  if (what.startsWith('rozl')) { $('setRes').value = String(s.res); this.applyResolution(); this.onResize(); }
-  s.save();
-  this.hud.message('Automatická kvalita: ' + what, 2);
+  if(next!==level){
+    this.goodSamples=this.badSamples=0;
+    this.detailPressure=next;
+    this.setDetailRanges();
+  }
 };
 
 // ---------------------------------------------------------------- zaparkované autá (dajú sa ukradnúť)
 class ParkedManager {
-  constructor() { this.list = []; this.t = 0; this.target = 26; }
+  constructor() { this.list = []; this.t = 0; this.target = 32; }
   spawn() {
-    const city = game.city, fp = game.focusPos, ax = game.world.absX(fp.x), az = game.world.absZ(fp.z);
-    for (let tries = 0; tries < 10; tries++) {
-      const a = rand(0, 6.28), d = rand(45, 170), px = ax + Math.cos(a) * d, pz = az + Math.sin(a) * d;
-      const lines = city.rgrid.get(city.key(px, pz, 100)); if (!lines) continue;
-      const L = city.lines[lines[randInt(0, lines.length - 1)]];
-      if (!(L.cls === 5 || L.cls === 6 || (L.cls === 4 && (L.flags & 1)))) continue;
-      const p = L.pts, n = p.length / 2; if (n < 2) continue;
-      const k = randInt(0, n - 2) * 2, x1 = p[k], z1 = p[k + 1], dx = p[k + 2] - x1, dz = p[k + 3] - z1, len = Math.hypot(dx, dz);
-      if (len < 16) continue;
-      const t = rand(6, len - 6), side = Math.random() < 0.5 ? -1 : 1, off = (ROAD_CLS[L.cls].w / 2 + 0.9) * side;
-      const ux = dx / len, uz = dz / len, x = x1 + ux * t - uz * off, z = z1 + uz * t + ux * off;
-      if (Math.hypot(x - ax, z - az) < 35 || city.occupied(x, z, 2.4)) continue;
-      if (game.vehicles.some((v) => Math.hypot(game.world.absX(v.body.position.x) - x, game.world.absZ(v.body.position.z) - z) < 9)) continue;
-      const rot = Math.atan2(-ux * side, -uz * side); // v smere jazdy svojho pruhu
-      const car = new Car(x, z, rot, false, 'sedan', randInt(0, 19));
-      car.parked = true; car.ctrl.handbrake = true;
-      game.vehicles.push(car); this.list.push(car);
-      return;
+    const p=game.player.body.position;
+    this.fill(game.world.absX(p.x),game.world.absZ(p.z),1);
+  }
+  fill(x,z,limit){
+    const choices=[];
+    for(const slot of game.city.bays){
+      if(!slot.taken||slot.used||slot.blocked)continue;
+      const d=(slot.x-x)**2+(slot.z-z)**2;
+      if(d<155**2&&d>7**2)choices.push({slot,d});
+    }
+    choices.sort((a,b)=>a.d-b.d);
+    for(const {slot} of choices){
+      const X=game.world.localX(slot.x), Z=game.world.localZ(slot.z);
+      if(game.vehicles.some(v=>Math.hypot(v.body.position.x-X,v.body.position.z-Z)<(v.isBus?8:slot.cross?2.45:5.25)))continue;
+      if(game.civilians.some(c=>Math.hypot(c.body.position.x-X,c.body.position.z-Z)<2.6))continue;
+      const car=streetCar(slot.x,slot.z,slot.rot,true);
+      car.parked=true;car.ctrl.handbrake=true;car.bay=slot;slot.used=true;
+      game.vehicles.push(car);this.list.push(car);
+      if(--limit<=0)break;
     }
   }
   update(dt) {
@@ -553,16 +572,23 @@ class ParkedManager {
     const fp = game.focusPos;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const v = this.list[i];
-      if (!game.vehicles.includes(v)) { this.list.splice(i, 1); continue; }
+      if (!game.vehicles.includes(v)) { if(v.bay)v.bay.used=false; this.list.splice(i, 1); continue; }
       if (v === game.player.inVehicle || v.carriedBy) continue;
-      if (v.body.position.distanceTo(fp) > 330) { v.remove(); this.list.splice(i, 1); }
+      if (v.body.position.distanceTo(fp) > 215) { if(v.bay)v.bay.used=false; v.remove(); this.list.splice(i, 1); }
     }
     if (this.list.length < this.target && !(game.player.inVehicle && game.player.inVehicle.speed > 30)) this.spawn();
   }
-  clear() { for (const v of this.list) if (game.vehicles.includes(v)) v.remove(); this.list.length = 0; }
+  clear() {
+    for(const v of this.list){
+      if(v.bay)v.bay.used=false;
+      if(game.vehicles.includes(v))v.remove();
+    }
+    this.list.length=0;
+  }
 }
 
 // ---------------------------------------------------------------- navigácia (graf ulíc, A*)
+const _scanF = new THREE.Vector3();
 class Heap {
   constructor() { this.k = []; this.v = []; }
   push(key, val) { const k = this.k, v = this.v; let i = k.length; k.push(key); v.push(val); while (i > 0) { const p = (i - 1) >> 1; if (k[p] <= key) break; k[i] = k[p]; v[i] = v[p]; i = p; } k[i] = key; v[i] = val; }
@@ -648,9 +674,7 @@ class Nav {
 const inBaseAbs = (x, z) => x > BASE.minX && x < BASE.maxX && z > BASE.minZ && z < BASE.maxZ;
 // trasa cez bránu základne (vnútorné cesty nie sú v mestských dátach)
 function baseLeg(x, z) {
-  const g0 = gateXY(0, 0), r = [];
-  r.push(x, z, INNER_X, clamp(z, 60, GATE_W.z), INNER_X, GATE_W.z, g0[0], g0[1]);
-  return r;
+  return airfieldRoute(x,z,GATE_W.x,GATE_W.z);
 }
 Game.prototype.setWaypoint = function (x, z, label) {
   this.waypoint = { x, z, label: label || '' }; this.routeT = 0; this.route = null;
@@ -689,7 +713,7 @@ Game.prototype.updateRoute = function (force) {
   }
   const sIn = inBaseAbs(ax, az), tIn = inBaseAbs(w.x, w.z), gO = gateXY(0, 34);
   let r;
-  if (sIn && tIn) r = [ax, az, w.x, w.z];
+  if (sIn && tIn) r = airfieldRoute(ax, az, w.x, w.z);
   else {
     const sx = sIn ? gO[0] : ax, sz = sIn ? gO[1] : az, tx = tIn ? gO[0] : w.x, tz = tIn ? gO[1] : w.z;
     const mid = this.nav.route(sx, sz, tx, tz) || [sx, sz, tx, tz];
@@ -743,7 +767,7 @@ class BigMap {
       this.cx += x0 - x1; this.cz += z0 - z1; this.draw();
     }, { passive: false });
     document.getElementById('mapClose').onclick = () => game.toggleMap(false);
-    document.getElementById('mapBase').onclick = () => { game.setWaypoint(-150, 120, 'Základňa Objekt 7'); this.draw(); };
+    document.getElementById('mapBase').onclick = () => { game.setWaypoint(-180, -64, 'Kobalt · hangáre'); this.draw(); };
     document.getElementById('mapGym').onclick = () => { const g = PDATA.gym || PDATA.spawn; game.setWaypoint(g[0], g[1], 'Gymnázium P. de Coubertina'); this.draw(); };
     document.getElementById('mapClear').onclick = () => { game.clearWaypoint(); this.draw(); };
     document.getElementById('mapMe').onclick = () => { this.center(); this.draw(); };
@@ -782,7 +806,11 @@ class BigMap {
     g.setTransform(1, 0, 0, 1, 0, 0);
     // popisy
     const label = (x, z, txt, col) => { const [px, py] = this.toScreen(x, z); g.font = 'bold 13px Arial'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.75)'; g.strokeText(txt, px, py); g.fillStyle = col || '#fff'; g.fillText(txt, px, py); };
-    label(0, 0, 'ZÁKLADŇA OBJEKT 7', '#ffd8d0');
+    label(0, 0, 'LETECKÁ ZÁKLADŇA KOBALT', '#ffd8d0');
+    if (s >= 0.33) {
+      label(-180,-65,'A1–A3 · SOKOL','#ffe5a2'); label(-650,-85,'A4 · SOKOL','#ffe5a2');
+      label(310,-85,'BYVOL  /  OSA','#b8edff'); label(GATE_W.x,GATE_W.z,'VSTUP','#ffd8d0');
+    }
     if (PDATA.gym) label(PDATA.gym[0] + 20, PDATA.gym[1], 'Gymnázium P. de Coubertina', '#fff3c0');
     for (const k in PDATA.poi) if (k !== 'Centrum') label(PDATA.poi[k][0], PDATA.poi[k][1], k, '#e8f2ff');
     // cieľ

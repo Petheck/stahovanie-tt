@@ -25,6 +25,10 @@
   materiálov (~20 draw callov na rámec), pražce ako inštancie. Lampy sú v `game.nightTiles` (v noci dostanú skutočné svetlá),
   kolízie sú statické telesá (rampy naklonené), tráva sa v dlažbách maskuje (`CityGrass.drawMask`), generické prístrešky zastávok,
   lavičky a fontána v nahradených zónach sa skryjú. Podchod: otvor schodiska sa kreslí cez stencil (maska `M.hole`, prepis hĺbky `M.holeD`, šachta renderOrder 7) – ciele post-processingu majú preto zapnutý stencil buffer. Denné porovnávacie zábery: `game.setTimeRaw(h)` (len pre testy). Stav: `dev/STANICA_STAV.md`.
+- **OD Prior (december 2026)** – budova 6511 je nahradená ručným modelom podľa fotiek používateľa: `098zz_prior.js` (rámec s/t,
+  materiály so vzormi v shaderi, stavebnica `PriorKit`, kolízie), `_ext` (fasády, nápisy, schodisko), `_int` (prechodný interiér
+  prízemia aj poschodia, eskalátory), `_lot` (parkovisko, značenie, lampy, stojany), `_life` (dvere, jazda eskalátorom, svetlo
+  a slabší bloom vo vnútri, nakupujúci na poschodí). Mesto budovu 6511 nekreslí (`buildOne`, fasády, infra). Test: `node test/prior.js`.
 - **Predmety z kolesa (nôž, vodka, baterka)** – realistické modely 1:1 podľa predlôh sú v `hra/predmety/` (zatiaľ nezapojené, návod v `hra/predmety/README.md`).
 
 ## 1. O čo ide
@@ -83,7 +87,8 @@ a `node --check`.
 | `00_shell.html` | HTML, CSS, HUD, obrazovka načítania (%), importmap |
 | `01_core.js` | konštanty, kolízne skupiny `CG`, vstup, zvuk (WebAudio syntéza), pomocné funkcie |
 | `02_world.js` | scéna, svetlá (slnko/mesiac s tieňom), obloha, zem (nekonečná rovina), **plávajúci počiatok** |
-| `03_base.js` | pôvodná vojenská základňa (dráha, hangáre) – kolízie boxami |
+| `03_base.js`, `03_airfield.js` | letecká základňa Kobalt, hangáre podľa `FLIGHT_LINE`, geometria, povrchy, svetlá a trasy v areáli |
+| `07_jet.js`, `08_heli.js` | letová fyzika, podvozok, regulácia kolektívu, magnet Byvola. Test cez `node test/airfield.js` |
 | `04_effects.js` | častice, výbuchy, stopovky, **`physRay`** (všetky lúče hry, budovy analyticky, terén analyticky) |
 | `05_character.js` | postavy (fyzika = 3 gule), hráč, zbrane |
 | `06_vehicles.js` | `Vehicle`, `Car` (RaycastVehicle; sedan/džíp/**bus**), `Tank` – motor, prevody, brzdy, drift |
@@ -110,14 +115,15 @@ a `node --check`.
 | `098r_multiplayer.js` | multiplayer cez `claude.use('room')` (presence) |
 | `098s_roads.js` | **cesty**: križovatky so zaoblenými rohmi, súvislé pásy, chodníky s obrubníkmi, vodorovné značenie, prispôsobenie terénu |
 | `098t_street.js` | fyzické obrubníky (12 cm), dopravné značky (zvaliteľné) |
-| `098u_bus.js` | autobus MHD, linka cez zastávky, únos |
+| `098u_bus.js` | MHD: model midibusu, 11 reálnych liniek, cestovný poriadok ≤ 240 s, stanica so stojiskami, nástup/výstup, únos |
 | `098v_bridges.js` | 3D mosty (doska, piliere, zábradlie, lampy, fyzika mostovky) |
 | `098w_colliders.js` | **hitboxy** všetkých objektov (lampy, mobiliár, zvodidlá) – zásobník telies okolo hráča |
 | `098x_shadows.js` | kontaktné tiene áut a ľudí, mesačné tiene, počet tieňových svetiel |
 | `098y_crash.js` | **nárazy**: preliačiny a škrabance áut podľa rýchlosti v mieste nárazu, lámanie lámp/stĺpov, odhodenie mobiliáru, hydrant, praskliny budov |
-| `098z_perf.js` | **výkon vykresľovania a plynulosť**: tiene lámp, skrývanie za hmlou, maska trávy po krokoch, šablóny áut, zásobník postáv, predpríprava (`prewarm`), dynamické rozlíšenie |
+| `098z_perf.js` | **výkon vykresľovania a plynulosť**: tiene lámp, skrývanie za hmlou, maska trávy po krokoch, šablóny áut, zásobník postáv, dynamické rozlíšenie |
 | `098zz_station.js` | **stanica Pieščany podľa fotiek**: výpravná budova (krídla, štít, priechod s WC a rampou, vstupný prístrešok, schody, sokel, okná s mrežami), predstaničný priestor (dlažba, stĺpiky, stojany, bicykle, lampy, značky), nástupištia (dlažba, zámková dlažba, hmatové pásy, žlté čiary), prístrešky (betónový, oceľový s polykarbonátom), koľajisko (štrk, pražce, koľajnice), trakčné vedenie, vlak a cisterny, výťah a vstupy do podchodu, AS (prístrešky s nápisom, ostrovčeky s červenými obrubníkmi, stanovištia, lavičky, automat, biele zábradlia), pergola „AS PIEŠČANY“, kiosk s krytým stojanom bicyklov, park s lotosovou fontánou, červená veža |
-| `99_start.js` | štart: rozbalenie dát, boot, načítavacia obrazovka (percentá po jednom), správa „hra je načítaná“ + prezývka |
+| `99_start.js` | štart, postup podľa skutočných fáz, prvý obraz a PBR na pozadí |
+| `intro.html`, `intro.css`, `access.js` | vstupná obrazovka, účet cez /enter, výber postavy a lokálny režim |
 
 ## 4. Kľúčové technické princípy
 - **Súradnice**: herné metre, os x/z, mapa otočená o 13,9° (dráha letiska = os). Prevod GPS ↔ hra v `tools/data/proj.py`
@@ -154,12 +160,13 @@ a `node --check`.
   - Kreslenie: veľké statické siete sa delia `splitGeoTiles` (cesty 512/1024 m, trávniky a voda 1024 m) s dohľadom
     podľa druhu; terén a statické objekty za hmlou sa nekreslia; vozidlá ďalej ako 750 m sa skryjú;
     tiene lámp (reflektory) kreslia len autá, ľudí a blízke stromy a prepočítavajú sa striedavo (každá 2. snímka).
-  - Bez sekania: všetko, čo by sa vytváralo počas jazdy, je pripravené vopred alebo rozložené – `prewarm()`
-    pri načítaní (všetky shadery vrátane tieňových, geometria a textúry naraz), šablóny áut (zdieľaná geometria),
-    zásobník modelov chodcov, najviac 1 nový chodec/auto za snímku, maska trávy sa kreslí po krokoch ≤ 1 ms,
-    brány pozemkov cez mriežku. Nové materiály počas hry pridávaj do `prewarm()`.
-  - Dynamické rozlíšenie (`drs`) drží ~60 FPS; až keď nestačí (FPS < 45 pri 60 % rozlíšení), automatická kvalita
-    vypne efekty/zníži dohľad/tiene.
+  - Pri štarte sa pripraví okolie, autá, postavy, materiály a odrazy pred vstupom.
+    Varianty stromov sa pripravujú pri štarte. Po zmene modelov stromov obnov atlas vzdialených stromov
+    cez `node test/bake-trees.js` so statickým GAME_URL a znova spusti `bash build.sh`.
+    Server posiela herný modul oddelene s kompresiou gzip a adresou odvodenou z obsahu.
+    Používateľské údaje sú len v necachovanej vstupnej stránke a odpovediach API.
+  - Rozlíšenie riadi hráč. Automatika upravuje dohľad detailov a frekvenciu odrazov.
+    Vstup do auta a čas simulácie preverí node test/drive-cost.js (PROFILE=low alebo high).
   - Meranie: `test/prof.js` (rozpis snímky po systémoch + špičky pri jazde mestom), `test/cpuprof.js` (CPU profil),
     `test/callbreak.js` (volania kreslenia podľa systému), `test/rendstat.js`, `test/spawncost.js`.
 - **Výkon**: statická geometria je zlúčená/instancovaná po dlaždiciach s vypínaním podľa vzdialenosti;
@@ -181,7 +188,7 @@ a `node --check`.
 - `node test/run.js` – štart hry; `test/*.js` – špecializované testy (fyzika `phys`, doprava `traffic`,
   polícia `police`, poškodenie `damage`, hranica `border`, 1. osoba `fps`, obrubníky+značky `street`,
   breh `bank`, most `bridgedrive`, autobus `bus`, kolízie `colliders`, nárazy `crash`, výkon `perf`/`prof`, chodníky `walkshot`,
-  načítavacia obrazovka `loadui`, snímky `cams.js`
+  načítavacia obrazovka `loadui`, OD Prior `prior`, snímky `cams.js`
   (`CAMS='[["meno",px,py,pz,tx,ty,tz]]' DAY=1 node test/cams.js`)).
 - Headless beží na SwiftShader (pomalé). **Kontajner má ~6–8 GB limit**: dlhé synchrónne simulácie
   (tisíce `g.frame()` v jednom `evaluate`) a veľké okno vyčerpajú pamäť → používaj `VW=800 VH=450`,
@@ -241,3 +248,27 @@ a `node --check`.
    a urob snímky (`test/cams.js`) – pozri sa na ne.
 3. Commit (správa po slovensky, s atribúciou podľa pokynov prostredia), push na vývojovú vetvu.
 4. Republikuj artefakt (len `index.html`, ostatné súbory ostávajú).
+
+## MHD (098u_bus.js)
+- **Linky** podľa mapy liniek MHD Piešťany (imhd.sk, platí od 14.12.2025): 1, 2, 3, 4, 8, 11, 12, 13, 14, 18, 20.
+  Zoznam zastávok je v `MHD_LINES`. Linka ide tam a späť (18 je okružná) a cez stojisko na stanici.
+  Trasy sú **približné**: poradie je odčítané z mapy, vetvy sú zjednodušené. Úseky na Kúpeľnom ostrove, v Kocuriciach
+  a v okolitých obciach sú mimo hrateľnej oblasti, preto sa vynechávajú.
+- **Zastávky** sú skutočné prístrešky z dát (`game.infra.busStops`). Ak v opačnom smere nie je prístrešok,
+  pribudne označník na druhej strane cesty (`mhd.extra`). Na každej zastávke je tabuľa s číslami liniek.
+- **Trasy** po uliciach: Dijkstra cez stavy „čiara + smer“, bez otočiek a ostrých obratov, uprednostňuje hlavné cesty.
+- **Cestovný poriadok**: perióda P = 480 s a intervaly H ∈ {240, 480} s. Linky s H = 240 s pokryjú všetky zastávky
+  (greedy set cover), takže každá zastávka má autobus najviac každých 240 s.
+  - Počet autobusov je N = ceil(okruh / H). Rezerva ide polovicou do jazdy a polovicou do státia na stojisku.
+  - Posuny φ sú zvolené tak, aby linky na spoločných úsekoch nechodili naraz.
+  - Tabuľka poriadku sa pri štarte vypíše do konzoly.
+- **Stanica** pri Žel. stanici: stojiská s číslom linky (žltý obdĺžnik a tabuľa). Autobus tam zaparkuje,
+  všetci vystúpia, nastúpia noví a odchádza podľa poriadku.
+- **Výkon**: všetky autobusy jazdia virtuálne (`vstate`). Do 250 m od hráča sa z nich stane 3D autobus
+  zo zásobníka (5 + 1, pripravené vopred), za 330 m sa vrátia do virtuálneho režimu. Zaseknutý autobus mimo pohľadu sa vráti tiež.
+- **Cestujúci**: pred príchodom čaká na zastávke aspoň 1 NPC (zjaví sa mimo pohľadu). Pri zastavení aspoň 1 vystúpi
+  a ide po chodníku preč a aspoň 1 nastúpi predné dvere. Dvere sa zatvoria až po nástupe.
+- **Model**: mestský midibus 9,6 m podľa fotiek (`hra/predmety/autobus_mhd/`), bez log prevádzkovateľa.
+- **Test**: `hra/dev/test/mhd.js` overuje poriadok (simulácia 30 min, medzera ≤ 240 s), 3D autobusy pri Auparku
+  a Prednádraží (nástup/výstup, zaseknutie, mimo trasy) a parkovanie na správnom stojisku. Robí aj fotky.
+

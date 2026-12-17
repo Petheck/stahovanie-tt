@@ -39,7 +39,6 @@ class Soldier extends Character {
     this.lastSeen = new THREE.Vector3(); this.alertPos = new THREE.Vector3();
     this.thinkT = rand(0, 0.2);
     this.fireT = rand(0.5, 1.5); this.burst = 0; this.strafe = rand(-1, 1);
-    this.zoneT = 0;
     this.desired = new THREE.Vector3();
     this.yaw = rand(0, 6.28);
   }
@@ -91,9 +90,6 @@ class Soldier extends Character {
     }
     const w = game.wanted;
     const t = playerTarget();
-    // zakázaná zóna
-    if (this.seen && game.playerInRestricted) { this.zoneT += dt; if (this.zoneT > 2.5 && w.stars === 0) { w.addHeat(20, 1); game.hud.message('Narušenie zakázanej zóny!', 2); } }
-    else this.zoneT = Math.max(0, this.zoneT - dt * 0.5);
     if (w.stars > 0 && this.seen && this.state !== 'attack') { this.state = 'attack'; this.stateT = 0; }
     const p = this.body.position;
     this.desired.set(0, 0, 0);
@@ -137,7 +133,9 @@ class Soldier extends Character {
           this.desired.set(nx * fwd - nz * this.strafe * 1.6, 0, nz * fwd + nx * this.strafe * 1.6);
           // streľba v dávkach
           this.fireT -= dt;
-          if (this.fireT <= 0 && d < 170) {
+          // Pri samotnom vstupe hliadka sleduje narušiteľa a hlási jeho polohu.
+          const warning = game.playerInRestricted && w.stars === 1 && w.heat <= 30;
+          if (!warning && this.fireT <= 0 && d < 170) {
             if (this.burst <= 0) this.burst = randInt(3, 6);
             this.shoot(t, tp, d);
             this.burst--;
@@ -396,7 +394,7 @@ class WantedSystem {
   constructor() {
     this.heat = 0; this.stars = 0; this.lastSeen = -100; this.decayT = 0; this.disabled = false;
     this.lastKnown = new THREE.Vector3();
-    this.spawnT = 0; this.units = [];
+    this.spawnT = 0; this.units = []; this.thefts = new WeakSet();
   }
   get seen() { return game.time - this.lastSeen < 1.2; }
   reportSeen() { this.lastSeen = game.time; this.lastKnown.copy(game.focusPos); }
@@ -410,10 +408,10 @@ class WantedSystem {
   }
   updateStars() { let s = 0; for (let i = 1; i <= 5; i++) if (this.heat >= HEAT_LEVELS[i]) s = i; this.stars = s; }
   setLevel(n) { this.heat = HEAT_LEVELS[n]; this.updateStars(); this.reportSeen(); }
-  reset() { this.heat = 0; this.stars = 0; this.lastSeen = -100; for (const u of this.units) if (!u.v.destroyed) u.v.remove(); this.units.length = 0; }
+  reset() { this.thefts = new WeakSet(); this.decayT = 0; this.heat = 0; this.stars = 0; this.lastSeen = -100; for (const u of this.units) if (!u.v.destroyed) u.v.remove(); this.units.length = 0; }
   inBase(pos) {
     const ax = game.world.absX(pos.x), az = game.world.absZ(pos.z);
-    return ax > BASE.minX - 60 && ax < BASE.maxX + 60 && az > BASE.minZ - 60 && az < BASE.maxZ + 60;
+    return inBaseAbs(ax, az) && pos.y <= BASE_CEILING;
   }
   onPlayerShot(pos) {
     // výstrel počuť do ~130 m
@@ -424,7 +422,8 @@ class WantedSystem {
       if (d < 130) { heard = true; s.hear(pos, 130); }
     }
     if (game.civilians) Civilian.scareAll(pos, 90, pos);
-    if (heard || this.inBase(pos)) { if (heard) this.addHeat(this.stars === 0 ? 1 : 0.6, 1); }
+    if (this.inBase(pos)) this.addHeat(5, 1);
+    else if (heard) this.addHeat(this.stars === 0 ? 1 : 0.6, 1);
   }
   onSoldierKilled() { this.addHeat(45, 1); }
   onVehicleDestroyed(v) {
@@ -434,7 +433,13 @@ class WantedSystem {
   }
   onBaseVehicleAttacked() { this.addHeat(2, 1); }
   onVehicleEntered(v) {
-    if (!v.respawnable || !this.inBase(v.body.position)) return;
+    if (!v.respawnable || !this.inBase(v.body.position) || this.thefts.has(v)) return;
+    if (['jet', 'heli', 'attack', 'tank'].includes(v.type)) {
+      this.thefts.add(v);
+      this.addHeat(90, 1);
+      game.hud.message('Poplach · odcudzenie vojenskej techniky', 2);
+      return;
+    }
     // krádež – len ak to niekto vidí
     let witness = false;
     const p = v.body.position;
@@ -446,15 +451,22 @@ class WantedSystem {
         if (hasLOS(eye, _v2.set(p.x, p.y + 1, p.z), v.body)) { witness = true; break; }
       }
     }
-    if (witness) { this.addHeat(40, 1); game.hud.message('Krádež vozidla! Stráže ťa videli.', 2.5); }
+    if (witness) { this.thefts.add(v); this.addHeat(40, 1); game.hud.message('Krádež vozidla! Stráže ťa videli.', 2.5); }
   }
   update(dt) {
     if (this.disabled) { if (this.stars > 0) this.reset(); return; }
-    // ubúdanie hľadanosti mimo dohľadu
-    if (this.stars > 0 && !this.seen) {
+    // Prekročenie plota spustí výjazd aj bez svedka. Pobyt nepripočítava ďalšie body.
+    const inside = game.playerInRestricted && !game.player.dead;
+    if (inside && !this.stars) {
+      this.policeT = 0;
+      this.addHeat(30, 1);
+      game.hud.message('Vojenský priestor · privolaná polícia', 3);
+    }
+    if (this.stars > (inside ? 1 : 0) && !this.seen) {
       this.decayT += dt;
       if (this.decayT > 20 + this.stars * 5) {
-        this.stars--; this.heat = HEAT_LEVELS[this.stars]; this.decayT = 0;
+        this.stars--; this.heat = inside && this.stars === 1 ? 30 : HEAT_LEVELS[this.stars]; this.decayT = 0;
+        if (!this.stars) this.thefts = new WeakSet();
         game.hud.message(this.stars ? 'Hľadanosť klesá…' : 'Stratili ťa z dohľadu.', 2);
       }
     } else this.decayT = 0;

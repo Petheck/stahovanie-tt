@@ -24,7 +24,9 @@ const MASK_WORLD = CG.GROUND | CG.STATIC;
 // rozmery základne (absolútne súradnice, stred sveta = stred základne)
 const BASE = { minX: -800, maxX: 800, minZ: -500, maxZ: 500 };
 const RUNWAY = { z: -250, x0: -700, x1: 700, w: 45 };
-const RESTRICTED = { minX: -720, maxX: 720, minZ: -330, maxZ: 30 };
+// Lokálne osi letiska: +x sever, -z západ. Rovnaké body používajú modely aj navigácia.
+const FLIGHT_LINE = [[-260, -10], [-180, -10], [-100, -10], [-650, -78]];
+const BASE_CEILING = 120; // ochranné pásmo nízkych preletov, m nad rovnou plochou letiska
 // brána na západnom plote – tam, kde do letiska Piešťany v skutočnosti ústi prístupová cesta od Žilinskej cesty
 const GATE_W = { x: BASE.minX, z: 330 };
 const GATE_RY = -Math.PI / 2; // otočenie zostavy brány (pôvodne navrhnutej pre južný plot)
@@ -136,6 +138,7 @@ class Input {
     this.enabled = true;
     const gameKeys = new Set(['Space', 'Tab', 'F1', 'F9', 'Digit3', 'Digit4', 'Backquote', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'AltLeft']);
     window.addEventListener('keydown', (e) => {
+      if (!game.started) return;
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       if (gameKeys.has(e.code) || (e.ctrlKey && this.locked)) e.preventDefault();
       if (!this.keys.has(e.code)) this.hits.add(e.code);
@@ -463,4 +466,12 @@ class AudioManager {
       for (const n of [v.out, v.lp, v.pan, ...Object.values(v.params)]) { if (n) try { n.disconnect(); } catch (e) { /* */ } }
     }, 300);
   }
+}
+
+// Natívny dekodér v novších prehliadačoch, bez dočasného poľa čísel v starších.
+function decodeBytes(encoded){
+  if(Uint8Array.fromBase64)return Uint8Array.fromBase64(encoded);
+  const raw=atob(encoded), result=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)result[i]=raw.charCodeAt(i);
+  return result;
 }

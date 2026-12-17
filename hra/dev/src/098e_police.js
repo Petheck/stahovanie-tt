@@ -160,7 +160,11 @@ class PoliceDriver {
       this.routeT = 3;
       const known = game.time - game.wanted.lastSeen < 6;
       const gx = known ? tx : game.world.absX(game.wanted.lastKnown.x), gz = known ? tz : game.world.absZ(game.wanted.lastKnown.z);
-      this.route = game.nav.route(ax, az, gx, gz) || [ax, az, gx, gz]; this.k = 2;
+      // Mestská sieť neobsahuje rolovacie dráhy ani služobné cesty.
+      if (inBaseAbs(ax, az) && inBaseAbs(gx, gz)) this.route = airfieldRoute(ax, az, gx, gz);
+      else if (inBaseAbs(ax, az)) this.route = baseLeg(ax, az).concat(gx, gz);
+      else this.route = game.nav.route(ax, az, gx, gz) || [ax, az, gx, gz];
+      this.k = 2;
     }
     let wx, wz;
     if ((dist < 35 && this.los) || !this.route) { wx = tx; wz = tz; }
@@ -230,11 +234,6 @@ Game.prototype.initPolice = function () {
 })();
 // hliadky polície medzi bežnou premávkou
 (function () {
-  const sp = TrafficManager.prototype.spawn;
-  TrafficManager.prototype.spawn = function () {
-    const n0 = this.list.length; sp.call(this);
-    if (this.list.length > n0 && Math.random() < 0.12) { const td = this.list[this.list.length - 1]; if (!td.v.police) makePolice(td.v); }
-  };
   const upd = TrafficManager.prototype.update;
   TrafficManager.prototype.update = function (dt) {
     upd.call(this, dt);
@@ -255,7 +254,7 @@ Game.prototype.initPolice = function () {
   const req = W.required;
   W.required = function (type) {
     const s = this.stars;
-    if (type === 'police') return inCity() && s >= 1 ? Math.min(3, s + (s >= 2 ? 1 : 0)) : 0;
+    if (type === 'police') return s >= 1 ? Math.min(3, s + (s >= 2 ? 1 : 0)) : 0;
     if (type === 'car' && inCity()) return s >= 3 ? 2 : 0;
     return req.call(this, type);
   };
@@ -263,16 +262,37 @@ Game.prototype.initPolice = function () {
   W.spawnUnit = function (type) {
     if (type !== 'police') return spawnU.call(this, type);
     const city = game.city, fp = game.focusPos, ax = game.world.absX(fp.x), az = game.world.absZ(fp.z);
+    if (inBaseAbs(ax, az)) {
+      // Vyber priechodný nástupný bod na ceste, nikdy priamo na vzletovej dráhe.
+      const posts = [[-692,330], [INNER_X,225], [INNER_X,75], [-564,60], [-410,60], [-235,60],
+        [-64,60], [103,60], [265,60], [430,60], [560,157], [560,240], [-315,-73], [-32,-72],
+        [115,-100], [182,-74], [395,-92], [-645,-135], [-455,-160], [540,-160], [-93,451]];
+      posts.sort((p,q) => Math.hypot(ax-p[0],az-p[1]) - Math.hypot(ax-q[0],az-q[1]));
+      for (const [x,z] of posts) {
+        if (Math.hypot(ax-x,az-z) < 105) continue;
+        const lx = game.world.localX(x), lz = game.world.localZ(z);
+        if (game.vehicles.some(v => Math.hypot(v.body.position.x-lx, v.body.position.z-lz) < 8)) continue;
+        if (physRay(_v1.set(lx,22,lz), _v2.set(lx,0.2,lz), CG.STATIC | CG.VEHICLE)) continue;
+        const route = airfieldRoute(x,z,ax,az);
+        return this.dispatchPolice(x,z,route[2],route[3]);
+      }
+    }
+    if (!city) return;
     for (let k = 0; k < 12; k++) {
       const a = rand(0, 6.28), d = rand(220, 380);
       const r = city.nearestRoad(ax + Math.cos(a) * d, az + Math.sin(a) * d, 6, 1, 80); if (!r) continue;
       if (Math.hypot(r.x - ax, r.z - az) < 150 || city.occupied(r.x, r.z, 3)) continue;
-      const car = makePolice(new Car(r.x, r.z, Math.atan2(-(ax - r.x), -(az - r.z)), false, 'sedan', 0));
-      game.vehicles.push(car);
-      const ai = new PoliceDriver(car); this.units.push({ v: car, ai, kind: 'police' }); game.ais.push(ai);
+      this.dispatchPolice(r.x, r.z, ax, az);
       game.hud.message('Polícia je na ceste!', 2);
       return;
     }
+  };
+  W.dispatchPolice = function (x,z,tx,tz) {
+    const car = makePolice(new Car(x, z, Math.atan2(x-tx, z-tz), false, 'sedan', 0));
+    game.vehicles.push(car);
+    const ai = new PoliceDriver(car);
+    this.units.push({ v: car, ai, kind: 'police' });
+    game.ais.push(ai);
   };
   // jednotky počítať podľa druhu (polícia je tiež „auto“)
   const upd = W.update;

@@ -267,7 +267,7 @@ function streetEdges(m,kind){
 // V samostatnej vrstve sú len okolité objekty. Žiaden z nich nečíta tento render target.
 Game.prototype.puddleView = function(){
   const profile=this.settings.profile, cam=this.camera, u=streetUniforms;
-  if (!this.started || profile==='low' || cam.position.y>16 || cam.position.y<.12) {
+  if ((!this.started && !this.preparingDrive) || profile==='low' || cam.position.y>16 || cam.position.y<.12) {
     u.uStreetReflection.value=0;
     return;
   }
@@ -284,9 +284,11 @@ Game.prototype.puddleView = function(){
     }
   }
   const v=this.waterView, {c,rt,dir}=v;
+  // Odraz má vlastnú projekčnú maticu, medzi snímkami zostáva ukotvený vo svete.
   const moved=Math.hypot(c.position.x-cam.position.x,c.position.z-cam.position.z);
-  if(u.uStreetReflection.value && --v.wait>0 && moved<.38 && !this.testMode) return;
-  v.wait=profile==='ultra'?1:profile==='medium'?4:2;
+  const interval=(profile==='ultra'?1:profile==='medium'?4:2)+(this.detailPressure||0);
+  if(u.uStreetReflection.value && --v.wait>0 && moved<4 && !this.testMode)return;
+  v.wait=interval;
   for(const light of this.scene.children) if(light.isLight) light.layers.enable(layer);
   c.position.copy(cam.position); c.position.y=.084-cam.position.y;
   cam.getWorldDirection(dir); dir.y*=-1;

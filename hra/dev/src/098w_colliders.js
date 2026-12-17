@@ -33,6 +33,10 @@ class PropColliders {
       const c = Math.cos(ang), s = Math.sin(ang), base = y0 === null ? (typeof TERR !== 'undefined' ? TERR.hObj(x, z) : 0) : y0;
       for (const [hx, hy, hz, ox, oy, oz] of sh) { list.push(x + (ox * c + oz * s) * sc, z + (-ox * s + oz * c) * sc, ang, hx * sc, hy * sc, hz * sc, base + oy * sc); src.push(st, sa, sb); }
     };
+    add(-3631,987,SNP.angle,[[1.18,1.58,.82,0,1.58,0]]);
+    for(const [x,z,r] of SNP.benches)add(...SNP.world(x,z),SNP.angle+r,[[.99,.43,.3,0,.43,0]]);
+    for(const [x,z] of SNP.lamps)add(...SNP.world(x,z),0,COLL_SHAPES.lamp);
+    for(const x of [-3.34,3.34])add(...SNP.world(x,-2.62),0,[[.1,3.82,.1,0,3.82,0]]);
     // mestský mobiliár (polohy z dát)
     const it = (game.infra && game.infra.items) || {};
     for (const k in it) { const sh = COLL_SHAPES[k]; if (!sh) continue; const a = it[k]; for (let i = 0; i < a.length; i += 4) add(a[i], a[i + 1], a[i + 2], sh, a[i + 3], null, 1, this.kinds.indexOf(k), i); }

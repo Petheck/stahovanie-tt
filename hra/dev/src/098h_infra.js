@@ -66,7 +66,7 @@ class Infra {
         case INF.HYDRANT: push('hydrant', x, z, 0); break;
         case INF.POLE: push('pole', x, z, this.lineDirAt(x, z)); break;
         case INF.TOWER: push('tower', x, z, this.lineDirAt(x, z)); break;
-        case INF.ART: push('art', x, z, hash01(i, 5) * 6.28); break;
+        case INF.ART: if(Math.hypot(x+3631,z-987)<8)break; push('art', x, z, hash01(i, 5) * 6.28); break;
         case INF.INFO: push('info', x, z, faceRoad(x, z)); break;
         case INF.VENDING: push('vending', x, z, faceRoad(x, z)); break;
         case INF.BOLLARD: push('bollard', x, z, 0); break;
@@ -153,7 +153,7 @@ class Infra {
       if (n >= MAX) break;
       // budova pri podniku
       let bi = -1, bd = 14; city.near(x, z, 16, (j) => { const dd = city.dist2D(j, x, z); if (dd < bd && city.cls[j] !== 4) { bd = dd; bi = j; } });
-      if (bi < 0) continue;
+      if (bi < 0 || bi === PRIOR.id) continue;
       const R = city.rings(bi)[0], m = R.length / 2;
       // stena: so vchodom, inak najbližšia k podniku/ulici
       const doors = city.doorOf.get(bi); let k = -1, u0 = 0;

@@ -146,9 +146,10 @@ function carLightRig(car) {
     bb.union(ch.geometry.boundingBox.clone().applyMatrix4(ch.matrix));
   });
   if (!sedan && bb.isEmpty()) return null;
-  const front=sedan?-2.30:bb.min.z, rear=sedan?2.30:bb.max.z;
-  const y0=sedan?-.716:bb.min.y, hw=sedan?.826:(bb.max.x-bb.min.x)/2;
-  const ly=sedan?.102:y0+.85, ty=sedan?.145:y0+.9;
+  const spec=car.spec;
+  const front=spec?-spec.length/2:sedan?-2.30:bb.min.z, rear=spec?spec.length/2:sedan?2.30:bb.max.z;
+  const y0=spec?-spec.base:sedan?-.716:bb.min.y, hw=spec?spec.width*.46:sedan?.826:(bb.max.x-bb.min.x)/2;
+  const ly=spec?y0+spec.height*.46:sedan?.102:y0+.85, ty=spec?y0+spec.height*.56:sedan?.145:y0+.9;
   const rig = new THREE.Group(); root.add(rig);
   const q = new THREE.PlaneGeometry(1, 1);
   for (const s of [-1, 1]) {
@@ -159,10 +160,10 @@ function carLightRig(car) {
   const signals=[];
   if(sedan) for(const side of [-1,1]) {
     const strip=new THREE.Mesh(q,tailMat);
-    strip.scale.set(.045,.078,1); strip.position.set(side*.746,.107,2.332); rig.add(strip);
+    strip.scale.set(.045,.078,1); strip.position.set(side*hw*.9,ty-.038,rear+.032); rig.add(strip);
     for(const dir of [-1,1]){
       const light=new THREE.Mesh(q,CARL.amber ||= new THREE.MeshBasicMaterial({color:new THREE.Color(4,1.3,.01),toneMapped:false}));
-      light.scale.set(.152,.036,1); light.position.set(side*.625,.061,dir*2.337);
+      light.scale.set(.152,.036,1); light.position.set(side*hw*.755,(dir<0?ly:ty)-.06,dir*(rear+.037));
       light.rotation.y=dir<0?Math.PI:0; light.visible=false;
       rig.add(light); signals.push(light);
     }
@@ -222,13 +223,66 @@ Game.prototype.warmup = async function (prog) {
     if (this.infra) { this.infra.visT = 0; this.infra.update(0); }
     this.lifeT = 0; this.lifeTick(0.3);
   } catch (e) { console.warn('warmup', e); }
-  try { if (this.renderer.compileAsync) await this.renderer.compileAsync(this.scene, this.camera); else this.renderer.compile(this.scene, this.camera); } catch (e) { this.renderer.compile(this.scene, this.camera); }
-  if (this.initPerf) this.initPerf();
-  await prog(93, 'Príprava grafiky celého mesta');
-  if (this.prewarm) this.prewarm();
-  if (this.prebuildCivilians) this.prebuildCivilians(30);
-  await prog(96, 'Prvý obraz');
-  this.render(); await prog(98, 'Prvý obraz'); this.render();
-  this.ready = true;
-  await prog(100, 'Pripravené');
+  this.initPerf();
+  await prog(93,'Vozidlá, svetlá a chodci');
+  this.prebuildCivilians(12);
+  await this.prepareDrive(prog);
+  this.ready=true;
+  await prog(100,'Pripravené');
+};
+
+// Prvý priechod s rovnakým osvetlením a postprocesom ako počas jazdy.
+// Malé pomocné modely za úvodnou obrazovkou zaručia nahratie dát do GPU
+// aj pre autá, ktoré pri štarte stoja mimo zorného poľa.
+Game.prototype.prepareDrive=async function(prog){
+  const samples=new THREE.Group(), peopleSamples=[];
+  samples.position.copy(this.camera.position).addScaledVector(this.camera.getWorldDirection(new THREE.Vector3()),-3);
+  samples.scale.setScalar(.012);
+  const reference=this.vehicles.find(v=>v.spec);
+  if(reference){
+    for(const spec of FLEET){
+      for(const lod of [0,1]){
+        for(const {type,geo} of fleetParts(spec.id,lod)){
+          const mat=type==='paint'?reference.paint:type==='glass'?fleetGlass:fleetTrim;
+          samples.add(new THREE.Mesh(geo,mat));
+        }
+      }
+    }
+    reference.lightRig ||= carLightRig(reference);
+    if(reference.lightRig){
+      reference.lightRig.rig.visible=false;
+      const lights=reference.lightRig.rig.clone();
+      lights.traverse(o=>o.visible=true);
+      samples.add(lights);
+    }
+  }
+  for(let id=0;id<people.length;id++){
+    const person=humanMesh(id);
+    person.castShadow=false;
+    peopleSamples.push(person);samples.add(person);
+  }
+  this.preparingDrive=true;
+  samples.traverse(o=>o.frustumCulled=false);
+  this.scene.add(samples);
+  try{
+    await prog(95,'Príprava nočných odrazov');
+    this.render();
+    await prog(97,'Dokončujem grafiku');
+    // Počkať bez blokovania formulára aj na asynchrónne príkazy grafiky.
+    const gl=this.renderer.getContext();
+    if(gl.fenceSync){
+      const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+      if(sync){
+        gl.flush();
+        const until=performance.now()+30000;
+        while(performance.now()<until && gl.clientWaitSync(sync,0,0)===gl.TIMEOUT_EXPIRED)
+          await new Promise(resolve=>setTimeout(resolve,32));
+        gl.deleteSync(sync);
+      }
+    }
+  } finally{
+    this.preparingDrive=false;
+    this.scene.remove(samples);
+    for(const person of peopleSamples)person.skeleton.dispose();
+  }
 };

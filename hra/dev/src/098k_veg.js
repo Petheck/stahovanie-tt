@@ -6,13 +6,17 @@ const VEG_UNI = { uCam: { value: new THREE.Vector3() }, uHiR: { value: 120 } };
 const VEGT = {};
 async function loadVegTextures() {
   const load = (url) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = url; });
-  const [f, g, b, p] = await Promise.all([load(VEG_TEX.foliage), load(VEG_TEX.grass), load(VEG_TEX.bark), load(VEG_PLANTS.tex)]);
+  const [f, g, b, p, atlas] = await Promise.all([load(VEG_TEX.foliage), load(VEG_TEX.grass), load(VEG_TEX.bark), load(VEG_PLANTS.tex),window.bakeTrees?null:load(TREE_ATLAS.src)]);
   const mk = (im, wrap) => {
     let t;
     if (im) t = new THREE.Texture(im);
     else { const cv = document.createElement('canvas'); cv.width = cv.height = 8; const c = cv.getContext('2d'); c.fillStyle = '#4d6b35'; c.fillRect(0, 0, 8, 8); t = new THREE.CanvasTexture(cv); }
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (wrap) t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t;
   };
+  if(atlas){
+    VEGT.atlas=mk(atlas);
+    VEGT.atlas.flipY=false; // pixely z WebGL sú už uložené zdola nahor
+  }
   VEGT.foliage = mk(f); VEGT.grass = mk(g); VEGT.bark = mk(b, true); VEGT.plants = mk(p);
 }
 // atlas listov (flipY): koruna A, koruna B, ihličnatá vetva 1, vetva 2
@@ -141,6 +145,14 @@ function vegSpruce(o, seed) {
       const Up1 = new _vV().crossVectors(side, out).normalize().multiplyScalar(w); // vodorovná karta (normála hore)
       leaf.strip(S, D, side.clone().multiplyScalar(w), uvr, N, col);
       leaf.strip(S, D, Up1, uvr, N, col);
+      // Previsnuté postranné vetvičky rozbijú medzery medzi praslenmi.
+      for(let j=0;j<5;j++){
+        const start=S.clone().addScaledVector(D,.19+j*.135);
+        const delta=D.clone().multiplyScalar(.24+.08*rnd()).addScaledVector(side,(j%2?1:-1)*w*(.47+.29*rnd()));
+        delta.y-=w*(.21+.32*rnd());
+        const span=side.clone().multiplyScalar(w*.39);span.y=w*(.46+.33*rnd());
+        leaf.strip(start,delta,span,UV_NEEDLE[j%2],N,col.map(c=>c*(.71+.28*rnd())));
+      }
     }
   }
   // vrcholec
@@ -301,17 +313,22 @@ function vegBushGeos() {
     }
     void C; return b.geo();
   };
-  out.bush = bush(30, [0.95, 1.05, 0.85]);
+  out.bush = bush(44, [0.78, 0.92, 0.73]);
   out.bloom = bush(30, [1.0, 1.05, 0.85], true);
-  // strihaný živý plot: kvádr s textúrou listov + niekoľko kariet navrchu
-  { const b = new VGB(), c = [0.82, 0.95, 0.78], R = [0.08, 0.58, 0.42, 0.92];
-    const hx = 0.65, hy = 0.45, hz = 0.65;
-    const faces = [[new _vV(hx, hy, 0), new _vV(0, 0, hz), new _vV(0, hy, 0), new _vV(1, 0, 0)], [new _vV(-hx, hy, 0), new _vV(0, 0, -hz), new _vV(0, hy, 0), new _vV(-1, 0, 0)],
-      [new _vV(0, hy, hz), new _vV(-hx, 0, 0), new _vV(0, hy, 0), new _vV(0, 0, 1)], [new _vV(0, hy, -hz), new _vV(hx, 0, 0), new _vV(0, hy, 0), new _vV(0, 0, -1)],
-      [new _vV(0, hy * 2, 0), new _vV(hx, 0, 0), new _vV(0, 0, hz), new _vV(0, 1, 0)]];
-    for (const [P, U, Vv, N] of faces) b.card(P, U, Vv, R, N, c);
-    for (let k = 0; k < 14; k++) { const P = new _vV((rnd() - 0.5) * 1.41, 0.64 + rnd() * 0.37, (rnd() - 0.5) * 1.41), f = rndDir(rnd); f.y = Math.abs(f.y) + 0.5; f.normalize(); const u = new _vV().crossVectors(f, new _vV(1, 0, 0)).normalize(), v = new _vV().crossVectors(f, u).normalize(); b.card(P, u.multiplyScalar(0.32), v.multiplyScalar(0.32), UV_CROWN[k & 1], new _vV(0, 1, 0), c); }
-    out.box = b.geo(); }
+  // Strihaný živý plot má husté vnútro, zaoblené boky a vystupujúce vetvičky.
+  const hedge = new VGB();
+  for(let i=0;i<52;i++){
+    const a=2.4*i+rnd()*.41, f=rnd(), outer=i>12;
+    const r=(outer?.52:.25)*(.78+.31*rnd())*(1.-.25*Math.pow(f,4));
+    const n=new _vV(Math.cos(a),f*.84+.25,Math.sin(a)).normalize();
+    const p=new _vV(r*Math.cos(a),.19+.69*f,r*Math.sin(a));
+    const width=.286+.139*rnd();
+    const u=new _vV(-Math.sin(a)*width,(rnd()-.5)*.24,Math.cos(a)*width);
+    const v=new _vV(n.x*(.08-.32*f),width*.83,n.z*(.08-.32*f));
+    const shade=(outer?.52:.26)+.39*f;
+    hedge.card(p,u,v,UV_CROWN[i%2],n,[.72*shade,.86*shade,.69*shade]);
+  }
+  out.box=hedge.geo();
   return out;
 }
 // ---------------------------------------------------------------- systém stromov: impostory po dlaždiciach + detailné stromy okolo kamery
@@ -319,15 +336,22 @@ class VegTrees {
   constructor(group, items) {
     this.group = group; this.items = items; this.tiles = []; this.hi = new Map(); this.last = new THREE.Vector2(1e9, 1e9);
     const M = vegMaterials();
-    // Dve siluety každého druhu, z prvej sa pripraví aj vzdialený pohľad.
-    this.geos = {};
-    for (const nm in VEG_SPECIES) { const s = VEG_SPECIES[nm], nv = 2; this.geos[nm] = []; for (let v = 0; v < nv; v++) this.geos[nm].push(s.f(s.o, 1000 + v * 77 + nm.length * 13)); }
-    // Jeden pôvodný variant a jeden z FBX. Spoločná mierka podľa druhu.
-    for(const [nm,i] of Object.entries({round:1,lime:2,maple:0,chestnut:2,oak:0,fruit:1})){
-      this.geos[nm][0]=groveTree(VEG_SPECIES[nm].o,i,145+i);
+    // Detailnú geometriu vytvárame až pri prvom výskyte v okolí hráča.
+    // Rovnaké varianty sa používajú aj pri poškodení stromu.
+    this.geos={};
+    const imported={round:1,lime:2,maple:0,chestnut:2,oak:0,fruit:1};
+    for(const [nm,species] of Object.entries(VEG_SPECIES)){
+      const variants=this.geos[nm]=new Array(2);
+      for(let v=0;v<2;v++)Object.defineProperty(variants,v,{configurable:true,get(){
+        const i=imported[nm];
+        const geo=v===0&&i!==undefined?groveTree(species.o,i,145+i):
+          species.f(species.o,1000+v*77+nm.length*13);
+        Object.defineProperty(variants,v,{value:geo});
+        return geo;
+      }});
     }
-    const first = {}; for (const nm in this.geos) first[nm] = this.geos[nm][0];
-    const imp = vegBakeImpostors(game.renderer, first);
+    const imp=VEGT.atlas?{tex:VEGT.atlas,info:TREE_ATLAS.info}:
+      vegBakeImpostors(game.renderer,Object.fromEntries(Object.entries(this.geos).map(([k,v])=>[k,v[0]])));
     this.imp = imp;
     const loMat = (mode) => { const m = new THREE.MeshLambertMaterial({ map: imp.tex, vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide }); m.userData.glow = 0.076; return m; };
     this.loMat = loMat(2); this.loMatFar = loMat(3);
@@ -576,23 +600,28 @@ class CityGrass {
     mat.customProgramCacheKey = () => 'vegPlants';
     return mat;
   }
-  inst(base, N) {
+  inst(base, N, radius = Infinity, inner = 0) {
     const g = new THREE.InstancedBufferGeometry();
     g.index = base.index; for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, base.attributes[k]);
     const a = new Float32Array(N * N * 2); let o = 0;
-    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { a[o++] = i; a[o++] = j; }
-    g.setAttribute('aG', new THREE.InstancedBufferAttribute(a, 2)); g.instanceCount = N * N; return g;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      // Shader tieto bunky úplne skryje aj po posune kamery a náhodnom rozptyle.
+      const d2 = (i - (N >> 1)) ** 2 + (j - (N >> 1)) ** 2;
+      if (d2 > (radius + 2) ** 2 || d2 < Math.max(0, inner - 2) ** 2) continue;
+      a[o++] = i; a[o++] = j;
+    }
+    g.setAttribute('aG', new THREE.InstancedBufferAttribute(a.subarray(0, o), 2)); g.instanceCount = o / 2; return g;
   }
   setQuality(R, cell) {
     this.U.uR.value = R; this.U.uPR.value = R * 1.45;
     const N = Math.ceil(2 * R / cell) + 1, NP = Math.ceil(2 * R * 1.45 / this.U.uPCell.value) + 1;
-    if (this.N !== N || this.U.uCell.value !== cell) { this.N = N; this.U.uCell.value = cell; const old = this.mesh.geometry; this.mesh.geometry = this.inst(this.geoBase, N); old.dispose(); }
-    if (this.NP !== NP) { this.NP = NP; const old = this.pmesh.geometry; this.pmesh.geometry = this.inst(this.pGeoBase, NP); old.dispose(); }
+    if (this.N !== N || this.U.uCell.value !== cell) { this.N = N; this.U.uCell.value = cell; const old = this.mesh.geometry; this.mesh.geometry = this.inst(this.geoBase, N, R / cell); old.dispose(); }
+    if (this.NP !== NP) { this.NP = NP; const old = this.pmesh.geometry; this.pmesh.geometry = this.inst(this.pGeoBase, NP, R * 1.45 / this.U.uPCell.value); old.dispose(); }
     // vzdialený prstenec (redšie väčšie trsy) – tráva siaha ďaleko, bez holej plochy
     const RF = R >= 25 ? Math.min(112, R * 2.2) : 0, cf = this.UF.uCell.value;
     this.UF.uR.value = RF; this.UF.uRin.value = R;
     const NF = RF ? Math.ceil(2 * RF / cf) + 1 : 0;
-    if (this.NF !== NF) { this.NF = NF; const old = this.fmesh.geometry; this.fmesh.geometry = NF ? this.inst(this.geoBase, NF) : new THREE.BufferGeometry(); old.dispose(); }
+    if (this.NF !== NF) { this.NF = NF; const old = this.fmesh.geometry; this.fmesh.geometry = NF ? this.inst(this.geoBase, NF, RF / cf, R * .75 / cf) : new THREE.BufferGeometry(); old.dispose(); }
     this.maskS = Math.max(192, Math.ceil((RF || R * 1.45) * 2 + 20)); this.U.uMaskS.value = this.maskS;
     this.last.set(1e9, 1e9);
   }

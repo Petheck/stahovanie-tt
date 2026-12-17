@@ -125,7 +125,7 @@ function buildMaterials() {
     g.strokeStyle = '#d9b41f'; g.lineWidth = 8; g.strokeRect(8, 8, s - 16, s - 16);
   }, { repeat: false });
   TEX.numbers = {};
-  for (const n of ['09', '27']) {
+  for (const n of ['01', '19']) {
     TEX.numbers[n] = canvasTex(256, (g, s) => {
       g.clearRect(0, 0, s, s * 2);
       g.fillStyle = '#f2f2ec'; g.font = 'bold 230px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -255,28 +255,12 @@ class World {
     this.sky.renderOrder = -10; this.sky.frustumCulled = false;
     this.scene.add(this.sky);
     this.scene.fog = new THREE.Fog(SKY_HORIZON.clone(), 500, 2600);
-    // environment mapa (odrazy kovov a nepriame svetlo) – vygenerovaná z procedurálnej oblohy
-    try {
-      const envScene = new THREE.Scene();
-      const envMat = new THREE.ShaderMaterial({
-        uniforms: { uSkyTime: CITY_UNI.uTime, top: { value: SKY_TOP }, horizon: { value: SKY_HORIZON }, ground: { value: new THREE.Color(0x4a5232) }, sunDir: { value: SUN_DIR } },
-        vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-        fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 ground; uniform vec3 sunDir; varying vec3 vDir;
-          void main(){ float h = vDir.y; vec3 col = h > 0.0 ? mix(horizon, top, pow(h, 0.55)) : mix(horizon * 0.8, ground, clamp(-h * 4.0, 0.0, 1.0));
-            col += vec3(1.0, 0.9, 0.75) * pow(max(dot(vDir, sunDir), 0.0), 60.0) * 4.0;
-            gl_FragColor = vec4(col, 1.0); }`,
-        side: THREE.BackSide, depthWrite: false
-      });
-      envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), envMat));
-      const pmrem = new THREE.PMREMGenerator(game.renderer);
-      this.envMap = pmrem.fromScene(envScene, 0.02).texture;
-      this.scene.environment = this.envMap;
-      pmrem.dispose();
-    } catch (e) { console.warn('Environment mapa sa nevytvorila', e); }
+    // V noci sú odrazy viazané na cityReflection(). Denná mapa by
+    // sa po šiestich renderoch oblohy hneď pri initNight odpojila.
     this.scene.background = SKY_HORIZON.clone();
   }
   _buildLights() {
-    this.hemi = new THREE.HemisphereLight(0xc4dcff, 0x5b5639, this.envMap ? 0.55 : 1.15);
+    this.hemi = new THREE.HemisphereLight(0xc4dcff, 0x5b5639, 1.15);
     this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xfff0d8, 2.7);
     this.sun.castShadow = true;

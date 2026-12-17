@@ -1,0 +1,38 @@
+<div id="start">
+  <div class="bgimg"></div>
+  <div class="lobby">
+    <main>
+      <div class="district"><i></i> MESTO LEGIEND &nbsp; / &nbsp; SK</div>
+      <h1>PIEŠČANY<span>.</span></h1>
+      <form id="access" method="post" action="/enter">
+        <label for="nick">Prezývka</label>
+        <input id="nick" name="name" autocomplete="username" maxlength="16" spellcheck="false" placeholder="Tvoje meno v meste">
+        <div id="credentials" hidden>
+          <label for="pass">Heslo</label>
+          <input id="pass" type="password" autocomplete="current-password" maxlength="128" placeholder="Aspoň 10 znakov">
+          <p>Nová prezývka? Účet vznikne automaticky. Heslo si zapamätaj, budeš ho potrebovať pri ďalšom prihlásení.</p>
+          <button id="enter">Prihlásiť sa alebo vytvoriť účet</button>
+        </div>
+      </form>
+      <div id="identity" hidden>
+        <div class="district">Prihlásený účet</div>
+        <strong id="accountName"></strong>
+        <button id="leave">Odhlásiť sa</button>
+        <p id="accountInfo"></p>
+      </div>
+      <div id="accessError" role="alert"></div>
+      <button id="startbtn" disabled>Načítavam mesto…</button>
+      <div id="mpstat"></div>
+    </main>
+    <section id="casting" aria-label="Výber postavy">
+      <header>Vyber si postavu <span></span></header>
+      <div id="portrait"><div>Pripravujem postavy…</div></div>
+      <footer><button disabled aria-label="Predchádzajúca postava">‹</button><strong aria-live="polite"></strong><button disabled aria-label="Ďalšia postava">›</button></footer>
+    </section>
+  </div>
+  <div class="loading"><div><span id="loadlbl">Pripájam sa k mestu…</span><b id="loadpct">0 %</b></div>
+    <div class="track"><i id="loadbar"></i></div><div id="loadEstimate">Odhad načítania · 1 až 2 minúty podľa zariadenia</div><div id="loadtxt" role="alert"></div></div>
+</div>
+<script>
+/*__ACCESS__*/
+</script>

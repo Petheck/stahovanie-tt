@@ -60,7 +60,7 @@ class PlayBorder {
     this.U.uP.value.copy(g.camera.position);
     if (!p || p.dead) return;
     let body;
-    if (p.inVehicle) { const v = p.inVehicle; if (v.type === 'jet' || v.type === 'heli') return; body = v.body; }
+    if (p.inVehicle) { const v = p.inVehicle; if (v.type === 'jet' || v.type === 'heli' || v.type === 'attack') return; body = v.body; }
     else { body = p.body; if (body.position.y > 4) return; } // padák / pád z výšky – až po dopade
     const ax = g.world.absX(body.position.x), az = g.world.absZ(body.position.z);
     if (this.inside(ax, az)) return;
