@@ -460,6 +460,8 @@ City.prototype.buildRoadsGen = function* (group) {
       walkSegs.push(i0[0], i0[1], i1[0], i1[1], o1[0], o1[1], o0[0], o0[1], wy);
     }
   }
+  const apron=B('asphalt',.032);
+  squareWalkPhysics(walkSegs,(a,b,c)=>tri(apron,a,b,c,apron.y));
   yield [0.30, 'Mesto – značenie a terén ciest'];
   // ------------------------------------------------ terén: všetko okrem mostov sleduje výšku terénu
   const BG = 32, bgrid = new Map();

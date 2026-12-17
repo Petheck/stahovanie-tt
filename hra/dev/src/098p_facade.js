@@ -422,12 +422,17 @@ function facKitGeos() {
 }
 
 // ---------------------------------------------------------------- sklo s izbou za oknom (interior mapping), záclony, odraz
-function facGlassMaterial() {
+function facGlassMaterial(schoolWorld = null) {
   const uniforms = Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), { uLampP: FAC_U.uLampP, uLampC: FAC_U.uLampC, uNight: CITY_UNI.uNight, uTime: CITY_UNI.uTime });
   { const U = game && game.city && game.city.buildUni; uniforms.uState = U ? U.uState : { value: null }; uniforms.uStateH = U ? U.uStateH : { value: 1 }; }
+  if (schoolWorld) uniforms.uSchoolWorld = {value:schoolWorld};
   return new THREE.ShaderMaterial({
+    defines: schoolWorld ? { CLASSROOM: 1 } : {},
     uniforms, fog: true,
     vertexShader: `
+      #ifdef CLASSROOM
+      uniform mat4 uSchoolWorld;
+      #endif
       attribute vec4 aWin; attribute vec3 aSize;
       ${FAC_STATE_GLSL}
       varying vec3 vL; varying vec3 vCamL; varying vec4 vWin; varying vec3 vSize; varying vec3 vAbs; varying vec3 vNA; varying vec3 vTA; varying vec3 vCamA;
@@ -441,6 +446,15 @@ function facGlassMaterial() {
         mat3 R = mat3(instanceMatrix);
         vec3 camA = cameraPosition - modelMatrix[3].xyz; vCamA = camA;
         vCamL = transpose(R) * (camA - instanceMatrix[3].xyz);
+        #ifdef CLASSROOM
+          // Školské okná sú lokálne v skupine priečelia. Lampy používajú súradnice mesta.
+          mat3 localToCity = mat3(uSchoolWorld);
+          vAbs = (uSchoolWorld * a).xyz;
+          vec3 localEye = transpose(localToCity) * camA;
+          vCamL = transpose(R) * (localEye - instanceMatrix[3].xyz);
+          vCamA = localToCity * localEye + uSchoolWorld[3].xyz;
+          R = localToCity * R;
+        #endif
         vL = p; vWin = aWin; vSize = aSize; vNA = R * vec3(0.0, 0.0, 1.0); vTA = R * vec3(1.0, 0.0, 0.0);
         #include <fog_vertex>
       }`,
@@ -452,11 +466,17 @@ function facGlassMaterial() {
       float h1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
       float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float a = h1(i.x + i.y * 57.0), b = h1(i.x + 1.0 + i.y * 57.0), c = h1(i.x + (i.y + 1.0) * 57.0), d = h1(i.x + 1.0 + (i.y + 1.0) * 57.0); return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
       void main() {
-        float W = vSize.x, H = vSize.y, seed = vWin.x, lit = vWin.y, cur = vWin.z, tmp = vWin.w;
+        float W = vSize.x, H = vSize.y, seed = floor(vWin.x * 4096.0 + .5) / 4096.0, lit = vWin.y, cur = vWin.z, tmp = vWin.w;
         vec3 rd = normalize(vL - vCamL);
         // --- izba: šírka, hĺbka, podlaha a strop (okno začína 0,95 m nad podlahou)
         float rw = max(2.8, W * 2.4), dep = 3.0 + h1(seed * 7.1) * 2.6;
         float rx0 = -rw * 0.5 + (h1(seed * 3.3) - 0.5) * 0.9, rx1 = rx0 + rw, fy0 = -vSize.z, fy1 = 2.67 - vSize.z;
+        #ifdef CLASSROOM
+          fy1 = H + .37;
+          dep = 5.3 + h1(seed * 4.7);
+          rx0 *= 1.38;
+          rx1 *= 1.38;
+        #endif
         vec3 o = vL;
         float tB = (-dep - o.z) / min(rd.z, -1e-4);
         float tX = rd.x > 0.0 ? (rx1 - o.x) / max(rd.x, 1e-4) : (rx0 - o.x) / min(rd.x, -1e-4);
@@ -475,6 +495,20 @@ function facGlassMaterial() {
         } else if (rd.y < 0.0) { nF = vec3(0.0, 1.0, 0.0);
           float pl = fract(hp.x * 5.5); c = h1(seed * 2.2) < 0.6 ? vec3(0.42, 0.29, 0.18) * (0.8 + 0.25 * vn(vec2(floor(hp.x * 5.5) * 7.0, hp.z * 1.3))) * (0.85 + 0.15 * step(0.04, pl)) : vec3(0.36, 0.33, 0.31);
         } else { c = vec3(0.9, 0.88, 0.84); nF = vec3(0.0, -1.0, 0.0); }
+        #ifdef CLASSROOM
+          // Školská tabuľa, drevený obklad, nástenné oznamy a stropné žiarivky.
+          vec2 uvWall = vec2(t == tB ? hp.x : hp.z + dep*.5, hp.y);
+          if(t != tY){
+            c = wallC * (t == tB ? .98 : .82);
+            if(hp.y < .38) c = vec3(.24,.175,.113)*(.78+.18*smoothstep(.0,.06,fract(uvWall.x*7.)));
+            if(abs(uvWall.x)<1.9 && abs(hp.y-.94)<.55){
+              c = vec3(.25,.23,.21);
+              if(abs(uvWall.x)<1.85 && abs(hp.y-.94)<.51)
+                c = pal<.65 ? vec3(.046,.124,.102) : vec3(.64,.62,.56);
+            }
+            if(abs(uvWall.x+2.35)<.24 && abs(hp.y-1.12)<.38) c = vec3(.85,.76,.62);
+          }
+        #endif
         // --- osvetlenie izby: stropné svietidlo / lampa, inak tma
         vec3 lampP = vec3((rx0 + rx1) * 0.5 + (h1(seed * 4.4) - 0.5) * 0.8, fy1 - 0.4, -dep * 0.48);
         vec3 dl = lampP - hp; float dd = length(dl);
@@ -483,6 +517,16 @@ function facGlassMaterial() {
         float irr = (0.2 + 1.5 * max(dot(nF, dl / dd), 0.0) / (dd * dd * 0.45 + 0.6));
         vec3 room = c * (lit * uNight * irr * mix(bulb, vec3(0.45, 0.6, 1.0), tv) * 1.25 + 0.006);
         room += lit * uNight * bulb * 2.2 * smoothstep(0.24, 0.0, length(hp - lampP) - 0.05) * step(0.5, h1(seed * 6.6));
+        #ifdef CLASSROOM
+          vec2 qLight = abs(mod(hp.xz+vec2(1.7,.24),vec2(3.4,2.4))-vec2(1.7,1.2));
+          float dLight = max(qLight.x-.68,qLight.y-.095);
+          float lampAA = clamp(fwidth(dLight)*.65,.002,.22);
+          float lum = (t==tY && rd.y>0.) ? (1.-smoothstep(-lampAA,lampAA,dLight))+.17*exp(-max(0.,dLight)*6.) : 0.;
+          room = c*(lit*uNight*bulb*(.145+.46*irr)+.009) + bulb*lit*uNight*lum*1.6;
+          // Spodný okraj krídla, prach pri ráme a tieň ostenia
+          vec2 edge = min(vec2(W*.5+vL.x,vL.y),vec2(W*.5-vL.x,H-vL.y));
+          room *= .57+.43*smoothstep(.0,.125,min(edge.x,edge.y));
+        #endif
         // --- záclony, závesy, žalúzie, rolety (v rovine skla)
         float u = vL.x / W + 0.5, v = vL.y / H;
         vec3 col = room; float cov = 0.0;
@@ -515,6 +559,16 @@ function facGlassMaterial() {
         float F = 0.04 + 0.96 * pow(1.0 - ct, 5.0);
         vec3 Rv = reflect(-V, vNA);
         vec3 env = mix(vec3(0.05, 0.045, 0.04), vec3(0.012, 0.016, 0.03), smoothstep(-0.1, 0.5, Rv.y)) + vec3(0.09, 0.05, 0.02) * smoothstep(0.25, -0.2, Rv.y);
+        #ifdef CLASSROOM
+          // Odraz vzdialenej uličnej zástavby na skle.
+          float angle=dot(Rv,vTA);
+          float roof=.15+.067*h1(floor(angle*7.));
+          vec2 cell=abs(fract(vec2(angle*27.,Rv.y*22.))-.5);
+          float reflection=(1.-smoothstep(.17,.24,cell.x))*(1.-smoothstep(.22,.31,cell.y));
+          env = mix(vec3(.021,.026,.035)+vec3(.39,.24,.14)*reflection*step(.71,h1(floor(angle*27.)+17.*floor(Rv.y*22.))),
+                    vec3(.087,.132,.209),smoothstep(roof-.016,roof+.016,Rv.y));
+          F=.134+.83*pow(1.-ct,3.);
+        #endif
         vec3 spec = vec3(0.0);
         for (int i = 0; i < 16; i++) { vec4 L = uLampP[i]; if (L.w <= 0.0) continue; vec3 d = L.xyz - vAbs; float r = length(d); spec += uLampC[i] * L.w * pow(max(dot(Rv, d / r), 0.0), 900.0) / (r * 0.35 + 1.0); }
         float dirt = vn(vL.xy * 6.0 + seed * 30.0) * 0.5 + vn(vL.xy * 23.0) * 0.5;

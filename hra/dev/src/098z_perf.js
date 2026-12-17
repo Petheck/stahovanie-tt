@@ -132,7 +132,7 @@ Game.prototype.perfCull = function () {
     }
     if(Math.abs(ax+3631)<S && Math.abs(az-987)<S){
       c.save();c.translate(X(-3631),Z(987));c.scale(k,k);c.rotate(-SNP.angle);
-      for(const r of [[-3.8,-4.4,8,9],[-21,-42,49,9],[-20,34,48,7],[31,-29,11,59]])c.fillRect(...r);
+      for(const r of [[-3.8,-4.4,8,9],[-23,-42,50,9],[-22,34,48,7],[31,-43,12,76],[-22,-54,65,8],[-24,-29,50,5],[-24,24,51,6],[-24,-25,5,50],[21,-25,5,50]])c.fillRect(...r);
       c.restore();
     }
     c.fillRect(X(-700), Z(-420), 1400 * k, 840 * k);
