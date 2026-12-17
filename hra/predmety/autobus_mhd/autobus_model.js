@@ -256,17 +256,17 @@ const CITYBUS = (() => {
     const ormT = new THREE.CanvasTexture(cv2); ormT.anisotropy = 8;
     // ---------------------------------------------------------------- materiály
     const M = {
-      paint: new THREE.MeshPhysicalMaterial({ map, roughnessMap: ormT, metalnessMap: ormT, roughness: 1, metalness: 1, clearcoat: 0.55, clearcoatRoughness: 0.18 }),
+      paint: new THREE.MeshPhysicalMaterial({ map, roughnessMap: ormT, metalnessMap: ormT, roughness: 1, metalness: 1, clearcoat: 0.55, clearcoatRoughness: 0.18, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.22 }), // jemné vysvietenie laku (v noci je autobus vidno)
       glass: new THREE.MeshPhysicalMaterial({ color: 0x06090b, roughness: 0.04, metalness: 0.0, transparent: true, opacity: 0.86, depthWrite: false, reflectivity: 0.7, envMapIntensity: 1.4 }),
       ws: new THREE.MeshPhysicalMaterial({ color: 0x070b0d, roughness: 0.03, metalness: 0.0, transparent: true, opacity: 0.7, depthWrite: false, reflectivity: 0.7, envMapIntensity: 1.4 }),
       black: new THREE.MeshStandardMaterial({ color: 0x0d0e10, roughness: 0.42, metalness: 0.2 }),
       rubber: new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.92, side: THREE.DoubleSide }),
       chrome: new THREE.MeshStandardMaterial({ color: 0xd8dce2, roughness: 0.16, metalness: 1 }),
       steel: new THREE.MeshStandardMaterial({ color: 0xb4b9bf, roughness: 0.35, metalness: 0.85 }),
-      lens: new THREE.MeshStandardMaterial({ color: 0x9aa6ae, roughness: 0.05, metalness: 0.6, emissive: 0xfff3d6, emissiveIntensity: 0.25 }),
-      amber: new THREE.MeshStandardMaterial({ color: 0xff9a1e, roughness: 0.3, emissive: 0x6a3400, emissiveIntensity: 0.6 }),
-      red: new THREE.MeshStandardMaterial({ color: 0xb3120c, roughness: 0.3, emissive: 0x500000, emissiveIntensity: 0.7 }),
-      white: new THREE.MeshStandardMaterial({ color: 0xf0f0ee, roughness: 0.4 }),
+      lens: new THREE.MeshStandardMaterial({ color: 0x9aa6ae, roughness: 0.05, metalness: 0.6, emissive: 0xfff3d6, emissiveIntensity: 3.2 }), // svietiace reflektory
+      amber: new THREE.MeshStandardMaterial({ color: 0xff9a1e, roughness: 0.3, emissive: 0xff8a10, emissiveIntensity: 1.6 }),
+      red: new THREE.MeshStandardMaterial({ color: 0xb3120c, roughness: 0.3, emissive: 0xff1a10, emissiveIntensity: 1.4 }),
+      white: new THREE.MeshStandardMaterial({ color: 0xf0f0ee, roughness: 0.4, emissive: 0xffffff, emissiveIntensity: 0.8 }),
       teal: new THREE.MeshPhysicalMaterial({ roughness: 0.32, clearcoat: 0.55, clearcoatRoughness: 0.18 }),
       liner: new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.95, side: THREE.BackSide }),
       seat: new THREE.MeshLambertMaterial({ color: 0x24406e }),

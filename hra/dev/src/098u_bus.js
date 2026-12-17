@@ -30,11 +30,11 @@ Car.prototype.buildBus = function (g) {
   // svetlá: žiara reflektorov v krytoch, zadné skupiny, cúvacie, kužeľ a odraz
   const M = carLightMats(), rig = new THREE.Group(); this.root.add(rig);
   const q = new THREE.PlaneGeometry(1, 1), D = CITYBUS.dims;
-  for (const L of m.lampSpots) { const h = new THREE.Mesh(q, M.head); h.scale.set(L.rad * 2.6, L.rad * 2.6, 1); h.position.set(L.x + L.nx * 0.02, L.y + BUS_G, L.z + L.nz * 0.02); h.rotation.y = Math.atan2(L.nx, L.nz) + Math.PI; rig.add(h); }
+  for (const L of m.lampSpots) { const h = new THREE.Mesh(q, M.head); h.scale.set(L.rad * 6, L.rad * 6, 1); h.position.set(L.x + L.nx * 0.02, L.y + BUS_G, L.z + L.nz * 0.02); h.rotation.y = Math.atan2(L.nx, L.nz) + Math.PI; rig.add(h); }
   const tailMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 0.05, 0.03), toneMapped: false });
   for (const s of [-1, 1]) { const t = new THREE.Mesh(q, tailMat); t.scale.set(0.16, 0.42, 1); t.position.set(s * (D.HW - 0.1), 1.02 + BUS_G, D.HL + 0.01); rig.add(t); }
   const revs = []; for (const s of [-1, 1]) { const r = new THREE.Mesh(q, M.rev); r.scale.set(0.16, 0.1, 1); r.position.set(s * (D.HW - 0.1), 0.61 + BUS_G, D.HL + 0.012); r.visible = false; rig.add(r); revs.push(r); }
-  const beam = new THREE.Mesh(q, M.beam); beam.rotation.x = -Math.PI / 2; beam.scale.set(4.6, 16, 1); beam.position.set(0, BUS_G + 0.05, -D.HL - 8.2); rig.add(beam);
+  const beam = new THREE.Mesh(q, M.beam); beam.rotation.x = -Math.PI / 2; beam.scale.set(6, 22, 1); beam.position.set(0, BUS_G + 0.05, -D.HL - 11); rig.add(beam);
   const glowMat = new THREE.MeshBasicMaterial({ map: M.redTex, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
   const glow = new THREE.Mesh(q, glowMat); glow.rotation.x = -Math.PI / 2; glow.scale.set(2.8, 1.8, 1); glow.position.set(0, BUS_G + 0.05, D.HL + 0.9); rig.add(glow);
   rig.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
