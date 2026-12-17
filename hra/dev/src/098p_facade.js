@@ -626,6 +626,7 @@ class FacadeDetail {
     }
   }
   building(i) {
+    if(i===4541||i===6339)return false;
     const C = this.city, cls = C.cls[i];
     if (cls === 3 || cls === 4 || C.state[i] !== 0) return false;
     const kind = B_KIND[cls] ?? 0; if (kind > 1.5) return false;

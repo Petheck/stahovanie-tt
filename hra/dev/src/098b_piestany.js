@@ -145,7 +145,8 @@ class Civilian extends Character {
           const danger = game.vehicles.some((v) => !v.destroyed && v.speed > 9 && v.body.position.distanceTo(p) < 22);
           if (danger) { this.waitT = 0.6; return; }
           this.target = this.target < 0.5 ? 1 : 0; this.waitT = rand(2, 8);
-        } else { this.target = Math.random(); this.waitT = rand(1, 7); }
+        } else if(this.solo){this.target=this.target<.5?1:0;this.waitT=rand(.4,2.4);}
+        else { this.target = Math.random(); this.waitT = rand(1, 7); }
       }
       return;
     }
@@ -174,9 +175,20 @@ class Civilian extends Character {
 
 // ---------------------------------------------------------------- chodci okolo hráča
 class CivilianManager {
-  constructor() { this.t = 0; this.target = 34; }
+  constructor() { this.t = 0; this.target = 37; }
+  walk(route,t){
+    const c=new Civilian(route,t);
+    c.solo=true;c.target=t<.5?1:0;c.waitT=rand(.3,2);
+  }
   spawn() {
     const city = game.city, fp = game.focusPos, ax = game.world.absX(fp.x), az = game.world.absZ(fp.z);
+    if(Math.random()<.48){
+      const routes=city.walkRoutes.filter(r=>{
+        const d=Math.hypot((r[0]+r[2])*.5-ax,(r[1]+r[3])*.5-az);
+        return d>26&&d<140&&!game.civilians.some(c=>c.line===r);
+      });
+      if(routes.length)return this.walk(routes[randInt(0,routes.length-1)],rand(.1,.9));
+    }
     for (let tries = 0; tries < 8; tries++) {
       const a = rand(0, 6.28), d = rand(35, 200), px = ax + Math.cos(a) * d, pz = az + Math.sin(a) * d;
       const lines = city.rgrid.get(city.key(px, pz, 100)); if (!lines) continue;
@@ -194,7 +206,8 @@ class CivilianManager {
         return;
       }
       if (len < 8) continue;
-      if (L.cls === 5 || L.cls === 6) { const s = Math.random() < 0.5 ? -1 : 1, o = 4.6 * s; const nx = -(z2 - z1) / len * o, nz = (x2 - x1) / len * o; x1 += nx; z1 += nz; x2 += nx; z2 += nz; }
+      if (L.cls === 5 || L.cls === 6) { const s = Math.random() < 0.5 ? -1 : 1, o = (ROAD_CLS[L.cls].w/2+1.35)*s;
+        if(!(L.flags&1)||(L.baySides&(s===1?1:2)))continue; const nx = -(z2 - z1) / len * o, nz = (x2 - x1) / len * o; x1 += nx; z1 += nz; x2 += nx; z2 += nz; }
       if (city.occupied(x1, z1, 0.5) || city.occupied(x2, z2, 0.5)) continue;
       new Civilian([x1, z1, x2, z2], Math.random());
       return;
@@ -417,6 +430,10 @@ Game.prototype.initTown = async function (prog) {
   this.initBus();
   this.terrainDrop();
   this.initColliders();
+  buildSquare(this);
+  checkParking(this);
+  this.parkedMgr.fill(PDATA.spawn[0],PDATA.spawn[1],16);
+  for(const [route,t] of this.city.squareWalks) this.civMgr.walk(route,t);
   this.initShadows();
   if (this.initCrash) this.initCrash();
   this.initGameplay();
@@ -525,26 +542,27 @@ Game.prototype.autoQuality = function () {
 
 // ---------------------------------------------------------------- zaparkované autá (dajú sa ukradnúť)
 class ParkedManager {
-  constructor() { this.list = []; this.t = 0; this.target = 26; }
+  constructor() { this.list = []; this.t = 0; this.target = 32; }
   spawn() {
-    const city = game.city, fp = game.focusPos, ax = game.world.absX(fp.x), az = game.world.absZ(fp.z);
-    for (let tries = 0; tries < 10; tries++) {
-      const a = rand(0, 6.28), d = rand(45, 170), px = ax + Math.cos(a) * d, pz = az + Math.sin(a) * d;
-      const lines = city.rgrid.get(city.key(px, pz, 100)); if (!lines) continue;
-      const L = city.lines[lines[randInt(0, lines.length - 1)]];
-      if (!(L.cls === 5 || L.cls === 6 || (L.cls === 4 && (L.flags & 1)))) continue;
-      const p = L.pts, n = p.length / 2; if (n < 2) continue;
-      const k = randInt(0, n - 2) * 2, x1 = p[k], z1 = p[k + 1], dx = p[k + 2] - x1, dz = p[k + 3] - z1, len = Math.hypot(dx, dz);
-      if (len < 16) continue;
-      const t = rand(6, len - 6), side = Math.random() < 0.5 ? -1 : 1, off = (ROAD_CLS[L.cls].w / 2 + 0.9) * side;
-      const ux = dx / len, uz = dz / len, x = x1 + ux * t - uz * off, z = z1 + uz * t + ux * off;
-      if (Math.hypot(x - ax, z - az) < 35 || city.occupied(x, z, 2.4)) continue;
-      if (game.vehicles.some((v) => Math.hypot(game.world.absX(v.body.position.x) - x, game.world.absZ(v.body.position.z) - z) < 9)) continue;
-      const rot = Math.atan2(-ux * side, -uz * side); // v smere jazdy svojho pruhu
-      const car = new Car(x, z, rot, false, 'sedan', randInt(0, 19));
-      car.parked = true; car.ctrl.handbrake = true;
-      game.vehicles.push(car); this.list.push(car);
-      return;
+    const p=game.player.body.position;
+    this.fill(game.world.absX(p.x),game.world.absZ(p.z),1);
+  }
+  fill(x,z,limit){
+    const choices=[];
+    for(const slot of game.city.bays){
+      if(!slot.taken||slot.used||slot.blocked)continue;
+      const d=(slot.x-x)**2+(slot.z-z)**2;
+      if(d<155**2&&d>7**2)choices.push({slot,d});
+    }
+    choices.sort((a,b)=>a.d-b.d);
+    for(const {slot} of choices){
+      const X=game.world.localX(slot.x), Z=game.world.localZ(slot.z);
+      if(game.vehicles.some(v=>Math.hypot(v.body.position.x-X,v.body.position.z-Z)<(v.isBus?8:slot.cross?2.45:5.25)))continue;
+      if(game.civilians.some(c=>Math.hypot(c.body.position.x-X,c.body.position.z-Z)<2.6))continue;
+      const car=new Car(slot.x,slot.z,slot.rot,false,'sedan',slot.paint);
+      car.parked=true;car.ctrl.handbrake=true;car.bay=slot;slot.used=true;
+      game.vehicles.push(car);this.list.push(car);
+      if(--limit<=0)break;
     }
   }
   update(dt) {
@@ -552,13 +570,19 @@ class ParkedManager {
     const fp = game.focusPos;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const v = this.list[i];
-      if (!game.vehicles.includes(v)) { this.list.splice(i, 1); continue; }
+      if (!game.vehicles.includes(v)) { if(v.bay)v.bay.used=false; this.list.splice(i, 1); continue; }
       if (v === game.player.inVehicle || v.carriedBy) continue;
-      if (v.body.position.distanceTo(fp) > 330) { v.remove(); this.list.splice(i, 1); }
+      if (v.body.position.distanceTo(fp) > 215) { if(v.bay)v.bay.used=false; v.remove(); this.list.splice(i, 1); }
     }
     if (this.list.length < this.target && !(game.player.inVehicle && game.player.inVehicle.speed > 30)) this.spawn();
   }
-  clear() { for (const v of this.list) if (game.vehicles.includes(v)) v.remove(); this.list.length = 0; }
+  clear() {
+    for(const v of this.list){
+      if(v.bay)v.bay.used=false;
+      if(game.vehicles.includes(v))v.remove();
+    }
+    this.list.length=0;
+  }
 }
 
 // ---------------------------------------------------------------- navigácia (graf ulíc, A*)

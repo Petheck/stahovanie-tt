@@ -66,7 +66,7 @@ class Infra {
         case INF.HYDRANT: push('hydrant', x, z, 0); break;
         case INF.POLE: push('pole', x, z, this.lineDirAt(x, z)); break;
         case INF.TOWER: push('tower', x, z, this.lineDirAt(x, z)); break;
-        case INF.ART: push('art', x, z, hash01(i, 5) * 6.28); break;
+        case INF.ART: if(Math.hypot(x+3631,z-987)<8)break; push('art', x, z, hash01(i, 5) * 6.28); break;
         case INF.INFO: push('info', x, z, faceRoad(x, z)); break;
         case INF.VENDING: push('vending', x, z, faceRoad(x, z)); break;
         case INF.BOLLARD: push('bollard', x, z, 0); break;

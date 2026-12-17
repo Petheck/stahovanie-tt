@@ -488,6 +488,7 @@ class City {
       const fc = d[o + 8], rc = d[o + 9], nr = d[o + 10]; o += 11;
       this.ringOff[i] = o; this.ringN[i] = nr;
       for (let r = 0; r < nr; r++) { const m = d[o]; o += 1 + m * 2; }
+      if(i===4541||i===6339){this.bh[i]=i===4541?14:12.5;this.roof[i]=0;}
       const roof = this.roof[i], mn = Math.min(this.bw[i], this.bd[i]);
       this.rh[i] = roof >= 1 && roof <= 4 ? Math.min(6.5, mn * (roof === 1 ? 0.42 : 0.36)) : 0;
       this.colH[i] = this.bh[i] + this.rh[i] * 0.5;
@@ -912,6 +913,7 @@ class City {
     // vchody (strieška, schodík) a balkóny
     const BAL = [0xd5d3cd, 0xe39a4f, 0xe8c75a, 0x9cbf6b, 0x709cc7, 0xc9755a, 0xa9adb0, 0x5fa3a0];
     for (const [x1, z1, x2, z2, len, nx, nz, door, bm] of extras) {
+      if(i===4541||i===6339)continue;
       const hasDoor = !!door;
       const ux = (x2 - x1) / len, uz = (z2 - z1) / len;
       if (hasDoor) {

@@ -262,6 +262,7 @@ class Plots {
     this.treeTiles = []; this.bushTiles = [];
     const allTrees = city.vegItems.concat(trees);
     // stromy: detailné 3D (kmeň, vetvy, karty listov) okolo kamery, ďalej impostory
+    squarePlanting(allTrees,this.bushes,this.beds);
     this.veg = new VegTrees(this.group, allTrees); this.treeTiles = this.veg.tiles;
     { const w = game.world, v = this.veg;
       if (w.conifers) { w.conifers.geometry = v.loGeo.spruce; w.conifers.material = v.loMatFar; w.conifers.customDepthMaterial = v.loDepthFar; }
