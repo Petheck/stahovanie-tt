@@ -100,7 +100,10 @@ const GradeShader = {
       c.rgb *= vec3(1.02, 1.0, 0.97);
       vec2 d = (vUv - 0.5) * vec2(1.0, 0.8);
       c.rgb *= 1.0 - uVig * smoothstep(0.25, 0.85, length(d));
-      gl_FragColor = c; }`,
+      gl_FragColor = c;
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
 };
 Game.prototype.setupPost = function () {
   const r = this.renderer;
@@ -113,8 +116,11 @@ Game.prototype.setupPost = function () {
     this.composer.addPass(this.bloomPass);
     // ochrana: NaN/nekonečné alebo extrémne jasné pixely by bloom roztiahol do štvorcov
     { const hp = this.bloomPass.materialHighPassFilter; if (hp && hp.fragmentShader.includes('texture2D( tDiffuse, vUv )')) { hp.fragmentShader = hp.fragmentShader.replace(/vec4 texel = texture2D\( tDiffuse, vUv \);/, 'vec4 texel = texture2D( tDiffuse, vUv ); if (any(isnan(texel)) || any(isinf(texel))) texel = vec4(0.0); texel.rgb = min(texel.rgb, vec3(2.5));'); hp.needsUpdate = true; } }
-    this.composer.addPass(new ShaderPass(GradeShader));
-    this.composer.addPass(new OutputPass());
+    // Výstup priamo na obrazovku. ShaderMaterial použije rovnakú expozíciu,
+    // ACES a sRGB ako renderer. Netreba druhý multisamplovaný HDR buffer.
+    const grade = new ShaderPass(GradeShader);
+    grade.needsSwap = false;
+    this.composer.addPass(grade);
   } catch (e) { console.warn('Post-processing nie je dostupný', e); this.composer = null; }
 };
 Game.prototype.render = function () {

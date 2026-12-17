@@ -11,10 +11,30 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
     await page.waitForFunction(()=>g.started);
     const result=await page.evaluate(()=>{
       for(let i=0;i<60;i++){g.frame(1/60);g.input.endFrame();}
-      for(let i=0;i<120 && g.trafficMgr.list.length<8;i++)g.trafficMgr.spawn();
+      if(g.trafficMgr) for(let i=0;i<120 && g.trafficMgr.list.length<8;i++)g.trafficMgr.spawn();
       g.render();
       const parked=g.vehicles.filter(v=>v.parked&&v.spec);
-      const moving=g.trafficMgr.list.map(t=>t.v).filter(v=>v.spec);
+      const moving=g.vehicles.filter(v=>v.traffic&&v.spec);
+      // Príchod, nastúpenie a odchod vzdialeného hráča bez pridania fyziky.
+      const bodies=g.physics.bodies.length;
+      const p=g.player.body.position;
+      const state={n:'Test',p:[g.world.absX(p.x)+2,p.y,g.world.absZ(p.z)],look:0};
+      const peer={kind:'viewer',peer:'test-peer',presence:state};
+      const send=()=>{
+        g.mpPeers({peers:[peer],left:[]});
+        g.mpTick(1/60);
+        g.shadowTick();
+      };
+      g.shadowTick();
+      const {chr,veh}=g.contactShadows,foot=chr.count,vehicles=veh.count;
+      send();
+      if(chr.count!==foot+1)throw Error('Chýba tieň hráča');
+      state.v={t:'car',r:'sedan',m:0,c:0,q:[0,0,0,1]};
+      send();
+      if(veh.count!==vehicles+1||chr.count!==foot)throw Error('Chýba tieň vozidla');
+      g.mpPeers({peers:[],left:[peer]});
+      g.shadowTick();
+      if(veh.count!==vehicles||g.physics.bodies.length!==bodies)throw Error('Odpojenie hráča');
       const Car=parked[0].constructor;
       const world=g.physics;
       // Oddelená rovná trať bez kolízií s mestom alebo premávkou.
@@ -40,10 +60,11 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
       for(let i=0;i<15;i++)run();
       const turning=cars.every(c=>Math.abs(c.body.angularVelocity.y)>.01);
       g.physics=world;
-      return {turning,colors:new Set(parked.map(c=>c.paint.color.getHex())).size,parked:parked.map(c=>c.spec.id),moving:moving.map(c=>c.spec.id),rows};
+      return {ai:!!g.trafficMgr,turning,colors:new Set(parked.map(c=>c.paint.color.getHex())).size,parked:parked.map(c=>c.spec.id),moving:moving.map(c=>c.spec.id),rows};
     });
     console.log(result);
-    assert(result.turning&&result.colors>1&&result.parked.length&&result.moving.length);
+    assert(result.turning&&result.colors>1&&result.parked.length);
+    assert.equal(result.moving.length>0,result.ai);
     for(const [name,target,time,after,wheels] of result.rows){
       assert(wheels&&Math.abs(time-target)<.65&&after>0&&after<55,name);
     }

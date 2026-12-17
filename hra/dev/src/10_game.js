@@ -188,7 +188,7 @@ class HUD {
       this.set('wvis', this.el.weapon.style, 'display', 'none');
       this.set('vehvis', this.el.veh, 'className', 'shadowtxt');
       this.vehT = (this.vehT || 0) - dt;
-      if (this.vehT <= 0) { this.vehT = 0.1; this.el.veh.innerHTML = v.hudInfo(); }
+      if (this.vehT <= 0) { this.vehT = 0.1; this.set('vehInfo', this.el.veh, 'innerHTML', v.hudInfo()); }
       this.set('vehhpvis', this.el.vehhp, 'className', 'shadowtxt');
       const hp = v.health / v.maxHealth;
       this.set('vehhp', this.el.vehhp, 'innerHTML', `Stav vozidla<div class="bar"><i style="width:${hp * 100}%;background:${hp > 0.5 ? '#6fdc5c' : hp > 0.2 ? '#f5c542' : '#ff4a3a'}"></i></div>`);

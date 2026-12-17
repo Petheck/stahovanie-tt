@@ -126,6 +126,7 @@ function deadDriverTick(car, dt) {
     cand.sort((a, b) => a[0] - b[0]);
     this.bodies.forEach((b, k) => {
       const c = cand[k];
+      if (b.userData.treeIdx === (c ? c[1] : -1)) return;
       if (!c) { b.position.set(0, -500, 0); b.userData.treeIdx = -1; }
       else { const i = c[1], sc = it[i + 3]; b.position.set(game.world.localX(it[i]), 2 + TERR.hObj(it[i], it[i + 1]), game.world.localZ(it[i + 1])); b.userData.treeIdx = i; void sc; }
       b.aabbNeedsUpdate = true;

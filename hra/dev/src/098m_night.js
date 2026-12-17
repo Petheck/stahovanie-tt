@@ -181,7 +181,10 @@ function carLightRig(car) {
   const _cu = Car.prototype.update;
   Car.prototype.update = function (dt, alpha) {
     _cu.call(this, dt, alpha);
-    if (!this.driver && !this.lightRig) return;
+    // Priprav svetlá skôr, než sa zobrazí výzva na nastúpenie.
+    if (!this.driver && !this.lightRig) {
+      if (!this.spec || game.player.inVehicle || this.renderPos.distanceToSquared(game.player.body.position)>144) return;
+    }
     if (this.lightRig === undefined) this.lightRig = carLightRig(this);
     const L = this.lightRig; if (!L) return;
     const on = !!this.driver && !this.destroyed;

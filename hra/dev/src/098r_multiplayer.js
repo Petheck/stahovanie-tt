@@ -177,7 +177,10 @@ class RemotePlayer {
     if (this.vehicle) game.scene.remove(this.vehicle);
     this.vehicle = null; this.vehicleKey = null;
   }
-  dispose() { this.model.skin?.skeleton.dispose(); game.scene.remove(this.model.root); game.scene.remove(this.label); this.disposeVehicle(); }
+  dispose() { this.model.skin?.skeleton.dispose(); game.scene.remove(this.model.root); game.scene.remove(this.label);
+    this.label.material.map.dispose();
+    this.label.material.dispose();
+    this.disposeVehicle(); }
   // zásah lúčom (kapsula postavy / guľa auta) – vráti vzdialenosť a či do hlavy
   rayHit(o, d, maxD) {
     if (this.dead) return null;
