@@ -1,0 +1,85 @@
+// GAME_URL=http://127.0.0.1:8080/ node test/city-cost.js
+// SwiftShader: oddelené meranie simulácie a synchronizovaných snímok.
+const {open}=require('./run');
+const assert=require('node:assert/strict');
+process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.stringify({profile:'${process.env.PROFILE||'low'}',res:1,autoQ:false}));
+  let seed=12345;
+  Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);`;
+(async()=>{
+  const {browser,page,errors}=await open({w:640,h:360});
+  try {
+    page.setDefaultTimeout(240000);
+    const load=await page.evaluate(()=>{
+      if(!window.__game)throw Error(document.querySelector('#loadtxt').textContent);
+      window.__game.testMode=true;
+      return performance.now();
+    });
+    console.log({load});
+    await page.click('#startbtn');
+    const result=await page.evaluate(({samples,capture})=>{
+      const g=window.__game,r=g.renderer,gl=r.getContext(),pixel=new Uint8Array(4);
+      r.info.autoReset=false;
+      function draw(name){
+        r.info.reset();
+        const t=performance.now();
+        g.render();
+        gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+        const {calls,triangles}=r.info.render;
+        const ms=performance.now()-t;
+        if(capture&&name)window[name]=r.domElement.toDataURL();
+        return {calls,triangles,ms};
+      }
+      function step(){g.frame(1/60);g.input.endFrame();}
+      // Rovnaké auto v rovnakom boxe aj pri inom poradí náhodných volaní AI.
+      const dist=v=>v.body.position.distanceTo(g.player.body.position);
+      const old=g.vehicles.filter(v=>v.parked&&v.spec).sort((a,b)=>dist(a)-dist(b))[0];
+      const {ax,az,rot}=old.spawn;
+      const car=new old.constructor(ax,az,rot,false,'sedan',0,0);
+      car.parked=car.ctrl.handbrake=true;
+      car.bay=old.bay;
+      const list=g.parkedMgr.list;
+      list[list.indexOf(old)]=car;
+      old.remove();
+      g.vehicles.push(car);
+      g.input.keys.add('KeyW');
+      for(let i=0;i<60;i++)step();
+      g.input.keys.clear();
+      const foot=draw('walkShot');
+
+      const start=performance.now();
+      g.enterVehicle(car);
+      step();
+      const entry=performance.now()-start;
+      const vehicle=draw('driveShot'),times=[],wall=[];
+      g.input.keys.add('KeyW');
+      for(let i=0;i<600;i++){
+        const t=performance.now();step();times.push(performance.now()-t);
+        if(i<samples){draw();wall.push(performance.now()-t);}
+      }
+      g.input.keys.clear();
+      const driving=g.player.inVehicle===car;
+      g.exitVehicle(true);
+      step();
+      times.sort((a,b)=>a-b);
+      wall.sort((a,b)=>b-a);
+      const fps=a=>a.length?1000*a.length/a.reduce((x,y)=>x+y):null;
+      return {ax,az,frames:wall.length,fps:fps(wall),low:wall.length>=100?fps(wall.slice(0,Math.ceil(wall.length/100))):null,worst:wall[0],foot,entry,vehicle,model:car.name,driving,exited:!g.player.inVehicle,
+        mean:times.reduce((a,b)=>a+b)/times.length,p99:times[594],max:times[599],
+        npcs:g.civilians.length+g.soldiers.length+g.ais.length,
+        traffic:g.vehicles.filter(v=>v.traffic||v.isBus).length,
+        shadows:r.shadowMap.enabled,width:r.domElement.width,gl:gl.getError()};
+    },{samples:Number(process.env.SAMPLES||0),capture:!!process.env.SHOTS});
+    if(process.env.SHOTS){
+      const fs=require('node:fs');
+      fs.mkdirSync(process.env.SHOTS,{recursive:true});
+      for(const name of ['walkShot','driveShot']){
+        const data=await page.evaluate(key=>window[key],name);
+        fs.writeFileSync(require('node:path').join(process.env.SHOTS,name+'.png'),Buffer.from(data.split(',')[1],'base64'));
+      }
+    }
+    console.log(JSON.stringify(result));
+    assert(result.driving&&result.exited&&result.width===640&&!result.gl);
+    assert(!errors.some(x=>/pageerror|shader error/i.test(x)),errors.join('\n'));
+    if(!process.env.BASELINE)assert(!result.npcs&&!result.traffic&&!result.shadows);
+  }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
