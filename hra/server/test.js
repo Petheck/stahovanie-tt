@@ -46,6 +46,18 @@ test('Účty, postup, izolácia hosťa a dvaja hráči', {timeout:14000},async t
   a.send(JSON.stringify({n:'Adam',look:99,p:[4,5,6]}));
   do{players=JSON.parse((await once(b,'message'))[0]).players;}while(players[0]?.presence.p[0]!==4);
   assert.equal(players[0].presence.look,0);
+  for (const [i,type] of ['jet','attack','heli','heli'].entries()){
+    await new Promise(resolve=>setTimeout(resolve,65));
+    const q=[0,0,0,1],p=[10+i,20,3];
+    a.send(JSON.stringify({n:'Adam',p,v:{t:type,q,power:1.6,gear:-1,hook:[0,i===3?-88:-9,0],load:{q,r:'sedan',c:2}}}));
+    do{players=JSON.parse((await once(b,'message'))[0]).players;}while(players[0]?.presence.p[0]!==p[0]);
+    const v=players[0].presence.v;
+    assert.equal(v.t,type);
+    assert.equal(v.power,1);
+    assert.equal(v.gear,0);
+    assert.equal(v.load?.r,i===2?'sedan':undefined);
+    assert.deepEqual(v.hook,i===2?[0,-9,0]:undefined);
+  }
   a.close();await once(a,'close');
   do{players=JSON.parse((await once(b,'message'))[0]).players;}while(players.length);
 });

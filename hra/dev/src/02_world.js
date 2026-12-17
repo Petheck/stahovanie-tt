@@ -125,7 +125,7 @@ function buildMaterials() {
     g.strokeStyle = '#d9b41f'; g.lineWidth = 8; g.strokeRect(8, 8, s - 16, s - 16);
   }, { repeat: false });
   TEX.numbers = {};
-  for (const n of ['09', '27']) {
+  for (const n of ['01', '19']) {
     TEX.numbers[n] = canvasTex(256, (g, s) => {
       g.clearRect(0, 0, s, s * 2);
       g.fillStyle = '#f2f2ec'; g.font = 'bold 230px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';

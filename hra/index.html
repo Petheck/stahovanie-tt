@@ -310,7 +310,8 @@
         <tr><td>W / S, myš ↕</td><td>výškovka (W = nos dole)</td></tr>
         <tr><td>A / D, myš ↔</td><td>krídelká (náklon)</td></tr>
         <tr><td>Q / E</td><td>smerovka, na zemi predné koleso</td></tr>
-        <tr><td>Space</td><td>brzdy kolies</td></tr>
+        <tr><td>B</td><td>pomalé rolovanie z hangára, vypne sa plynom alebo brzdou</td></tr>
+        <tr><td>Space</td><td>brzdy kolies / aerodynamická brzda vo vzduchu</td></tr>
         <tr><td>G</td><td>podvozok</td></tr>
         <tr><td>Z</td><td>klapky</td></tr>
         <tr><td>Ľavé tlačidlo</td><td>kanón</td></tr>
@@ -323,7 +324,9 @@
         <tr><td>W / S</td><td>cyklika vpred / vzad</td></tr>
         <tr><td>A / D</td><td>cyklika do strán</td></tr>
         <tr><td>Q / E</td><td>otáčanie</td></tr>
-        <tr><td>T</td><td>navijak: spustiť hák / pustiť náklad<br><small>(E je otáčanie, preto navijak na T)</small></td></tr>
+        <tr><td>T</td><td>Byvol · spustiť magnet / odpojiť auto / navinúť</td></tr>
+        <tr><td>J / K</td><td>predĺžiť / skrátiť lano, aj s nákladom</td></tr>
+        <tr><td>B</td><td>pohľad pod trup na magnet</td></tr>
         <tr><td>Ľavé tlačidlo</td><td>salva rakiet</td></tr>
         <tr><td>X</td><td>tepelné rušičky</td></tr>
         <tr><td>V</td><td>kamera z kabíny / zvonka</td></tr>
@@ -395,7 +398,9 @@ const MASK_WORLD = CG.GROUND | CG.STATIC;
 // rozmery základne (absolútne súradnice, stred sveta = stred základne)
 const BASE = { minX: -800, maxX: 800, minZ: -500, maxZ: 500 };
 const RUNWAY = { z: -250, x0: -700, x1: 700, w: 45 };
-const RESTRICTED = { minX: -720, maxX: 720, minZ: -330, maxZ: 30 };
+// Lokálne osi letiska: +x sever, -z západ. Rovnaké body používajú modely aj navigácia.
+const FLIGHT_LINE = [[-260, -10], [-180, -10], [-100, -10], [-650, -78]];
+const BASE_CEILING = 120; // ochranné pásmo nízkych preletov, m nad rovnou plochou letiska
 // brána na západnom plote – tam, kde do letiska Pieščany v skutočnosti ústi prístupová cesta od Žilinskej cesty
 const GATE_W = { x: BASE.minX, z: 330 };
 const GATE_RY = -Math.PI / 2; // otočenie zostavy brány (pôvodne navrhnutej pre južný plot)
@@ -963,7 +968,7 @@ function buildMaterials() {
     g.strokeStyle = '#d9b41f'; g.lineWidth = 8; g.strokeRect(8, 8, s - 16, s - 16);
   }, { repeat: false });
   TEX.numbers = {};
-  for (const n of ['09', '27']) {
+  for (const n of ['01', '19']) {
     TEX.numbers[n] = canvasTex(256, (g, s) => {
       g.clearRect(0, 0, s, s * 2);
       g.fillStyle = '#f2f2ec'; g.font = 'bold 230px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -1350,6 +1355,7 @@ class Base {
     this.buildGuardTowers();
     this.buildDefenses();
     this.buildLights();
+    this.buildAirfield();
     this.buildFlags();
     this.buildExtras();
     this.buildProps();
@@ -1362,10 +1368,10 @@ class Base {
     // rolovacia dráha
     this.surface(MAT.asphalt, 0, -160, 1320, 22, 0.035, 8);
     this.mapRect('taxi', 0, -160, 1320, 22);
-    for (const x of [-650, -200, 250, 650]) { this.surface(MAT.asphalt, x, -199, 22, 56.5, 0.036, 8); this.mapRect('taxi', x, -199, 22, 56.5); }
+    for (const x of [-650, -260, -180, -100, 250, 650]) { this.surface(MAT.asphalt, x, -199, 22, 56.5, 0.036, 8); this.mapRect('taxi', x, -199, 22, 56.5); }
     // plocha pred hangármi
-    this.surface(MAT.concrete, -100, -94, 460, 108, 0.04, 10);
-    this.mapRect('apron', -100, -94, 460, 108);
+    this.surface(MAT.concrete, -100, -94.5, 460, 109, 0.04, 10);
+    this.mapRect('apron', -100, -94.5, 460, 109);
     // betón pod hangármi
     this.surface(MAT.concrete, -180, -9, 260, 62, 0.04, 10);
     // heliporty – betónová plocha
@@ -1414,29 +1420,32 @@ class Base {
       m.position.set(x, 0.08, z0); m.receiveShadow = true;
       this.group.add(m);
     };
-    mk('09', RUNWAY.x0 + 62, -Math.PI / 2);
-    mk('27', RUNWAY.x1 - 62, Math.PI / 2);
+    mk('01', RUNWAY.x0 + 62, -Math.PI / 2);
+    mk('19', RUNWAY.x1 - 62, Math.PI / 2);
     // žlté čiary rolovacej dráhy
     const Y = MAT.paintYellowLine;
     this.add(planeGeo(1300, 0.35, 1), Y, 0, 0.06, -160);
-    for (const x of [-650, -200, 250, 650]) {
-      this.add(planeGeo(0.35, 70, 1), Y, x, 0.06, -205);
+    for (const x of [-650, -260, -180, -100, 250, 650]) {
+      this.add(planeGeo(0.35, 72, 1), Y, x, 0.064, -196);
       for (const o of [0, 1.2]) this.add(planeGeo(20, 0.3, 1), Y, x, 0.065, -220 - o); // čakacia čiara
     }
-    // parkovacie T pre stíhačky
-    for (const x of [-60, 20, -260, -180, -100]) { this.add(planeGeo(0.3, 40, 1), Y, x, 0.06, -100); this.add(planeGeo(8, 0.3, 1), Y, x, 0.06, -82); }
     // svetlá dráhy (instanced)
-    const lightGeo = new THREE.BoxGeometry(0.5, 0.35, 0.5);
+    const lightGeo = new THREE.CylinderGeometry(0.16, 0.24, 0.16, 8);
     const posW = [], posG = [], posR = [];
     for (let x = RUNWAY.x0; x <= RUNWAY.x1; x += 50) for (const s of [-1, 1]) posW.push([x, 0.2, z0 + s * (hw + 1)]);
     for (let s = -hw + 2; s <= hw - 2; s += 4) { posG.push([RUNWAY.x0 - 3, 0.2, z0 + s]); posR.push([RUNWAY.x1 + 3, 0.2, z0 + s]); posG.push([RUNWAY.x1 + 6, 0.2, z0 + s]); posR.push([RUNWAY.x0 - 6, 0.2, z0 + s]); }
-    for (let x = -650; x <= 650; x += 40) for (const s of [-1, 1]) posG.push([x, 0.15, -160 + s * 12]);
+    const posB = [];
+    for (let x = -650; x <= 650; x += 32) for (const s of [-1, 1]) {
+      if (![-650,-260,-180,-100,250,650].some(cx => Math.abs(cx-x)<14)) posB.push([x, 0.12, -160 + s * 12]);
+      if (s === 1) posG.push([x,0.07,-160]);
+    }
     const inst = (positions, mat) => {
       const im = new THREE.InstancedMesh(lightGeo, mat, positions.length);
       positions.forEach((p, i) => { this._mtx.makeTranslation(p[0], p[1], p[2]); im.setMatrixAt(i, this._mtx); });
       this.group.add(im);
     };
     inst(posW, MAT.lightWhite); inst(posG, MAT.lightGreen); inst(posR, MAT.lightRed);
+    inst(posB, MAT.lightBlue);
     // veterný rukáv
     this.add(new THREE.CylinderGeometry(0.12, 0.15, 7, 6), MAT.metal, -560, 3.5, -290);
     this.add(new THREE.ConeGeometry(0.9, 5, 8, 1, true), MAT.redWhite, -557.5, 6.6, -290, 0, 0, Math.PI / 2 + 0.25);
@@ -1528,14 +1537,11 @@ class Base {
     this.barrierCenter = P(0.5, -2);
     this.group.add(this.barrier);
     this.barrierAngle = 0;
-    // nápis nad bránou
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.2), new THREE.MeshStandardMaterial({ map: canvasTex(512, (g, s, h) => { g.fillStyle = '#26301f'; g.fillRect(0, 0, s, h); g.fillStyle = '#e8d690'; g.font = 'bold 46px Arial'; g.textAlign = 'center'; g.fillText('OBJEKT 7', s / 2, 52); g.font = '28px Arial'; g.fillStyle = '#f0f0ea'; g.fillText('SÚKROMNÝ POZEMOK · VSTUP ZAKÁZANÝ', s / 2, 66 + 30); }, { repeat: false, h: 80 }) }));
-    { const [x, z] = P(0, 1.05); sign.position.set(x, 6.2, z); sign.rotation.y = R; this.group.add(sign); }
-    { const sign2 = sign.clone(); const [x, z] = P(0, -1.05); sign2.position.set(x, 6.2, z); sign2.rotation.y = R + Math.PI; this.group.add(sign2); }
-    { const [x, z] = P(0, 0); this.add(boxGeo(24, 0.8, 1.8), MAT.concrete, x, 5.4, z, 0, R, 0); }
+    this.box(MAT.metalDark,GATE_W.x,6.1,GATE_W.z,24,2.4,1.8,R,false);
+    this.collider(GATE_W.x,6.1,GATE_W.z,24,2.4,1.8,0,R);
     this.mapRect('building', bx, bz, 4, 4);
   }
-  buildHangar(cx, cz, open) {
+  buildHangar(cx, cz) {
     const W = 56, D = 60, wallH = 3, R = W / 2, ky = 0.55;
     const z0 = cz - D / 2, z1 = cz + D / 2;
     // oblúková strecha: pol-valec pozdĺž osi Z
@@ -1560,17 +1566,10 @@ class Base {
     };
     this.add(facade(false), MAT.corrugated, cx, 0, z1 - 0.6);
     this.add(facade(true), MAT.corrugated, cx, 0, z0);
-    if (!open) {
-      // zavreté vráta – panely
-      for (let i = 0; i < 4; i++) this.add(boxGeo(11.4, 11.9, 0.4), MAT.hangarDoor, cx - 17.25 + i * 11.5, 6, z0 - 0.15);
-      this.collider(cx, 6, z0, 46, 12, 1);
-      this.collider(cx, 15.5, z0 + 0.3, 46, 7, 1); for (const s of [-1, 1]) this.collider(cx + s * 25.5, 6, z0 + 0.3, 5, 12, 1);
-    } else {
+    {
       // otvorené vráta odsunuté do strán
       for (const s of [-1, 1]) for (let i = 0; i < 2; i++) this.add(boxGeo(11.4, 11.9, 0.4), MAT.hangarDoor, cx + s * (R + 5 - i * 0.1), 6, z0 - 0.5 - i * 0.5);
       for (const s of [-1, 1]) this.collider(cx + s * (R + 5), 6, z0 - 0.75, 11.5, 12, 1.2);
-      // osvetlenie vo vnútri
-      for (let i = 0; i < 3; i++) this.add(boxGeo(1.5, 0.3, 1.5), MAT.lightWhite, cx, 15, cz - 18 + i * 18);
       // náradie
       this.add(boxGeo(3, 1.5, 1.2), MAT.red, cx - 22, 0.75, cz + 20);
       this.add(boxGeo(2, 1.0, 4), MAT.yellow, cx + 21, 0.5, cz + 18);
@@ -1579,25 +1578,19 @@ class Base {
     // kolízie: bočné steny, zadná stena, oblúk z dosiek, nadpražie
     for (const s of [-1, 1]) this.collider(cx + s * (R - 0.3), wallH / 2, cz, 1, wallH, D);
     this.collider(cx, 9, z1 - 0.3, W, 18, 1);
-    const N = 7;
+    const N = 12;
     for (let i = 0; i < N; i++) {
       const a0 = i / N * Math.PI, a1 = (i + 1) / N * Math.PI;
       const x0 = Math.cos(a0) * R, y0 = wallH + Math.sin(a0) * R * ky, x1 = Math.cos(a1) * R, y1 = wallH + Math.sin(a1) * R * ky;
       const len = Math.hypot(x1 - x0, y1 - y0);
       this.collider(cx + (x0 + x1) / 2, (y0 + y1) / 2, cz, len + 0.4, 0.8, D, 0, 0, Math.atan2(y1 - y0, x1 - x0));
     }
-    if (open) { this.collider(cx, 15.5, z0 + 0.3, 46, 7, 1); for (const s of [-1, 1]) this.collider(cx + s * 25.5, 6, z0 + 0.3, 5, 12, 1); }
+    this.collider(cx, 15.5, z0 + 0.3, 46, 7, 1);
+    for (const s of [-1, 1]) this.collider(cx + s * 25.5, 6, z0 + 0.3, 5, 12, 1);
     this.mapRect('hangar', cx, cz, W, D);
   }
   buildHangars() {
-    this.buildHangar(-260, -10, false);
-    this.buildHangar(-180, -10, true);
-    this.buildHangar(-100, -10, false);
-    // číslovanie hangárov
-    for (const [x, n] of [[-260, '1'], [-180, '2'], [-100, '3']]) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshStandardMaterial({ map: canvasTex(128, (g, s) => { g.fillStyle = '#d9b41f'; g.fillRect(0, 0, s, s); g.fillStyle = '#1a1a1a'; g.font = 'bold 100px Arial'; g.textAlign = 'center'; g.fillText(n, s / 2, 104); }, { repeat: false }) }));
-      m.position.set(x, 14.5, -40.05); m.rotation.y = Math.PI; this.group.add(m);
-    }
+    for (const [x,z] of FLIGHT_LINE) this.buildHangar(x,z);
   }
   buildTower() {
     const x = 110, z = -20;
@@ -1767,11 +1760,12 @@ class Base {
   }
   buildLights() {
     const spots = [];
-    for (let x = -300; x <= 120; x += 70) spots.push([x, -150 + 8]);
-    for (let x = -600; x <= 600; x += 100) spots.push([x, 52]);
+    // Voľné koridory aj pre konce krídel pri rolovaní.
+    for (const x of [-690,-610,-299,-220,-140,-60,68,124]) spots.push([x, -131]);
+    for (let x = -600; x <= 600; x += 100) spots.push([x === 0 ? 15 : x, 52]);
     for (let z = 120; z <= GATE_W.z - 20; z += 85) spots.push([INNER_X + 9, z]);
     spots.push(gateXY(-12, -14), gateXY(12, -14), [INNER_X - 40, GATE_W.z + 9]);
-    for (const x of [230, 390]) spots.push([x, -118]);
+    for (const x of [230, 277, 343, 390]) spots.push([x, -118]);
     spots.push([-520, 120], [-620, 120], [520, 260], [-150, 455], [-30, 455]);
     const poleGeo = new THREE.CylinderGeometry(0.15, 0.22, 14, 6); poleGeo.translate(0, 7, 0);
     const headGeo = mergeGeometries([new THREE.BoxGeometry(3, 0.2, 0.2).toNonIndexed(), (() => { const a = new THREE.BoxGeometry(0.8, 0.35, 0.6); a.translate(-1.3, -0.2, 0); return a.toNonIndexed(); })(), (() => { const a = new THREE.BoxGeometry(0.8, 0.35, 0.6); a.translate(1.3, -0.2, 0); return a.toNonIndexed(); })()]);
@@ -1822,18 +1816,23 @@ class Base {
     { const [x1, z1] = gateXY(26, -38), [x2, z2] = gateXY(36, -38); sp('car', x1, z1, GATE_RY); sp('car', x2, z2, GATE_RY); } sp('car', 180, 100, -Math.PI / 2);
     sp('sedan', -137.2, 466, 0); sp('sedan', -127.6, 466, 0); sp('sedan', -108.4, 466, 0);
     sp('tank', -593, 151, 0); sp('tank', -562, 114, 0); sp('tank', -538, 114, 0);
-    sp('jet', -180, -12, 0); sp('jet', -60, -105, 0); sp('jet', 20, -105, 0); sp('jet', RUNWAY.x0 + 40, RUNWAY.z, -Math.PI / 2);
-    sp('heli', 250, -85, 0); sp('heli', 370, -85, 0);
+    for (const [x,z] of FLIGHT_LINE) sp('jet', x, z-5, 0);
+    sp('heli', 250, -85, 0); sp('attack', 310, -85, 0); sp('heli', 370, -85, 0);
+    sp('sedan', 250, -108, 0); sp('car', 370, -108, 0);
     // hliadky (absolútne súradnice)
     const p = (n, pts) => this.patrols.push({ n, pts });
     p(2, [gateXY(-8, -22), gateXY(8, -22)]);
-    p(3, [[-300, -55], [110, -55], [110, -135], [-300, -135]]);
+    // Pešie hliadky obchádzajú výjazdy z hangárov.
+    p(1, [[-301,-53],[-301,-115],[-313,-115],[-313,-53]]);
+    p(1, [[-140,-46],[-140,-119]]);
+    p(1, [[-58,-56],[107,-56],[107,-125],[-58,-125]]);
     p(1, [[-320, 38], [-50, 38]]);
-    p(2, [[150, -48], [420, -48], [420, -118], [150, -118]]);
+    p(2, [[150, -44], [420, -44], [420, -126], [150, -126]]);
     p(2, [[180, 112], [350, 112], [350, 240], [180, 240]]);
     p(2, [[-620, 100], [-480, 100], [-480, 200], [-620, 200]]);
     p(1, [[500, 255], [640, 255], [640, 410], [500, 410]]);
     p(1, [[-140, 385], [-40, 385], [-40, 462], [-140, 462]]);
+    p(2, [[-698,-120],[-698,-34],[-602,-34],[-602,-120]]);
     p(1, [[-690, -205], [-560, -205]]);
     p(1, [[560, -295], [690, -295]]);
     p(1, [[GATE_W.x + 60, GATE_W.z - 10], [INNER_X + 12, GATE_W.z - 20], [INNER_X + 12, 92], [-300, 76], [INNER_X + 12, 92]]);
@@ -1862,6 +1861,12 @@ class Base {
   }
   update(dt, t) {
     if (this.radar) this.radar.rotation.y += dt * 1.6;
+    // PAPI: dve biele a dve červené označujú správny zostup približne 3°.
+    for (const {unit,s,slope} of this.approachLights) {
+      const along = s * (game.camera.position.x - this.group.position.x - unit.position.x);
+      unit.visible = along > 0;
+      unit.material = game.camera.position.y - unit.position.y >= along * slope ? MAT.lightWhite : MAT.lightRed;
+    }
     // vlajky
     for (const f of this.flags) {
       const pos = f.mesh.geometry.attributes.position;
@@ -1887,6 +1892,353 @@ class Base {
     this.group.position.x += dx; this.group.position.z += dz;
   }
 }
+
+// Kobalt. Služobný okruh vedie pred hangármi, cez spojky a po hlavnej ceste.
+// Trasu používajú GPS aj policajné hliadky. Body sú vždy v absolútnych metroch.
+function airfieldRoute(x,z,tx,tz) {
+  function leg(a,b) {
+    if (a <= INNER_X && b > 90) return [[a,b],[INNER_X,b > 305 ? GATE_W.z : b],[INNER_X,60]];
+    if (b < -35) {
+      if (a < -520) return [[a,b],[a,-124],[-706,-124],[-706,-20],[INNER_X,-20],[INNER_X,60]];
+      const link = a < -79 ? -316 : 182;
+      const front = Math.min(-67,b);
+      return [[a,b],[a,front],[link,front],[link,60]];
+    }
+    if (b > 100 && a > 425) return [[a,b],[560,Math.min(250,b)],[560,60]];
+    if (b > 280 && a > -210 && a < 60) return [[a,b],[-178,b],[-178,60]];
+    return [[a,b],[a,60]];
+  }
+  let path;
+  if (x===tx && z===tz) return [x,z,tx,tz];
+  if (x < -665 && tx < -665 && Math.abs(z-330)<7 && Math.abs(tz-330)<7) return [x,z,tx,tz];
+  if (x < -665 && tx < -665 && z > 55 && tz > 55)
+    path = [[x,z],[INNER_X,z],[INNER_X,tz],[tx,tz]];
+  else if (z < -38 && tz < -38 && Math.min(x,tx) > -330 && Math.max(x,tx) < 420)
+    path = [[x,z],[x,-67],[tx,-67],[tx,tz]];
+  else if (Math.hypot(tx-x,tz-z) < 95) path = [[x,z],[tx,tz]];
+  else path = leg(x,z).concat(leg(tx,tz).reverse());
+  return path.filter(([a,b],i) => !i || a!==path[i-1][0] || b!==path[i-1][1]).flat();
+}
+
+// Jeden atlas pre smerové tabule, označenia stojísk a šrafovanie dverí.
+function airfieldAtlas() {
+  const signs = ['LETECKÁ ZÁKLADŇA   /   KOBALT','VOJENSKÝ PRIESTOR   •   VSTUP ZAKÁZANÝ',
+    'A1   /   SOKOL','A2   /   SOKOL','A3   /   SOKOL','A4   /   POHOTOVOSŤ',
+    'H1   /   BYVOL','H2   /   OSA','H3   /   BYVOL','01 – 19','TWR   •   118.70',
+    'TECHNICKÁ SLUŽBA','VELITEĽSTVO','PALIVO   /   JET A–1','VÝDAJ NÁKLADU','HANGÁRE   ↑',
+    '←   LETOVÁ PLOCHA','←   H1 – H3','KONTROLA   •   30','B1   /   B2','B3   /   B4',
+    'VÝJAZD   →','POZOR   •   ROTORY','SEKTOR   07','NO STEP','', '01   →', '←   19'];
+  const map = canvasTex(2048,(g,w,h)=>{
+    let seed = 716;
+    const rnd = () => (seed = Math.imul(1664525,seed)+1013904223 >>> 0) / 4294967296;
+    signs.forEach((s,i)=>{
+      g.save(); g.translate((i%2)*1024,Math.floor(i/2)*128);
+      const red = [1,9,13,22].includes(i), amber = [14,15,16,17,18,21,24,26,27].includes(i);
+      g.fillStyle = red ? '#882c20' : amber ? '#e5aa37' : '#263635'; g.fillRect(0,0,1024,128);
+      const fg = amber ? '#1a1b19' : '#ebeada';
+      g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(10,9,1004,110);
+      g.fillStyle = fg; g.font = '900 86px Arial'; g.textAlign = 'center';
+      g.fillText(s,512,95,948);
+      if (!s) {
+        g.beginPath(); g.rect(0,0,1024,128); g.clip(); g.fillStyle='#edb329';
+        for(let x=0;x<1152;x+=128) {
+          g.beginPath(); g.moveTo(x,0); g.lineTo(x+65,0); g.lineTo(x-25,128); g.lineTo(x-90,128); g.fill();
+        }
+      }
+      for(let j=0;j<1750;j++) {
+        g.fillStyle = j%3 ? 'rgba(0,0,0,0.27)' : 'rgba(255,255,255,0.15)';
+        g.fillRect(rnd()*1023,rnd()*126,1+rnd()*5,1+rnd()*2);
+      }
+      for (const x of [23,1001]) for (const y of [22,106]) {
+        g.fillStyle='#101416'; g.beginPath(); g.arc(x,y,5,0,Math.PI*2); g.fill();
+        g.fillStyle='#89908d'; g.fillRect(x-3,y-4,6,6);
+      }
+      g.restore();
+    });
+  },{repeat:false});
+  return new THREE.MeshStandardMaterial({map,roughness:.55,metalness:.18,emissiveMap:map,emissive:0x777777});
+}
+
+// Pôvodný fotomateriál ostáva v mierke. Škáry, škvrny a stopy pneumatík sú viazané
+// na polohu v areáli, takže sa s posunom počiatku sveta neposúvajú po povrchu.
+function airfieldPavement(mat,slabs) {
+  mat.customProgramCacheKey = () => 'kobalt-pavement-' + slabs;
+  mat.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec2 vApron;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n vApron=position.xz;');
+    shader.fragmentShader = `varying vec2 vApron;
+      float apronHash(vec2 p) {
+        vec3 p3=fract(p.xyx*vec3(.1031,.1030,.0973));
+        p3+=dot(p3,p3.yzx+33.33);
+        return fract((p3.x+p3.y)*p3.z);
+      }
+      float apronNoise(vec2 p) {
+        vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+        return mix(mix(apronHash(i),apronHash(i+vec2(1,0)),f.x),
+          mix(apronHash(i+vec2(0,1)),apronHash(i+1.),f.x),f.y);
+      }
+    ` + shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec2 ap = vApron;
+      float grain = apronNoise(ap*2.7);
+      float damp = (1.-.72*roughness) * smoothstep(.49,.81,apronNoise(ap*.165)*.69+grain*.16+apronNoise(ap*.67)*.26);
+      float patina = .83+.22*apronNoise(ap*.05);
+      ${slabs ? `
+        vec2 panel=ap/vec2(6.,4.5)+.37;
+        vec2 joint=abs(fract(panel)-.5)*vec2(6.,4.5);
+        float edge=min(joint.x,joint.y);
+        float aa=min(.24, max(.006,fwidth(edge)));
+        patina *= (.80+.27*apronHash(floor(panel+.5))) *
+          (1.-.56*(1.-smoothstep(.0,.017+.023*grain+aa,edge))*.024/(.024+aa));
+        float strip=abs(ap.y+250.);
+        float tracks=smoothstep(165.,390.,abs(ap.x))*(1.-smoothstep(545.,660.,abs(ap.x)));
+        float rubber=1.-smoothstep(.05,1.55,abs(strip-1.6)+.48*grain);
+        patina *= 1.-.72*tracks*rubber*(.4+.6*apronNoise(ap*vec2(.032,4.)));
+      ` : '' }
+      diffuseColor.rgb *= patina * (1.-.39*damp);
+    `).replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor = mix(roughnessFactor, .16 + grain*.14, damp*.88);
+    `);
+  };
+}
+
+Base.prototype.buildAirfield = function () {
+  const M=MAT, PI=Math.PI, signs=airfieldAtlas();
+  airfieldPavement(M.concreteS,true);
+  airfieldPavement(M.asphaltS,false);
+  const detail = (mat,x,y,z,w,h,d,ry=0) => this.box(mat,x,y,z,w,h,d,ry,false);
+  const mark = (x,z,w,d,mat=M.paintYellowLine,y=.071,ry=0) => this.add(planeGeo(w,d,1),mat,x,y,z,0,ry);
+  const plate = (i,x,y,z,w,h,ry=PI) => {
+    const face = new THREE.PlaneGeometry(w,h), uv=face.attributes.uv;
+    for(let k=0;k<uv.count;k++) uv.setXY(k, ((i%2)+.005+.99*uv.getX(k))/2,
+      1-(Math.floor(i/2)+.025+.95*(1-uv.getY(k)))/16);
+    this.add(face,signs,x,y,z,0,ry);
+  };
+  const board = (i,x,z,ry,w=5,h=.91,y=1.65) => {
+    detail(M.metalDark,x,y,z,w+.08,h+.08,.14,ry);
+    plate(i,x+.08*Math.sin(ry),y,z+.08*Math.cos(ry),w,h,ry);
+    for(const s of [-1,1]) detail(M.metal,x+s*w*.38*Math.cos(ry),y/2,z-s*w*.38*Math.sin(ry),.09,y,.09);
+  };
+  const road = (x,z,w,d,mat=M.asphalt) => {
+    this.surface(mat,x,z,w,d,.033);
+    this.mapRect(mat===M.asphalt?'road':'apron',x,z,w,d);
+  };
+  road(-650,-97.5,102,103,M.concrete);
+  road(-706,-72,10,114); road(-690,-20,22,10); road(INNER_X,14.5,12,79);
+  road(-316,7,10,94); road(170,-85,80,30,M.concrete); road(182,-8,12,124);
+  road(-178,266,12,400); road(-166,450,12,12);
+  for (const x of [-316,182,-178,INNER_X]) {
+    const lo=x===-178?70:x===INNER_X?-10:-34, hi=x===-178?447:50;
+    for(let z=lo;z<hi;z+=10) mark(x,z,.16,4,M.paintLine);
+  }
+
+  // Checkpoint s oceľovým portálom, kamerami, zábranami a samostatnými pruhmi.
+  const gate=GATE_W;
+  for (const side of [-1,1]) {
+    const angle=side*PI/2;
+    plate(0,gate.x+side*.92,6.54,gate.z,18,1.35,angle);
+    plate(1,gate.x+side*.92,5.42,gate.z,18,.78,angle);
+    detail(M.lightWhite,gate.x+side,5,gate.z, .14,.075,17);
+    for(const s of [-1,1]) {
+      detail(M.metalDark,gate.x+side*1.1,4.5,gate.z+s*11,.38,.38,.85);
+      detail(M.glassDark,gate.x+side*1.31,4.5,gate.z+s*11,.04,.27,.68);
+      plate(25,gate.x+side*1.02,1.2,gate.z+s*11,1.92,.49,angle);
+    }
+    for (let k=0;k<5;k++) {
+      const x=gate.x+6+k*4, z=gate.z+side*6.6;
+      this.box(M.concrete,x,.39,z,3.8,.78,.85);
+      detail(M.concrete,x,.91,z,3.8,.39,.45);
+      plate(25,x,.53,z-side*.44,3.63,.37,side>0?PI:0);
+      detail(M.lightRed,x,1.14,z,.16,.09,.18);
+    }
+  }
+  board(18,-760,322,-PI/2); board(15,-689,269,0);
+  board(16,-524,69,-PI/2); board(17,158,69,-PI/2); board(21,-696,319,0);
+  for (let i=0;i<8;i++) mark(-765+i,330,.42,11,M.paintLine);
+
+  // Nosné oblúky, koľajnice, pracovné zóny, údržbové stojany a vetranie.
+  FLIGHT_LINE.forEach(([x,z],i)=>{
+    const front=z-30;
+    plate(2+i,x,14.46,front-.09,17,2.95);
+    detail(M.metalDark,x,12.15,front-.35,53,.28,.66);
+    detail(M.metalDark,x,16.28,front-.33,18,.18,.75);
+    detail(M.lightWhite,x,16.13,front-.56,16,.07,.17);
+    mark(x,(z-160)/2,.32,z+160);
+    mark(x,z-10,6,.22);
+    for(const side of [-1,1]) {
+      const a=x+side*24;
+      detail(M.metalDark,a,6,front-.27,1.5,12,.54);
+      for(let j=0;j<4;j++) plate(25,a,1+j*2.93,front-.56,1.41,1.04);
+      detail(M.lightRed,a,11.44,front-.6,.42,.3,.2);
+      detail(M.concrete,x+side*27,.6,z,.74,1.2,59);
+      detail(M.metal,x+side*26.2,3.2,z,.24,.25,59);
+      mark(x+side*10,z-3,.17,46,M.paintLine);
+      mark(x+side*15,z-5,.12,48);
+      for(let k=0;k<14;k++) mark(x+side*16,z-27+3.45*k,2.2,.26,M.paintYellowLine,.073,.64);
+      for(let j=0;j<4;j++) {
+        const fz=z-23+j*15;
+        detail(M.metalDark,x+side*9,13.8,fz,.84,.21,5);
+        detail(M.lightWhite,x+side*9,13.66,fz,.64,.08,4.82);
+        this.lampSpots.push([x+side*9,fz]);
+        for(const t of [-2,2]) detail(M.metal,x+side*9,15.46,fz+t,.044,3.25,.044);
+        detail(M.metal,x+side*25.8,1.3,fz,.21,2.6,.64);
+        detail(M.red,x+side*25.5,1.3,fz,.37,.91,.52);
+      }
+      for(let j=0;j<3;j++) {
+        const cx=x+side*(12+j*3.1);
+        detail(M.metalDark,cx,7.3,z+29.23,2.8,2.1,.24);
+        for(let k=0;k<7;k++) detail(M.metal,cx,6.5+.263*k,z+29.03,2.72,.09,.21);
+      }
+      // náradie za ochrannou čiarou, mimo rozpätia krídel
+      const rx=x+side*21;
+      this.box(M.oliveDark,rx,.84,z-10,2.6,1.65,5);
+      for(let n=0;n<3;n++) {
+        detail(M.metal,rx,1.68,z-12+n*2,2.68,.12,.15);
+        detail(M.metal,rx-side*1.33,.82,z-12+n*2,.09,1.64,.15);
+      }
+      detail(M.metal,rx,.18,z-10,2.8,.18,5.14);
+      detail(M.metalDark,x+side*33,6,front-1.26,11.42,.85,.16);
+      for(let j=0;j<6;j++) detail(M.glassDark,x+side*(28.35+j*1.85),6,front-1.36,1.64,.68,.12);
+    }
+    for(let j=0;j<8;j++){
+      const dz=z-28+j*8;
+      for(let k=0;k<20;k++){
+        const a=PI*(k+.5)/20;
+        const dx=27.55*Math.cos(a), dy=14.96*Math.sin(a);
+        const len=2*Math.sin(PI/40)*Math.hypot(27.55*Math.sin(a),14.96*Math.cos(a));
+        this.add(boxGeo(len+.06,.35,.32),M.metalDark,x+dx,3+dy,dz,0,0,Math.atan2(14.96*Math.cos(a),-27.55*Math.sin(a)));
+      }
+    }
+    detail(M.metalDark,x,3,z+29.3,7,6,.33);
+    for(let n=0;n<11;n++) detail(M.hangarDoor,x,.31+n*.52,z+29.08,6.74,.47,.12);
+    detail(M.lightGreen,x,6.27,z+29,.8,.19,.16);
+    for (const s of [-1,1]) for(let k=0;k<6;k++)
+      detail(M.lightBlue,x+s*11,.095,front-5-k*(front+146)/6,.22,.11,.21);
+  });
+
+  // Rolovanie, prahy a dotyková zóna. Všetky tabule sú mimo pásu krídel.
+  for(const x of [-650,-260,-180,-100,250,650]) {
+    board(9,x-16,-211,0,4,.93,.8);
+    for(const s of [-1,1]) {
+      for(let j=0;j<5;j++) detail(M.lightBlue,x+s*11.6,.18,-178-11*j,.31,.23,.31);
+      for(let k=0;k<8;k++) mark(x+s*(1+k*1.25),-218,.7,.21);
+      // štvrťkružnica odbočenia na dráhu
+      const curve = new THREE.RingGeometry(17.84,18.16,22,1,s<0?0:PI/2,PI/2);
+      curve.rotateX(-PI/2);
+      this.add(curve,M.paintYellowLine,x+s*18,.079,-232);
+    }
+  }
+  this.approachLights = [];
+  for(const s of [-1,1]) {
+    for(let i=0;i<5;i++){
+      const x=s*(712+i*13);
+      for(const d of [-3,0,3]) detail(M.lightWhite,x,.12,-250+d,.49,.15,.4);
+    }
+    for(let i=0;i<4;i++){
+      const x=s*427,z=-281-i*2.15;
+      detail(M.metalDark,x,.42,z,1.14,.84,1.18);
+      const unit = new THREE.Mesh(boxGeo(.1,.29,.95),M.lightWhite);
+      unit.position.set(x+s*.61,.62,z);
+      this.group.add(unit);
+      this.approachLights.push({unit,s,slope:Math.tan((3.5-i/3)*DEG)});
+    }
+    for(let x=-600;x<=600;x+=30) {
+      detail(Math.abs(x)>490?M.lightRed:M.lightWhite,x,.093,-250+s*.82,.24,.046,.16);
+    }
+  }
+  board(26,-669,-191,0,4,.8,.82); board(27,668,-191,0,4,.8,.82);
+
+  // Letecká preprava. Zapustené svetlá, ochranné pásy, palety s upínacími pásmi.
+  this.helipads.forEach(({x,z},i)=>{
+    board(6+i,x,-56,0,6,.86,1.16);
+    for(let k=0;k<16;k++){
+      const a=k*PI/8;
+      this.add(new THREE.CylinderGeometry(.13,.21,.08,8),M.lightGreen,x+Math.cos(a)*11.8,.12,z+Math.sin(a)*11.8);
+    }
+    for(const s of [-1,1]){
+      mark(x+s*15.3,z,.28,31,M.paintLine);
+      mark(x,z+s*15.3,30.6,.28,M.paintLine);
+      if (i!==1) {
+        mark(x+s*2.7,-108,.23,8);
+        mark(x,-108+s*4,5.6,.23);
+      }
+    }
+  });
+  board(14,266,-112,0); board(22,355,-112,0);
+  for(const x of [278,340,399]) for (const z of [-64,-68,-72]){
+    const h=(x+z)%3===0?2.36:1.16;
+    this.box(M.wood,x,.14,z,3,.28,2.4);
+    this.box(M.camoGreen,x,.28+h/2,z,2.9,h,2.3);
+    for (const s of [-1,1]){
+      detail(M.oliveDark,x+s*.96,h+.31,z,.14,.08,2.4);
+      for(const d of [-1,1]) detail(M.oliveDark,x+s*.96,.28+h/2,z+d*1.16,.14,h,.07);
+    }
+  }
+  // Kontrolná veža: ochoz, káblové trasy, antény, panel radaru, obrysové svetlá.
+  const towerX=110,towerZ=-20;
+  for(let k=0;k<8;k++){
+    const a=k*PI/4;
+    for(const y of [23.35,23.93]) detail(M.metal,towerX+Math.sin(a)*7.24,y,towerZ+Math.cos(a)*7.24,6.03,.07,.07,a);
+    for(let j=-1;j<=1;j++){
+      detail(M.metal,towerX+Math.sin(a)*7.24+j*2*Math.cos(a),23.31,towerZ+Math.cos(a)*7.24-j*2*Math.sin(a),.08,1.2,.08);
+    }
+    detail(k%2===0?M.lightWhite:M.lightRed,towerX+Math.sin(a)*7.79,27.7,towerZ+Math.cos(a)*7.79,1.44,.15,.15,a);
+  }
+  plate(10,110,17,-24.56,8,1.72);
+  for(const s of [-1,1]){
+    detail(M.metalDark,110+s*3.79,11,-24.68,.22,22,.34);
+    detail(M.metal,110+s*5.25,31,-20,.12,6,.12);
+    detail(M.lightRed,110+s*5.25,34,-20,.19,.3,.19);
+  }
+  for(let k=-4;k<=4;k++){
+    const m=new THREE.Mesh(boxGeo(.042,1.92,.1),M.metalDark);
+    m.position.set(k*.7,0,.54); this.radar.add(m);
+  }
+  // Štáb, kasárne, údržba podvozkov a nádrže so servisnými rebríkmi.
+  plate(12,-90,5.48,428.06,13,1.7,0);
+  detail(M.glassDark,-90,1.7,428.1,5,3.4,.15);
+  for(const dx of [-2.5,0,2.5]) detail(M.metal,-90+dx,1.7,428.22,.13,3.4,.11);
+  for(const x of [210,310]) for(const z of [140,205]){
+    detail(M.concrete,x,3.88,z+6.04,6,.23,2.6);
+    detail(M.lightWhite,x,3.7,z+6.33,2.8,.08,.23);
+    detail(M.metalDark,x,2.15,z+5.04,2.23,3,.16);
+    plate(x===210?19:20,x+6,2.2,z+5.1,5.35,.96,0);
+    for(const dx of [-20,20]){
+      detail(M.metal,x+dx,3.07,z+5.14,.18,6.1,.16);
+      detail(M.oliveDark,x+dx,7.23,z,1.16,3.25,.84);
+    }
+  }
+  plate(11,-572,7.83,139.42,14,.51);
+  for(let i=0;i<4;i++) {
+    const x=-593+14*i;
+    detail(M.lightWhite,x,6.22,141,7,.16,.51);
+    mark(x,126,.22,29); mark(x,133,5.5,.18);
+    for (const s of [-1,1]) detail(M.metalDark,x+s*5,1.15,154,2.5,2.3,3);
+  }
+  for(const x of [530,565]) for(const z of [300,338]){
+    for (const y of [1,4,7,9.78]) this.add(new THREE.TorusGeometry(7.03,.09,5,32),y===7?M.red:M.metal,x,y,z,PI/2);
+    for(const dx of [-.4,.4]) detail(M.metalDark,x+dx,5.3,z-7.3,.09,10.6,.09);
+    for(let k=0;k<30;k++) detail(M.metal,x,.3+k*.35,z-7.3,.83,.07,.08);
+    for(let k=0;k<5;k++) this.add(new THREE.TorusGeometry(.61,.04,5,12,PI),M.metal,x,4+k*1.2,z-7.26,PI/2,0,PI);
+    detail(M.lightRed,x,11.73,z,.26,.23,.26);
+  }
+  board(13,531,267,PI,7,1.2,2);
+  board(11,-607,129,PI,6.6,1.25,2);
+  // Strážne veže a obvodová služobná cesta.
+  for (const [x,z] of this.guardTowers) {
+    detail(M.lightRed,x,13.28,z,.18,.45,.18);
+    detail(M.metal,x-1.6,13,z,.082,4.2,.082);
+    detail(M.metalDark,x,8.35,z+2.42,3.85,.88,.12);
+    plate(23,x,8.36,z+2.51,3.75,.78,0);
+  }
+  for(const s of [-1,1]) {
+    road(0,s*458,1516,7);
+    road(s*754,0,7,909);
+    for(let x=-720;x<=720;x+=40) mark(x,s*458,6,.16,M.paintLine);
+    for(let z=-435;z<=435;z+=40) mark(s*754,z,.16,6,M.paintLine);
+  }
+};
 
 
 // =====================================================================
@@ -3029,18 +3381,21 @@ class Vehicle {
     game.wanted.onVehicleDestroyed(this);
   }
   respawn() {
+    if (this.carriedBy) this.carriedBy.release();
+    if (game.wanted) game.wanted.thefts.delete(this);
     this.destroyed = false; this.health = this.maxHealth; this.burnTimer = 0; this.lastHitBy = null;
     this.root.traverse((o) => { if (o.isMesh) { o.material = o.userData.origMat || o.material; o.visible = true; } });
     const b = this.body;
     b.position.set(game.world.localX(this.spawn.ax), this.spawnY, game.world.localZ(this.spawn.az));
     b.quaternion.setFromEuler(0, this.spawn.rot, 0);
     b.velocity.setZero(); b.angularVelocity.setZero();
-    b.angularDamping = this.defaultAngDamp || 0.01; b.linearDamping = this.defaultLinDamp || 0.01;
+    b.angularDamping = this.defaultAngDamp ?? 0.01; b.linearDamping = this.defaultLinDamp ?? 0.01;
     b.wakeUp();
     this.syncPrev();
     if (this.onRespawn) this.onRespawn();
   }
   remove() {
+    if (this.carriedBy) this.carriedBy.release();
     game.physics.removeBody(this.body);
     game.scene.remove(this.root);
     disposeObject(this.root);
@@ -3129,8 +3484,11 @@ class Vehicle {
     this.prevPos.x += dx; this.prevPos.z += dz; this.renderPos.x += dx; this.renderPos.z += dz;
     if (this.onShift) this.onShift(dx, dz);
   }
-  // pre AI hľadáčiky a zameriavanie
-  hookPoint(out) { return out.set(this.body.position.x, this.body.position.y + (this.hookY || 1), this.body.position.z); }
+  // Bod uchytenia sa otáča spolu s karosériou, aj pri výkyvoch pod lanom.
+  hookPoint(out,render=false) {
+    const q = render ? this.renderQuat : this.body.quaternion;
+    return out.set(0,this.hookY || 1,0).applyQuaternion(q).add(render ? this.renderPos : this.body.position);
+  }
 }
 
 function cylWheel(r, w, mat) {
@@ -3573,11 +3931,16 @@ class Jet extends Vehicle {
   fixedUpdate(dt) {
     const b = this.body, c = this.ctrl;
     const dead = this.destroyed;
+    const onGround = this.gear.some(g => g.contact);
+    // Pomalé rolovanie z hangára. Regulátor riadi iba ťah, žiadny posun polohy.
+    if (!onGround || c.thrUp || c.thrDown || c.brake || !this.driver) this.taxi = false;
     // plyn
     if (!dead && this.driver) {
-      if (c.collective !== null) this.throttle = c.collective;
+      if (this.taxi) this.throttle = clamp(.045 + .103 * (7.5 - this.speed), 0, .34);
+      else if (c.collective !== null) this.throttle = c.collective;
       else { if (c.thrUp) this.throttle = Math.min(1, this.throttle + dt * 0.55); if (c.thrDown) this.throttle = Math.max(0, this.throttle - dt * 0.55); }
     }
+    if (onGround && c.brake && this.driver === game.player && !c.thrUp) this.throttle = 0;
     const thrTarget = dead || !this.driver ? 0 : this.throttle;
     const tgt = thrTarget <= 0.9 ? AIR.thrustDry * thrTarget / 0.9 : AIR.thrustDry + (AIR.thrustAB - AIR.thrustDry) * (thrTarget - 0.9) / 0.1;
     this.thrust = approach(this.thrust, tgt, dt * (tgt > this.thrust ? 45000 : 60000));
@@ -3609,12 +3972,16 @@ class Jet extends Vehicle {
       this.stalled = true;
     } else { CL = AIR.CL0 + clFl + AIR.CLa * alpha; this.stalled = false; }
     const mach = V / 340;
-    let CD = AIR.CD0 + AIR.K * CL * CL + AIR.CDgear * this.gearPos + AIR.CDflaps * this.flaps;
+    // Vplyv blízkosti dráhy na indukovaný odpor (výška krídla / rozpätie).
+    const hSpan = 16 * Math.max(.25,alt) / 10.6;
+    const groundEffect = hSpan*hSpan / (1 + hSpan*hSpan);
+    let CD = AIR.CD0 + groundEffect * AIR.K * CL * CL + AIR.CDgear * this.gearPos + AIR.CDflaps * this.flaps;
     if (this.stalled) CD += 0.9 * Math.sin(Math.abs(alpha)) ** 2;
     if (mach > 0.85) CD += 0.12 * (mach - 0.85) * (mach - 0.85) * 10;
     if (dead) CD += 0.15;
     // brzdiace klapky pri brzdení na zemi
-    if (c.brake && this.gear.some((g) => g.contact)) CD += 0.09;
+    if (c.brake && onGround) CD += 0.09;
+    if (this.driver === game.player && !onGround && c.brake) CD += .058; // aerodynamická brzda
     // sily v súradniciach lietadla
     _jF.set(0, 0, 0);
     if (V > 2) {
@@ -3641,7 +4008,6 @@ class Jet extends Vehicle {
     const pitchIn = dead ? 0.3 : clamp(c.pitch, -1, 1), rollIn = dead ? 0.4 : clamp(c.roll, -1, 1), yawIn = dead ? 0 : clamp(c.yaw, -1, 1);
     // automatické vyváženie na 1G a obmedzovač preťaženia (FCS)
     const W = AIR.mass * GRAVITY;
-    const onGround = this.gear.some((g) => g.contact);
     this.airborne = !onGround && alt > 3;
     let trimT = 0;
     if (qd > 200 && this.airborne) trimT = clamp((W / (qd * AIR.S) - AIR.CL0 - clFl) / AIR.CLa, -2 * DEG, 9 * DEG);
@@ -3657,7 +4023,7 @@ class Jet extends Vehicle {
     if (this.stalled && this.airborne) wzDot += (Math.random() - 0.5) * 6 * Math.min(1, V / 40);
     // smerovka + stabilita v smere (weathervane)
     let wyDot = -eff * 3.2 * yawIn - eff * 7 * beta - sq * 2.4 * wB.y;
-    if (onGround) wyDot = -eff * 3.2 * yawIn - sq * 1.5 * wB.y;
+    if (onGround) wyDot = -eff * 3.2 * yawIn - (sq * 1.5 + (yawIn ? .2 : 2.8)) * wB.y;
     wB.x += wxDot * dt; wB.y += wyDot * dt; wB.z += wzDot * dt;
     // na zemi nech prevládne podvozok (bez náklonu)
     const wW = wB.applyQuaternion(_jq);
@@ -3707,7 +4073,8 @@ class Jet extends Vehicle {
       let wf = fwd, wr = right;
       const fwdN = _jgF.set(fwd.x, fwd.y, fwd.z), rightN = _jgR.set(right.x, right.y, right.z);
       if (g.nose) {
-        const steer = clamp(c.yaw + c.steer, -1, 1) * 0.7 / (1 + sp / 8);
+        const steer = clamp(c.yaw + c.steer, -1, 1) * .50 / (1 + (sp / 15) ** 2);
+        this.noseSteer = steer;
         const cs = Math.cos(steer), sn = Math.sin(steer);
         fwdN.set(fwd.x * cs + right.x * sn, fwd.y * cs + right.y * sn, fwd.z * cs + right.z * sn);
         rightN.set(right.x * cs - fwd.x * sn, right.y * cs - fwd.y * sn, right.z * cs - fwd.z * sn);
@@ -3716,11 +4083,13 @@ class Jet extends Vehicle {
       const vf = _cpv.dot(wf), vl = _cpv.dot(wr);
       const mShare = b.mass * (g.nose ? 0.15 : 0.425);
       const braking = !g.nose && (c.brake || !this.driver);
-      const mu = braking ? 1.0 : 0.025;
+      const mu = braking ? .78 : .025;
       let fl = -vf * mShare / dt * 0.5;
       fl = clamp(fl, -mu * fs, mu * fs);
       let fa = -vl * mShare / dt * 0.5;
-      fa = clamp(fa, -g.mu * fs, g.mu * fs);
+      // Trecia elipsa: pri brzdení ostáva menej priľnavosti na zatáčanie.
+      const lateral = g.mu * fs * Math.sqrt(Math.max(0, 1 - (fl / Math.max(1, g.mu * fs)) ** 2));
+      fa = clamp(fa,-lateral,lateral);
       _cF.set(up.x * fs + wf.x * fl + wr.x * fa, up.y * fs + wf.y * fl + wr.y * fa, up.z * fs + wf.z * fl + wr.z * fa);
       b.applyForce(_cF, _cr);
     }
@@ -3733,10 +4102,16 @@ class Jet extends Vehicle {
   update(dt, alpha) {
     this.interpolate(alpha);
     this.commonUpdate(dt);
+    for (const {s,flap,aileron,tail} of this.controls) {
+      flap.rotation.x = .52 * this.flaps;
+      aileron.rotation.x = approach(aileron.rotation.x,-s*.34*this.ctrl.roll,dt*2);
+      tail.rotation.x = approach(tail.rotation.x,-.32*this.ctrl.pitch,dt*1.65);
+    }
     // podvozok – animácia
     for (let i = 0; i < this.gear.length; i++) {
       const g = this.gear[i], m = this.gearMeshes[i];
       m.visible = this.gearPos > 0.02;
+      if (g.nose) m.rotation.y = g.contact ? -(this.noseSteer || 0) : 0;
       m.rotation.x = (1 - this.gearPos) * (g.nose ? 1.5 : -1.5);
       const ext = g.contact ? clamp(g.len - g.comp - 0.35, 0.3, 1.3) : g.len - 0.35;
       m.userData.wheel.position.y = -ext + 0.05; m.userData.strut.scale.y = ext; m.userData.strut.position.y = -ext / 2;
@@ -3785,6 +4160,10 @@ class Jet extends Vehicle {
   }
   // ovládanie viazané na udalosti (hráč)
   handleInput(inp) {
+    if (inp.hit('KeyB') && this.gear.some(g=>g.contact) && this.speed<13) {
+      this.taxi = !this.taxi;
+      this.throttle = 0;
+    }
     if (inp.hit('KeyG')) {
       if (this.gearDown && this.gear.some((g) => g.contact)) game.hud.message('Podvozok nemožno zasunúť na zemi', 1.5);
       else { this.gearDown = !this.gearDown; game.hud.message(this.gearDown ? 'Podvozok VYSUNUTÝ' : 'Podvozok ZASUNUTÝ', 1.2); game.audio.ui(320, 0.2, 'sawtooth', 0.05); }
@@ -3830,11 +4209,19 @@ class Jet extends Vehicle {
     s += `Plyn: <span class="gauge"><i style="width:${this.throttle * 100}%;background:${this.throttle > 0.9 ? '#ff8a3a' : '#f5c542'}"></i></span> ${Math.round(this.throttle * 100)} %${this.throttle > 0.9 ? ' <b style="color:#ff8a3a">PS</b>' : ''}`;
     s += `<br>Podvozok: <b>${this.gearPos > 0.98 ? 'VON' : this.gearPos < 0.02 ? 'ZASUNUTÝ' : 'POHYB'}</b> &nbsp; Klapky: <b>${Math.round(this.flaps * 100)} %</b>`;
     s += `<br>Kanón: ${this.ammo} &nbsp; Strely: ${this.missiles} &nbsp; Rušičky: ${this.flares}`;
-    if (this.gear.some((g) => g.contact) && this.ctrl.brake) s += '<br><span class="warn">BRZDY</span>';
+    if (this.gear.some(g => g.contact)) {
+      const z = game.world.absZ(this.body.position.z);
+      if (Math.abs(z-RUNWAY.z)<RUNWAY.w/2 && Math.abs(game.world.absX(this.body.position.x))<730) {
+        const vr = Math.ceil(3.6 * Math.sqrt(2*AIR.mass*GRAVITY / (1.225*AIR.S*(AIR.CL0+AIR.CLa*11*DEG+AIR.CLflaps*this.flaps))) * 1.1);
+        s += `<br>Vzlet · Z klapky · ${this.speed*3.6 >= vr ? '<b>S ↑ ZDVIHNI NOS</b>' : 'rotácia pri '+vr+' km/h'}`;
+      } else if (this.speed<13) s += this.taxi ? '<br><b>ROLOVANIE</b> · Q / E smer · Space brzda' : '<br>B · pomalé rolovanie   Q / E · smer';
+      if (this.ctrl.brake) s += '<br><span class="warn">BRZDY</span>';
+    } else if (this.ctrl.brake) s += '<br>VZDUŠNÁ BRZDA';
     s += `<br><small>V – ${this.camMode === 'chase' ? 'kokpit' : 'vonkajšia kamera'}</small>`;
     return s;
   }
   onRespawn() {
+    this.taxi = false; this.noseSteer = 0; this.alphaTrim = 0;
     this.throttle = 0; this.thrust = 0; this.gearDown = true; this.gearPos = 1; this.flaps = 0; this.flapsTarget = 0;
     this.ammo = 600; this.missiles = 6; this.flares = 40; this.lockTarget = null; this.locked = false;
     for (const m of this.pylonMeshes) m.visible = true;
@@ -3851,6 +4238,7 @@ const HELI_CFG = {
   heli: { mass: 15000, twr: 1.75, rotorR: 7.6, groundH: 2.05, maxPitch: 22 * DEG, maxRoll: 24 * DEG, yawRate: 0.75, drag: [26, 55, 16], hp: 700, rockets: 38 },
   attack: { mass: 6200, twr: 1.85, rotorR: 6.6, groundH: 1.55, maxPitch: 24 * DEG, maxRoll: 30 * DEG, yawRate: 1.1, drag: [12, 30, 6.5], hp: 480, rockets: 24 },
 };
+const WINCH = { max: 22, minLoaded: 4, limit: 2800, speed: 4 };
 const _hq = new THREE.Quaternion(), _hqi = new THREE.Quaternion();
 
 class Helicopter extends Vehicle {
@@ -3896,21 +4284,39 @@ class Helicopter extends Vehicle {
     body.updateMassProperties = () => {};
     body.invInertia.set(1 / body.inertia.x, 1 / body.inertia.y, 1 / body.inertia.z);
     body.updateInertiaWorld(true);
-    // lano navijaka
-    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(6), 3));
-    this.cableLine = new THREE.Line(lg, MAT.cable); this.cableLine.frustumCulled = false; this.cableLine.visible = false;
-    game.scene.add(this.cableLine);
+    if (variant === 'heli') this.buildMagnet();
+  }
+  buildMagnet() {
+    this.cableLine = new THREE.Mesh(new THREE.CylinderGeometry(.032,.032,1,8), MAT.metalDark);
     this.hookMesh = new THREE.Group();
-    const hm = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.25, 10), MAT.yellow); hm.castShadow = true; this.hookMesh.add(hm);
-    const hm2 = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.06, 5, 10, Math.PI * 1.4), MAT.metalDark); hm2.position.y = -0.35; this.hookMesh.add(hm2);
-    this.hookMesh.visible = false; game.scene.add(this.hookMesh);
+    // Oceľové jadro, ochranný plášť, kontaktná plocha a skriňa kladky.
+    const add = (geo,mat,y) => {
+      const m = new THREE.Mesh(geo,mat); m.position.y=y; this.hookMesh.add(m); return m;
+    };
+    add(new THREE.CylinderGeometry(.52,.46,.085,32),MAT.metal,.046);
+    add(new THREE.CylinderGeometry(.51,.52,.19,32),MAT.yellow,.175);
+    add(new THREE.CylinderGeometry(.28,.53,.14,32),MAT.metalDark,.335);
+    add(new THREE.CylinderGeometry(.086,.145,.27,12),MAT.metal,.54);
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/8;
+      const stripe=add(new THREE.BoxGeometry(.091,.19,.026),MAT.rubber,.175);
+      stripe.position.x=.514*Math.sin(a); stripe.position.z=.514*Math.cos(a);
+      stripe.rotation.set(0,a,-.31,'YXZ');
+      const bolt=add(new THREE.CylinderGeometry(.033,.033,.052,6),MAT.metal,.311);
+      bolt.position.x=.467*Math.sin(a); bolt.position.z=.467*Math.cos(a);
+    }
+    mergeChildrenByMaterial(this.hookMesh);
+    this.indicator=add(new THREE.TorusGeometry(.305,.031,6,24).rotateX(Math.PI/2),MAT.lightRed,.40);
+    this.cableLine.visible=this.hookMesh.visible=false;
+    game.scene.add(this.cableLine,this.hookMesh);
+    this.winchTarget=0; this.tension=0; this.winchAxis=0;
   }
   buildAttack() {
     const R = this.root, C = MAT.enemyGrey;
     const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = R) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; parent.add(m); return m; };
     const prof = [];
     for (const [r, z] of [[0.05, -4.3], [0.5, -3.8], [0.85, -2.4], [0.95, -0.5], [0.85, 1.5], [0.4, 3.0], [0.28, 7.6]]) prof.push(new THREE.Vector2(r, z));
-    const fus = new THREE.LatheGeometry(prof, 8); fus.rotateX(Math.PI / 2); fus.scale(0.85, 1.05, 1);
+    const fus = new THREE.LatheGeometry(prof, 20); fus.rotateX(Math.PI / 2); fus.scale(0.85, 1.05, 1);
     add(fus, C, 0, 0, 0);
     add(new THREE.SphereGeometry(0.55, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.9, 0.8, 1.6), MAT.canopy, 0, 0.6, -2.6);
     add(new THREE.SphereGeometry(0.5, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.9, 0.8, 1.4), MAT.canopy, 0, 0.85, -1.0);
@@ -3919,6 +4325,23 @@ class Helicopter extends Vehicle {
     add(new THREE.BoxGeometry(0.12, 1.4, 1.0), C, 0, 1.0, 7.4);
     for (const [x, z] of [[-1.1, -1.8], [1.1, -1.8], [-1.1, 1.2], [1.1, 1.2]]) add(new THREE.BoxGeometry(0.1, 0.7, 0.1), MAT.metalDark, x, -1.0, z);
     for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.1, 0.1, 3.8), MAT.metalDark, s * 1.1, -1.35, -0.3);
+    // OSA: gondoly motorov s tepelnými štítmi, vystuženie lyžín a kryty optiky.
+    for(const s of [-1,1]){
+      add(sideProfile([[-1.42,.27],[-1.23,.84],[.75,1.01],[1.84,.64],[1.33,.25]],.54,.06),MAT.camoGrey,s*.76,0,0);
+      add(cylZ(.26,.26,.26,16),MAT.metalDark,s*.77,.61,-1.32);
+      add(cylZ(.21,.21,.03,16),MAT.intake,s*.77,.61,-1.47);
+      add(cylZ(.24,.275,.84,16),MAT.nozzle,s*.77,.68,1.67,-.1);
+      add(cylZ(.187,.187,.035,16),MAT.intake,s*.77,.72,2.1);
+      for(let j=0;j<7;j++) add(new THREE.BoxGeometry(.03,.24,.046),MAT.intake,s*1.04,.6,-.84+j*.122,-.31);
+      for(const z of [-1.77,1.22]) add(new THREE.CylinderGeometry(.065,.065,.93,8),MAT.metal,s*.85,-.95,z,0,0,s*.57);
+      add(planform([[0,0],[s*1.36,.41],[s*1.36,.97],[0,.85]],.07),C,0,.53,5.08);
+      add(new THREE.SphereGeometry(.067,8,6),s<0?MAT.lightRed:MAT.lightGreen,s*2.34,-.03,-.35);
+      add(new THREE.BoxGeometry(.065,.07,2.92),MAT.metalDark,s*.51,.6,-2);
+      add(new THREE.CylinderGeometry(.037,.037,1.12,6),MAT.metalDark,s*.38,1.08,-1.65,.3,0,-s*.3);
+    }
+    add(new THREE.SphereGeometry(.29,14,10),MAT.metalDark,0,-.17,-3.99);
+    add(cylZ(.139,.139,.11,14),MAT.canopy,0,-.16,-4.24);
+    add(new THREE.SphereGeometry(.073,8,6),MAT.lightRed,0,1.75,7.44);
     // kanón pod nosom
     this.chin = new THREE.Group(); this.chin.position.set(0, -0.75, -3.0); R.add(this.chin);
     add(new THREE.SphereGeometry(0.28, 8, 6), MAT.metalDark, 0, 0, 0, 0, 0, 0, this.chin);
@@ -3943,37 +4366,41 @@ class Helicopter extends Vehicle {
     if (this.engineOn) this.rpm = Math.min(1, this.rpm + dt / 4.0);
     else this.rpm = Math.max(0, this.rpm - dt / 9);
     if (this.driver && alive) {
-      if (c.collective !== null) this.collective = clamp(c.collective, 0, 1);
-      else { if (c.thrUp) this.collective = Math.min(1, this.collective + dt * 0.42); if (c.thrDown) this.collective = Math.max(0, this.collective - dt * 0.42); }
-    } else this.collective = approach(this.collective, 0, dt * 0.3);
+      if (c.collective !== null) this.collective = c.collective;
+      else if (c.thrUp) this.collective = Math.min(1,this.collective + dt*.55);
+      else if (c.thrDown) this.collective = Math.max(0,this.collective - dt*.55);
+    } else this.collective = approach(this.collective,0,dt*.3);
     _hq.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
     _hqi.copy(_hq).invert();
     // výška nad terénom
-    _v1.set(b.position.x, b.position.y, b.position.z); _v2.set(b.position.x, b.position.y - 80, b.position.z);
+    _v1.set(b.position.x, b.position.y, b.position.z); _v2.set(b.position.x, b.position.y - 600, b.position.z);
     const gh = physRay(_v1, _v2, MASK_WORLD | CG.VEHICLE | CG.PROP, b, this.cargo ? this.cargo.body : null);
-    this.radarAlt = gh ? Math.max(0, gh.dist - cfg.groundH) : 80;
+    this.radarAlt = gh ? Math.max(0, gh.dist - cfg.groundH) : 600;
     this.vs = b.velocity.y;
     // ťah rotora
     const W = cfg.mass * GRAVITY;
-    const cargoW = this.cargo ? this.cargo.body.mass * GRAVITY : 0;
-    const Tmax = cfg.twr * W + 0.96 * cargoW;
+    // Motor nevyrobí prídavný ťah len preto, že pilot zavesil náklad.
+    const cargoW = this.cargo ? Math.min(this.tension, this.cargo.body.mass * GRAVITY) : 0;
+    const rho = 1.225 * Math.exp(-Math.max(0, b.position.y) / 8500);
+    const Tmax = cfg.twr * W * (rho / 1.225);
     const vB = _v3.set(b.velocity.x, b.velocity.y, b.velocity.z).applyQuaternion(_hqi);
-    const ge = 1 + 0.2 * clamp(1 - this.radarAlt / (cfg.rotorR * 1.3), 0, 1);
+    const ground = clamp(1 - this.radarAlt / (cfg.rotorR * 1.3), 0, 1);
+    const translation = clamp((Math.hypot(vB.x,vB.z)-4) / 13,0,1);
+    const ge = 1 + .18 * ground * (1-translation) + .09 * translation;
     const inflow = clamp(1 - 0.028 * vB.y, 0.55, 1.25);
     const rpm2 = this.rpm * this.rpm;
-    // asistent kolektívu: po pustení Shift/C drží vrtuľník výšku (vertikálna rýchlosť → 0)
-    if (this.driver && !this.destroyed && c.collective === null) {
-      if (c.thrUp || c.thrDown) this.colIdle = 0; else this.colIdle = (this.colIdle || 0) + dt;
-      if (this.colIdle > 0.35 && this.radarAlt > 1.2 && rpm2 > 0.9) {
-        const tilt = Math.max(0.5, _v1.set(0, 1, 0).applyQuaternion(_hq).y);
-        const hoverCol = (W + cargoW) / (Tmax * rpm2 * ge * inflow * tilt);
-        this.collective = approach(this.collective, clamp(hoverCol - 0.035 * b.velocity.y, 0, 1), dt * 0.5);
-      }
+    // Stabilizátor zvislej rýchlosti. Pilot má pri práci s lanom jemnejší rozsah,
+    // blízko terénu klesá s menšou rýchlosťou. Mení iba nastavenie listov.
+    const lifting = this.winch !== 'stowed' && this.winch !== 'retracting';
+    if (this.driver === game.player && alive && rpm2 > .85 && (this.radarAlt>.35 || c.thrUp || this.vs>1)) {
+      const tilt = Math.max(.45,_v1.set(0,1,0).applyQuaternion(_hq).y);
+      const vTarget = c.thrUp ? (lifting ? 3 : 8) : c.thrDown ? -Math.min(lifting ? 2.2 : 5,1.15+.37*this.radarAlt) : 0;
+      const desired = W + cargoW + cfg.mass*clamp((vTarget-this.vs)*1.62,-6.8,5.5);
+      this.collective = approach(this.collective,clamp(desired/(Tmax*rpm2*ge*inflow*tilt),0,1),dt*1.65);
     }
     const T = this.collective * Tmax * rpm2 * ge * inflow;
     this.thrustN = T;
     // odpor trupu (v súradniciach vrtuľníka)
-    const rho = 1.225 * Math.exp(-Math.max(0, b.position.y) / 8500);
     const F = _v4.set(
       -0.5 * rho * cfg.drag[0] * Math.abs(vB.x) * vB.x - vB.x * cfg.mass * 0.05,
       T - 0.5 * rho * cfg.drag[1] * Math.abs(vB.y) * vB.y - vB.y * cfg.mass * 0.03,
@@ -3984,7 +4411,10 @@ class Helicopter extends Vehicle {
     const f = _v1.set(0, 0, -1).applyQuaternion(_hq), r = _v2.set(1, 0, 0).applyQuaternion(_hq);
     const pitch = Math.asin(clamp(f.y, -1, 1)), roll = Math.asin(clamp(-r.y, -1, 1));
     const cp = alive && this.driver ? clamp(c.pitch, -1, 1) : 0, cr = alive && this.driver ? clamp(c.roll, -1, 1) : 0, cy = alive && this.driver ? clamp(c.yaw, -1, 1) : 0;
-    const pT = -cp * cfg.maxPitch, rT = cr * cfg.maxRoll;
+    // Pri presnom vznášaní cyklika brzdí bočný drift miernym protináklonom.
+    const hold = lifting && this.driver === game.player;
+    const pT = hold && !cp ? clamp(-.089*vB.z,-.24,.24) : -cp * cfg.maxPitch;
+    const rT = hold && !cr ? clamp(-.089*vB.x,-.24,.24) : cr * cfg.maxRoll;
     const kp = Math.abs(cp) > 0.05 ? 2.6 : 1.5, kr = Math.abs(cr) > 0.05 ? 2.8 : 1.6;
     const pitchRateT = kp * (pT - pitch), rollRateT = kr * (rT - roll), yawRateT = -cy * cfg.yawRate;
     const wB = _v5.set(b.angularVelocity.x, b.angularVelocity.y, b.angularVelocity.z).applyQuaternion(_hqi);
@@ -4006,13 +4436,24 @@ class Helicopter extends Vehicle {
     if (this.variant !== 'heli') return;
     const b = this.body;
     const A = _v1.copy(this.winchAttach).applyQuaternion(_hq).add(tv(b.position, _v2));
-    if (this.winch === 'stowed') { this.hook.copy(A); this.hookVel.set(0, 0, 0); this.cableLen = 0; return; }
-    if (this.winch === 'lowering') this.cableLen = Math.min(15, this.cableLen + dt * 4);
-    else if (this.winch === 'retracting') { this.cableLen = Math.max(0, this.cableLen - dt * 5); if (this.cableLen <= 0.05) { this.winch = 'stowed'; return; } }
-    else if (this.winch === 'hooked' && this.cableLen > 9) this.cableLen = Math.max(9, this.cableLen - dt * 1.5);
+    this.tension = 0;
+    if (this.winch === 'stowed') {
+      this.hook.copy(A); tv(b.velocity,this.hookVel); this.cableLen = 0; return;
+    }
+    if (!this.driver && this.winch !== 'retracting') this.release();
+    if (this.winch === 'retracting') {
+      this.cableLen = Math.max(0,this.cableLen - dt*6);
+      if (this.cableLen <= .05) { this.winch = 'stowed'; this.cableLen = 0; return; }
+    } else {
+      const rate = this.cargo ? 2.2 : WINCH.speed;
+      if (this.winchAxis) {
+        this.winchTarget = clamp(this.cableLen + this.winchAxis * dt * rate, this.cargo ? WINCH.minLoaded : 1, WINCH.max);
+      }
+      this.cableLen = approach(this.cableLen,this.winchTarget,dt*rate);
+    }
     if (this.winch === 'hooked' && this.cargo) {
       const cb = this.cargo.body;
-      if (this.cargo.destroyed && game.time - this.cargo.wreckTime > 5) { this.release(); return; }
+      if (this.cargo.destroyed || !cb.world) { this.release(); return; }
       cb.wakeUp();
       const B = this.cargo.hookPoint(_v3);
       const d = _v4.subVectors(B, A);
@@ -4028,7 +4469,11 @@ class Helicopter extends Vehicle {
         const mr = b.mass * cb.mass / (b.mass + cb.mass);
         const w = 11;
         let Fm = mr * w * w * (dist - this.cableLen) + 2 * 0.55 * mr * w * relV;
-        Fm = clamp(Fm, 0, cb.mass * GRAVITY * 5);
+        // Po prekročení prídržnej sily sa magnet odtrhne, napr. pri zachytení o strechu.
+        if (Fm > WINCH.limit * GRAVITY * 3.2) {
+          this.release(); game.hud.message('Preťaženie · magnet sa odpojil', 2); return;
+        }
+        this.tension = Fm = Math.max(0,Fm);
         _cF.set(d.x * Fm, d.y * Fm, d.z * Fm);
         b.applyForce(_cF, _cr.set(A.x - b.position.x, A.y - b.position.y, A.z - b.position.z));
         _cF.negate(_cF);
@@ -4036,48 +4481,79 @@ class Helicopter extends Vehicle {
       }
       return;
     }
-    // voľne visiaci hák (kyvadlo)
+    // Kyvadlo vo svetových súradniciach. Odoberie sa iba radiálna rýchlosť
+    // voči pohybujúcemu sa závesu, priečny výkyv zostáva zachovaný.
     this.hookVel.y -= GRAVITY * dt;
-    this.hookVel.multiplyScalar(1 - 0.4 * dt);
-    this.hook.addScaledVector(this.hookVel, dt);
-    const d = _v4.subVectors(this.hook, A);
+    this.hookVel.multiplyScalar(Math.exp(-.32*dt));
+    this.hook.addScaledVector(this.hookVel,dt);
+    const d = _v4.subVectors(this.hook,A);
     const dist = d.length();
     if (dist > this.cableLen) {
       d.divideScalar(dist);
-      this.hook.copy(A).addScaledVector(d, this.cableLen);
-      const vr = this.hookVel.dot(d);
-      if (vr > 0) this.hookVel.addScaledVector(d, -vr);
-      // hák nesie aj rýchlosť vrtuľníka
-      this.hookVel.lerp(_v5.set(b.velocity.x, b.velocity.y, b.velocity.z), 0.02);
+      this.hook.copy(A).addScaledVector(d,this.cableLen);
+      const vr = this.hookVel.dot(d) - d.dot(b.velocity);
+      if (vr > 0) this.hookVel.addScaledVector(d,-vr);
     }
-    if (this.hook.y < 0.3) { this.hook.y = 0.3; this.hookVel.y = 0; this.hookVel.multiplyScalar(0.8); }
-    // magnet – zachytenie vozidla
-    if (this.winch === 'lowering' && this.cableLen > 2) {
-      for (const v of game.vehicles) {
-        if (v === this || v.destroyed || v.carriedBy) continue;
-        const hp = v.hookPoint(_v5);
-        if (hp.distanceTo(this.hook) < 3.6) { this.attach(v); break; }
-      }
+    // Pri dotyku so zemou sa bubon zastaví, lano neprejde strechou.
+    const floor = physRay(A,_v2.copy(this.hook).addScaledVector(UP,-.12),MASK_WORLD,b);
+    if (floor && floor.dist > .05) {
+      this.hook.copy(floor.point).addScaledVector(floor.normal,.055);
+      this.hookVel.multiplyScalar(.45);
+      this.cableLen = Math.min(this.cableLen,A.distanceTo(this.hook));
     }
+    if (this.winch !== 'lowering' || this.cableLen < 2) return;
+    const car = this.nearestCargo(2.35);
+    if (!car || _v5.copy(this.hookVel).sub(car.body.velocity).length() > 8) return;
+    const roof = car.hookPoint(_v3);
+    if (roof.distanceTo(A)>WINCH.max+.3 || roof.y>A.y-1.6) return;
+    if (!physRay(A,roof,MASK_WORLD,b)) this.attach(car);
+  }
+  canLift(v) {
+    return v.type === 'car' && !v.driver && !v.destroyed && !v.carriedBy &&
+      !v.isBus && v.body.mass > 0 && v.body.mass <= WINCH.limit && !!v.body.world;
+  }
+  nearestCargo(range) {
+    let best=null, dist=range*range;
+    for(const v of game.vehicles){
+      if(!this.canLift(v)) continue;
+      const d = v.hookPoint(_v5).distanceToSquared(this.hook);
+      if (d<dist) { best=v; dist=d; }
+    }
+    return best;
   }
   attach(v) {
+    if (this.cargo || !this.canLift(v)) return;
     this.cargo = v; v.carriedBy = this; this.winch = 'hooked';
-    const A = _v1.copy(this.winchAttach).applyQuaternion(_hq).add(tv(this.body.position, _v2));
-    this.cableLen = Math.max(4, v.hookPoint(_v3).distanceTo(A));
+    if (v.parked) v.stolen=true;
+    v.body.wakeUp();
+    const A = _v1.copy(this.winchAttach).applyQuaternion(this.body.quaternion).add(this.body.position);
+    v.hookPoint(this.hook);
+    this.cableLen = clamp(this.hook.distanceTo(A),WINCH.minLoaded,WINCH.max);
+    this.winchTarget = Math.min(9,this.cableLen);
+    if (this.driver === game.player && !game.wanted.thefts.has(v)) {
+      game.wanted.thefts.add(v); game.wanted.addHeat(40,1);
+    }
     game.hud.message(`Zavesené: ${v.name} (${(v.body.mass / 1000).toFixed(1)} t)`, 2);
     game.audio.ui(500, 0.15, 'square', 0.1); game.audio.impact(this.hook, true);
   }
   release() {
-    if (this.cargo) { this.cargo.carriedBy = null; game.hud.message('Náklad uvoľnený', 1.5); }
-    this.cargo = null; this.winch = 'retracting';
+    if (this.cargo) {
+      this.cargo.hookPoint(this.hook); tv(this.cargo.body.velocity,this.hookVel);
+      this.cargo.carriedBy = null; game.hud.message('Náklad uvoľnený', 1.5); }
+    this.cargo = null; this.tension = 0; this.winch = 'retracting';
   }
   handleInput(inp) {
     if (inp.hit('KeyV')) this.camMode = this.camMode === 'chase' ? 'cockpit' : 'chase';
     if (inp.hit('KeyX')) this.flareQueue += 4;
-    if (this.variant === 'heli' && inp.hit('KeyT')) this.toggleWinch();
+    if (this.variant === 'heli') {
+      if (inp.hit('KeyT')) this.toggleWinch();
+      if (inp.hit('KeyB')) this.camMode = this.camMode === 'cargo' ? 'chase' : 'cargo';
+      this.winchAxis = inp.axis('KeyK','KeyJ');
+    }
   }
   toggleWinch() {
-    if (this.winch === 'stowed' || this.winch === 'retracting') { this.winch = 'lowering'; game.hud.message('Navijak: spúšťam hák', 1.2); }
+    if (this.winch === 'stowed' || this.winch === 'retracting') { this.winch = 'lowering'; this.winchTarget=WINCH.max;
+      game.hud.message('Magnet zapnutý · B pohľad pod trup · J / K lano', 2); }
     else if (this.winch === 'hooked') this.release();
     else { this.winch = 'retracting'; game.hud.message('Navijak: navíjam', 1.2); }
   }
@@ -4091,15 +4567,22 @@ class Helicopter extends Vehicle {
       r.disc.material.opacity = clamp((this.rpm - 0.35) * 0.4, 0, 0.22);
     }
     if (this.tailRotor) this.tailRotor.rotation.x = this.rotorAngle * 4;
-    // lano a hák
-    const showCable = this.variant === 'heli' && this.winch !== 'stowed' && !this.destroyed;
-    this.cableLine.visible = showCable; this.hookMesh.visible = showCable;
-    if (showCable) {
-      const A = _v1.copy(this.winchAttach).applyQuaternion(this.renderQuat).add(this.renderPos);
-      const H = this.cargo ? this.cargo.hookPoint(_v2).add(_v3.subVectors(this.cargo.renderPos, tv(this.cargo.body.position, _v4))) : _v2.copy(this.hook);
-      const pa = this.cableLine.geometry.attributes.position;
-      pa.setXYZ(0, A.x, A.y, A.z); pa.setXYZ(1, H.x, H.y + 0.45, H.z); pa.needsUpdate = true;
-      this.hookMesh.position.copy(H).add(_v4.set(0, 0.45, 0));
+    if (this.hookMesh) {
+      const visible = this.cableLen > .12 && !this.destroyed;
+      this.hookMesh.visible = this.cableLine.visible = visible;
+      if (visible) {
+        const A = _v1.copy(this.winchAttach).applyQuaternion(this.renderQuat).add(this.renderPos);
+        const H = this.cargo ? this.cargo.hookPoint(_v2,true) : _v2.copy(this.hook);
+        this.hookMesh.position.copy(H);
+        if(this.cargo) this.hookMesh.quaternion.copy(this.cargo.renderQuat);
+        else this.hookMesh.quaternion.setFromUnitVectors(UP,_v3.subVectors(A,H).normalize());
+        this.indicator.material = this.cargo ? MAT.lightGreen : this.winch==='lowering' ? MAT.lightBlue : MAT.lightRed;
+        const top = _v4.set(0,.51,0).applyQuaternion(this.hookMesh.quaternion).add(H);
+        const axis = _v3.subVectors(A,top);
+        this.cableLine.position.lerpVectors(A,top,.5);
+        this.cableLine.scale.y = axis.length();
+        this.cableLine.quaternion.setFromUnitVectors(UP,axis.normalize());
+      }
     }
     if (this.destroyed) { if (this.cargo) this.release(); return; }
     // prach pod rotormi
@@ -4158,17 +4641,25 @@ class Helicopter extends Vehicle {
     s += `<br>Rotor: <span class="gauge"><i style="width:${this.rpm * 100}%;background:${this.rpm < 0.98 ? '#ff8a3a' : '#6fdc5c'}"></i></span> ${Math.round(this.rpm * 100)} %${this.rpm < 0.98 && this.engineOn ? ' <span class="warn">ROZBEH</span>' : ''}`;
     s += `<br>Kolektív: <span class="gauge"><i style="width:${this.collective * 100}%"></i></span> ${Math.round(this.collective * 100)} %`;
     if (this.variant === 'heli') {
-      const st = { stowed: 'NAVINUTÝ', lowering: `SPUSTENÝ (${this.cableLen.toFixed(0)} m)`, retracting: 'NAVÍJA SA', hooked: 'NÁKLAD ZAVESENÝ' }[this.winch];
-      s += `<br>Navijak [T]: <b>${st}</b>`;
-      if (this.cargo) s += `<br>Náklad: <b>${this.cargo.name}</b> – ${(this.cargo.body.mass / 1000).toFixed(1)} t`;
+      const st = {stowed:'vypnutý',lowering:'hľadám auto',retracting:'navíjam',hooked:'pripojené'}[this.winch];
+      s += `<br>Magnet [T] · <b>${st}</b> · B kamera`;
+      if (this.winch !== 'stowed') s += `<br>Lano [J/K] · ${this.cableLen.toFixed(1)} m · ${(this.tension/1000).toFixed(1)} kN`;
+      if (this.cargo) s += `<br>Náklad: <b>${this.cargo.name}</b> · ${(this.cargo.body.mass/1000).toFixed(1)} t`;
+      else if(this.winch==='lowering'){
+        const car = this.nearestCargo(32);
+        if (car) s += `<br>${car.name} · magnet od strechy ${car.hookPoint(_v3).distanceTo(this.hook).toFixed(1)} m`;
+      }
     }
     s += `<br>Rakety: ${this.rockets} &nbsp; Rušičky: ${this.flares}`;
     return s;
   }
-  onRespawn() { this.rpm = 0; this.collective = 0; this.rockets = this.cfg.rockets; this.flares = 30; this.winch = 'stowed'; this.cargo = null; this.cableLen = 0; }
+  onRespawn() {
+    if (this.cargo) this.release();
+    this.camMode='chase'; this.winchAxis=0; this.winchTarget=0; this.tension=0;
+    this.rpm = 0; this.collective = 0; this.rockets = this.cfg.rockets; this.flares = 30; this.winch = 'stowed'; this.cargo = null; this.cableLen = 0; }
   rearm() { this.rockets = this.cfg.rockets; this.flares = 30; }
   onDestroyed() { if (this.cargo) this.release(); }
-  removeExtra() { game.scene.remove(this.cableLine); game.scene.remove(this.hookMesh); disposeObject(this.cableLine); disposeObject(this.hookMesh); if (this.cargo) this.release(); }
+  removeExtra() { if (!this.cableLine) return; game.scene.remove(this.cableLine); game.scene.remove(this.hookMesh); disposeObject(this.cableLine); disposeObject(this.hookMesh); if (this.cargo) this.release(); }
   onShift(dx, dz) { this.hook.x += dx; this.hook.z += dz; }
 }
 
@@ -4213,7 +4704,6 @@ class Soldier extends Character {
     this.lastSeen = new THREE.Vector3(); this.alertPos = new THREE.Vector3();
     this.thinkT = rand(0, 0.2);
     this.fireT = rand(0.5, 1.5); this.burst = 0; this.strafe = rand(-1, 1);
-    this.zoneT = 0;
     this.desired = new THREE.Vector3();
     this.yaw = rand(0, 6.28);
   }
@@ -4265,9 +4755,6 @@ class Soldier extends Character {
     }
     const w = game.wanted;
     const t = playerTarget();
-    // zakázaná zóna
-    if (this.seen && game.playerInRestricted) { this.zoneT += dt; if (this.zoneT > 2.5 && w.stars === 0) { w.addHeat(20, 1); game.hud.message('Narušenie zakázanej zóny!', 2); } }
-    else this.zoneT = Math.max(0, this.zoneT - dt * 0.5);
     if (w.stars > 0 && this.seen && this.state !== 'attack') { this.state = 'attack'; this.stateT = 0; }
     const p = this.body.position;
     this.desired.set(0, 0, 0);
@@ -4311,7 +4798,9 @@ class Soldier extends Character {
           this.desired.set(nx * fwd - nz * this.strafe * 1.6, 0, nz * fwd + nx * this.strafe * 1.6);
           // streľba v dávkach
           this.fireT -= dt;
-          if (this.fireT <= 0 && d < 170) {
+          // Pri samotnom vstupe hliadka sleduje narušiteľa a hlási jeho polohu.
+          const warning = game.playerInRestricted && w.stars === 1 && w.heat <= 30;
+          if (!warning && this.fireT <= 0 && d < 170) {
             if (this.burst <= 0) this.burst = randInt(3, 6);
             this.shoot(t, tp, d);
             this.burst--;
@@ -4570,7 +5059,7 @@ class WantedSystem {
   constructor() {
     this.heat = 0; this.stars = 0; this.lastSeen = -100; this.decayT = 0; this.disabled = false;
     this.lastKnown = new THREE.Vector3();
-    this.spawnT = 0; this.units = [];
+    this.spawnT = 0; this.units = []; this.thefts = new WeakSet();
   }
   get seen() { return game.time - this.lastSeen < 1.2; }
   reportSeen() { this.lastSeen = game.time; this.lastKnown.copy(game.focusPos); }
@@ -4584,10 +5073,10 @@ class WantedSystem {
   }
   updateStars() { let s = 0; for (let i = 1; i <= 5; i++) if (this.heat >= HEAT_LEVELS[i]) s = i; this.stars = s; }
   setLevel(n) { this.heat = HEAT_LEVELS[n]; this.updateStars(); this.reportSeen(); }
-  reset() { this.heat = 0; this.stars = 0; this.lastSeen = -100; for (const u of this.units) if (!u.v.destroyed) u.v.remove(); this.units.length = 0; }
+  reset() { this.thefts = new WeakSet(); this.decayT = 0; this.heat = 0; this.stars = 0; this.lastSeen = -100; for (const u of this.units) if (!u.v.destroyed) u.v.remove(); this.units.length = 0; }
   inBase(pos) {
     const ax = game.world.absX(pos.x), az = game.world.absZ(pos.z);
-    return ax > BASE.minX - 60 && ax < BASE.maxX + 60 && az > BASE.minZ - 60 && az < BASE.maxZ + 60;
+    return inBaseAbs(ax, az) && pos.y <= BASE_CEILING;
   }
   onPlayerShot(pos) {
     // výstrel počuť do ~130 m
@@ -4598,7 +5087,8 @@ class WantedSystem {
       if (d < 130) { heard = true; s.hear(pos, 130); }
     }
     if (game.civilians) Civilian.scareAll(pos, 90, pos);
-    if (heard || this.inBase(pos)) { if (heard) this.addHeat(this.stars === 0 ? 1 : 0.6, 1); }
+    if (this.inBase(pos)) this.addHeat(5, 1);
+    else if (heard) this.addHeat(this.stars === 0 ? 1 : 0.6, 1);
   }
   onSoldierKilled() { this.addHeat(45, 1); }
   onVehicleDestroyed(v) {
@@ -4608,7 +5098,13 @@ class WantedSystem {
   }
   onBaseVehicleAttacked() { this.addHeat(2, 1); }
   onVehicleEntered(v) {
-    if (!v.respawnable || !this.inBase(v.body.position)) return;
+    if (!v.respawnable || !this.inBase(v.body.position) || this.thefts.has(v)) return;
+    if (['jet', 'heli', 'attack', 'tank'].includes(v.type)) {
+      this.thefts.add(v);
+      this.addHeat(90, 1);
+      game.hud.message('Poplach · odcudzenie vojenskej techniky', 2);
+      return;
+    }
     // krádež – len ak to niekto vidí
     let witness = false;
     const p = v.body.position;
@@ -4620,15 +5116,22 @@ class WantedSystem {
         if (hasLOS(eye, _v2.set(p.x, p.y + 1, p.z), v.body)) { witness = true; break; }
       }
     }
-    if (witness) { this.addHeat(40, 1); game.hud.message('Krádež vozidla! Stráže ťa videli.', 2.5); }
+    if (witness) { this.thefts.add(v); this.addHeat(40, 1); game.hud.message('Krádež vozidla! Stráže ťa videli.', 2.5); }
   }
   update(dt) {
     if (this.disabled) { if (this.stars > 0) this.reset(); return; }
-    // ubúdanie hľadanosti mimo dohľadu
-    if (this.stars > 0 && !this.seen) {
+    // Prekročenie plota spustí výjazd aj bez svedka. Pobyt nepripočítava ďalšie body.
+    const inside = game.playerInRestricted && !game.player.dead;
+    if (inside && !this.stars) {
+      this.policeT = 0;
+      this.addHeat(30, 1);
+      game.hud.message('Vojenský priestor · privolaná polícia', 3);
+    }
+    if (this.stars > (inside ? 1 : 0) && !this.seen) {
       this.decayT += dt;
       if (this.decayT > 20 + this.stars * 5) {
-        this.stars--; this.heat = HEAT_LEVELS[this.stars]; this.decayT = 0;
+        this.stars--; this.heat = inside && this.stars === 1 ? 30 : HEAT_LEVELS[this.stars]; this.decayT = 0;
+        if (!this.stars) this.thefts = new WeakSet();
         game.hud.message(this.stars ? 'Hľadanosť klesá…' : 'Stratili ťa z dohľadu.', 2);
       }
     } else this.decayT = 0;
@@ -4766,6 +5269,14 @@ class CameraRig {
       cam.position.set(-.34,.602,.115).applyQuaternion(v.renderQuat).add(v.renderPos);
       cam.quaternion.copy(v.renderQuat); cam.rotateY(v.look); cam.rotateX(-.095+v.tilt);
       targetFov=74;cam.near=.038;
+    } else if (v.type === 'heli' && v.camMode === 'cargo') {
+      // Stabilizovaná kamera na spodku trupu. Vrch záberu vždy ukazuje smer nosa.
+      this.mode = 'cargo';
+      cam.position.set(.66,-1.51,0).applyQuaternion(v.renderQuat).add(v.renderPos);
+      const dir = v.forward(_v1); dir.y = 0;
+      cam.up.copy(dir.normalize());
+      cam.lookAt(_v2.copy(cam.position).addScaledVector(UP,-1));
+      cam.near = .06; targetFov = 77;
     } else if (v.type === 'jet' && v.camMode === 'chase') {
       this.mode = 'air';
       this.smoothQ.slerp(v.renderQuat, 1 - Math.exp(-5 * dt));
@@ -4951,8 +5462,21 @@ class HUD {
     ctx.restore();
     ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(cx - 28, cy); ctx.lineTo(cx - 8, cy); ctx.lineTo(cx, cy + 6); ctx.lineTo(cx + 8, cy); ctx.lineTo(cx + 28, cy); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-    // hák
-    if (h.winch && h.winch !== 'stowed') {
+    if (h.camMode === 'cargo') {
+      ctx.save();
+      ctx.fillStyle = '#d7faee'; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('BYVOL   /   KAMERA POD TRUPOM   ↑', W/2, 46);
+      ctx.strokeStyle = '#d7faee'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(W/2,H/2,16,0,Math.PI*2); ctx.stroke();
+      ctx.restore();
+    }
+    if (h.hookMesh && h.hookMesh.visible) {
+      const target = !h.cargo && h.winch==='lowering' && h.nearestCargo(32);
+      const roof = {};
+      if (target && this.project(target.hookPoint(_v3,true),roof)) {
+        ctx.strokeStyle = '#73eaff'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(roof.x,roof.y,17,0,Math.PI*2); ctx.stroke();
+      }
       const o = {};
       if (this.project(h.hookMesh.position, o)) { ctx.strokeStyle = h.cargo ? '#7dff9a' : '#ffcc55'; ctx.lineWidth = 2; ctx.strokeRect(o.x - 10, o.y - 10, 20, 20); }
     }
@@ -5516,6 +6040,10 @@ class Game {
   exitVehicle(forced) {
     const p = this.player, v = p.inVehicle;
     if (!v) return;
+    if (v.type === 'heli') {
+      if (v.cargo || v.winch==='lowering') v.release();
+      v.camMode = 'chase';
+    }
     if(v.dash){v.dash.panel.visible=false;v.camMode='chase';}
     const pos = v.exitPosition(_v3);
     v.driver = null;
@@ -5747,8 +6275,7 @@ class Game {
     if (Math.abs(this.focusPos.x) > ORIGIN_SHIFT_DIST || Math.abs(this.focusPos.z) > ORIGIN_SHIFT_DIST) {
       this.shiftOrigin(-Math.round(this.focusPos.x), -Math.round(this.focusPos.z));
     }
-    const fa = { x: this.world.absX(this.focusPos.x), z: this.world.absZ(this.focusPos.z) };
-    this.playerInRestricted = fa.x > RESTRICTED.minX && fa.x < RESTRICTED.maxX && fa.z > RESTRICTED.minZ && fa.z < RESTRICTED.maxZ;
+    this.playerInRestricted = this.wanted.inBase((fv || p).body.position);
     // --- kamera, svet, efekty
     this.cameraRig.update(dt);
     this.world.update(this.focusPos, this.camera.position, dt);
@@ -6210,10 +6737,16 @@ Jet.prototype.buildModel = function (enemy) {
     A(new THREE.BoxGeometry(0.6, 0.85, 0.05), MAT.intake, s * 1.05, -0.24, -3.08);
     A(new THREE.BoxGeometry(0.05, 0.9, 1.0), C, s * 0.72, -0.24, -2.75);
   }
+  // Samostatné závesy krídeliek, klapiek a plávajúcich výškoviek.
+  this.controls = [];
   // krídla s nábehovým predĺžením, klapky, koncové lišty
   for (const s of [-1, 1]) {
-    A(planform([[s * 0.75, -4.6], [s * 1.3, -2.1], [s * 2.0, -0.9], [s * 5.6, 2.1], [s * 5.6, 3.05], [s * 1.2, 3.55]], 0.14), C, 0, -0.08, 0);
-    A(new THREE.BoxGeometry(2.6, 0.06, 0.45), MAT.metalDark, s * 3.1, -0.08, 3.25, 0, s * 0.05, 0);
+    A(planform([[s * 0.75, -4.6], [s * 1.3, -2.1], [s * 2.0, -0.9], [s * 5.6, 2.1], [s * 5.6, 2.67], [s * 1.2, 3.09]], 0.14), C, 0, -0.08, 0);
+    const flap = A(planform([[0,0],[s*1.95,0],[s*1.95,.42],[0,.49]],.098),C,s*1.41,-.09,3.09,0,s*.094);
+    const aileron = A(planform([[0,0],[s*2.08,0],[s*2.08,.32],[0,.42]],.08),C,s*3.43,-.09,2.9,0,s*.094);
+    flap.userData.dyn = aileron.userData.dyn = true;
+    this.controls.push({s,flap,aileron});
+    for (let k=0;k<4;k++) A(new THREE.BoxGeometry(.065,.065,.22),MAT.metalDark,s*(1.46+k*1.27),-.078,3.06-.12*k);
     A(new THREE.BoxGeometry(0.1, 0.12, 1.4), C, s * 5.62, -0.08, 2.5);
     // podvesníky
     for (const x of [3.0, 4.2]) A(new THREE.BoxGeometry(0.1, 0.22, 1.0), MAT.metalDark, s * x, -0.25, 1.5 + (x - 3) * 0.4);
@@ -6222,15 +6755,21 @@ Jet.prototype.buildModel = function (enemy) {
   for (const s of [-1, 1]) {
     const fin = new THREE.Shape(); fin.moveTo(0, 0); fin.lineTo(2.8, 0); fin.lineTo(3.1, 2.7); fin.lineTo(2.0, 2.7); fin.lineTo(0, 0);
     const fg = new THREE.ExtrudeGeometry(fin, { depth: 0.1, bevelEnabled: false }); fg.rotateY(-Math.PI / 2); scaleUV(fg, 0.3);
-    A(fg, C, s * 0.62, 0.45, 4.3, 0, 0, s * 0.3);
-    A(planform([[0, 0], [s * 2.5, 1.25], [s * 2.5, 2.05], [0, 2.05]], 0.08), C, s * 0.7, -0.08, 5.3);
+    A(fg, C, s * 0.62, 0.45, 4.3, 0, 0, -s * 0.3);
+    const tail = A(planform([[0,-1.1],[s*2.5,.15],[s*2.5,.95],[0,.95]],.08),C,s*.7,-.08,6.4);
+    tail.userData.dyn = true;
+    this.controls.find(c=>c.s===s).tail = tail;
     A(new THREE.BoxGeometry(0.06, 0.55, 1.1), C, s * 0.62, -0.85, 5.6, 0, 0, s * 0.35);
   }
   // dýzy s lamelami
   for (const s of [-0.45, 0.45]) {
     A(cylZ(0.46, 0.5, 0.5, 16), MAT.nozzle, s, -0.05, 7.4);
     A(new THREE.CylinderGeometry(0.42, 0.5, 0.7, 16, 1, true).rotateX(-Math.PI / 2), MAT.nozzle, s, -0.05, 7.95);
-    A(new THREE.CircleGeometry(0.4, 14), MAT.intake, s, -0.05, 7.6, 0, 0, 0);
+    A(new THREE.CircleGeometry(.4, 20), MAT.intake, s, -.05, 7.6);
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/8;
+      A(new THREE.BoxGeometry(.045,.018,.55),MAT.metalDark,s+Math.sin(a)*.467,-.05+Math.cos(a)*.467,7.94,-.11,0,-a);
+    }
   }
   // označenia
   const rTex = textTex(128, 128, (c, w) => {
@@ -6359,7 +6898,14 @@ Helicopter.prototype.buildTransport = function () {
   // rotory
   this.addRotor(0, 2.65, -5.0, 1, 7.6, 3);
   this.addRotor(0, 3.95, 5.3, -1, 7.6, 3);
-  this.winchAttach = new THREE.Vector3(0, -1.3, 0);
+  // Rám, bubon a dvojica vodiacich valčekov navijaka pod podlahou.
+  A(new THREE.BoxGeometry(1.05,.14,.83),MAT.metalDark,0,-1.30,0);
+  A(cylX(.17,.61,20), MAT.metal,0,-1.45,0);
+  for(const s of [-1,1]) {
+    A(cylX(.21,.08,16),MAT.yellow,s*.34,-1.45,0);
+    A(cylX(.052,.51,12),MAT.metalDark,0,-1.63,s*.092);
+  }
+  this.winchAttach = new THREE.Vector3(0, -1.65, 0);
   this.rocketPods = [new THREE.Vector3(-2.1, -0.75, -2.5), new THREE.Vector3(2.1, -0.75, -2.5)];
   this.seatOffset = new THREE.Vector3(0, 0.9, -6.3);
   mergeChildrenByMaterial(R);
@@ -6808,7 +7354,7 @@ Base.prototype.buildExtras = function () {
   }
   // značky pri bráne
   this.sign(gateXY(14, 40)[0], gateXY(14, 40)[1], GATE_RY, 1.4, 1.4, (g, w, h) => { g.fillStyle = '#fff'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * Math.PI * 2; g.lineTo(w / 2 + Math.cos(a) * w * 0.48, h / 2 + Math.sin(a) * h * 0.48); } g.fill(); g.fillStyle = '#c0281e'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * Math.PI * 2; g.lineTo(w / 2 + Math.cos(a) * w * 0.44, h / 2 + Math.sin(a) * h * 0.44); } g.fill(); g.fillStyle = '#fff'; g.font = 'bold 80px Arial'; g.textAlign = 'center'; g.fillText('STOP', w / 2, h / 2 + 28); });
-  this.sign(gateXY(-16, 30)[0], gateXY(-16, 30)[1], GATE_RY, 3.2, 1.6, (g, w, h) => { g.fillStyle = '#f2f2ea'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c0281e'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10); g.fillStyle = '#c0281e'; g.font = 'bold 30px Arial'; g.textAlign = 'center'; g.fillText('SÚKROMNÝ POZEMOK', w / 2, 52); g.fillStyle = '#222'; g.font = '22px Arial'; g.fillText('Vstup a fotografovanie zakázané', w / 2, 88); });
+  this.sign(gateXY(-16, 30)[0], gateXY(-16, 30)[1], GATE_RY, 3.2, 1.6, (g, w, h) => { g.fillStyle = '#f2f2ea'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c0281e'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10); g.fillStyle = '#c0281e'; g.font = 'bold 30px Arial'; g.textAlign = 'center'; g.fillText('VOJENSKÝ PRIESTOR', w / 2, 52); g.fillStyle = '#222'; g.font = '22px Arial'; g.fillText('Vstup a fotografovanie zakázané', w / 2, 88); });
   this.sign(gateXY(12, 18)[0], gateXY(12, 18)[1], GATE_RY, 1.2, 1.2, (g, w, h) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(w / 2, h / 2, w * 0.48, 0, 7); g.fill(); g.strokeStyle = '#c0281e'; g.lineWidth = 22; g.beginPath(); g.arc(w / 2, h / 2, w * 0.4, 0, 7); g.stroke(); g.fillStyle = '#111'; g.font = 'bold 100px Arial'; g.textAlign = 'center'; g.fillText('30', w / 2, h / 2 + 36); });
   // parkovisko pri administratíve
   for (let i = 0; i < 26; i++) this.add(planeGeo(0.15, 5.5, 1), MAT.paintLine, -150 + i * 3.2, 0.065, 466);
@@ -9211,7 +9757,7 @@ Game.prototype.enforceBorder = function (dt) {
     this.streetT = 0.5;
     const ax = this.world.absX(this.focusPos.x), az = this.world.absZ(this.focusPos.z);
     const inBase = ax > BASE.minX && ax < BASE.maxX && az > BASE.minZ && az < BASE.maxZ;
-    const name = inBase ? 'Objekt 7 (letisko)' : this.city.streetAt(ax, az);
+    const name = inBase ? 'Letecká základňa Kobalt' : this.city.streetAt(ax, az);
     const el = document.getElementById('street');
     if (el && el.textContent !== name) el.textContent = name;
   }
@@ -9425,9 +9971,7 @@ class Nav {
 const inBaseAbs = (x, z) => x > BASE.minX && x < BASE.maxX && z > BASE.minZ && z < BASE.maxZ;
 // trasa cez bránu základne (vnútorné cesty nie sú v mestských dátach)
 function baseLeg(x, z) {
-  const g0 = gateXY(0, 0), r = [];
-  r.push(x, z, INNER_X, clamp(z, 60, GATE_W.z), INNER_X, GATE_W.z, g0[0], g0[1]);
-  return r;
+  return airfieldRoute(x,z,GATE_W.x,GATE_W.z);
 }
 Game.prototype.setWaypoint = function (x, z, label) {
   this.waypoint = { x, z, label: label || '' }; this.routeT = 0; this.route = null;
@@ -9466,7 +10010,7 @@ Game.prototype.updateRoute = function (force) {
   }
   const sIn = inBaseAbs(ax, az), tIn = inBaseAbs(w.x, w.z), gO = gateXY(0, 34);
   let r;
-  if (sIn && tIn) r = [ax, az, w.x, w.z];
+  if (sIn && tIn) r = airfieldRoute(ax, az, w.x, w.z);
   else {
     const sx = sIn ? gO[0] : ax, sz = sIn ? gO[1] : az, tx = tIn ? gO[0] : w.x, tz = tIn ? gO[1] : w.z;
     const mid = this.nav.route(sx, sz, tx, tz) || [sx, sz, tx, tz];
@@ -9520,7 +10064,7 @@ class BigMap {
       this.cx += x0 - x1; this.cz += z0 - z1; this.draw();
     }, { passive: false });
     document.getElementById('mapClose').onclick = () => game.toggleMap(false);
-    document.getElementById('mapBase').onclick = () => { game.setWaypoint(-150, 120, 'Základňa Objekt 7'); this.draw(); };
+    document.getElementById('mapBase').onclick = () => { game.setWaypoint(-180, -64, 'Kobalt · hangáre'); this.draw(); };
     document.getElementById('mapGym').onclick = () => { const g = PDATA.gym || PDATA.spawn; game.setWaypoint(g[0], g[1], 'Gymnázium P. de Coubertina'); this.draw(); };
     document.getElementById('mapClear').onclick = () => { game.clearWaypoint(); this.draw(); };
     document.getElementById('mapMe').onclick = () => { this.center(); this.draw(); };
@@ -9559,7 +10103,11 @@ class BigMap {
     g.setTransform(1, 0, 0, 1, 0, 0);
     // popisy
     const label = (x, z, txt, col) => { const [px, py] = this.toScreen(x, z); g.font = 'bold 13px Arial'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.75)'; g.strokeText(txt, px, py); g.fillStyle = col || '#fff'; g.fillText(txt, px, py); };
-    label(0, 0, 'ZÁKLADŇA OBJEKT 7', '#ffd8d0');
+    label(0, 0, 'LETECKÁ ZÁKLADŇA KOBALT', '#ffd8d0');
+    if (s >= 0.33) {
+      label(-180,-65,'A1–A3 · SOKOL','#ffe5a2'); label(-650,-85,'A4 · SOKOL','#ffe5a2');
+      label(310,-85,'BYVOL  /  OSA','#b8edff'); label(GATE_W.x,GATE_W.z,'VSTUP','#ffd8d0');
+    }
     if (PDATA.gym) label(PDATA.gym[0] + 20, PDATA.gym[1], 'Gymnázium P. de Coubertina', '#fff3c0');
     for (const k in PDATA.poi) if (k !== 'Centrum') label(PDATA.poi[k][0], PDATA.poi[k][1], k, '#e8f2ff');
     // cieľ
@@ -10362,7 +10910,11 @@ class PoliceDriver {
       this.routeT = 3;
       const known = game.time - game.wanted.lastSeen < 6;
       const gx = known ? tx : game.world.absX(game.wanted.lastKnown.x), gz = known ? tz : game.world.absZ(game.wanted.lastKnown.z);
-      this.route = game.nav.route(ax, az, gx, gz) || [ax, az, gx, gz]; this.k = 2;
+      // Mestská sieť neobsahuje rolovacie dráhy ani služobné cesty.
+      if (inBaseAbs(ax, az) && inBaseAbs(gx, gz)) this.route = airfieldRoute(ax, az, gx, gz);
+      else if (inBaseAbs(ax, az)) this.route = baseLeg(ax, az).concat(gx, gz);
+      else this.route = game.nav.route(ax, az, gx, gz) || [ax, az, gx, gz];
+      this.k = 2;
     }
     let wx, wz;
     if ((dist < 35 && this.los) || !this.route) { wx = tx; wz = tz; }
@@ -10457,7 +11009,7 @@ Game.prototype.initPolice = function () {
   const req = W.required;
   W.required = function (type) {
     const s = this.stars;
-    if (type === 'police') return inCity() && s >= 1 ? Math.min(3, s + (s >= 2 ? 1 : 0)) : 0;
+    if (type === 'police') return s >= 1 ? Math.min(3, s + (s >= 2 ? 1 : 0)) : 0;
     if (type === 'car' && inCity()) return s >= 3 ? 2 : 0;
     return req.call(this, type);
   };
@@ -10465,16 +11017,37 @@ Game.prototype.initPolice = function () {
   W.spawnUnit = function (type) {
     if (type !== 'police') return spawnU.call(this, type);
     const city = game.city, fp = game.focusPos, ax = game.world.absX(fp.x), az = game.world.absZ(fp.z);
+    if (inBaseAbs(ax, az)) {
+      // Vyber priechodný nástupný bod na ceste, nikdy priamo na vzletovej dráhe.
+      const posts = [[-692,330], [INNER_X,225], [INNER_X,75], [-564,60], [-410,60], [-235,60],
+        [-64,60], [103,60], [265,60], [430,60], [560,157], [560,240], [-315,-73], [-32,-72],
+        [115,-100], [182,-74], [395,-92], [-645,-135], [-455,-160], [540,-160], [-93,451]];
+      posts.sort((p,q) => Math.hypot(ax-p[0],az-p[1]) - Math.hypot(ax-q[0],az-q[1]));
+      for (const [x,z] of posts) {
+        if (Math.hypot(ax-x,az-z) < 105) continue;
+        const lx = game.world.localX(x), lz = game.world.localZ(z);
+        if (game.vehicles.some(v => Math.hypot(v.body.position.x-lx, v.body.position.z-lz) < 8)) continue;
+        if (physRay(_v1.set(lx,22,lz), _v2.set(lx,0.2,lz), CG.STATIC | CG.VEHICLE)) continue;
+        const route = airfieldRoute(x,z,ax,az);
+        return this.dispatchPolice(x,z,route[2],route[3]);
+      }
+    }
+    if (!city) return;
     for (let k = 0; k < 12; k++) {
       const a = rand(0, 6.28), d = rand(220, 380);
       const r = city.nearestRoad(ax + Math.cos(a) * d, az + Math.sin(a) * d, 6, 1, 80); if (!r) continue;
       if (Math.hypot(r.x - ax, r.z - az) < 150 || city.occupied(r.x, r.z, 3)) continue;
-      const car = makePolice(new Car(r.x, r.z, Math.atan2(-(ax - r.x), -(az - r.z)), false, 'sedan', 0));
-      game.vehicles.push(car);
-      const ai = new PoliceDriver(car); this.units.push({ v: car, ai, kind: 'police' }); game.ais.push(ai);
+      this.dispatchPolice(r.x, r.z, ax, az);
       game.hud.message('Polícia je na ceste!', 2);
       return;
     }
+  };
+  W.dispatchPolice = function (x,z,tx,tz) {
+    const car = makePolice(new Car(x, z, Math.atan2(x-tx, z-tz), false, 'sedan', 0));
+    game.vehicles.push(car);
+    const ai = new PoliceDriver(car);
+    this.units.push({ v: car, ai, kind: 'police' });
+    game.ais.push(ai);
   };
   // jednotky počítať podľa druhu (polícia je tiež „auto“)
   const upd = W.update;
@@ -12100,7 +12673,7 @@ class PlayBorder {
     this.U.uP.value.copy(g.camera.position);
     if (!p || p.dead) return;
     let body;
-    if (p.inVehicle) { const v = p.inVehicle; if (v.type === 'jet' || v.type === 'heli') return; body = v.body; }
+    if (p.inVehicle) { const v = p.inVehicle; if (v.type === 'jet' || v.type === 'heli' || v.type === 'attack') return; body = v.body; }
     else { body = p.body; if (body.position.y > 4) return; } // padák / pád z výšky – až po dopade
     const ax = g.world.absX(body.position.x), az = g.world.absZ(body.position.z);
     if (this.inside(ax, az)) return;
@@ -15056,6 +15629,18 @@ Game.prototype.mpSend = function (dt) {
   const st = { n: MP.nick, look:selectedLook, punch:p.weapon.key==='fist'?this.vm2.side*this.vm2.swing:0, o: MP.seed, p: [R(this.world.absX(src.x)), R(src.y), R(this.world.absZ(src.z))], y: R(v ? Math.atan2(-v.forward(_v1).x, -v.forward(_v1).z) : this.cameraRig.yaw), pi: R(this.cameraRig.pitch),
     s: R(v ? v.speed : Math.hypot(p.body.velocity.x, p.body.velocity.z)), w: p.weapon.key, hp: Math.round(p.health), dd: p.dead ? 1 : 0, k: MP.kills, d: MP.deaths, kb: MP.kb, hit: MP.hits.slice(-10), sh: MP.shot };
   if (v) { const q = v.renderQuat; st.v = { t: v.type, r: v.variant || '', c: v.paintIdx || 0, q: [R(q.x), R(q.y), R(q.z), R(q.w)] }; } else st.v = null;
+  if (v && (v.type==='jet' || v.type==='heli' || v.type==='attack')) {
+    st.v.power = R(v.type==='jet' ? v.throttle : v.rpm);
+    st.v.gear = R(v.gearPos ?? 1);
+    // Poloha konca lana relatívne k trupu, nezávislá od posunov sveta u hráčov.
+    if (v.hookMesh?.visible) {
+      st.v.hook = _v1.subVectors(v.hookMesh.position,v.renderPos).toArray().map(R);
+      if (v.cargo) {
+        const c = v.cargo;
+        st.v.load = {r:c.variant,c:c.paintIdx,q:c.renderQuat.toArray().map(R)};
+      }
+    }
+  }
   MP.room.presence(st).catch(() => {});
 };
 // ---------------------------------------------------------------- príjem
@@ -15144,11 +15729,24 @@ class RemotePlayer {
       if (!this.vehicle || this.vehicleKey !== this.veh.r + this.veh.c) { this.disposeVehicle(); this.vehicle = mpProxyCar(this.veh.r === 'sedan' ? 'sedan' : 'jeep', this.veh.c | 0); this.vehicleKey = this.veh.r + this.veh.c; }
       const q = this.veh.q; this.vehicle.position.set(lx, this.pos.y, lz); if (Array.isArray(q)) this.vehicle.quaternion.set(+q[0] || 0, +q[1] || 0, +q[2] || 0, +q[3] || 1).normalize();
       this.vehicle.visible = true;
-    } else if (this.vehicle) this.vehicle.visible = false;
-    this.label.position.set(lx, this.pos.y + (inVeh ? 2.6 : 1.05), lz);
+    } else if (inVeh && ['heli','attack','jet'].includes(this.veh.t)) {
+      if (this.vehicleKey !== this.veh.t) {
+        this.disposeVehicle();
+        this.air = new RemoteAircraft(this.veh.t);
+        this.vehicle = this.air.root;
+        this.vehicleKey = this.veh.t;
+      }
+      this.air.update(this.veh,dt,lx,this.pos.y,lz);
+    } else if (this.air) this.disposeVehicle();
+    else if (this.vehicle) this.vehicle.visible = false;
+    this.label.position.set(lx, this.pos.y + (this.air ? 5 : inVeh ? 2.6 : 1.05), lz);
     const dc = game.camera.position.distanceTo(this.label.position); this.label.visible = dc < 220; const k = clamp(dc / 18, 0.6, 3.2); this.label.scale.set(2.2 * k, 0.55 * k, 1);
   }
-  disposeVehicle() { if (this.vehicle) { game.scene.remove(this.vehicle); this.vehicle = null; } }
+  disposeVehicle() {
+    if (this.air) { this.air.dispose(); this.air = null; }
+    if (this.vehicle) game.scene.remove(this.vehicle);
+    this.vehicle = null; this.vehicleKey = null;
+  }
   dispose() { this.model.skin?.skeleton.dispose(); game.scene.remove(this.model.root); game.scene.remove(this.label); this.disposeVehicle(); }
   // zásah lúčom (kapsula postavy / guľa auta) – vráti vzdialenosť a či do hlavy
   rayHit(o, d, maxD) {
@@ -15259,6 +15857,80 @@ Game.prototype.mpTick = function (dt) {
       g.font = 'bold 14px Segoe UI, sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(r.nick, px, py - 12); g.fillStyle = '#dff7ff'; g.fillText(r.nick, px, py - 12);
     }
   };
+}
+
+// Vzdialený pilot má rovnaký model bez druhého fyzikálneho telesa.
+// Jeho náklad je len vizuálna kópia a neprenáša sily medzi klientmi.
+class RemoteAircraft {
+  constructor(type) {
+    this.root = new THREE.Group();
+    this.rotors = [];
+    this.rotation = new THREE.Quaternion();
+    this.end = new THREE.Vector3();
+    if (type==='jet') {
+      this.gear = game.vehicles.find(v=>v.type==='jet').gear;
+      Jet.prototype.buildModel.call(this,false);
+    } else {
+      this.addRotor = Helicopter.prototype.addRotor;
+      if (type==='heli') {
+        Helicopter.prototype.buildTransport.call(this);
+        Helicopter.prototype.buildMagnet.call(this);
+      } else Helicopter.prototype.buildAttack.call(this);
+    }
+    game.scene.add(this.root);
+  }
+  update(v,dt,x,y,z) {
+    this.root.position.set(x,y,z);
+    this.rotation.fromArray(v.q).normalize();
+    this.root.quaternion.slerp(this.rotation,1-Math.exp(-16*dt));
+    if (this.gearMeshes) {
+      for (const m of this.gearMeshes) { m.visible=v.gear>.02; m.rotation.x=(1-v.gear)*1.5; }
+      for (const f of this.flames) f.visible=v.power>.9;
+      return;
+    }
+    for (const r of this.rotors) {
+      r.spin.rotation.y += v.power * dt * 26 * r.dir;
+      r.disc.material.opacity = clamp((v.power-.35)*.4,0,.22);
+    }
+    if (this.tailRotor) this.tailRotor.rotation.x+=v.power*dt*104;
+    if (!this.hookMesh) return;
+    const show = Array.isArray(v.hook);
+    if (!v.load || !show) this.drop();
+    if (show) {
+      const t = this.hookMesh.visible ? 1-Math.exp(-14*dt) : 1;
+      this.end.lerp(_v1.fromArray(v.hook),t);
+      const H = this.hookMesh.position.copy(this.root.position).add(this.end);
+      const A = _v1.copy(this.winchAttach).applyQuaternion(this.root.quaternion).add(this.root.position);
+      const d = _v2.subVectors(A,H);
+      this.cableLine.position.lerpVectors(A,H,.5);
+      this.cableLine.scale.y = d.length();
+      this.cableLine.quaternion.setFromUnitVectors(UP,d.normalize());
+      this.indicator.material = v.load ? MAT.lightGreen : MAT.lightBlue;
+      if (v.load) {
+        const key=v.load.r+v.load.c;
+        if (key!==this.carKey) {
+          this.drop();
+          this.car=mpProxyCar(v.load.r,v.load.c);
+          this.carKey=key;
+        }
+        this.car.quaternion.fromArray(v.load.q).normalize();
+        this.car.position.set(0,v.load.r==='sedan'?-.9:-1.6,0).applyQuaternion(this.car.quaternion).add(H);
+        this.hookMesh.quaternion.copy(this.car.quaternion);
+      } else this.hookMesh.quaternion.copy(this.cableLine.quaternion);
+    }
+    this.hookMesh.visible = this.cableLine.visible = show;
+  }
+  drop() {
+    if (this.car) game.scene.remove(this.car);
+    this.car=null; this.carKey=null;
+  }
+  dispose() {
+    this.drop();
+    for (const o of [this.hookMesh,this.cableLine,this.root]) if (o) {
+      game.scene.remove(o);
+      disposeObject(o);
+    }
+  }
 }
 
 // =====================================================================
@@ -17441,6 +18113,8 @@ class CityPhone {
       }
       return place;
     });
+    this.places.push({label:'Letecká základňa · brána',x:GATE_W.x-36,z:GATE_W.z-11},
+      {label:'Hangáre · Sokol',x:-180,z:-64}, {label:'Heliport · Byvol',x:250,z:-65});
     this.jobs=[
       {name:'Nočný kuriér',msg:'Vyzdvihni zásielku na Winterovej a doruč ju na Teplickú.',route:[0,1],pay:24},
       {name:'Taxi po záverečnej',msg:'Vyzdvihni Lenku autom na Sasinkovej. Zavezieš ju na Winterovu.',route:[2,0],pay:42,taxi:true},

@@ -83,6 +83,18 @@ Game.prototype.mpSend = function (dt) {
   const st = { n: MP.nick, look:selectedLook, punch:p.weapon.key==='fist'?this.vm2.side*this.vm2.swing:0, o: MP.seed, p: [R(this.world.absX(src.x)), R(src.y), R(this.world.absZ(src.z))], y: R(v ? Math.atan2(-v.forward(_v1).x, -v.forward(_v1).z) : this.cameraRig.yaw), pi: R(this.cameraRig.pitch),
     s: R(v ? v.speed : Math.hypot(p.body.velocity.x, p.body.velocity.z)), w: p.weapon.key, hp: Math.round(p.health), dd: p.dead ? 1 : 0, k: MP.kills, d: MP.deaths, kb: MP.kb, hit: MP.hits.slice(-10), sh: MP.shot };
   if (v) { const q = v.renderQuat; st.v = { t: v.type, r: v.variant || '', c: v.paintIdx || 0, q: [R(q.x), R(q.y), R(q.z), R(q.w)] }; } else st.v = null;
+  if (v && (v.type==='jet' || v.type==='heli' || v.type==='attack')) {
+    st.v.power = R(v.type==='jet' ? v.throttle : v.rpm);
+    st.v.gear = R(v.gearPos ?? 1);
+    // Poloha konca lana relatívne k trupu, nezávislá od posunov sveta u hráčov.
+    if (v.hookMesh?.visible) {
+      st.v.hook = _v1.subVectors(v.hookMesh.position,v.renderPos).toArray().map(R);
+      if (v.cargo) {
+        const c = v.cargo;
+        st.v.load = {r:c.variant,c:c.paintIdx,q:c.renderQuat.toArray().map(R)};
+      }
+    }
+  }
   MP.room.presence(st).catch(() => {});
 };
 // ---------------------------------------------------------------- príjem
@@ -171,11 +183,24 @@ class RemotePlayer {
       if (!this.vehicle || this.vehicleKey !== this.veh.r + this.veh.c) { this.disposeVehicle(); this.vehicle = mpProxyCar(this.veh.r === 'sedan' ? 'sedan' : 'jeep', this.veh.c | 0); this.vehicleKey = this.veh.r + this.veh.c; }
       const q = this.veh.q; this.vehicle.position.set(lx, this.pos.y, lz); if (Array.isArray(q)) this.vehicle.quaternion.set(+q[0] || 0, +q[1] || 0, +q[2] || 0, +q[3] || 1).normalize();
       this.vehicle.visible = true;
-    } else if (this.vehicle) this.vehicle.visible = false;
-    this.label.position.set(lx, this.pos.y + (inVeh ? 2.6 : 1.05), lz);
+    } else if (inVeh && ['heli','attack','jet'].includes(this.veh.t)) {
+      if (this.vehicleKey !== this.veh.t) {
+        this.disposeVehicle();
+        this.air = new RemoteAircraft(this.veh.t);
+        this.vehicle = this.air.root;
+        this.vehicleKey = this.veh.t;
+      }
+      this.air.update(this.veh,dt,lx,this.pos.y,lz);
+    } else if (this.air) this.disposeVehicle();
+    else if (this.vehicle) this.vehicle.visible = false;
+    this.label.position.set(lx, this.pos.y + (this.air ? 5 : inVeh ? 2.6 : 1.05), lz);
     const dc = game.camera.position.distanceTo(this.label.position); this.label.visible = dc < 220; const k = clamp(dc / 18, 0.6, 3.2); this.label.scale.set(2.2 * k, 0.55 * k, 1);
   }
-  disposeVehicle() { if (this.vehicle) { game.scene.remove(this.vehicle); this.vehicle = null; } }
+  disposeVehicle() {
+    if (this.air) { this.air.dispose(); this.air = null; }
+    if (this.vehicle) game.scene.remove(this.vehicle);
+    this.vehicle = null; this.vehicleKey = null;
+  }
   dispose() { this.model.skin?.skeleton.dispose(); game.scene.remove(this.model.root); game.scene.remove(this.label); this.disposeVehicle(); }
   // zásah lúčom (kapsula postavy / guľa auta) – vráti vzdialenosť a či do hlavy
   rayHit(o, d, maxD) {
@@ -286,4 +311,78 @@ Game.prototype.mpTick = function (dt) {
       g.font = 'bold 14px Segoe UI, sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(r.nick, px, py - 12); g.fillStyle = '#dff7ff'; g.fillText(r.nick, px, py - 12);
     }
   };
+}
+
+// Vzdialený pilot má rovnaký model bez druhého fyzikálneho telesa.
+// Jeho náklad je len vizuálna kópia a neprenáša sily medzi klientmi.
+class RemoteAircraft {
+  constructor(type) {
+    this.root = new THREE.Group();
+    this.rotors = [];
+    this.rotation = new THREE.Quaternion();
+    this.end = new THREE.Vector3();
+    if (type==='jet') {
+      this.gear = game.vehicles.find(v=>v.type==='jet').gear;
+      Jet.prototype.buildModel.call(this,false);
+    } else {
+      this.addRotor = Helicopter.prototype.addRotor;
+      if (type==='heli') {
+        Helicopter.prototype.buildTransport.call(this);
+        Helicopter.prototype.buildMagnet.call(this);
+      } else Helicopter.prototype.buildAttack.call(this);
+    }
+    game.scene.add(this.root);
+  }
+  update(v,dt,x,y,z) {
+    this.root.position.set(x,y,z);
+    this.rotation.fromArray(v.q).normalize();
+    this.root.quaternion.slerp(this.rotation,1-Math.exp(-16*dt));
+    if (this.gearMeshes) {
+      for (const m of this.gearMeshes) { m.visible=v.gear>.02; m.rotation.x=(1-v.gear)*1.5; }
+      for (const f of this.flames) f.visible=v.power>.9;
+      return;
+    }
+    for (const r of this.rotors) {
+      r.spin.rotation.y += v.power * dt * 26 * r.dir;
+      r.disc.material.opacity = clamp((v.power-.35)*.4,0,.22);
+    }
+    if (this.tailRotor) this.tailRotor.rotation.x+=v.power*dt*104;
+    if (!this.hookMesh) return;
+    const show = Array.isArray(v.hook);
+    if (!v.load || !show) this.drop();
+    if (show) {
+      const t = this.hookMesh.visible ? 1-Math.exp(-14*dt) : 1;
+      this.end.lerp(_v1.fromArray(v.hook),t);
+      const H = this.hookMesh.position.copy(this.root.position).add(this.end);
+      const A = _v1.copy(this.winchAttach).applyQuaternion(this.root.quaternion).add(this.root.position);
+      const d = _v2.subVectors(A,H);
+      this.cableLine.position.lerpVectors(A,H,.5);
+      this.cableLine.scale.y = d.length();
+      this.cableLine.quaternion.setFromUnitVectors(UP,d.normalize());
+      this.indicator.material = v.load ? MAT.lightGreen : MAT.lightBlue;
+      if (v.load) {
+        const key=v.load.r+v.load.c;
+        if (key!==this.carKey) {
+          this.drop();
+          this.car=mpProxyCar(v.load.r,v.load.c);
+          this.carKey=key;
+        }
+        this.car.quaternion.fromArray(v.load.q).normalize();
+        this.car.position.set(0,v.load.r==='sedan'?-.9:-1.6,0).applyQuaternion(this.car.quaternion).add(H);
+        this.hookMesh.quaternion.copy(this.car.quaternion);
+      } else this.hookMesh.quaternion.copy(this.cableLine.quaternion);
+    }
+    this.hookMesh.visible = this.cableLine.visible = show;
+  }
+  drop() {
+    if (this.car) game.scene.remove(this.car);
+    this.car=null; this.carKey=null;
+  }
+  dispose() {
+    this.drop();
+    for (const o of [this.hookMesh,this.cableLine,this.root]) if (o) {
+      game.scene.remove(o);
+      disposeObject(o);
+    }
+  }
 }

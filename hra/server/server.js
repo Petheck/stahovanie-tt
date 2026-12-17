@@ -94,13 +94,26 @@ server.on('upgrade',(req,socket,head)=>{
 const vector=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<100000);
 function state(s){
   if(!vector(s?.p,3))return null;
-  const v=s.v,car=v?.t==='car'&&vector(v.q,4);
+  const v=s.v;
+  const car=c=>({t:'car',r:c.r==='sedan'?'sedan':'jeep',c:Math.abs(c.c|0)%20,q:c.q});
+  const unit=x=>Number.isFinite(x)?Math.max(0,Math.min(1,x)):0;
+  let vehicle=null;
+  if(vector(v?.q,4)){
+    if(v.t==='car')vehicle=car(v);
+    else if(['jet','heli','attack'].includes(v.t)){
+      vehicle={t:v.t,q:v.q,power:unit(v.power),gear:unit(v.gear)};
+      if(v.t==='heli'&&vector(v.hook,3)&&Math.hypot(...v.hook)<=26){
+        vehicle.hook=v.hook;
+        if(vector(v.load?.q,4))vehicle.load=car(v.load);
+      }
+    }
+  }
   const w=['rifle','pistol','knife','vodka','torch','fist'].includes(s.w)?s.w:'fist';
   const punch=w==='fist'&&Number.isFinite(s.punch)?Math.max(-1,Math.min(1,s.punch)):0;
   return {p:s.p,w,punch,look:Number.isInteger(s.look)&&s.look>=0&&s.look<14?s.look:0,n:String(s.n||'').replace(/[<>\x00-\x1f]/g,'').slice(0,16),o:s.o|0,
     s:Number.isFinite(s.s)?Math.max(0,Math.min(500,s.s)):0,y:Number.isFinite(s.y)?s.y:0,
     dd:s.dd?1:0,hp:Math.max(0,Math.min(100,s.hp|0)),
-    v:car?{t:'car',r:v.r==='sedan'?'sedan':'jeep',c:Math.abs(v.c|0)%20,q:v.q}:null};
+    v:vehicle};
 }
 room.on('connection',ws=>{
   ws.id=randomUUID();ws.alive=true;ws.on('pong',()=>ws.alive=true);

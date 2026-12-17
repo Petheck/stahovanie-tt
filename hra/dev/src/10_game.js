@@ -59,6 +59,14 @@ class CameraRig {
       cam.position.set(-.34,.602,.115).applyQuaternion(v.renderQuat).add(v.renderPos);
       cam.quaternion.copy(v.renderQuat); cam.rotateY(v.look); cam.rotateX(-.095+v.tilt);
       targetFov=74;cam.near=.038;
+    } else if (v.type === 'heli' && v.camMode === 'cargo') {
+      // Stabilizovaná kamera na spodku trupu. Vrch záberu vždy ukazuje smer nosa.
+      this.mode = 'cargo';
+      cam.position.set(.66,-1.51,0).applyQuaternion(v.renderQuat).add(v.renderPos);
+      const dir = v.forward(_v1); dir.y = 0;
+      cam.up.copy(dir.normalize());
+      cam.lookAt(_v2.copy(cam.position).addScaledVector(UP,-1));
+      cam.near = .06; targetFov = 77;
     } else if (v.type === 'jet' && v.camMode === 'chase') {
       this.mode = 'air';
       this.smoothQ.slerp(v.renderQuat, 1 - Math.exp(-5 * dt));
@@ -244,8 +252,21 @@ class HUD {
     ctx.restore();
     ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(cx - 28, cy); ctx.lineTo(cx - 8, cy); ctx.lineTo(cx, cy + 6); ctx.lineTo(cx + 8, cy); ctx.lineTo(cx + 28, cy); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-    // hák
-    if (h.winch && h.winch !== 'stowed') {
+    if (h.camMode === 'cargo') {
+      ctx.save();
+      ctx.fillStyle = '#d7faee'; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('BYVOL   /   KAMERA POD TRUPOM   ↑', W/2, 46);
+      ctx.strokeStyle = '#d7faee'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(W/2,H/2,16,0,Math.PI*2); ctx.stroke();
+      ctx.restore();
+    }
+    if (h.hookMesh && h.hookMesh.visible) {
+      const target = !h.cargo && h.winch==='lowering' && h.nearestCargo(32);
+      const roof = {};
+      if (target && this.project(target.hookPoint(_v3,true),roof)) {
+        ctx.strokeStyle = '#73eaff'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(roof.x,roof.y,17,0,Math.PI*2); ctx.stroke();
+      }
       const o = {};
       if (this.project(h.hookMesh.position, o)) { ctx.strokeStyle = h.cargo ? '#7dff9a' : '#ffcc55'; ctx.lineWidth = 2; ctx.strokeRect(o.x - 10, o.y - 10, 20, 20); }
     }
@@ -809,6 +830,10 @@ class Game {
   exitVehicle(forced) {
     const p = this.player, v = p.inVehicle;
     if (!v) return;
+    if (v.type === 'heli') {
+      if (v.cargo || v.winch==='lowering') v.release();
+      v.camMode = 'chase';
+    }
     if(v.dash){v.dash.panel.visible=false;v.camMode='chase';}
     const pos = v.exitPosition(_v3);
     v.driver = null;
@@ -1040,8 +1065,7 @@ class Game {
     if (Math.abs(this.focusPos.x) > ORIGIN_SHIFT_DIST || Math.abs(this.focusPos.z) > ORIGIN_SHIFT_DIST) {
       this.shiftOrigin(-Math.round(this.focusPos.x), -Math.round(this.focusPos.z));
     }
-    const fa = { x: this.world.absX(this.focusPos.x), z: this.world.absZ(this.focusPos.z) };
-    this.playerInRestricted = fa.x > RESTRICTED.minX && fa.x < RESTRICTED.maxX && fa.z > RESTRICTED.minZ && fa.z < RESTRICTED.maxZ;
+    this.playerInRestricted = this.wanted.inBase((fv || p).body.position);
     // --- kamera, svet, efekty
     this.cameraRig.update(dt);
     this.world.update(this.focusPos, this.camera.position, dt);

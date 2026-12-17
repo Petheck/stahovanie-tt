@@ -55,7 +55,7 @@ Otvor [lokálnu hru](http://127.0.0.1:8118/). Vstupná obrazovka ponúka účet 
 
 Server počúva na 127.0.0.1. Port nastavuje `PORT`, povolenú adresu `ORIGIN`. Pri nasadení na doménu použiješ HTTPS reverzný proxy s podporou WebSocket na ceste `/room` a rovnakú verejnú adresu v `ORIGIN`. Po zostavení hry reštartuj proces, pretože HTML číta pri spustení.
 
-V jednej miestnosti sa môže vidieť najviac 24 klientov. Zdieľajú polohy, mená, vzhľady postáv, pohyb a vizuály áut. Premávka, polícia, poškodenie a zákazky bežia lokálne. V tomto režime nie je sieťové PvP ani hlas. Server prijíma postup z klienta a neoveruje splnenie úloh. Ide o vývojovú verziu pre dôveryhodných testerov. Prezývka v hre nie je doklad totožnosti. Pri súčasnom hraní na viacerých zariadeniach vyhráva posledný zápis. Pred verejnou súťažou treba presunúť rozhodovanie o odmenách na server.
+V jednej miestnosti sa môže vidieť najviac 24 klientov. Zdieľajú polohy, mená, vzhľady postáv, pohyb, autá, stíhačky a vrtuľníky. Ostatní vidia aj vysunutý magnet a zavesené auto. Fyzika nákladu, premávka, polícia, poškodenie a zákazky bežia lokálne. V tomto režime nie je sieťové PvP ani hlas. Server prijíma postup z klienta a neoveruje splnenie úloh. Ide o vývojovú verziu pre dôveryhodných testerov. Prezývka v hre nie je doklad totožnosti. Pri súčasnom hraní na viacerých zariadeniach vyhráva posledný zápis. Pred verejnou súťažou treba presunúť rozhodovanie o odmenách na server.
 
 ## Testy
 
@@ -139,12 +139,16 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
   Streľba v blízkosti polície spustí hľadanosť.
 - **Pohľad z prvej osoby** používa ruky podľa postavy. Zameriavač sa zobrazuje pri AK a pištoli.
 - Hra začína pred **Gymnáziom Pierra de Coubertina** (Námestie SNP); tam sa hráč aj vracia po smrti.
-- Mapa má **hranicu** (červená priesvitná stena) – za ňu sa nedá vyjsť ani vyletieť.
+- Mapa má **hranicu** pre peších a pozemné vozidlá. Stíhačky a oba typy vrtuľníkov ju môžu preletieť.
 - **Vojenská základňa** stojí na mieste piešťanského letiska (dráha v smere 014° ako skutočná,
   posunutá o 140 m, aby Žilinská cesta viedla mimo plotu). **Brána** je na mieste, kde do letiska
   v skutočnosti ústi prístupová cesta od Žilinskej cesty (juhozápadný roh areálu).
-  Dráha 1 400 m so svetlami, hangáre, riadiaca veža, heliporty, kasárne, garáže, depo palív,
-  strážne veže, plot s ostnatým drôtom, brána so závorou.
+  Na základni Kobalt je 1 400 m dlhá dráha 01/19. V štyroch otvorených hangároch stoja stíhačky
+  Sokol. Na plochách H1 a H3 sú nákladné Byvoly, na H2 je ľahká Osa.
+  Prvý vstup do areálu alebo prelet do výšky 120 m privolá hliadku a znamená najmenej jednu
+  hviezdičku až do odchodu. Samotný pobyt ďalšie body nepridáva. Krádež vojenskej techniky,
+  streľba, zranenia a škody zvyšujú hľadanosť. Rovnaké vozidlo sa pri opakovanom nasadnutí
+  počas jedného prenasledovania započíta len raz.
 - **Ničenie budov**: rakety (stíhačka, vrtuľník, tank) budovy poškodzujú (zuhoľnatená fasáda, dym)
   a po vyčerpaní odolnosti sa budova **zrúti** – klesne na hromadu sutín, padajú kusy múrov,
   stúpa prach a dym. Rodinný dom padne po jednom zásahu, panelák vydrží viac.
@@ -232,9 +236,28 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 - **Automatická kvalita** (zapnutá v pauze): pri FPS pod 28 postupne vypne efekty, skráti dohľadnosť mesta, zníži tiene
   a rozlíšenie (až na 50 %).
 
+## Lietanie na základni Kobalt
+
+V telefóne (**P → Navigácia**) vyber bránu, hangáre alebo heliport. **M → Navigovať na základňu**
+vedie cez kontrolné stanovište pred hangáre. Nastupuješ cez **F**, kameru prepínaš cez **V**.
+
+- **Sokol**. Stlač **B** na pomalé rolovanie, smer upravuj cez **Q/E**. Na čiare dráhy
+  zaboč podľa žltého oblúka smerom k vzdialenejšiemu koncu. **Space** brzdí.
+  Vysuň klapky cez **Z**, pridávaj plyn cez **Shift**. Keď panel ukáže výzvu na zdvihnutie
+  nosa, potiahni **S**. Po vzlete zasuň podvozok cez **G** a klapky cez **Z**.
+  Pri priblížení ukazujú dve biele a dve červené svetlá správny uhol zostupu.
+- **Byvol a Osa**. Drž **Shift** na roztočenie rotora a vzlet. **C** znižuje výšku,
+  **W/S** mení sklon, **A/D** náklon a **Q/E** otáčanie. Po uvoľnení kolektívu sa
+  vrtuľník postupne ustáli. Pri pristávaní znižuj rýchlosť klesania.
+- **Magnet Byvola**. Nad prázdnym autom stlač **B** na pohľad pod trup a **T** na spustenie
+  magnetu. Modrý kruh označuje strechu. Približuj sa pomaly, najlepšie z výšky 10 až 16 m.
+  Magnet zachytáva neobsadené autá do 2,8 t. **J** predlžuje lano, **K** ho skracuje.
+  Maximálna dĺžka je 22 m. Ďalšie **T** odpojí náklad. Pri prudkom preťažení môže odpadnúť.
+
+Test `node test/airfield.js` v priečinku `dev` preverí hliadku, rolovanie, vzlet troch typov
+strojov, manipuláciu s autom a modely vzdialených pilotov v prehliadači.
+
 ## Poznámky k ovládaniu
-- Vo vrtuľníku je **Q/E** otáčanie, preto je **navijak na T** (zadanie malo E pre oboje).
-- Kolektív vrtuľníka: po pustení Shift/C drží asistent aktuálnu výšku.
 - Namiesto **Ctrl** funguje všade aj **C** – Ctrl+W by v prehliadači zatvorilo kartu
   (v režime celej obrazovky z menu pauzy hra Ctrl+W zachytí).
 - Stíhačka: myš ovláda knipel (dá sa vypnúť v nastaveniach), stredné tlačidlo = rozhliadanie.

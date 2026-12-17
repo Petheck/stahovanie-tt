@@ -457,7 +457,7 @@ Game.prototype.enforceBorder = function (dt) {
     this.streetT = 0.5;
     const ax = this.world.absX(this.focusPos.x), az = this.world.absZ(this.focusPos.z);
     const inBase = ax > BASE.minX && ax < BASE.maxX && az > BASE.minZ && az < BASE.maxZ;
-    const name = inBase ? 'Objekt 7 (letisko)' : this.city.streetAt(ax, az);
+    const name = inBase ? 'Letecká základňa Kobalt' : this.city.streetAt(ax, az);
     const el = document.getElementById('street');
     if (el && el.textContent !== name) el.textContent = name;
   }
@@ -671,9 +671,7 @@ class Nav {
 const inBaseAbs = (x, z) => x > BASE.minX && x < BASE.maxX && z > BASE.minZ && z < BASE.maxZ;
 // trasa cez bránu základne (vnútorné cesty nie sú v mestských dátach)
 function baseLeg(x, z) {
-  const g0 = gateXY(0, 0), r = [];
-  r.push(x, z, INNER_X, clamp(z, 60, GATE_W.z), INNER_X, GATE_W.z, g0[0], g0[1]);
-  return r;
+  return airfieldRoute(x,z,GATE_W.x,GATE_W.z);
 }
 Game.prototype.setWaypoint = function (x, z, label) {
   this.waypoint = { x, z, label: label || '' }; this.routeT = 0; this.route = null;
@@ -712,7 +710,7 @@ Game.prototype.updateRoute = function (force) {
   }
   const sIn = inBaseAbs(ax, az), tIn = inBaseAbs(w.x, w.z), gO = gateXY(0, 34);
   let r;
-  if (sIn && tIn) r = [ax, az, w.x, w.z];
+  if (sIn && tIn) r = airfieldRoute(ax, az, w.x, w.z);
   else {
     const sx = sIn ? gO[0] : ax, sz = sIn ? gO[1] : az, tx = tIn ? gO[0] : w.x, tz = tIn ? gO[1] : w.z;
     const mid = this.nav.route(sx, sz, tx, tz) || [sx, sz, tx, tz];
@@ -766,7 +764,7 @@ class BigMap {
       this.cx += x0 - x1; this.cz += z0 - z1; this.draw();
     }, { passive: false });
     document.getElementById('mapClose').onclick = () => game.toggleMap(false);
-    document.getElementById('mapBase').onclick = () => { game.setWaypoint(-150, 120, 'Základňa Objekt 7'); this.draw(); };
+    document.getElementById('mapBase').onclick = () => { game.setWaypoint(-180, -64, 'Kobalt · hangáre'); this.draw(); };
     document.getElementById('mapGym').onclick = () => { const g = PDATA.gym || PDATA.spawn; game.setWaypoint(g[0], g[1], 'Gymnázium P. de Coubertina'); this.draw(); };
     document.getElementById('mapClear').onclick = () => { game.clearWaypoint(); this.draw(); };
     document.getElementById('mapMe').onclick = () => { this.center(); this.draw(); };
@@ -805,7 +803,11 @@ class BigMap {
     g.setTransform(1, 0, 0, 1, 0, 0);
     // popisy
     const label = (x, z, txt, col) => { const [px, py] = this.toScreen(x, z); g.font = 'bold 13px Arial'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.75)'; g.strokeText(txt, px, py); g.fillStyle = col || '#fff'; g.fillText(txt, px, py); };
-    label(0, 0, 'ZÁKLADŇA OBJEKT 7', '#ffd8d0');
+    label(0, 0, 'LETECKÁ ZÁKLADŇA KOBALT', '#ffd8d0');
+    if (s >= 0.33) {
+      label(-180,-65,'A1–A3 · SOKOL','#ffe5a2'); label(-650,-85,'A4 · SOKOL','#ffe5a2');
+      label(310,-85,'BYVOL  /  OSA','#b8edff'); label(GATE_W.x,GATE_W.z,'VSTUP','#ffd8d0');
+    }
     if (PDATA.gym) label(PDATA.gym[0] + 20, PDATA.gym[1], 'Gymnázium P. de Coubertina', '#fff3c0');
     for (const k in PDATA.poi) if (k !== 'Centrum') label(PDATA.poi[k][0], PDATA.poi[k][1], k, '#e8f2ff');
     // cieľ

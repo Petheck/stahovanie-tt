@@ -6,6 +6,7 @@ const HELI_CFG = {
   heli: { mass: 15000, twr: 1.75, rotorR: 7.6, groundH: 2.05, maxPitch: 22 * DEG, maxRoll: 24 * DEG, yawRate: 0.75, drag: [26, 55, 16], hp: 700, rockets: 38 },
   attack: { mass: 6200, twr: 1.85, rotorR: 6.6, groundH: 1.55, maxPitch: 24 * DEG, maxRoll: 30 * DEG, yawRate: 1.1, drag: [12, 30, 6.5], hp: 480, rockets: 24 },
 };
+const WINCH = { max: 22, minLoaded: 4, limit: 2800, speed: 4 };
 const _hq = new THREE.Quaternion(), _hqi = new THREE.Quaternion();
 
 class Helicopter extends Vehicle {
@@ -51,21 +52,39 @@ class Helicopter extends Vehicle {
     body.updateMassProperties = () => {};
     body.invInertia.set(1 / body.inertia.x, 1 / body.inertia.y, 1 / body.inertia.z);
     body.updateInertiaWorld(true);
-    // lano navijaka
-    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(6), 3));
-    this.cableLine = new THREE.Line(lg, MAT.cable); this.cableLine.frustumCulled = false; this.cableLine.visible = false;
-    game.scene.add(this.cableLine);
+    if (variant === 'heli') this.buildMagnet();
+  }
+  buildMagnet() {
+    this.cableLine = new THREE.Mesh(new THREE.CylinderGeometry(.032,.032,1,8), MAT.metalDark);
     this.hookMesh = new THREE.Group();
-    const hm = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.25, 10), MAT.yellow); hm.castShadow = true; this.hookMesh.add(hm);
-    const hm2 = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.06, 5, 10, Math.PI * 1.4), MAT.metalDark); hm2.position.y = -0.35; this.hookMesh.add(hm2);
-    this.hookMesh.visible = false; game.scene.add(this.hookMesh);
+    // Oceľové jadro, ochranný plášť, kontaktná plocha a skriňa kladky.
+    const add = (geo,mat,y) => {
+      const m = new THREE.Mesh(geo,mat); m.position.y=y; this.hookMesh.add(m); return m;
+    };
+    add(new THREE.CylinderGeometry(.52,.46,.085,32),MAT.metal,.046);
+    add(new THREE.CylinderGeometry(.51,.52,.19,32),MAT.yellow,.175);
+    add(new THREE.CylinderGeometry(.28,.53,.14,32),MAT.metalDark,.335);
+    add(new THREE.CylinderGeometry(.086,.145,.27,12),MAT.metal,.54);
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/8;
+      const stripe=add(new THREE.BoxGeometry(.091,.19,.026),MAT.rubber,.175);
+      stripe.position.x=.514*Math.sin(a); stripe.position.z=.514*Math.cos(a);
+      stripe.rotation.set(0,a,-.31,'YXZ');
+      const bolt=add(new THREE.CylinderGeometry(.033,.033,.052,6),MAT.metal,.311);
+      bolt.position.x=.467*Math.sin(a); bolt.position.z=.467*Math.cos(a);
+    }
+    mergeChildrenByMaterial(this.hookMesh);
+    this.indicator=add(new THREE.TorusGeometry(.305,.031,6,24).rotateX(Math.PI/2),MAT.lightRed,.40);
+    this.cableLine.visible=this.hookMesh.visible=false;
+    game.scene.add(this.cableLine,this.hookMesh);
+    this.winchTarget=0; this.tension=0; this.winchAxis=0;
   }
   buildAttack() {
     const R = this.root, C = MAT.enemyGrey;
     const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, parent = R) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; parent.add(m); return m; };
     const prof = [];
     for (const [r, z] of [[0.05, -4.3], [0.5, -3.8], [0.85, -2.4], [0.95, -0.5], [0.85, 1.5], [0.4, 3.0], [0.28, 7.6]]) prof.push(new THREE.Vector2(r, z));
-    const fus = new THREE.LatheGeometry(prof, 8); fus.rotateX(Math.PI / 2); fus.scale(0.85, 1.05, 1);
+    const fus = new THREE.LatheGeometry(prof, 20); fus.rotateX(Math.PI / 2); fus.scale(0.85, 1.05, 1);
     add(fus, C, 0, 0, 0);
     add(new THREE.SphereGeometry(0.55, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.9, 0.8, 1.6), MAT.canopy, 0, 0.6, -2.6);
     add(new THREE.SphereGeometry(0.5, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.9, 0.8, 1.4), MAT.canopy, 0, 0.85, -1.0);
@@ -74,6 +93,23 @@ class Helicopter extends Vehicle {
     add(new THREE.BoxGeometry(0.12, 1.4, 1.0), C, 0, 1.0, 7.4);
     for (const [x, z] of [[-1.1, -1.8], [1.1, -1.8], [-1.1, 1.2], [1.1, 1.2]]) add(new THREE.BoxGeometry(0.1, 0.7, 0.1), MAT.metalDark, x, -1.0, z);
     for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.1, 0.1, 3.8), MAT.metalDark, s * 1.1, -1.35, -0.3);
+    // OSA: gondoly motorov s tepelnými štítmi, vystuženie lyžín a kryty optiky.
+    for(const s of [-1,1]){
+      add(sideProfile([[-1.42,.27],[-1.23,.84],[.75,1.01],[1.84,.64],[1.33,.25]],.54,.06),MAT.camoGrey,s*.76,0,0);
+      add(cylZ(.26,.26,.26,16),MAT.metalDark,s*.77,.61,-1.32);
+      add(cylZ(.21,.21,.03,16),MAT.intake,s*.77,.61,-1.47);
+      add(cylZ(.24,.275,.84,16),MAT.nozzle,s*.77,.68,1.67,-.1);
+      add(cylZ(.187,.187,.035,16),MAT.intake,s*.77,.72,2.1);
+      for(let j=0;j<7;j++) add(new THREE.BoxGeometry(.03,.24,.046),MAT.intake,s*1.04,.6,-.84+j*.122,-.31);
+      for(const z of [-1.77,1.22]) add(new THREE.CylinderGeometry(.065,.065,.93,8),MAT.metal,s*.85,-.95,z,0,0,s*.57);
+      add(planform([[0,0],[s*1.36,.41],[s*1.36,.97],[0,.85]],.07),C,0,.53,5.08);
+      add(new THREE.SphereGeometry(.067,8,6),s<0?MAT.lightRed:MAT.lightGreen,s*2.34,-.03,-.35);
+      add(new THREE.BoxGeometry(.065,.07,2.92),MAT.metalDark,s*.51,.6,-2);
+      add(new THREE.CylinderGeometry(.037,.037,1.12,6),MAT.metalDark,s*.38,1.08,-1.65,.3,0,-s*.3);
+    }
+    add(new THREE.SphereGeometry(.29,14,10),MAT.metalDark,0,-.17,-3.99);
+    add(cylZ(.139,.139,.11,14),MAT.canopy,0,-.16,-4.24);
+    add(new THREE.SphereGeometry(.073,8,6),MAT.lightRed,0,1.75,7.44);
     // kanón pod nosom
     this.chin = new THREE.Group(); this.chin.position.set(0, -0.75, -3.0); R.add(this.chin);
     add(new THREE.SphereGeometry(0.28, 8, 6), MAT.metalDark, 0, 0, 0, 0, 0, 0, this.chin);
@@ -98,37 +134,41 @@ class Helicopter extends Vehicle {
     if (this.engineOn) this.rpm = Math.min(1, this.rpm + dt / 4.0);
     else this.rpm = Math.max(0, this.rpm - dt / 9);
     if (this.driver && alive) {
-      if (c.collective !== null) this.collective = clamp(c.collective, 0, 1);
-      else { if (c.thrUp) this.collective = Math.min(1, this.collective + dt * 0.42); if (c.thrDown) this.collective = Math.max(0, this.collective - dt * 0.42); }
-    } else this.collective = approach(this.collective, 0, dt * 0.3);
+      if (c.collective !== null) this.collective = c.collective;
+      else if (c.thrUp) this.collective = Math.min(1,this.collective + dt*.55);
+      else if (c.thrDown) this.collective = Math.max(0,this.collective - dt*.55);
+    } else this.collective = approach(this.collective,0,dt*.3);
     _hq.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
     _hqi.copy(_hq).invert();
     // výška nad terénom
-    _v1.set(b.position.x, b.position.y, b.position.z); _v2.set(b.position.x, b.position.y - 80, b.position.z);
+    _v1.set(b.position.x, b.position.y, b.position.z); _v2.set(b.position.x, b.position.y - 600, b.position.z);
     const gh = physRay(_v1, _v2, MASK_WORLD | CG.VEHICLE | CG.PROP, b, this.cargo ? this.cargo.body : null);
-    this.radarAlt = gh ? Math.max(0, gh.dist - cfg.groundH) : 80;
+    this.radarAlt = gh ? Math.max(0, gh.dist - cfg.groundH) : 600;
     this.vs = b.velocity.y;
     // ťah rotora
     const W = cfg.mass * GRAVITY;
-    const cargoW = this.cargo ? this.cargo.body.mass * GRAVITY : 0;
-    const Tmax = cfg.twr * W + 0.96 * cargoW;
+    // Motor nevyrobí prídavný ťah len preto, že pilot zavesil náklad.
+    const cargoW = this.cargo ? Math.min(this.tension, this.cargo.body.mass * GRAVITY) : 0;
+    const rho = 1.225 * Math.exp(-Math.max(0, b.position.y) / 8500);
+    const Tmax = cfg.twr * W * (rho / 1.225);
     const vB = _v3.set(b.velocity.x, b.velocity.y, b.velocity.z).applyQuaternion(_hqi);
-    const ge = 1 + 0.2 * clamp(1 - this.radarAlt / (cfg.rotorR * 1.3), 0, 1);
+    const ground = clamp(1 - this.radarAlt / (cfg.rotorR * 1.3), 0, 1);
+    const translation = clamp((Math.hypot(vB.x,vB.z)-4) / 13,0,1);
+    const ge = 1 + .18 * ground * (1-translation) + .09 * translation;
     const inflow = clamp(1 - 0.028 * vB.y, 0.55, 1.25);
     const rpm2 = this.rpm * this.rpm;
-    // asistent kolektívu: po pustení Shift/C drží vrtuľník výšku (vertikálna rýchlosť → 0)
-    if (this.driver && !this.destroyed && c.collective === null) {
-      if (c.thrUp || c.thrDown) this.colIdle = 0; else this.colIdle = (this.colIdle || 0) + dt;
-      if (this.colIdle > 0.35 && this.radarAlt > 1.2 && rpm2 > 0.9) {
-        const tilt = Math.max(0.5, _v1.set(0, 1, 0).applyQuaternion(_hq).y);
-        const hoverCol = (W + cargoW) / (Tmax * rpm2 * ge * inflow * tilt);
-        this.collective = approach(this.collective, clamp(hoverCol - 0.035 * b.velocity.y, 0, 1), dt * 0.5);
-      }
+    // Stabilizátor zvislej rýchlosti. Pilot má pri práci s lanom jemnejší rozsah,
+    // blízko terénu klesá s menšou rýchlosťou. Mení iba nastavenie listov.
+    const lifting = this.winch !== 'stowed' && this.winch !== 'retracting';
+    if (this.driver === game.player && alive && rpm2 > .85 && (this.radarAlt>.35 || c.thrUp || this.vs>1)) {
+      const tilt = Math.max(.45,_v1.set(0,1,0).applyQuaternion(_hq).y);
+      const vTarget = c.thrUp ? (lifting ? 3 : 8) : c.thrDown ? -Math.min(lifting ? 2.2 : 5,1.15+.37*this.radarAlt) : 0;
+      const desired = W + cargoW + cfg.mass*clamp((vTarget-this.vs)*1.62,-6.8,5.5);
+      this.collective = approach(this.collective,clamp(desired/(Tmax*rpm2*ge*inflow*tilt),0,1),dt*1.65);
     }
     const T = this.collective * Tmax * rpm2 * ge * inflow;
     this.thrustN = T;
     // odpor trupu (v súradniciach vrtuľníka)
-    const rho = 1.225 * Math.exp(-Math.max(0, b.position.y) / 8500);
     const F = _v4.set(
       -0.5 * rho * cfg.drag[0] * Math.abs(vB.x) * vB.x - vB.x * cfg.mass * 0.05,
       T - 0.5 * rho * cfg.drag[1] * Math.abs(vB.y) * vB.y - vB.y * cfg.mass * 0.03,
@@ -139,7 +179,10 @@ class Helicopter extends Vehicle {
     const f = _v1.set(0, 0, -1).applyQuaternion(_hq), r = _v2.set(1, 0, 0).applyQuaternion(_hq);
     const pitch = Math.asin(clamp(f.y, -1, 1)), roll = Math.asin(clamp(-r.y, -1, 1));
     const cp = alive && this.driver ? clamp(c.pitch, -1, 1) : 0, cr = alive && this.driver ? clamp(c.roll, -1, 1) : 0, cy = alive && this.driver ? clamp(c.yaw, -1, 1) : 0;
-    const pT = -cp * cfg.maxPitch, rT = cr * cfg.maxRoll;
+    // Pri presnom vznášaní cyklika brzdí bočný drift miernym protináklonom.
+    const hold = lifting && this.driver === game.player;
+    const pT = hold && !cp ? clamp(-.089*vB.z,-.24,.24) : -cp * cfg.maxPitch;
+    const rT = hold && !cr ? clamp(-.089*vB.x,-.24,.24) : cr * cfg.maxRoll;
     const kp = Math.abs(cp) > 0.05 ? 2.6 : 1.5, kr = Math.abs(cr) > 0.05 ? 2.8 : 1.6;
     const pitchRateT = kp * (pT - pitch), rollRateT = kr * (rT - roll), yawRateT = -cy * cfg.yawRate;
     const wB = _v5.set(b.angularVelocity.x, b.angularVelocity.y, b.angularVelocity.z).applyQuaternion(_hqi);
@@ -161,13 +204,24 @@ class Helicopter extends Vehicle {
     if (this.variant !== 'heli') return;
     const b = this.body;
     const A = _v1.copy(this.winchAttach).applyQuaternion(_hq).add(tv(b.position, _v2));
-    if (this.winch === 'stowed') { this.hook.copy(A); this.hookVel.set(0, 0, 0); this.cableLen = 0; return; }
-    if (this.winch === 'lowering') this.cableLen = Math.min(15, this.cableLen + dt * 4);
-    else if (this.winch === 'retracting') { this.cableLen = Math.max(0, this.cableLen - dt * 5); if (this.cableLen <= 0.05) { this.winch = 'stowed'; return; } }
-    else if (this.winch === 'hooked' && this.cableLen > 9) this.cableLen = Math.max(9, this.cableLen - dt * 1.5);
+    this.tension = 0;
+    if (this.winch === 'stowed') {
+      this.hook.copy(A); tv(b.velocity,this.hookVel); this.cableLen = 0; return;
+    }
+    if (!this.driver && this.winch !== 'retracting') this.release();
+    if (this.winch === 'retracting') {
+      this.cableLen = Math.max(0,this.cableLen - dt*6);
+      if (this.cableLen <= .05) { this.winch = 'stowed'; this.cableLen = 0; return; }
+    } else {
+      const rate = this.cargo ? 2.2 : WINCH.speed;
+      if (this.winchAxis) {
+        this.winchTarget = clamp(this.cableLen + this.winchAxis * dt * rate, this.cargo ? WINCH.minLoaded : 1, WINCH.max);
+      }
+      this.cableLen = approach(this.cableLen,this.winchTarget,dt*rate);
+    }
     if (this.winch === 'hooked' && this.cargo) {
       const cb = this.cargo.body;
-      if (this.cargo.destroyed && game.time - this.cargo.wreckTime > 5) { this.release(); return; }
+      if (this.cargo.destroyed || !cb.world) { this.release(); return; }
       cb.wakeUp();
       const B = this.cargo.hookPoint(_v3);
       const d = _v4.subVectors(B, A);
@@ -183,7 +237,11 @@ class Helicopter extends Vehicle {
         const mr = b.mass * cb.mass / (b.mass + cb.mass);
         const w = 11;
         let Fm = mr * w * w * (dist - this.cableLen) + 2 * 0.55 * mr * w * relV;
-        Fm = clamp(Fm, 0, cb.mass * GRAVITY * 5);
+        // Po prekročení prídržnej sily sa magnet odtrhne, napr. pri zachytení o strechu.
+        if (Fm > WINCH.limit * GRAVITY * 3.2) {
+          this.release(); game.hud.message('Preťaženie · magnet sa odpojil', 2); return;
+        }
+        this.tension = Fm = Math.max(0,Fm);
         _cF.set(d.x * Fm, d.y * Fm, d.z * Fm);
         b.applyForce(_cF, _cr.set(A.x - b.position.x, A.y - b.position.y, A.z - b.position.z));
         _cF.negate(_cF);
@@ -191,48 +249,79 @@ class Helicopter extends Vehicle {
       }
       return;
     }
-    // voľne visiaci hák (kyvadlo)
+    // Kyvadlo vo svetových súradniciach. Odoberie sa iba radiálna rýchlosť
+    // voči pohybujúcemu sa závesu, priečny výkyv zostáva zachovaný.
     this.hookVel.y -= GRAVITY * dt;
-    this.hookVel.multiplyScalar(1 - 0.4 * dt);
-    this.hook.addScaledVector(this.hookVel, dt);
-    const d = _v4.subVectors(this.hook, A);
+    this.hookVel.multiplyScalar(Math.exp(-.32*dt));
+    this.hook.addScaledVector(this.hookVel,dt);
+    const d = _v4.subVectors(this.hook,A);
     const dist = d.length();
     if (dist > this.cableLen) {
       d.divideScalar(dist);
-      this.hook.copy(A).addScaledVector(d, this.cableLen);
-      const vr = this.hookVel.dot(d);
-      if (vr > 0) this.hookVel.addScaledVector(d, -vr);
-      // hák nesie aj rýchlosť vrtuľníka
-      this.hookVel.lerp(_v5.set(b.velocity.x, b.velocity.y, b.velocity.z), 0.02);
+      this.hook.copy(A).addScaledVector(d,this.cableLen);
+      const vr = this.hookVel.dot(d) - d.dot(b.velocity);
+      if (vr > 0) this.hookVel.addScaledVector(d,-vr);
     }
-    if (this.hook.y < 0.3) { this.hook.y = 0.3; this.hookVel.y = 0; this.hookVel.multiplyScalar(0.8); }
-    // magnet – zachytenie vozidla
-    if (this.winch === 'lowering' && this.cableLen > 2) {
-      for (const v of game.vehicles) {
-        if (v === this || v.destroyed || v.carriedBy) continue;
-        const hp = v.hookPoint(_v5);
-        if (hp.distanceTo(this.hook) < 3.6) { this.attach(v); break; }
-      }
+    // Pri dotyku so zemou sa bubon zastaví, lano neprejde strechou.
+    const floor = physRay(A,_v2.copy(this.hook).addScaledVector(UP,-.12),MASK_WORLD,b);
+    if (floor && floor.dist > .05) {
+      this.hook.copy(floor.point).addScaledVector(floor.normal,.055);
+      this.hookVel.multiplyScalar(.45);
+      this.cableLen = Math.min(this.cableLen,A.distanceTo(this.hook));
     }
+    if (this.winch !== 'lowering' || this.cableLen < 2) return;
+    const car = this.nearestCargo(2.35);
+    if (!car || _v5.copy(this.hookVel).sub(car.body.velocity).length() > 8) return;
+    const roof = car.hookPoint(_v3);
+    if (roof.distanceTo(A)>WINCH.max+.3 || roof.y>A.y-1.6) return;
+    if (!physRay(A,roof,MASK_WORLD,b)) this.attach(car);
+  }
+  canLift(v) {
+    return v.type === 'car' && !v.driver && !v.destroyed && !v.carriedBy &&
+      !v.isBus && v.body.mass > 0 && v.body.mass <= WINCH.limit && !!v.body.world;
+  }
+  nearestCargo(range) {
+    let best=null, dist=range*range;
+    for(const v of game.vehicles){
+      if(!this.canLift(v)) continue;
+      const d = v.hookPoint(_v5).distanceToSquared(this.hook);
+      if (d<dist) { best=v; dist=d; }
+    }
+    return best;
   }
   attach(v) {
+    if (this.cargo || !this.canLift(v)) return;
     this.cargo = v; v.carriedBy = this; this.winch = 'hooked';
-    const A = _v1.copy(this.winchAttach).applyQuaternion(_hq).add(tv(this.body.position, _v2));
-    this.cableLen = Math.max(4, v.hookPoint(_v3).distanceTo(A));
+    if (v.parked) v.stolen=true;
+    v.body.wakeUp();
+    const A = _v1.copy(this.winchAttach).applyQuaternion(this.body.quaternion).add(this.body.position);
+    v.hookPoint(this.hook);
+    this.cableLen = clamp(this.hook.distanceTo(A),WINCH.minLoaded,WINCH.max);
+    this.winchTarget = Math.min(9,this.cableLen);
+    if (this.driver === game.player && !game.wanted.thefts.has(v)) {
+      game.wanted.thefts.add(v); game.wanted.addHeat(40,1);
+    }
     game.hud.message(`Zavesené: ${v.name} (${(v.body.mass / 1000).toFixed(1)} t)`, 2);
     game.audio.ui(500, 0.15, 'square', 0.1); game.audio.impact(this.hook, true);
   }
   release() {
-    if (this.cargo) { this.cargo.carriedBy = null; game.hud.message('Náklad uvoľnený', 1.5); }
-    this.cargo = null; this.winch = 'retracting';
+    if (this.cargo) {
+      this.cargo.hookPoint(this.hook); tv(this.cargo.body.velocity,this.hookVel);
+      this.cargo.carriedBy = null; game.hud.message('Náklad uvoľnený', 1.5); }
+    this.cargo = null; this.tension = 0; this.winch = 'retracting';
   }
   handleInput(inp) {
     if (inp.hit('KeyV')) this.camMode = this.camMode === 'chase' ? 'cockpit' : 'chase';
     if (inp.hit('KeyX')) this.flareQueue += 4;
-    if (this.variant === 'heli' && inp.hit('KeyT')) this.toggleWinch();
+    if (this.variant === 'heli') {
+      if (inp.hit('KeyT')) this.toggleWinch();
+      if (inp.hit('KeyB')) this.camMode = this.camMode === 'cargo' ? 'chase' : 'cargo';
+      this.winchAxis = inp.axis('KeyK','KeyJ');
+    }
   }
   toggleWinch() {
-    if (this.winch === 'stowed' || this.winch === 'retracting') { this.winch = 'lowering'; game.hud.message('Navijak: spúšťam hák', 1.2); }
+    if (this.winch === 'stowed' || this.winch === 'retracting') { this.winch = 'lowering'; this.winchTarget=WINCH.max;
+      game.hud.message('Magnet zapnutý · B pohľad pod trup · J / K lano', 2); }
     else if (this.winch === 'hooked') this.release();
     else { this.winch = 'retracting'; game.hud.message('Navijak: navíjam', 1.2); }
   }
@@ -246,15 +335,22 @@ class Helicopter extends Vehicle {
       r.disc.material.opacity = clamp((this.rpm - 0.35) * 0.4, 0, 0.22);
     }
     if (this.tailRotor) this.tailRotor.rotation.x = this.rotorAngle * 4;
-    // lano a hák
-    const showCable = this.variant === 'heli' && this.winch !== 'stowed' && !this.destroyed;
-    this.cableLine.visible = showCable; this.hookMesh.visible = showCable;
-    if (showCable) {
-      const A = _v1.copy(this.winchAttach).applyQuaternion(this.renderQuat).add(this.renderPos);
-      const H = this.cargo ? this.cargo.hookPoint(_v2).add(_v3.subVectors(this.cargo.renderPos, tv(this.cargo.body.position, _v4))) : _v2.copy(this.hook);
-      const pa = this.cableLine.geometry.attributes.position;
-      pa.setXYZ(0, A.x, A.y, A.z); pa.setXYZ(1, H.x, H.y + 0.45, H.z); pa.needsUpdate = true;
-      this.hookMesh.position.copy(H).add(_v4.set(0, 0.45, 0));
+    if (this.hookMesh) {
+      const visible = this.cableLen > .12 && !this.destroyed;
+      this.hookMesh.visible = this.cableLine.visible = visible;
+      if (visible) {
+        const A = _v1.copy(this.winchAttach).applyQuaternion(this.renderQuat).add(this.renderPos);
+        const H = this.cargo ? this.cargo.hookPoint(_v2,true) : _v2.copy(this.hook);
+        this.hookMesh.position.copy(H);
+        if(this.cargo) this.hookMesh.quaternion.copy(this.cargo.renderQuat);
+        else this.hookMesh.quaternion.setFromUnitVectors(UP,_v3.subVectors(A,H).normalize());
+        this.indicator.material = this.cargo ? MAT.lightGreen : this.winch==='lowering' ? MAT.lightBlue : MAT.lightRed;
+        const top = _v4.set(0,.51,0).applyQuaternion(this.hookMesh.quaternion).add(H);
+        const axis = _v3.subVectors(A,top);
+        this.cableLine.position.lerpVectors(A,top,.5);
+        this.cableLine.scale.y = axis.length();
+        this.cableLine.quaternion.setFromUnitVectors(UP,axis.normalize());
+      }
     }
     if (this.destroyed) { if (this.cargo) this.release(); return; }
     // prach pod rotormi
@@ -313,16 +409,24 @@ class Helicopter extends Vehicle {
     s += `<br>Rotor: <span class="gauge"><i style="width:${this.rpm * 100}%;background:${this.rpm < 0.98 ? '#ff8a3a' : '#6fdc5c'}"></i></span> ${Math.round(this.rpm * 100)} %${this.rpm < 0.98 && this.engineOn ? ' <span class="warn">ROZBEH</span>' : ''}`;
     s += `<br>Kolektív: <span class="gauge"><i style="width:${this.collective * 100}%"></i></span> ${Math.round(this.collective * 100)} %`;
     if (this.variant === 'heli') {
-      const st = { stowed: 'NAVINUTÝ', lowering: `SPUSTENÝ (${this.cableLen.toFixed(0)} m)`, retracting: 'NAVÍJA SA', hooked: 'NÁKLAD ZAVESENÝ' }[this.winch];
-      s += `<br>Navijak [T]: <b>${st}</b>`;
-      if (this.cargo) s += `<br>Náklad: <b>${this.cargo.name}</b> – ${(this.cargo.body.mass / 1000).toFixed(1)} t`;
+      const st = {stowed:'vypnutý',lowering:'hľadám auto',retracting:'navíjam',hooked:'pripojené'}[this.winch];
+      s += `<br>Magnet [T] · <b>${st}</b> · B kamera`;
+      if (this.winch !== 'stowed') s += `<br>Lano [J/K] · ${this.cableLen.toFixed(1)} m · ${(this.tension/1000).toFixed(1)} kN`;
+      if (this.cargo) s += `<br>Náklad: <b>${this.cargo.name}</b> · ${(this.cargo.body.mass/1000).toFixed(1)} t`;
+      else if(this.winch==='lowering'){
+        const car = this.nearestCargo(32);
+        if (car) s += `<br>${car.name} · magnet od strechy ${car.hookPoint(_v3).distanceTo(this.hook).toFixed(1)} m`;
+      }
     }
     s += `<br>Rakety: ${this.rockets} &nbsp; Rušičky: ${this.flares}`;
     return s;
   }
-  onRespawn() { this.rpm = 0; this.collective = 0; this.rockets = this.cfg.rockets; this.flares = 30; this.winch = 'stowed'; this.cargo = null; this.cableLen = 0; }
+  onRespawn() {
+    if (this.cargo) this.release();
+    this.camMode='chase'; this.winchAxis=0; this.winchTarget=0; this.tension=0;
+    this.rpm = 0; this.collective = 0; this.rockets = this.cfg.rockets; this.flares = 30; this.winch = 'stowed'; this.cargo = null; this.cableLen = 0; }
   rearm() { this.rockets = this.cfg.rockets; this.flares = 30; }
   onDestroyed() { if (this.cargo) this.release(); }
-  removeExtra() { game.scene.remove(this.cableLine); game.scene.remove(this.hookMesh); disposeObject(this.cableLine); disposeObject(this.hookMesh); if (this.cargo) this.release(); }
+  removeExtra() { if (!this.cableLine) return; game.scene.remove(this.cableLine); game.scene.remove(this.hookMesh); disposeObject(this.cableLine); disposeObject(this.hookMesh); if (this.cargo) this.release(); }
   onShift(dx, dz) { this.hook.x += dx; this.hook.z += dz; }
 }

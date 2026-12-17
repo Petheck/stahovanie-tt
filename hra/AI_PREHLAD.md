@@ -76,7 +76,8 @@ a `node --check`.
 | `00_shell.html` | HTML, CSS, HUD, obrazovka načítania (%), importmap |
 | `01_core.js` | konštanty, kolízne skupiny `CG`, vstup, zvuk (WebAudio syntéza), pomocné funkcie |
 | `02_world.js` | scéna, svetlá (slnko/mesiac s tieňom), obloha, zem (nekonečná rovina), **plávajúci počiatok** |
-| `03_base.js` | pôvodná vojenská základňa (dráha, hangáre) – kolízie boxami |
+| `03_base.js`, `03_airfield.js` | letecká základňa Kobalt, hangáre podľa `FLIGHT_LINE`, geometria, povrchy, svetlá a trasy v areáli |
+| `07_jet.js`, `08_heli.js` | letová fyzika, podvozok, regulácia kolektívu, magnet Byvola. Test cez `node test/airfield.js` |
 | `04_effects.js` | častice, výbuchy, stopovky, **`physRay`** (všetky lúče hry, budovy analyticky, terén analyticky) |
 | `05_character.js` | postavy (fyzika = 3 gule), hráč, zbrane |
 | `06_vehicles.js` | `Vehicle`, `Car` (RaycastVehicle; sedan/džíp/**bus**), `Tank` – motor, prevody, brzdy, drift |
