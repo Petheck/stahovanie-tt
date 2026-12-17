@@ -14,6 +14,7 @@ const NIGHT_H = 23.5;
     if (this.bloomPass) { this.bloomPass.strength = 0.62; this.bloomPass.radius = 0.55; this.bloomPass.threshold = 1.2; }
   };
   Game.prototype.setNight = function (on, silent) { this.setTime(NIGHT_H, true); this.night = true; };
+  Game.prototype.setTimeRaw = function (h) { _setTime.call(this, h, true); }; // len pre testy (denné porovnávacie zábery)
   const _wt = Game.prototype.weatherTick;
   Game.prototype.weatherTick = function (dt) { this.timeFlow = false; return _wt.call(this, dt); };
 }
