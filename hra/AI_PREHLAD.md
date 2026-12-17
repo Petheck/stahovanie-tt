@@ -14,6 +14,14 @@ Meranie spúšťaj z `dev` pri bežiacom HTTP serveri v priečinku hra. Nastav G
 > Tento súbor je vstupný bod pre ďalšiu AI (alebo človeka), ktorá bude pokračovať vo vývoji.
 > Prečítaj ho celý pred akoukoľvek zmenou. Krátke pravidlá sú aj v `hra/CLAUDE.md`.
 
+## Optimalizované podklady
+
+- Bežný build naďalej spúšťa `bash dev/build.sh` v priečinku hra. Komprimované podklady sú v Gite.
+- Budovy v `098a_city.js` používajú sektory 256 m. Jeden indexový buffer obsahuje v poradí základné plochy vrátane veží, balkóny so vstupmi a drobné oplechovanie. Dohľad riadi `setDrawRange` podľa projekcie, najbližšieho bodu sektora a rýchlosti. Geometriu neprestavuj pri prechode hranice.
+- Zdroj vozidiel ostáva v `dev/src/098zz_fleet_data.js`. Pri zmene dát nainštaluj v dev `npm install --no-save --no-package-lock meshoptimizer@0.22.0`, spusti `node tools/pack-fleet.js`, `node test/fleet-decode.js` a `bash build.sh`. Hra vkladá iba `098zz_fleet_packed.js` s dekódermi pod licenciou MIT. Worker dekóduje všetkých 18 variantov a odovzdá polia prenosom vlastníctva. Pri nedostupnom workeri sa modely pripravia v hlavnom vlákne. Záložný dekóder funguje aj bez WebAssembly.
+- Štyri farebné mapy v `tex` majú verzie KTX2 aj JPEG. Na ich obnovu použi `BASISU=/cesta/k/basisu bash dev/tools/pack-textures.sh` s Basis Universal 1.15. Zachovaj zvislé prevrátenie kvôli orientácii UV. Prehliadač používa najviac dva workery na prevod do podporovaného formátu GPU.
+- Pri HTTP teste s podporou kompresie použi v dev `CHECK_ASSETS=1 PROFILE=high node test/city-cost.js`. Náhradné načítanie otestuje `NO_WORKERS=1 node test/environment.js`. Výsledky porovnania sú v `dev/MERANIA.md`.
+
 ## Aktuálne rozšírenia
 
 - Povrchy po daždi sú v `098zz_surfaces.js`. Geometriu generuje `098s_roads.js`. Mláky, autá a voda používajú spoločnú nočnú panorámu `cityReflection()`. Vrstva 28 sa už osobitne nekreslí.

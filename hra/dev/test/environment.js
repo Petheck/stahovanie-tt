@@ -4,7 +4,8 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const fs=require('node:fs');
 const low=process.argv.includes('--low');
-if(low)process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.stringify({profile:'low',autoQ:false}))`;
+process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.stringify({profile:'${low?'low':'high'}',autoQ:false}));`;
+if(process.env.NO_WORKERS)process.env.INIT+='window.Worker=undefined;';
 (async()=>{
   const {browser,page,errors}=await open(process.env.GALLERY?{w:1280,h:720}:{w:800,h:450});
   try{
@@ -25,7 +26,7 @@ if(low)process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON
       g.render();
       const veg=g.plots.veg;
       return {walked:Math.hypot(pos.x-x,pos.z-z),profile:g.settings.profile,pbr:g.pbrState,
-        pits:g.city.erosion.length,reflection:!!g.waterView,grass:g.cityGrass.blades.visible,
+        pits:g.city.erosion.length,mirror:!!g.waterView,env:!!g.city.mats.road.envMap,worker:g.fleetWorker,ktx:g.ktxMaps,grass:g.cityGrass.blades.visible,
         trees:[...veg.hi.values()].reduce((s,t)=>s+t.bark.count,0),stones:veg.floor.stone.count,
         litter:veg.floor.litter.count,gl:g.renderer.getContext().getError()};
     });
@@ -34,7 +35,12 @@ if(low)process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON
     assert.equal(result.gl,0);
     assert.equal(result.profile,low?'low':'high');
     assert.equal(result.grass,!low);
-    assert.equal(result.reflection,!low);
+    assert.equal(result.mirror,false);
+    assert(result.env);
+    if(process.env.NO_WORKERS){
+      assert.equal(result.worker,false);
+      if(!low)assert.equal(result.ktx,0);
+    }
     if(process.env.GAME_URL)assert.equal(result.pbr,low?'off':'ok');
     if(process.env.SHOTS){
       fs.mkdirSync(process.env.SHOTS,{recursive:true});

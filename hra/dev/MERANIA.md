@@ -1,5 +1,48 @@
 # Meranie jazdy v Pieščanoch
 
+## Druhá optimalizácia – LOD budov, Meshopt, KTX2 a Web Workers
+
+Porovnanie od úplného začiatku. V jednom prostredí sa znovu načítali tri zostavy zo samostatných HTML na rovnakom HTTP serveri. Použitý bol ten istý scenár `test/city-cost.js`, štart pri gymnáziu, Porsche Cayman GT4 v boxe (−3597,38, 992,99), 640 × 360, 100 % rozlíšenie, pevný generátor náhodných čísel, Chromium so SwiftShaderom. Pôvodná verzia ešte nemala novú stanicu. Obe optimalizované verzie ju obsahujú. Výsledky staršieho merania nižšie pochádzajú z iných behov.
+
+| Vysoký profil | Začiatok dc169a8 | Prvá úprava 9475cc5 | Druhá úprava |
+|---|---:|---:|---:|
+| Čas do pripravenia UI (s) | 45,07 | 36,05 | 37,97 |
+| Volania kreslenia pešo | 1 398 | 538 | 563 |
+| Trojuholníky pešo | 6 500 451 | 2 371 980 | 2 196 785 |
+| Volania po nastúpení | 1 394 | 510 | 527 |
+| Trojuholníky po nastúpení | 6 242 142 | 2 341 606 | 2 144 074 |
+| Nastúpenie s jedným krokom simulácie (ms) | 21,2 | 11,3 | 16,5 |
+| Synchronizované vykreslenie po nastúpení (ms) | 8 081,4 | 5 633,4 | 4 999,4 |
+| Priemer 600 krokov simulácie (ms) | 4,22 | 2,25 | 2,21 |
+| P99 simulácie (ms) | 13,6 | 6,7 | 14,6 |
+| Najdlhší krok simulácie (ms) | 28,6 | 22,8 | 30,4 |
+
+Menšie sektory budov pridali oproti prvej úprave 17 volaní v aute, ale ušetrili 197 532 trojuholníkov. Tri úrovne detailu boli v teste aktívne súčasne. Počet sektorov s plným, stredným a vzdialeným detailom bol 4, 8 a 33 pri poslednej aktualizácii. Krátke špičky CPU pretrvávajú. Časy nastúpenia sú jednotlivé vzorky.
+
+| Nízky profil, 100 synchronizovaných snímok | Začiatok dc169a8 | Prvá úprava 9475cc5 | Druhá úprava |
+|---|---:|---:|---:|
+| Čas do pripravenia UI (s) | 26,32 | 28,72 | 28,83 |
+| Volania po nastúpení | 362 | 327 | 332 |
+| Trojuholníky po nastúpení | 1 453 187 | 1 106 429 | 902 352 |
+| Priemer FPS | 1,110 | 1,435 | 1,251 |
+| 1 % low FPS | 0,921 | 1,094 | 1,058 |
+| Najdlhšia snímka (ms) | 1 086,3 | 914,2 | 945,4 |
+
+Tabuľky uvádzajú posledný beh každej konfigurácie. Nízky profil pôvodnej verzie a oba profily druhej úpravy sme zopakovali samostatne. Pri prvom nízkom meraní začiatku bežala aj kompresia textúr (1,100 FPS, 1 % low 0,862). Priebežná druhá úprava pred pridaním záložného JS dekódera dosiahla 1,482 FPS, 1 % low 1,155 a maximum 866 ms. Vysoký profil vtedy štartoval 33,10 s a simulácia trvala v priemere 1,93 ms. Na finálnej verzii sa oproti prvej úprave nepotvrdil stabilný nárast FPS. Softvérové vykresľovanie zdieľa CPU s ostatnými procesmi. Rozdiely počítadiel geometrie sú presvedčivejšie než malé rozdiely časov. Test čaká na readPixels a pri 100 snímkach je 1 % low jediná najpomalšia snímka. Vysoký profil meria iba dve vykreslenia. Bez fyzickej GPU sa nedá potvrdiť 60 FPS pri 1080p, čas GPU ani VRAM.
+
+### Kontroly konečnej zostavy
+
+- Štyri prejazdy po 3 553 m k letisku a späť, 18 952 krokov simulácie. JS po GC postupne 145, 146, 146, 146 MB. Počet geometrií 714, 820, 821, 821. Textúr bolo vždy 152. V porovnaní s historickou skúškou nižšie obsahuje táto zostava aj stanicu. Tieto počty nemerajú spotrebu VRAM.
+- Chôdza a dážď prešli v oboch režimoch, so štyrmi KTX2 textúrami aj pri zakázaných workeroch s JPEG zálohou. Testy vozidiel, oboch dekóderov, multiplayera a účtov prešli.
+
+### Prenášané dáta
+
+- Modely áut vrátane dekóderov po gzip úrovne 4 klesli z 2 510 733 na 1 610 736 bajtov. Herný modul servera mal postupne 9 194 641, 9 232 087 a 8 333 928 bajtov po gzip. Posledné veľkosti zahŕňajú aj záložný JS dekóder doplnený pred posledným meraním.
+- Štyri zdrojové JPEG majú spolu 3 253 265 bajtov. KTX2 s mipmapami majú 976 096 bajtov. Prvý štart s KTX2 navyše načíta 562 272 bajtov transkodéra Basis a moduly loadera. JPEG ostávajú na serveri pre záložnú cestu. Nízky profil PBR nepoužíva.
+- `CHECK_ASSETS=1 PROFILE=high node test/city-cost.js` overil worker vozidiel, štyri komprimované textúry, rozsahy LOD, jazdu, výstup a WebGL. Kontrola pôvodných zostáv používa BASELINE=1 bez CHECK_ASSETS. Na meranie FPS nastav SAMPLES=100 s nízkym profilom.
+
+## Prvá optimalizácia – pôvodné merania
+
 Porovnanie s `dc169a8`. Chromium, softvérový WebGL SwiftShader, 640 × 360, DPR 1, pevné rozlíšenie 100 %, automatika vypnutá. Prehliadač používal lokálne Three.js 0.160.0 a cannon-es 0.20.0. Každý výsledok je z jedného behu. Na tomto stroji nebola dostupná hardvérová grafika.
 
 ## Chôdza a nastúpenie

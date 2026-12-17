@@ -30,3 +30,9 @@ Súbory bez prípony za názvom materiálu obsahujú farbu, `_n` je normálová 
 - [cracked_concrete_02](https://polyhaven.com/a/cracked_concrete_02)
 - [damaged_plaster](https://polyhaven.com/a/damaged_plaster)
 - [rough_plaster_broken](https://polyhaven.com/a/rough_plaster_broken)
+
+## KTX2 a Basis Universal
+
+Súbory `cracked_concrete.ktx2`, `cracked_concrete_02.ktx2`, `damaged_plaster.ktx2` a `rough_plaster_broken.ktx2` sú komprimované kópie rovnomenných farebných máp vyššie. Rovnaké licencie platia aj pre tieto verzie.
+
+`basis_transcoder.js` a `basis_transcoder.wasm` sú nezmenené súbory Basis Universal od Binomial z adresára `examples/jsm/libs/basis` balíka Three.js 0.160.0. Licencia Apache 2.0 je priložená v `basis-LICENSE.txt`. Zdrojový projekt je https://github.com/BinomialLLC/basis_universal.
