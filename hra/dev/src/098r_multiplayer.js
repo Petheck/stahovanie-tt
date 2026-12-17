@@ -1,17 +1,6 @@
 // Samostatný server je voliteľný. Statická stránka neotvára žiadny socket.
-const CITY_HOST = JSON.parse(decodeURIComponent(document.querySelector('meta[name="city-room"]')?.content||'null'));
+const CITY_HOST = window.cityAccount;
 function cityConnect(g,status){
-  const box=document.querySelector('#start .nickbox');
-  if(box){
-    const link=document.createElement('a');
-    link.style.cssText='font-size:13px;color:#99efd6;text-decoration:underline;cursor:pointer';
-    if(CITY_HOST.user){
-      document.getElementById('nick').value=CITY_HOST.user;
-      link.textContent=CITY_HOST.user+' · Odhlásiť sa';link.href='#';
-      link.onclick=async e=>{e.preventDefault();const r=await fetch('/logout',{method:'POST'});if(r.ok)location.reload();};
-    }else{link.href='/ucet';link.textContent='Prihlásiť sa alebo vytvoriť účet';}
-    box.append(link);
-  }
   let delay=1500;
   function connect(){
     const socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/room');
@@ -44,20 +33,7 @@ const MP = { room: null, status: 'offline', nick: '', me: null, peers: new Map()
 const MP_SAFE = (s) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').slice(0, 16);
 function mpSeeded(seed, fn) { const r = Math.random, m = mulberry32(seed); Math.random = m; try { return fn(); } finally { Math.random = r; } }
 Game.prototype.initMultiplayer = function () {
-  // prihlásenie: prezývka na úvodnej obrazovke (nič sa neukladá)
-  const inner = document.querySelector('#start .inner'), btn = document.getElementById('startbtn');
-  if (inner && btn && !document.getElementById('nick')) {
-    const box = document.createElement('div'); box.className = 'nickbox';
-    box.innerHTML = '<input id="nick" maxlength="16" placeholder="Tvoja prezývka" autocomplete="off" spellcheck="false"><div id="mpstat">Multiplayer: pripájam…</div>';
-    inner.insertBefore(box, btn);
-    const inp = box.querySelector('#nick');
-    for (const ev of ['click', 'mousedown', 'keydown']) inp.addEventListener(ev, (e) => { e.stopPropagation(); if (ev === 'keydown' && e.key === 'Enter') document.getElementById('startbtn').click(); });
-  }
-  document.getElementById('start').addEventListener('click', () => {
-    if (!this.ready) return;
-    const v = MP_SAFE((document.getElementById('nick') || {}).value).trim();
-    MP.nick = v || 'Hráč' + Math.floor(1000 + Math.random() * 9000);
-  }, true);
+  MP.nick=CITY_HOST?.user||MP_SAFE(document.getElementById('nick').value).trim()||'Hráč'+randInt(1000,9999);
   // zoznam hráčov online
   const list = document.createElement('div'); list.id = 'mplist'; list.className = 'shadowtxt'; document.getElementById('hud').appendChild(list); this.mpList = list;
   this.mpProxies = new Map();

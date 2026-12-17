@@ -630,6 +630,6 @@ Game.prototype.initBus = function () {
   CITYBUS.setInterior(0.8); // hra je v noci: rozsvietený interiér, priehľadnejšie sklo
   this.mhd = new MhdSystem();
   this.busLine = this.mhd; // spätná kompatibilita (update volá 098t_street.js)
-  // zásobník 3D autobusov vopred (bez sekania počas hry; materiály pripraví prewarm)
+  // zásobník 3D autobusov vopred (bez sekania počas hry)
   if (this.mhd.ok) for (let i = 0; i < MHD.POOL + 1; i++) this.mhd.makeBus();
 };

@@ -5,7 +5,7 @@ async function loadPeople(){
   const loader=new THREE.TextureLoader();
   if(PEOPLE_DATA.some(([name],i)=>HAND_PROFILES[i]?.name!==name))throw Error('Chybná postupnosť profilov rúk');
   await Promise.all(PEOPLE_DATA.map(async([name,count,groups,encoded],id)=>{
-    const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+    const bytes=decodeBytes(encoded);
     const raw=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     const view=new DataView(raw),pos=[],uv=[],ids=[],weights=[],geo=new THREE.BufferGeometry();
     for(let i=0;i<count*13;i+=13){
@@ -32,7 +32,7 @@ async function loadPeople(){
     }));
     people[id]={name,geo,mats};
   }));
-  try {selectedLook=validLook(Number(localStorage.getItem('piescany-look')));} catch{}
+  if(!CITY_HOST)try {selectedLook=validLook(Number(localStorage.getItem('piescany-look')));} catch{}
 }
 function validLook(id){return Number.isInteger(id)&&id>=0&&id<people.length?id:0;}
 function humanMesh(id,legs=false){
@@ -114,15 +114,15 @@ function neighbourhoodLook(x,z){
   return id;
 }
 
+const streetNames=['Šaňo Šľapka','Rišo Balič','Fero Bez Bločku','Dano Bahňák','Mišo Poldeci',
+  'Osmička z Kocky','Céčko z Teplickej','Kika Kúpeľná','Laco Lehátko','Tóno Termál',
+  'Pišta z Priora','Paťo Po Záverečnej','Dedo Barlička','Rudo Od Váhu'];
 function mountPeople(){
-  const panel=document.createElement('section');
-  panel.id='casting';
-  panel.innerHTML='<header>VÝBER POSTAVY <span></span></header><footer><button aria-label="Predchádzajúca postava">‹</button><strong aria-live="polite"></strong><button aria-label="Ďalšia postava">›</button></footer>';
-  document.getElementById('start').append(panel);
+  const panel=document.getElementById('casting');
   const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(34,.8,.01,10);
   const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
   renderer.setSize(480,600,false);
-  panel.insertBefore(renderer.domElement,panel.lastChild);
+  document.getElementById('portrait').replaceChildren(renderer.domElement);
   cam.position.set(.56,1,-3.22);cam.lookAt(0,.92,0);
   const key=new THREE.DirectionalLight(0xffeed9,2.4),rim=new THREE.DirectionalLight(0xb7dcff,3);
   key.position.set(3,4,-4);rim.position.set(-2,3,2);
@@ -131,15 +131,21 @@ function mountPeople(){
   function show(step){
     if(model){scene.remove(model);model.skeleton.dispose();}
     selectedLook=(selectedLook+step+people.length)%people.length;
-    try{localStorage.setItem('piescany-look',String(selectedLook));}catch{}
+    if(!CITY_HOST)try{localStorage.setItem('piescany-look',String(selectedLook));}catch{}
     model=humanMesh(selectedLook);scene.add(model);
     panel.querySelector('span').textContent=String(selectedLook+1).padStart(2,'0')+' / '+people.length;
-    panel.querySelector('strong').textContent=people[selectedLook].name;
+    panel.querySelector('strong').textContent=streetNames[selectedLook];
     renderer.render(scene,cam);
   }
-  panel.querySelectorAll('button').forEach((btn,i)=>btn.onclick=()=>show(i?1:-1));
-  show(0);
-  document.getElementById('startbtn').addEventListener('click',()=>{
+  panel.querySelectorAll('button').forEach((btn,i)=>{btn.disabled=false;btn.onclick=()=>show(i?1:-1);});
+  function restore(){
+    if(CITY_HOST?.save?.look!=null)selectedLook=validLook(CITY_HOST.save.look);
+    show(0);
+  }
+  window.addEventListener('city-login',restore);
+  restore();
+  window.addEventListener('city-enter',()=>{
+    window.removeEventListener('city-login',restore);
     model.skeleton.dispose();renderer.dispose();panel.remove();
   },{once:true});
 }

@@ -1,7 +1,7 @@
 // Adaptované modely stromov, listov, stebiel a skaly z príloh. Osi x,y,z v milimetroch.
 function groveModels(){
   if (VEGT.models) return VEGT.models;
-  const bytes = Uint8Array.from(atob(GROVE_DATA), c=>c.charCodeAt(0));
+  const bytes = decodeBytes(GROVE_DATA);
   const raw = new DataView(bytes.buffer);
   let offset = 0;
   const word = () => { const n=raw.getUint16(offset,true); offset+=2; return n; };

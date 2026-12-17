@@ -113,8 +113,9 @@ a `node --check`.
 | `098w_colliders.js` | **hitboxy** všetkých objektov (lampy, mobiliár, zvodidlá) – zásobník telies okolo hráča |
 | `098x_shadows.js` | kontaktné tiene áut a ľudí, mesačné tiene, počet tieňových svetiel |
 | `098y_crash.js` | **nárazy**: preliačiny a škrabance áut podľa rýchlosti v mieste nárazu, lámanie lámp/stĺpov, odhodenie mobiliáru, hydrant, praskliny budov |
-| `098z_perf.js` | **výkon vykresľovania a plynulosť**: tiene lámp, skrývanie za hmlou, maska trávy po krokoch, šablóny áut, zásobník postáv, predpríprava (`prewarm`), dynamické rozlíšenie |
-| `99_start.js` | štart: rozbalenie dát, boot, načítavacia obrazovka (percentá po jednom), správa „hra je načítaná“ + prezývka |
+| `098z_perf.js` | **výkon vykresľovania a plynulosť**: tiene lámp, skrývanie za hmlou, maska trávy po krokoch, šablóny áut, zásobník postáv, dynamické rozlíšenie |
+| `99_start.js` | štart, postup podľa skutočných fáz, prvý obraz a PBR na pozadí |
+| `intro.html`, `intro.css`, `access.js` | vstupná obrazovka, účet cez /enter, výber postavy a lokálny režim |
 
 ## 4. Kľúčové technické princípy
 - **Súradnice**: herné metre, os x/z, mapa otočená o 13,9° (dráha letiska = os). Prevod GPS ↔ hra v `tools/data/proj.py`
@@ -151,10 +152,11 @@ a `node --check`.
   - Kreslenie: veľké statické siete sa delia `splitGeoTiles` (cesty 512/1024 m, trávniky a voda 1024 m) s dohľadom
     podľa druhu; terén a statické objekty za hmlou sa nekreslia; vozidlá ďalej ako 750 m sa skryjú;
     tiene lámp (reflektory) kreslia len autá, ľudí a blízke stromy a prepočítavajú sa striedavo (každá 2. snímka).
-  - Bez sekania: všetko, čo by sa vytváralo počas jazdy, je pripravené vopred alebo rozložené – `prewarm()`
-    pri načítaní (všetky shadery vrátane tieňových, geometria a textúry naraz), šablóny áut (zdieľaná geometria),
-    zásobník modelov chodcov, najviac 1 nový chodec/auto za snímku, maska trávy sa kreslí po krokoch ≤ 1 ms,
-    brány pozemkov cez mriežku. Nové materiály počas hry pridávaj do `prewarm()`.
+  - Pri štarte sa vykreslí viditeľné okolie. Dohľad sa rozšíri počas prvých piatich sekúnd.
+    Detailné stromy vznikajú podľa potreby. Po zmene modelov stromov obnov atlas vzdialených stromov
+    cez `node test/bake-trees.js` so statickým GAME_URL a znova spusti `bash build.sh`.
+    Server posiela herný modul oddelene s kompresiou gzip a adresou odvodenou z obsahu.
+    Používateľské údaje sú len v necachovanej vstupnej stránke a odpovediach API.
   - Dynamické rozlíšenie (`drs`) drží ~60 FPS; až keď nestačí (FPS < 45 pri 60 % rozlíšení), automatická kvalita
     vypne efekty/zníži dohľad/tiene.
   - Meranie: `test/prof.js` (rozpis snímky po systémoch + špičky pri jazde mestom), `test/cpuprof.js` (CPU profil),
