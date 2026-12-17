@@ -294,7 +294,7 @@ class Player extends Character {
   get weapon() { return this.weapons[this.wi]; }
   respawn(ax, az) {
     this.dead = false; this.health = 100; this.armor = 50;
-    this.weapons[0].ammo = 30; this.weapons[0].reserve = 210; this.weapons[1].ammo = 12; this.weapons[1].reserve = 72;
+    this.weapons[0].ammo = 30; this.weapons[0].reserve = 210; this.weapons[1].ammo = this.weapons[1].mag; this.weapons[1].reserve = 72;
     this.weapons.forEach((w) => { w.reloading = 0; w.cooldown = 0; });
     this.body.collisionFilterGroup = CG.PLAYER; this.body.collisionFilterMask = CG.GROUND | CG.STATIC | CG.VEHICLE | CG.PROP | CG.NPC;
     this.body.position.set(game.world.localX(ax), 0.95, game.world.localZ(az));
@@ -324,11 +324,9 @@ class Player extends Character {
     if (this.inVehicle || this.dead) return;
     const inp = game.input;
     // výber zbrane
-    if (inp.hit('Digit1')) { this.wi = 0; game.audio.click(); }
-    if (inp.hit('Digit2')) { this.wi = 1; game.audio.click(); }
     if (inp.hit('KeyR')) this.weapon.reload();
     for (const w of this.weapons) w.update(dt);
-    this.aiming = inp.btn(2);
+    this.aiming = inp.btn(2)&&!this.weapon.item;
     this.aimPitch = game.cameraRig.pitch;
     // padák
     if (!this.grounded && !this.chuteOpen && this.body.velocity.y < -7) {

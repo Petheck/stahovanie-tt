@@ -1,8 +1,7 @@
 # Predmety z kolesa – realistické modely (nôž, vodka, baterka)
 
 Tento priečinok obsahuje **hotové 3D modely** troch predmetov z kolesa (Tab). Modely sú urobené
-1:1 podľa predlôh v `predlohy/`. **Zatiaľ nie sú zapojené do hry.** Hra (`hra/index.html`) a build
-(`hra/dev/build.sh`) sa nemenili. Ďalšia úloha je pripojiť ich do ruky v prvej osobe.
+1:1 podľa predlôh v `predlohy/`. Hra používa tieto modely cez `hra/dev/build.sh`. Úchopy a animácie sú v [priečinku postáv](../predmety%20in%20hands/README.md).
 
 ## Obsah
 | súbor | čo to je |
@@ -26,19 +25,6 @@ Tento priečinok obsahuje **hotové 3D modely** troch predmetov z kolesa (Tab). 
 - **Baterka** – `ITEMS.torch()`: profil z fotky po korekcii perspektívy (dĺžka ~23 cm, telo Ø 31 mm, hlava Ø 43 mm), os Y,
   hlava (šošovka) v **+Y**, počiatok v strede. Obsahuje vrúbkovanie (normal map + maska v shaderi), frézovanú plôšku,
   rebrá na hlave, červený prstenec, zúbkovaný rámik so šošovkou, reflektorom a LED a fazetovú koncovku.
-
-## Ako zapojiť do hry (návrh pre ďalšiu AI)
-1. Skopíruj `predmety.js` do `hra/dev/src/` (napr. ako `098n_items.js`) a zaraď ho do zoznamu v `hra/dev/build.sh`
-   **pred** `098o_gameplay.js`. Modul je jedna IIFE a do globálneho rozsahu pridá iba `ITEMS`. `THREE` už importuje `01_core.js`.
-2. V `098o_gameplay.js` je `Game.prototype.buildViewmodels`: teraz stavia jednoduché modely `I.torch`, vodky a ďalších
-   predmetov a nastavuje polohu v ruke v `userData.hip`. Nahraď ich: `I.torch = ITEMS.torch()` atď. Treba nastaviť
-   rotáciu a polohu podľa rámov uvedených vyššie a doladiť `hip`. Koleso a poradie predmetov sú v `ITEM_ORDER`.
-3. **Nôž v kolese zatiaľ nie je** (sú tam päste, sekera, nožnice…). Treba pridať `new Weapon({ key: 'knife', melee: ... })`,
-   ikonu v `drawItemIcon` a popis v `drawWheel`.
-4. Výkon: sklo vodky používa `transmission`, čo znamená ďalší prechod renderu. V hre zváž lacnejšie sklo
-   (`transparent` + odrazy), ak to bude brzdiť. Všetky nové materiály pridaj do `prewarm()` (`098z_perf.js`), inak bude hra sekať.
-5. Baterka v ruke: šošovke sa hodí emisívny materiál, keď svieti (`flashOn`).
-6. Písmo „Extra Jemná“ sa kreslí systémovým písaným fontom (Brush Script MT / Segoe Script…). Na inom systéme môže vyzerať inak.
 
 ## Náhľad / test
 ```bash

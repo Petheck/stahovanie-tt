@@ -34,11 +34,12 @@ test('Účty, postup, izolácia hosťa a dvaja hráči', {timeout:14000},async t
     return [socket,JSON.parse(hello).id];
   };
   const [a,id]=await join(),[b]=await join();
-  a.send(JSON.stringify({n:'Adam',look:12,p:[1,2,3],v:{t:'car',r:'sedan',q:[0,0,0,1],c:3}}));
+  a.send(JSON.stringify({n:'Adam',look:12,w:'fist',punch:-.85,p:[1,2,3],v:{t:'car',r:'sedan',q:[0,0,0,1],c:3}}));
   let players;
   do{players=JSON.parse((await once(b,'message'))[0]).players;}while(!players.length);
   assert.equal(players[0].peer,id);
   assert.equal(players[0].presence.look,12);
+  assert.equal(players[0].presence.punch,-.85);
   assert.deepEqual(players[0].presence.p,[1,2,3]);
   assert.equal(players[0].presence.v.r,'sedan');
   await new Promise(resolve=>setTimeout(resolve,65));

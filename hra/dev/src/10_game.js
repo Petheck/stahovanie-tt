@@ -164,15 +164,15 @@ class HUD {
     if (this.msgT > 0) { this.msgT -= dt; if (this.msgT <= 0) this.el.msg.style.opacity = 0; }
     this.set('zone', this.el.zone, 'className', g.playerInRestricted && !p.dead ? 'shadowtxt' : 'shadowtxt hidden');
     // zbraň / vozidlo
-    const showCross = !p.dead && !v?.paint && (!v || v.type === 'car' || v.type === 'tank' || v.type === 'attack' || (v.type === 'heli' && v.camMode === 'chase'));
-    this.set('cross', this.el.cross.style, 'display', showCross && !(v && v.type === 'jet') ? 'block' : 'none');
+    const showCross=!p.dead&&!v&&!g.wheel?.open&&!p.chuteOpen&&['rifle','pistol'].includes(p.weapon.key);
+    this.set('cross',this.el.cross.style,'display',showCross?'block':'none');
     this.hitT -= dt;
     this.set('crossHit', this.el.cross, 'className', this.hitT > 0 ? 'hit' : '');
     if (!v) {
       this.set('wvis', this.el.weapon.style, 'display', 'block');
       const wp = p.weapon;
       this.set('wname', this.el.wname, 'textContent', wp.name + (wp.reloading > 0 ? ' – NABÍJAM' : ''));
-      this.set('wammo', this.el.wammo, 'innerHTML', wp.melee ? `<small>${wp.melee === 'axe' ? 'drevené ploty, živé ploty, brány' : 'pletivo'}</small>` : `${wp.ammo} <small>/ ${wp.reserve}</small>`);
+      this.set('wammo', this.el.wammo, 'innerHTML', wp.melee ? '' : `${wp.ammo} <small>/ ${wp.reserve}</small>`);
       this.set('vehvis', this.el.veh, 'className', 'shadowtxt hidden');
       this.set('vehhpvis', this.el.vehhp, 'className', 'shadowtxt hidden');
     } else {
@@ -961,7 +961,7 @@ class Game {
       car.look=car.tilt=0;
       if(car.dash)car.dash.panel.visible=car.camMode==='cockpit';
     }
-    if (inp.hit('KeyL')) this.toggleFlashlight();
+    if (inp.hit('KeyL')&&this.player.weapon.key==='torch') this.toggleFlashlight();
     if ((inp.hit('F1') || inp.hit('Backquote')) && inp.locked) this.toggleDebug();
     // --- nastupovanie / vystupovanie
     if (!p.dead) {

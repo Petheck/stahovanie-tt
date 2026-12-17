@@ -95,7 +95,9 @@ const vector=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>Number.isFinite(x
 function state(s){
   if(!vector(s?.p,3))return null;
   const v=s.v,car=v?.t==='car'&&vector(v.q,4);
-  return {p:s.p,look:Number.isInteger(s.look)&&s.look>=0&&s.look<14?s.look:0,n:String(s.n||'').replace(/[<>\x00-\x1f]/g,'').slice(0,16),o:s.o|0,
+  const w=['rifle','pistol','knife','vodka','torch','fist'].includes(s.w)?s.w:'fist';
+  const punch=w==='fist'&&Number.isFinite(s.punch)?Math.max(-1,Math.min(1,s.punch)):0;
+  return {p:s.p,w,punch,look:Number.isInteger(s.look)&&s.look>=0&&s.look<14?s.look:0,n:String(s.n||'').replace(/[<>\x00-\x1f]/g,'').slice(0,16),o:s.o|0,
     s:Number.isFinite(s.s)?Math.max(0,Math.min(500,s.s)):0,y:Number.isFinite(s.y)?s.y:0,
     dd:s.dd?1:0,hp:Math.max(0,Math.min(100,s.hp|0)),
     v:car?{t:'car',r:v.r==='sedan'?'sedan':'jeep',c:Math.abs(v.c|0)%20,q:v.q}:null};

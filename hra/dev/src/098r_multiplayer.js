@@ -16,7 +16,7 @@ function cityConnect(g,status){
   function connect(){
     const socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/room');
     const transport={async presence(s){
-      if(socket.readyState===1&&socket.bufferedAmount<16384)socket.send(JSON.stringify({n:s.n,look:s.look,p:s.p,y:s.y,s:s.s,dd:s.dd,hp:s.hp,v:s.v,o:s.o}));
+      if(socket.readyState===1&&socket.bufferedAmount<16384)socket.send(JSON.stringify({n:s.n,look:s.look,w:s.w,punch:s.punch,p:s.p,y:s.y,s:s.s,dd:s.dd,hp:s.hp,v:s.v,o:s.o}));
     }};
     socket.onmessage=({data})=>{
       const msg=JSON.parse(data);
@@ -80,7 +80,7 @@ Game.prototype.mpSend = function (dt) {
   if (!MP.room || !this.started) return;
   MP.sendT -= dt; if (MP.sendT > 0) return; MP.sendT = 0.066;
   const p = this.player, v = p.inVehicle, src = v ? v.renderPos : p.renderPos, R = (x) => Math.round(x * 100) / 100;
-  const st = { n: MP.nick, look:selectedLook, o: MP.seed, p: [R(this.world.absX(src.x)), R(src.y), R(this.world.absZ(src.z))], y: R(v ? Math.atan2(-v.forward(_v1).x, -v.forward(_v1).z) : this.cameraRig.yaw), pi: R(this.cameraRig.pitch),
+  const st = { n: MP.nick, look:selectedLook, punch:p.weapon.key==='fist'?this.vm2.side*this.vm2.swing:0, o: MP.seed, p: [R(this.world.absX(src.x)), R(src.y), R(this.world.absZ(src.z))], y: R(v ? Math.atan2(-v.forward(_v1).x, -v.forward(_v1).z) : this.cameraRig.yaw), pi: R(this.cameraRig.pitch),
     s: R(v ? v.speed : Math.hypot(p.body.velocity.x, p.body.velocity.z)), w: p.weapon.key, hp: Math.round(p.health), dd: p.dead ? 1 : 0, k: MP.kills, d: MP.deaths, kb: MP.kb, hit: MP.hits.slice(-10), sh: MP.shot };
   if (v) { const q = v.renderQuat; st.v = { t: v.type, r: v.variant || '', c: v.paintIdx || 0, q: [R(q.x), R(q.y), R(q.z), R(q.w)] }; } else st.v = null;
   MP.room.presence(st).catch(() => {});
@@ -116,6 +116,8 @@ class RemotePlayer {
   }
   apply(pr) {
     dress(this.model,validLook(pr.look));
+    const punch=Number.isFinite(pr.punch)?clamp(pr.punch,-1,1):0;
+    this.strike=Math.abs(punch);this.strikeSide=Math.sign(punch);
     const nick = MP_SAFE(pr.n) || 'Hráč'; if (nick !== this.nick) { this.nick = nick; this.drawLabel(); }
     this.target.set(+pr.p[0] || 0, +pr.p[1] || 0, +pr.p[2] || 0); this.tyaw = +pr.y || 0; this.speed = +pr.s || 0; this.weapon = pr.w; this.hp = +pr.hp || 0; this.k = +pr.k || 0;
     if (this.first) { this.pos.copy(this.target); this.yaw = this.tyaw; this.first = false; }
@@ -156,6 +158,10 @@ class RemotePlayer {
       if (this.dead) m.root.position.y = this.pos.y - 0.75;
       this.phase += dt * this.speed * 2.1; const amp = clamp(this.speed / 4, 0, 1), s = Math.sin(this.phase);
       stridePose(m.skin,this.phase,this.dead?0:this.speed);
+      if(!this.dead&&this.weapon==='fist'&&this.strike>0){
+        strikePose(m.skin,this.strikeSide,1-this.strike);
+        this.strike=Math.max(0,this.strike-dt/.42);
+      }
       m.legL.rotation.x = s * 0.6 * amp; m.legR.rotation.x = -s * 0.6 * amp;
       const armed = this.weapon === 'pistol' || this.weapon === 'rifle';
       if (armed) { m.armR.rotation.set(-1.35, 0, 0.1); m.armL.rotation.set(-1.25, 0, -0.45); } else { m.armL.rotation.set(-s * 0.5 * amp, 0, 0); m.armR.rotation.set(s * 0.5 * amp, 0, 0); }
@@ -203,10 +209,18 @@ function mpProxyCar(variant, paint) {
 // ---------------------------------------------------------------- moje výstrely: zásah iných hráčov
 {
   const _fire = Player.prototype.fire;
+  const contact=Player.prototype.meleeContact;
+  Player.prototype.meleeContact=function(w){
+    contact.call(this,w);reportHit(w);
+  };
   Player.prototype.fire = function () {
-    const w = this.weapon;
+    if(game.wheel.open)return;
+    const w=this.weapon;
     _fire.call(this);
-    if (!MP.room || w.item) return;
+    if(!w.item&&!w.melee)reportHit(w);
+  };
+  function reportHit(w){
+    if (!MP.room) return;
     const g = game, cam = g.camera, o = cam.position.clone(), d = cam.getWorldDirection(new THREE.Vector3());
     const range = w.melee ? 1.8 : 400;
     let best = null;

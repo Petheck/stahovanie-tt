@@ -3,14 +3,18 @@ const people=[];
 let selectedLook=0;
 async function loadPeople(){
   const loader=new THREE.TextureLoader();
+  if(PEOPLE_DATA.some(([name],i)=>HAND_PROFILES[i]?.name!==name))throw Error('Chybná postupnosť profilov rúk');
   await Promise.all(PEOPLE_DATA.map(async([name,count,groups,encoded],id)=>{
     const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
     const raw=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     const view=new DataView(raw),pos=[],uv=[],ids=[],weights=[],geo=new THREE.BufferGeometry();
     for(let i=0;i<count*13;i+=13){
       for(let j=0;j<5;j++) (j<3?pos:uv).push(view.getInt16(i+2*j,true)/10000);
-      ids.push(view.getUint8(i+10),view.getUint8(i+11),0,0);
-      const f=view.getUint8(i+12)/255; weights.push(1-f,f,0,0);
+      // Váhu pôvodnej panvy rozdeľ plynulo cez pás na hrudník.
+      const a=view.getUint8(i+10),b=view.getUint8(i+11),f=view.getUint8(i+12)/255;
+      const waist=THREE.MathUtils.smoothstep(pos[pos.length-2],.91,1.26);
+      const chestA=a===0?(1-f)*waist:0,chestB=b===0?f*waist:0;
+      ids.push(a,b,10,0);weights.push(1-f-chestA,f-chestB,chestA+chestB,0);
     }
     geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
@@ -32,7 +36,7 @@ async function loadPeople(){
 }
 function validLook(id){return Number.isInteger(id)&&id>=0&&id<people.length?id:0;}
 function humanMesh(id,legs=false){
-  const asset=people[id], bones=Array.from({length:10},()=>new THREE.Bone());
+  const asset=people[id], bones=Array.from({length:11},()=>new THREE.Bone());
   // V prvej osobe posuň pás za spodný okraj záberu. Chodidlá ostanú pri zemi.
   if(legs&&!asset.legMats)asset.legMats=asset.mats.map(source=>{
     const mat=new THREE.MeshBasicMaterial({map:source.map,color:0x909db7,side:THREE.DoubleSide});
@@ -43,15 +47,15 @@ function humanMesh(id,legs=false){
     return mat;
   });
   const mesh=new THREE.SkinnedMesh(legs?legGeometry(asset):asset.geo,legs?asset.legMats:asset.mats);
-  mesh.add(bones[0]);
+  mesh.add(bones[0]);bones[0].add(bones[10]);bones[10].position.y=.99;
   for(const [i,s] of [[1,-1],[5,1]]){
-    bones[0].add(bones[i],bones[i+2]);
+    bones[0].add(bones[i]);bones[10].add(bones[i+2]);
     bones[i].position.set(s*.108,.946,0);
     bones[i].add(bones[i+1]);bones[i+1].position.set(0,-.445,0);
-    bones[i+2].position.set(s*.19,1.486,0);
+    bones[i+2].position.set(s*.19,.496,0);
     bones[i+2].add(bones[i+3]);bones[i+3].position.set(s*.158,-.252,0);
   }
-  bones[0].add(bones[9]);bones[9].position.y=1.54;
+  bones[10].add(bones[9]);bones[9].position.y=.55;
   mesh.bind(new THREE.Skeleton(bones));
   mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.92,0),1.44);mesh.castShadow=!legs;mesh.receiveShadow=true;
   mesh.userData.look=id;stridePose(mesh,0,0);
@@ -74,6 +78,7 @@ function legGeometry(asset){
 }
 function stridePose(mesh,phase,speed){
   const b=mesh.skeleton.bones,walk=Math.min(1,speed/2.5),run=THREE.MathUtils.smoothstep(speed,4.5,7.6);
+  b[10].rotation.set(0,0,0);b[0].rotation.set(0,0,0);
   mesh.position.y=-.026*walk*Math.abs(Math.cos(phase));
   for(const [i,s] of [[1,-1],[5,1]]){
     const swing=s*Math.sin(phase),lift=Math.max(0,s*Math.cos(phase));
@@ -155,15 +160,18 @@ function freeStep(g,V,p,dt,active){
   V.feet.rotation.y=g.cameraRig.yaw;
   stridePose(V.legs,V.step,V.pace);
 }
-function swingHands(V,ud){
-  const run=THREE.MathUtils.smoothstep(V.pace,4.5,7.6);
-  const amp=Math.min(1,V.pace/2.5)*(1-Math.sin(V.swing*Math.PI));
-  for(const [arm,side] of [[ud.R,1],[ud.L,-1]]){
-    const forward=-side*Math.sin(V.step),rise=Math.cos(V.step*2);
-    arm.position.z-=forward*amp*(.076+.065*run);
-    arm.position.y=(side>0?-.18:-.19)+amp*(forward*(.046+.036*run)-.035+.012*rise);
-    arm.position.x+=side*amp*(.042-forward*.027);
-    arm.rotation.x=.35+amp*(.17*forward+run*.28);
-    arm.rotation.z=side*amp*(.11+.13*forward);
-  }
+
+// Rovnaká fáza úderu ako na kamere hráča. Váha ide z bokov do ramena.
+function strikePose(mesh,side,t){
+  const b=mesh.skeleton.bones,{hit,guard,twist,wind}=HANDS.beat(t);
+  const front=side>0?7:3,other=side>0?3:7;
+  b[0].rotation.y=side*.19*twist;
+  b[10].rotation.set(-.16*hit,side*.37*twist,side*.09*wind);
+  b[9].rotation.y-=side*.39*twist;
+  b[front].rotation.x+=.51*guard+1.02*hit-.34*wind;
+  b[front+1].rotation.x+=1.38*(guard-hit);
+  b[other].rotation.x+=.48*guard;b[other+1].rotation.x+=1.53*guard;
+  b[side>0?1:5].rotation.x+=.23*twist;
+  b[side>0?6:2].rotation.x-=.19*guard;
+  mesh.position.y-=.036*guard;
 }

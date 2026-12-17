@@ -72,8 +72,9 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 - **Hranica mapy**: červená stena (viditeľná zblízka) podľa vyznačeného obrysu, na strane Váhu v strede rieky;
   pešo ani autom sa ďalej nedostaneš, lietadlom áno.
 - **Prvá osoba** pešo (rukavice, zbrane a predmety v rukách), tretia osoba vo vozidlách.
-- **Tab (podržať)** – koleso predmetov (spomalenie času): päste, pištoľ, puška, sekera, nožnice,
-  baterka, nekonečná fľaša vodky (dúšok = štvrť fľaše, opitosť: kývanie, rozmazanie, hviezdičky), snack (+40 zdravia).
+- **Tab (podržať)** otvorí koleso. Vyber myšou a uvoľni Tab. Kláves 1 vyberie AK, 2 pištoľ, 3 nôž, 5 prázdne ruky, 6 baterku a 7 vodku.
+- Ľavé tlačidlo vykoná akciu. Pri prázdnych rukách sa striedajú údery, pravé tlačidlo zdvihne ruky do postoja.
+- [Modely a animácie pre jednotlivé postavy](predmety%20in%20hands/README.md)
 - **Streľba**: rozptyl podľa pohybu, spätný ráz, záblesk osvetlí okolie; mierenie pravým tlačidlom.
 - **Autá**: ~10 s na 100 km/h, max ~180 km/h, brzdná dráha zo 100 km/h ~42 m, drift ručnou brzdou (medzerník);
   svetlá stále, brzdové a cúvacie svetlá; rýchlomer. Po strelách auto dymí, horí a až potom vybuchne;
@@ -125,7 +126,7 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
   Cez deň budovy a stromy vrhajú tiene (predvolene stredná kvalita tieňov, dosah ~150 m).
 - **Pozemky**: rodinné domy majú oplotené pozemky (pletivo, drevený plot, kovový plot, múr, živý
   plot) s vrátami a bránkou – **E** ich otvorí/zatvorí. Do domov sa nevchádza. Auto pri náraze plot
-  prerazí, **nožnicami (4)** sa dá prestrihnúť pletivo, **sekerou (3)** rozbiť drevený či živý plot.
+  prerazí.
 - **Zeleň**: osem druhov stromov (smrek, borovica, guľatý listnáč, lipa, breza, topoľ, javor,
   ovocné stromy), kríky (guľaté, zastrihnuté, kvitnúce), kvetinové záhony pri domoch, trsy trávy
   v meste okolo hráča, nová textúra trávnika (odtiene, suchšie miesta, ďatelina, kvietky).
@@ -136,7 +137,7 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 - **Polícia**: hliadky jazdia medzi bežnou premávkou. Pri hľadanosti v meste prichádza najprv polícia
   (sirény, majáky, navigácia po uliciach), policajti vystúpia a zasahujú; armáda až od 3 hviezd.
   Streľba v blízkosti polície spustí hľadanosť.
-- **Pohľad z prvej osoby (V)** s modelmi v ruke: puška, pištoľ, sekera, nožnice, baterka (L).
+- **Pohľad z prvej osoby** používa ruky podľa postavy. Zameriavač sa zobrazuje pri AK a pištoli.
 - Hra začína pred **Gymnáziom Pierra de Coubertina** (Námestie SNP); tam sa hráč aj vracia po smrti.
 - Mapa má **hranicu** (červená priesvitná stena) – za ňu sa nedá vyjsť ani vyletieť.
 - **Vojenská základňa** stojí na mieste piešťanského letiska (dráha v smere 014° ako skutočná,

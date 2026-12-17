@@ -419,7 +419,6 @@ Game.prototype.initTown = async function (prog) {
   this.initColliders();
   this.initShadows();
   if (this.initCrash) this.initCrash();
-  this.initFPS();
   this.initGameplay();
   this.initMultiplayer();
   this.phone = new CityPhone(this);
