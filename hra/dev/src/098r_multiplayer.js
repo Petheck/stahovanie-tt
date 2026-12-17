@@ -82,7 +82,7 @@ Game.prototype.mpSend = function (dt) {
   const p = this.player, v = p.inVehicle, src = v ? v.renderPos : p.renderPos, R = (x) => Math.round(x * 100) / 100;
   const st = { n: MP.nick, look:selectedLook, punch:p.weapon.key==='fist'?this.vm2.side*this.vm2.swing:0, o: MP.seed, p: [R(this.world.absX(src.x)), R(src.y), R(this.world.absZ(src.z))], y: R(v ? Math.atan2(-v.forward(_v1).x, -v.forward(_v1).z) : this.cameraRig.yaw), pi: R(this.cameraRig.pitch),
     s: R(v ? v.speed : Math.hypot(p.body.velocity.x, p.body.velocity.z)), w: p.weapon.key, hp: Math.round(p.health), dd: p.dead ? 1 : 0, k: MP.kills, d: MP.deaths, kb: MP.kb, hit: MP.hits.slice(-10), sh: MP.shot };
-  if (v) { const q = v.renderQuat; st.v = { t: v.type, r: v.variant || '', c: v.paintIdx || 0, q: [R(q.x), R(q.y), R(q.z), R(q.w)] }; } else st.v = null;
+  if (v) { const q = v.renderQuat; st.v = { t: v.type, r: v.variant || '', m:v.spec?.id, c: v.paintIdx || 0, q: [R(q.x), R(q.y), R(q.z), R(q.w)] }; } else st.v = null;
   if (v && (v.type==='jet' || v.type==='heli' || v.type==='attack')) {
     st.v.power = R(v.type==='jet' ? v.throttle : v.rpm);
     st.v.gear = R(v.gearPos ?? 1);
@@ -91,7 +91,7 @@ Game.prototype.mpSend = function (dt) {
       st.v.hook = _v1.subVectors(v.hookMesh.position,v.renderPos).toArray().map(R);
       if (v.cargo) {
         const c = v.cargo;
-        st.v.load = {r:c.variant,c:c.paintIdx,q:c.renderQuat.toArray().map(R)};
+        st.v.load = {r:c.variant,m:c.spec?.id,c:c.paintIdx,q:c.renderQuat.toArray().map(R)};
       }
     }
   }
@@ -180,7 +180,7 @@ class RemotePlayer {
     }
     // vozidlo – len vizuálna kópia
     if (inVeh && this.veh.t === 'car') {
-      if (!this.vehicle || this.vehicleKey !== this.veh.r + this.veh.c) { this.disposeVehicle(); this.vehicle = mpProxyCar(this.veh.r === 'sedan' ? 'sedan' : 'jeep', this.veh.c | 0); this.vehicleKey = this.veh.r + this.veh.c; }
+      if (!this.vehicle || this.vehicleKey !== this.veh.r + this.veh.c + ':' + this.veh.m) { this.disposeVehicle(); this.vehicle = mpProxyCar(this.veh.r === 'sedan' ? 'sedan' : 'jeep', this.veh.c | 0, this.veh.m); this.vehicleKey = this.veh.r + this.veh.c + ':' + this.veh.m; }
       const q = this.veh.q; this.vehicle.position.set(lx, this.pos.y, lz); if (Array.isArray(q)) this.vehicle.quaternion.set(+q[0] || 0, +q[1] || 0, +q[2] || 0, +q[3] || 1).normalize();
       this.vehicle.visible = true;
     } else if (inVeh && ['heli','attack','jet'].includes(this.veh.t)) {
@@ -219,14 +219,14 @@ class RemotePlayer {
 }
 function escHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 const MP_CARS = new Map();
-function mpProxyCar(variant, paint) {
+function mpProxyCar(variant, paint, model = -1) {
   // vizuálny model auta (bez fyziky) – postavený raz, potom klonovaný
-  const key = variant + paint;
+  const key = variant + paint + ':' + model;
   if (!MP_CARS.has(key)) {
-    const car = new Car(0, -20000, 0, false, variant, paint);
+    const car = new Car(0, -20000, 0, false, variant, paint, model);
     game.physics.removeBody(car.body); if (car.vehicle) car.vehicle.removeFromWorld(game.physics);
     car.root.parent && car.root.parent.remove(car.root);
-    car.wheelMeshes.forEach((w, i) => w.position.set(i % 2 ? 0.86 : -0.86, variant === 'sedan' ? -0.45 : -0.6, i < 2 ? -1.32 : 1.32));
+    if (!car.spec) car.wheelMeshes.forEach((w, i) => w.position.set(i % 2 ? 0.86 : -0.86, variant === 'sedan' ? -0.45 : -0.6, i < 2 ? -1.32 : 1.32));
     MP_CARS.set(key, car.root);
   }
   const g = MP_CARS.get(key).clone(); game.scene.add(g); return g;
@@ -361,10 +361,10 @@ class RemoteAircraft {
       this.cableLine.quaternion.setFromUnitVectors(UP,d.normalize());
       this.indicator.material = v.load ? MAT.lightGreen : MAT.lightBlue;
       if (v.load) {
-        const key=v.load.r+v.load.c;
+        const key=v.load.r+v.load.c+':'+v.load.m;
         if (key!==this.carKey) {
           this.drop();
-          this.car=mpProxyCar(v.load.r,v.load.c);
+          this.car=mpProxyCar(v.load.r,v.load.c,v.load.m);
           this.carKey=key;
         }
         this.car.quaternion.fromArray(v.load.q).normalize();

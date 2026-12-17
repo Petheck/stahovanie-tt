@@ -234,11 +234,6 @@ Game.prototype.initPolice = function () {
 })();
 // hliadky polície medzi bežnou premávkou
 (function () {
-  const sp = TrafficManager.prototype.spawn;
-  TrafficManager.prototype.spawn = function () {
-    const n0 = this.list.length; sp.call(this);
-    if (this.list.length > n0 && Math.random() < 0.12) { const td = this.list[this.list.length - 1]; if (!td.v.police) makePolice(td.v); }
-  };
   const upd = TrafficManager.prototype.update;
   TrafficManager.prototype.update = function (dt) {
     upd.call(this, dt);
