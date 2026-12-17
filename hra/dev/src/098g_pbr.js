@@ -20,7 +20,7 @@ Game.prototype.loadPBR = function () {
   T.fault = get('cracked_concrete_02',true); T.faultN = get('cracked_concrete_02_n',false);
   T.stone = get('cracked_concrete',true); T.stoneN = get('cracked_concrete_n',false);
   T.render = get('rough_plaster_broken',true); T.brick = get('damaged_plaster',true);
-  set('plaster', 1, true); set('roof', 1, true);
+  set('plaster', 1); set('roof', 1, true);
   this.pbrState = 'loading';
 };
 Game.prototype.applyPBR = function (T) {
@@ -58,6 +58,6 @@ Game.prototype.applyPBR = function (T) {
   if (city.mats.green) { city.mats.green.map = T.grass.c; city.mats.green.color.setHex(0xeaf5e2); city.mats.green.needsUpdate = true; }
   // fasády a strechy (sivé textúry, farbu určuje budova)
   U.uBrick.value = T.brick; U.uPeel.value = T.render;
-  U.uWallT.value = T.plaster.c; U.uRoofT.value = T.roof.c; U.uFlatT.value = T.concrete.c; U.uPbr.value = 1;
+  U.uWallT.value = T.plaster.c; if (T.plaster.n) { U.uWallN.value = T.plaster.n; U.uWallNOn.value = 1; } U.uRoofT.value = T.roof.c; U.uFlatT.value = T.concrete.c; U.uPbr.value = 1;
   this.pbrState = 'ok';
 };

@@ -273,6 +273,18 @@ Automatická kvalita pri dlhodobo nízkom FPS postupne znižuje efekty, dohľadn
   Ak sa podarí stiahnuť dlaždice LLS pre Piešťany (napr. ručne z geoportal.sk), dajú sa doplniť
   bez zmeny mapy: výška, hrebeň a sklon strechy sa zmerajú nad existujúcimi pôdorysmi.
 
+## Fasády budov (3D stavebnica)
+- V okolí hráča majú budovy skutočné 3D okná: hlboké ostenie, vystupujúce šambrány, plechové parapety, drevené alebo plastové
+  rámy a za sklom izby s nábytkom, záclonami, závesmi, žalúziami a rôznym svetlom (asi tretina okien svieti).
+- Bytovky majú balkóny s betónovou doskou a kovovým zábradlím (ozdobné prúty 50. rokov, plech lodžií na panelákoch,
+  sklo pri hoteloch), na balkónoch kvety, stoličky, sušiaky a vianočné svetielka.
+- Vchody: odstupňovaný portál, strieška, presklené dvere s osvetlenou chodbou, schodíky, svetlo, číslo domu a zvončeky.
+- Na fasádach sú vetracie mriežky, klimatizácie, satelity, káble, plynové a elektromerové skrinky, bleskozvody, suterénne okná,
+  zvody, rímsy a sokel; obchody majú výklady s markízami. Strechy majú žľaby, rady komínov a antény.
+- Pouličné lampy svietia aj na fasády (16 ďalších lámp v shaderi) a majú svetelnú hmlu. Ďaleké okná majú hĺbku (paralaxa).
+- Typy budov: rodinné domy, bytovky 50. rokov, paneláky (škáry, zateplenie), meštianske domy v centre (bosáž, rímsy),
+  kúpeľné hotely. Návrh a stav: `BUDOVY_HYPERREALIZMUS.md`, `dev/BUDOVY_STAV.md`.
+
 ## Licencie assetov
 - Textúry: ambientCG a Poly Haven, CC0 – zoznam v `tex/LICENSES.md`.
 - Mapové dáta: Overture Maps Foundation / © prispievatelia OpenStreetMap (ODbL).

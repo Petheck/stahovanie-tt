@@ -111,10 +111,10 @@ function freeAfterUpload(geo) { for (const k in geo.attributes) geo.attributes[k
 const _rp0 = [0, 0, 0], _rp1 = [0, 0, 0], _rlo = [0, 0, 0], _rhi = [0, 0, 0];
 // zbierač geometrie budov jednej dlaždice
 class BGeo {
-  constructor() { this.p = []; this.n = []; this.c = []; this.d = []; this.idx = []; this.vc = 0; this.acc = 0; this.wl = 0; this.wh = 0; this.dr = []; this.d0 = -1; this.ds = 0; this.ao = []; }
+  constructor() { this.bl = []; this.bm = 0; this.p = []; this.n = []; this.c = []; this.d = []; this.idx = []; this.vc = 0; this.acc = 0; this.wl = 0; this.wh = 0; this.dr = []; this.d0 = -1; this.ds = 0; this.ao = []; }
   v(x, y, z, nx, ny, nz, col, kind, bid, u) {
     this.p.push(x, y, z); this.n.push(Math.round(nx * 127), Math.round(ny * 127), Math.round(nz * 127));
-    this.c.push((col >> 16) & 255, (col >> 8) & 255, col & 255, kind * 40 + (kind === 0 ? this.acc : 0)); this.d.push(bid, u, this.wl, this.wh); this.dr.push(this.d0, this.ds);
+    this.c.push((col >> 16) & 255, (col >> 8) & 255, col & 255, kind * 40 + (kind === 0 || kind === 6 ? this.acc : 0)); this.d.push(bid, u, this.wl, this.wh); this.dr.push(this.d0, this.ds); this.bl.push(this.bm);
     return this.vc++;
   }
   // konvexný mnohouholník s požadovaným smerom normály (body [x, y, z, u])
@@ -130,16 +130,16 @@ class BGeo {
     for (const q of pts) this.v(q[0], q[1], q[2], nx, ny, nz, col, kind, bid, q[3] || 0);
     for (let k = 1; k < pts.length - 1; k++) { if (flip) this.idx.push(base, base + k + 1, base + k); else this.idx.push(base, base + k, base + k + 1); }
   }
-  box(x, z, sx, sy, sz, y0, c, s, col, bid) {
+  box(x, z, sx, sy, sz, y0, c, s, col, bid, kS = K_PLAIN, kT = K_ROOF) {
     const hx = sx / 2, hz = sz / 2, y1 = y0 + sy;
     const P = (lx, lz, y) => [x + lx * c - lz * s, y, z + lx * s + lz * c, 0];
     const corners = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]];
     for (let k = 0; k < 4; k++) {
       const [ax, az] = corners[k], [bx, bz] = corners[(k + 1) % 4];
       const mx = (ax + bx) / 2, mz = (az + bz) / 2;
-      this.face([P(ax, az, y0), P(bx, bz, y0), P(bx, bz, y1), P(ax, az, y1)], [mx * c - mz * s, 0, mx * s + mz * c], col, K_PLAIN, bid);
+      this.face([P(ax, az, y0), P(bx, bz, y0), P(bx, bz, y1), P(ax, az, y1)], [mx * c - mz * s, 0, mx * s + mz * c], col, kS, bid);
     }
-    this.face([P(-hx, -hz, y1), P(hx, -hz, y1), P(hx, hz, y1), P(-hx, hz, y1)], [0, 1, 0], col, K_ROOF, bid);
+    this.face([P(-hx, -hz, y1), P(hx, -hz, y1), P(hx, hz, y1), P(-hx, hz, y1)], [0, 1, 0], col, kT, bid);
   }
   mesh(mat, depthMat) {
     const g = new THREE.BufferGeometry();
@@ -148,6 +148,7 @@ class BGeo {
     g.setAttribute('bcol', new THREE.BufferAttribute(new Uint8Array(this.c), 4, true));
     g.setAttribute('bdat', new THREE.Float32BufferAttribute(this.d, 4));
     g.setAttribute('bdoor', new THREE.Float32BufferAttribute(this.dr, 2));
+    g.setAttribute('bbal', new THREE.Float32BufferAttribute(this.bl, 1));
     g.setIndex(this.vc > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
     g.computeBoundingSphere();
     freeAfterUpload(g);
@@ -475,6 +476,7 @@ class City {
     this.n = n;
     const F = () => new Float32Array(n);
     this.bx = F(); this.bz = F(); this.bw = F(); this.bd = F(); this.ba = F(); this.bh = F(); this.rh = F(); this.colH = F(); this.cls = new Uint8Array(n); this.roof = new Uint8Array(n);
+    this.fcolA = new Uint32Array(n);
     this.hp = F(); this.maxHp = F(); this.state = new Uint8Array(n); this.curH = F(); this.colT = F(); this.burn = F();
     this.ringOff = new Int32Array(n); this.ringN = new Uint8Array(n); this.bdata = d;
     const fcA = new Int32Array(n), rcA = new Int32Array(n);
@@ -505,6 +507,11 @@ class City {
     this.stateData = new Uint8Array(SW * SH * 4);
     for (let i = 0; i < n; i++) this.stateData[i * 4] = 255;
     this.stateTex = new THREE.DataTexture(this.stateData, SW, SH, THREE.RGBAFormat);
+    // štýl budovy pre shader (098p_facade.js: facStyle): R = typ A..G, G = vek, B = šambrána, A = zateplenie
+    this.styleData = new Uint8Array(SW * SH * 4);
+    { const TY = { A: 1, B: 2, C: 3, D: 4, F: 5, G: 6 };
+      for (let i = 0; i < n; i++) { const st = facStyle(this, i); this.styleData[i * 4] = TY[st.type] || 6; this.styleData[i * 4 + 1] = Math.round(st.age * 255); this.styleData[i * 4 + 2] = st.trim; this.styleData[i * 4 + 3] = st.insulated ? 255 : 0; } }
+    this.styleTex = new THREE.DataTexture(this.styleData, SW, SH, THREE.RGBAFormat); this.styleTex.magFilter = this.styleTex.minFilter = THREE.NearestFilter; this.styleTex.needsUpdate = true;
     this.stateTex.magFilter = this.stateTex.minFilter = THREE.NearestFilter; this.stateTex.needsUpdate = true;
     // výška päty budovy podľa terénu (kopce mimo mesta; v meste 0)
     this.baseY = new Float32Array(n); const bd = new Float32Array(SW * SH);
@@ -515,29 +522,31 @@ class City {
     }
     this.baseTex = new THREE.DataTexture(bd, SW, SH, THREE.RedFormat, THREE.FloatType); this.baseTex.magFilter = this.baseTex.minFilter = THREE.NearestFilter; this.baseTex.needsUpdate = true;
     const T = cityTextures();
-    const uni = this.buildUni = { uState: { value: this.stateTex }, uBaseT: { value: this.baseTex }, uStateH: { value: SH }, uPlaster: { value: T.plaster }, uRoofT: { value: T.roof }, uBrick: { value:T.plaster }, uPeel: { value:T.plaster }, uWallT: { value: T.plaster }, uFlatT: { value: T.plaster }, uPbr: { value: 0 } };
+    const uni = this.buildUni = { uStyle: { value: this.styleTex }, uState: { value: this.stateTex }, uBaseT: { value: this.baseTex }, uStateH: { value: SH }, uPlaster: { value: T.plaster }, uRoofT: { value: T.roof }, uBrick: { value:T.plaster }, uPeel: { value:T.plaster }, uWallT: { value: T.plaster }, uWallN: { value: T.plaster }, uWallNOn: { value: 0 }, uFlatT: { value: T.plaster }, uPbr: { value: 0 } };
     const vtx = (sh) => {
-      sh.uniforms.uState = uni.uState; sh.uniforms.uStateH = uni.uStateH; sh.uniforms.uBaseT = uni.uBaseT;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 bdat; attribute vec4 bcol; attribute vec2 bdoor; uniform sampler2D uState; uniform sampler2D uBaseT; uniform float uStateH;\nvarying vec4 vBCol; varying vec2 vLp; varying vec3 vSt; varying vec3 vXZ; varying vec2 vW; varying vec2 vDr;')
+      sh.uniforms.uState = uni.uState; sh.uniforms.uStateH = uni.uStateH; sh.uniforms.uBaseT = uni.uBaseT; sh.uniforms.uStyle = uni.uStyle;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 bdat; attribute vec4 bcol; attribute vec2 bdoor; attribute float bbal; uniform sampler2D uState; uniform sampler2D uBaseT; uniform float uStateH;\nvarying float vKit; varying float vBid; varying vec3 vAbsP; varying float vBal; varying vec3 vViewA; varying vec3 vNrmO; uniform sampler2D uStyle; varying vec4 vSty;\nvarying vec4 vBCol; varying vec2 vLp; varying vec3 vSt; varying vec3 vXZ; varying vec2 vW; varying vec2 vDr;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vec2 suv = vec2((mod(bdat.x, 256.0) + 0.5) / 256.0, (floor(bdat.x / 256.0) + 0.5) / uStateH);
           vec4 st = texture2D(uState, suv);
           vLp = vec2(bdat.y, position.y); vBCol = bcol; vSt = st.rgb; vXZ = vec3(position.x, position.z, normal.y); vW = bdat.zw; vDr = bdoor;
-          transformed.y *= max(st.r, 0.004); transformed.y += texture2D(uBaseT, suv).r;`);
+          transformed.y *= max(st.r, 0.004); transformed.y += texture2D(uBaseT, suv).r;
+          vKit = st.a; vBid = bdat.x; vAbsP = transformed; vBal = bbal; vViewA = transformed - (cameraPosition - modelMatrix[3].xyz); vNrmO = normal; vSty = texture2D(uStyle, suv);`);
     };
-    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 });
     mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uLampP = FAC_U.uLampP; sh.uniforms.uLampC = FAC_U.uLampC;
       sh.uniforms.uAge=streetUniforms.uAge; sh.uniforms.uBrick=uni.uBrick; sh.uniforms.uPeel=uni.uPeel;
-      vtx(sh); sh.uniforms.uWet = CITY_UNI.uWet; sh.uniforms.uPlaster = uni.uPlaster; sh.uniforms.uRoofT = uni.uRoofT; sh.uniforms.uWallT = uni.uWallT; sh.uniforms.uFlatT = uni.uFlatT; sh.uniforms.uPbr = uni.uPbr; sh.uniforms.uNight = CITY_UNI.uNight;
+      vtx(sh); sh.uniforms.uWet = CITY_UNI.uWet; sh.uniforms.uPlaster = uni.uPlaster; sh.uniforms.uRoofT = uni.uRoofT; sh.uniforms.uWallT = uni.uWallT; sh.uniforms.uWallN = uni.uWallN; sh.uniforms.uWallNOn = uni.uWallNOn; sh.uniforms.uFlatT = uni.uFlatT; sh.uniforms.uPbr = uni.uPbr; sh.uniforms.uNight = CITY_UNI.uNight;
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec4 vBCol; varying vec2 vLp; varying vec3 vSt; varying vec3 vXZ; varying vec2 vW; varying vec2 vDr; uniform sampler2D uPlaster; uniform sampler2D uRoofT; uniform sampler2D uAge, uBrick, uPeel; uniform sampler2D uWallT; uniform sampler2D uFlatT; uniform float uPbr; uniform float uNight; uniform float uWet;
+        varying vec4 vBCol; varying vec2 vLp; varying vec3 vSt; varying vec3 vXZ; varying vec2 vW; varying vec2 vDr; varying float vKit; varying float vBid; varying vec3 vAbsP; varying float vBal; varying vec3 vViewA; varying vec3 vNrmO; varying vec4 vSty; uniform sampler2D uWallN; uniform float uWallNOn; ${FAC_HASH_GLSL} ${FAC_LAMP_GLSL} uniform sampler2D uPlaster; uniform sampler2D uRoofT; uniform sampler2D uAge, uBrick, uPeel; uniform sampler2D uWallT; uniform sampler2D uFlatT; uniform float uPbr; uniform float uNight; uniform float uWet;
         float bh2(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         // vyhladený obdĺžnik (bez zubatých hrán): x = vzdialenosť od stredu, y v rozsahu y0..y1
         float abox(float x, float hw, float y, float y0, float y1, float dx, float dy) { return smoothstep(hw + dx, hw - dx, abs(x)) * smoothstep(y0 - dy, y0 + dy, y) * smoothstep(y1 + dy, y1 - dy, y); }
         const vec3 SHUT[6] = vec3[6](vec3(0.2, 0.33, 0.22), vec3(0.38, 0.24, 0.14), vec3(0.85, 0.85, 0.82), vec3(0.25, 0.3, 0.38), vec3(0.45, 0.16, 0.12), vec3(0.32, 0.3, 0.28));
         const vec3 ACC[8] = vec3[8](vec3(0.0), vec3(0.89, 0.6, 0.31), vec3(0.91, 0.78, 0.35), vec3(0.61, 0.75, 0.42), vec3(0.44, 0.61, 0.78), vec3(0.79, 0.46, 0.35), vec3(0.66, 0.68, 0.69), vec3(0.37, 0.64, 0.63));`)
         .replace('#include <color_fragment>', `#include <color_fragment>
-          vec3 nightGlow = vec3(0.0);
+          vec3 nightGlow = vec3(0.0); float gGlass = 0.0, gWallK = 0.0, pgl = 1.0; vec2 gWallUV = vec2(vLp.x, vLp.y);
           vec3 col = vBCol.rgb; float aa = floor(vBCol.a * 255.0 + 0.5); float kind = floor((aa + 0.5) / 40.0); int acc = int(aa - kind * 40.0);
           float y = vLp.y, u = vLp.x, L = vW.x, eave = vW.y;
           float du = max(fwidth(u), 0.002) * 0.8, dy = max(fwidth(y), 0.002) * 0.8;
@@ -560,13 +569,43 @@ class City {
             float crack=texture2D(uAge,wallUV/12.1).b;
             float neglect=clamp(.17+upkeep*.69+.19*step(1.6,kind),0.,1.);
             float leaks=smoothstep(.55,.74,drip)*(.36+.64*smoothstep(eave-4.,eave,y));
-            float loss=smoothstep(.66,.8,erosion.r*.72+.41*neglect+.23*rising+.15*leaks);
+            float loss=smoothstep(.66,.8,erosion.r*.72+.41*neglect+.23*rising+.15*leaks)*smoothstep(1.4,.25,y);
             vec3 chipped=texture2D(uPeel,wallUV/3.6+upkeep).rgb;
             vec3 brick=texture2D(uBrick,wallUV/2.95+upkeep).rgb;
             col=mix(col,vec3(.39,.37,.33),.68*(1.-smoothstep(.51,.56,y)));
             col=mix(col,mix(chipped,brick,smoothstep(.65,.94,neglect)),loss*uPbr);
-            col*=1.-neglect*(.44*leaks+.23*rising+.5*crack+.29*(.5-erosion.r));
+            col*=1.-neglect*(.2*leaks+.23*rising+.16*crack+.12*(.5-erosion.r));
             col*=.67+.33*smoothstep(.0,.42,min(u,L-u));
+          }
+          if (kind < 4.5) {
+            float tyB = floor(vSty.r * 255.0 + 0.5);
+            if (tyB == 3.0 && L > 2.5) { // panelák: škáry panelov na úrovni podlaží a na hraniciach polí
+              float jy = abs(fract(y / 3.0 + 0.5) - 0.5) * 3.0, n2 = max(1.0, floor(L / 3.0)), cw2 = L / n2, ju = abs(fract(u / cw2 + 0.5) - 0.5) * cw2;
+              float joint = max(1.0 - smoothstep(0.01, 0.022 + dy, jy), 1.0 - smoothstep(0.01, 0.022 + du, ju)) * step(0.6, y);
+              col *= 1.0 - 0.3 * joint * (1.0 - vSty.a * 0.85);
+            }
+            if (tyB == 4.0 && eave > 5.0) { // meštiansky dom: bosáž prízemia a kordónová rímsa nad ním
+              float gd = abs(fract(y / 0.38 + 0.5) - 0.5) * 0.38;
+              col *= 1.0 - 0.2 * (1.0 - smoothstep(0.008, 0.016 + dy, gd)) * step(0.55, y) * step(y, 2.9);
+              col *= 1.0 + 0.1 * abox(0.0, 1e4, y, 2.95, 3.22, du, dy) - 0.3 * (1.0 - smoothstep(0.0, 0.06 + dy, abs(y - 2.93)));
+            }
+            if (vSty.a > 0.5) col = mix(col, vBCol.rgb * 0.97, 0.35); // zateplenie: hladšia, rovnomernejšia omietka
+            // tagy sprejom na sokli (procedurálne čmáranice, nie skutočné nápisy)
+            if (kind < 1.5 && y > 0.12 && y < 1.3) {
+              float seg = floor(u / 7.0), hs = facHash(vBid, seg, 4711.0);
+              if (hs < 0.33) {
+                float t = u - (seg * 7.0 + 0.8 + hs * 12.0);
+                if (t > 0.0 && t < 1.7) {
+                  float env = smoothstep(0.0, 0.15, t) * smoothstep(1.7, 1.45, t);
+                  float y1 = 0.66 + 0.2 * sin(t * 11.0 + hs * 40.0) * env + 0.05 * sin(t * 37.0 + hs * 9.0);
+                  float y2 = 0.5 + 0.15 * sin(t * 8.0 + 1.3 + hs * 20.0) * env;
+                  float dd2 = min(abs(y - y1), abs(y - y2) * 1.25), wv = 0.016 + 0.006 * sin(t * 50.0);
+                  float tg = (1.0 - smoothstep(wv, wv + 0.012 + dy, dd2)) * env;
+                  vec3 tc = hs < 0.11 ? vec3(0.04) : hs < 0.22 ? vec3(0.1, 0.16, 0.42) : vec3(0.72, 0.72, 0.76);
+                  col = mix(col, tc, tg * 0.85);
+                }
+              }
+            }
           }
           if (kind < 4.5 && kind != 3.0 && L > 1.8) {
             // okná rozložené po stene: celý počet políčok, okno v strede políčka (nikdy nie v rohu)
@@ -575,10 +614,14 @@ class City {
             float ci = floor(u / cw), cx = (u - (ci + 0.5) * cw);
             float fl = floor(y / 3.0), fy = y - fl * 3.0;
             float full = step((fl + 1.0) * 3.0, eave + 0.35); // len celé podlažia
-            float win = 0.0, frm = 0.0, sill = 0.0, bars = 0.0, hw = 0.55;
+            float win = 0.0, frm = 0.0, sill = 0.0, bars = 0.0, hw = 0.55, hasBal = 0.0, wy0 = 0.95;
             if (kind < 0.5 || (kind < 1.5 && fl > 0.5)) {
               hw = min(0.6, cw * 0.3);
-              win = abox(cx, hw, fy, 0.95, 2.35, du, dy); frm = abox(cx, hw + 0.08, fy, 0.87, 2.43, du, dy); sill = abox(cx, hw + 0.13, fy, 0.8, 0.88, du, dy);
+              // balkónové dvere: v stĺpci s balkónom (maska na stene) siaha otvor takmer k podlahe
+              float bmR = floor(vBal + 0.5); // maska je celé číslo – interpolácia ju môže mierne posunúť
+              hasBal = (bmR > 0.5 && fl > 0.5 && ci < 21.5) ? mod(floor(bmR / exp2(ci) + 0.0001), 2.0) : 0.0;
+              wy0 = hasBal > 0.5 ? 0.05 : 0.95;
+              win = abox(cx, hw, fy, wy0, 2.35, du, dy); frm = abox(cx, hw + 0.08, fy, wy0 - 0.08 + hasBal * 0.08, 2.43, du, dy); sill = abox(cx, hw + 0.13, fy, 0.8, 0.88, du, dy) * (1.0 - hasBal);
               bars = (smoothstep(0.035 + du, 0.035 - du, abs(cx)) + smoothstep(0.035 + dy, 0.035 - dy, abs(fy - 1.95))) * win;
               win *= full * step(0.5, fl + step(1.0, eave)); frm *= full; sill *= full;
             } else if (kind < 1.5) {
@@ -607,33 +650,83 @@ class City {
             float doorZone = 0.0;
             if (vDr.x >= 0.0) { float dd = vDr.y > 0.5 ? mod(u - vDr.x + vDr.y * 0.5, vDr.y) - vDr.y * 0.5 : u - vDr.x; doorZone = smoothstep(1.7, 1.5, abs(dd)) * step(y, 3.0); }
             win *= 1.0 - doorZone; frm *= 1.0 - doorZone; sill *= 1.0 - doorZone; bars *= 1.0 - doorZone;
+            // okná tejto budovy kreslí 3D stavebnica (098p_facade.js): otvor sa vyreže, rám a parapet sa nekreslia
+            float kitW = step(0.5, vKit) * ((kind < 0.5 || (kind < 1.5 && fl > 0.5)) ? 1.0 : 0.0);
+            if (vKit > 0.5 && kind > 0.5 && kind < 1.5 && fl < 0.5) {
+              // výklad obchodu: kreslí ho stavebnica, ak pole nie je pri dverách
+              float sn = max(1.0, floor(L / 5.0)), sw = L / sn, ucell = (floor(u / sw) + 0.5) * sw, ddc = 99.0;
+              if (vDr.x >= 0.0) ddc = vDr.y > 0.5 ? mod(ucell - vDr.x + vDr.y * 0.5, vDr.y) - vDr.y * 0.5 : ucell - vDr.x;
+              if (abs(ddc) >= sw * 0.4 + 1.62) { kitW = 1.0; if (abs(cx) < hw && y > 0.45 && y < 2.85 && full > 0.5) discard; }
+            }
+            if (kitW > 0.5) {
+              if (abs(cx) < hw && fy > wy0 && fy < 2.35 && full > 0.5 && doorZone < 0.5) discard;
+              frm = 0.0; sill = 0.0; bars = 0.0; win = 0.0;
+            }
+            { // stekanie pod parapetom: tmavší pás v šírke okna, slabne smerom nadol
+              float upk = bh2(floor(vBCol.rg * 255. + .5)), negl = clamp(.17 + upk * .69, 0., 1.);
+              float below = 0.8 - fy, colW = smoothstep(hw + 0.12, hw - 0.05, abs(cx));
+              float sN = 0.5 + 0.3 * sin(u * 21.0 + upk * 37.0) + 0.2 * sin(u * 53.0 + upk * 11.0); // plynulé zvislé pruhy
+              float streak = colW * smoothstep(-0.02, 0.06, below) * exp(-below * 0.85) * smoothstep(0.25, 0.85, sN) * full * (1.0 - doorZone) * step(kind, 1.5);
+              col *= 1.0 - streak * (0.06 + 0.2 * negl);
+            }
+            if (win > 0.005 && kitW < 0.5 && (kind < 0.5 || (kind < 1.5 && fl > 0.5))) {
+              // hĺbka okna (paralaxa): sklo 0,2 m za stenou, inde vidno tienené ostenie
+              vec3 nW = normalize(vNrmO); vec3 tW = normalize(cross(vec3(0.0, 1.0, 0.0), nW));
+              float sgT = dot(dFdx(vAbsP), tW) * dFdx(u) + dot(dFdy(vAbsP), tW) * dFdy(u); tW *= sgT < 0.0 ? -1.0 : 1.0;
+              vec3 Vv = normalize(vViewA); vec3 vt = vec3(dot(Vv, tW), Vv.y, dot(Vv, nW));
+              float kk = 0.2 / max(-vt.z, 0.08), cx2 = cx + vt.x * kk, fy2 = fy + vt.y * kk;
+              pgl = abox(cx2, hw - 0.03, fy2, wy0 + 0.03, 2.32, du, dy);
+              float sideL = step(0.0, -cx2 * sign(vt.x + 1e-5));
+              glass = mix(vBCol.rgb * mix(0.42, 0.62, sideL), glass, pgl);
+              bars = (smoothstep(0.035 + du, 0.035 - du, abs(cx2)) + smoothstep(0.035 + dy, 0.035 - dy, abs(fy2 - 1.95))) * win * pgl;
+            }
             col = mix(col, vec3(0.94, 0.94, 0.92), clamp(frm - win, 0.0, 1.0) * 0.9);
             col = mix(col, vec3(0.8, 0.79, 0.76), clamp(sill - frm, 0.0, 1.0) * 0.9);
-            col = mix(col, glass, win * 0.96);
+            col = mix(col, glass, win * 0.96); gGlass = max(gGlass, win * pgl);
             col = mix(col, vec3(0.9, 0.9, 0.88), clamp(bars, 0.0, 1.0) * 0.85);
-            float lit = step(0.45, bh2(vec2(ci * 1.7 + 3.1, fl * 2.3 + floor(vBCol.g * 255.0 + 0.5) * 0.41)));
+            float lit = step(${FAC_LIT.toFixed(3)}, facHash(vBid, ci + 97.0 * fl, floor(L * 4.0 + 0.5)));
             // Rôzne teploty svetla, závesy po krajoch a zatiahnuté rolety.
             float room=bh2(vec2(ci+fl*17.,floor(vBCol.g*255.)));
             float shade=1.-.77*step(.69,room)*smoothstep(1.36,1.42,fy+room*.6);
             float drape=smoothstep(.57,.98,abs(cx)/max(hw,.1))*step(.27,room);
             shade *= 1.-drape*(.52+.22*cos(cx*36.));
             vec3 bulb=mix(vec3(1.,.51,.22),vec3(.56,.78,1.),smoothstep(.65,.94,room));
-            nightGlow = bulb * shade * (.29 + .59 * rnd) * win * (1.0 - clamp(bars, 0.0, 1.0)) * lit * uNight * (kind < 1.5 ? 1.0 : 0.35);
+            nightGlow = bulb * shade * (.29 + .59 * rnd) * win * pgl * (1.0 - clamp(bars, 0.0, 1.0)) * lit * uNight * (kind < 1.5 ? 1.0 : 0.35);
           }
           // dvere (vchod do budovy): rám, krídlo/sklo, svetlo nad vchodom
           if (kind < 4.5 && vDr.x >= 0.0) {
             float dd = vDr.y > 0.5 ? mod(u - vDr.x + vDr.y * 0.5, vDr.y) - vDr.y * 0.5 : u - vDr.x;
             float dw = L > 16.0 || kind > 0.5 ? 0.85 : 0.55;
+            if (vKit > 0.5) { if (abs(dd) < dw && y > 0.15 && y < (dw > 0.7 ? 2.85 : 2.25)) discard; dw = -1.0; }
             float door = abox(dd, dw, y, 0.16, 2.3, du, dy), dfr = abox(dd, dw + 0.1, y, 0.0, 2.4, du, dy);
             vec3 dc = L > 16.0 || kind > 0.5 ? mix(vec3(0.1, 0.12, 0.14), vec3(0.3, 0.36, 0.42), smoothstep(0.4, 2.2, y)) : vec3(0.34, 0.2, 0.11) * (0.85 + 0.2 * step(0.5, fract(y * 1.6)));
             float split = smoothstep(0.03 + du, 0.03 - du, abs(dd)) * step(0.5, dw - 0.5);
             col = mix(col, vec3(0.55, 0.55, 0.56), clamp(dfr - door, 0.0, 1.0));
             col = mix(col, dc, door); col = mix(col, vec3(0.6), split * door);
-            float lamp = abox(dd, 0.12, y, 2.55, 2.72, du, dy);
+            float lamp = abox(dd, 0.12, y, 2.55, 2.72, du, dy) * (1.0 - step(0.5, vKit));
             col = mix(col, vec3(0.95, 0.9, 0.75), lamp); nightGlow += vec3(1.2, 0.85, 0.45) * lamp * uNight * 2.0;
           }
           if (kind < 4.5) col *= 0.84 + 0.16 * smoothstep(0.0, 2.2, y);
-          if (kind > 4.5) {
+          gWallK = kind < 4.5 ? 1.0 - gGlass : 0.0;
+          if (kind > 5.5) {
+            // balkón (ďaleko; nablízku ho kreslí 3D stavebnica): doska a zábradlie
+            if (vKit > 0.5) discard;
+            float ry = mod(y, 3.0);
+            bool slabF = abs(vXZ.z) > 0.5 || ry > 2.5 || acc == 4;
+            if (slabF) { col *= 0.92 + 0.1 * texture2D(uPlaster, vec2(u, y) / 3.0).r; col *= 1.0 - 0.35 * smoothstep(2.95, 2.83, ry) * step(ry, 2.96); }
+            else {
+              float rail = max(step(ry, 0.14) * step(0.1, ry), step(0.965, ry));
+              if (acc == 1) { col *= 0.88 + 0.12 * sin(u * 165.0); col = mix(col, vec3(0.86, 0.85, 0.82), step(0.965, ry)); }
+              else if (acc == 2) { col = mix(vec3(0.05, 0.07, 0.08), vec3(0.75, 0.77, 0.79), rail); gGlass = 1.0 - rail; }
+              else {
+                float fw = fwidth(u), bar = smoothstep(0.012 + fw, 0.008, abs(fract(u / 0.12 + 0.5) - 0.5) * 0.12);
+                float cov = max(rail, bar);
+                if (fw < 0.03) { if (cov < 0.5) discard; }
+                else col = mix(col * 0.18, col, max(rail, 0.22)); // ďaleko: prúty splývajú, za nimi tma balkóna
+              }
+            }
+          }
+          if (kind > 4.5 && kind < 5.5) {
             if (vXZ.z < 0.95) { col *= uPbr > 0.5 ? 0.45 + 0.8 * texture2D(uRoofT, vec2(u / 1.7, y / 1.05)).r : 0.5 + 0.62 * texture2D(uRoofT, vec2(u * 0.42, y * 1.25)).r; }
             else { col *= uPbr > 0.5 ? 0.62 + 0.55 * texture2D(uFlatT, vXZ.xy / 3.0).r : 0.72 + 0.38 * texture2D(uPlaster, vXZ.xy / 7.0).r; col *= 0.95 + 0.05 * sin(vXZ.x * 0.21 + vXZ.y * 0.17); }
           }
@@ -641,7 +734,10 @@ class City {
           col = mix(col, vec3(0.42, 0.39, 0.35), vSt.b);
           col *= 1.0 - vSt.g * 0.8;
           diffuseColor.rgb *= col;`)
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.17 * (1.0 - uNight * 0.9) + nightGlow * (1.0 - vSt.b);');
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.17 * (1.0 - uNight * 0.9) + nightGlow * (1.0 - vSt.b);')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.12, gGlass);')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (uWallNOn > 0.5 && gWallK > 0.5) { vec3 nm = texture2D(uWallN, gWallUV / 2.4).xyz * 2.0 - 1.0; nm.xy *= 0.6; vec3 upV = normalize(viewMatrix[1].xyz); vec3 tV = normalize(cross(upV, normal)); vec3 bV = cross(normal, tV); normal = normalize(tV * nm.x + bV * nm.y + normal * nm.z); }')
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n { vec3 facN = normalize((vec4(normal, 0.0) * viewMatrix).xyz); reflectedLight.directDiffuse += diffuseColor.rgb * facLamps(vAbsP, facN) * uNight; }');
     };
     const dmat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     dmat.onBeforeCompile = (sh) => vtx(sh);
@@ -779,6 +875,7 @@ class City {
     const fcol = this._fc[i] ? soften(this._fc[i]) : facadeList[Math.floor(hash01(i, 1) * facadeList.length)];
     const rcol = this._rc[i] ? soften(this._rc[i], 0.25) : (roof ? B_ROOF_P[Math.floor(hash01(i, 2) * B_ROOF_P.length)] : B_ROOF_F[Math.floor(hash01(i, 2) * B_ROOF_F.length)]);
     const kind = B_KIND[cls] ?? 0;
+    if (this.fcolA) this.fcolA[i] = fcol;
     G.acc = cls === 1 && this.bh[i] > 9 && hash01(i, 11) < 0.7 ? 1 + Math.floor(hash01(i, 12) * 7) : 0;
     if (cls === 0 && hash01(i, 13) < 0.35) G.acc = 8 + Math.floor(hash01(i, 14) * 6);
     const doors = this.doorOf.get(i), extras = [];
@@ -801,9 +898,10 @@ class City {
         const nx = (z2 - z1) / len * sgn, nz = -(x2 - x1) / len * sgn;
         const door = ri === 0 && doors ? doors.get(k) : null, hasDoor = !!door;
         G.wl = len; G.wh = h; G.d0 = hasDoor ? door.u0 : -1; G.ds = hasDoor ? door.sp : 0;
+        const bm = ri === 0 && len >= 1.8 ? facBalMask(this, i, ri, k, len, door) : 0; G.bm = bm;
         G.face([[x1, 0, z1, 0], [x2, 0, z2, len], [x2, top, z2, len], [x1, top, z1, 0]], [nx, 0, nz], fcol, kind, i);
-        G.wl = 0; G.wh = 0; G.d0 = -1; G.ds = 0;
-        if (ri === 0) extras.push([x1, z1, x2, z2, len, nx, nz, door]);
+        G.wl = 0; G.wh = 0; G.d0 = -1; G.ds = 0; G.bm = 0;
+        if (ri === 0) extras.push([x1, z1, x2, z2, len, nx, nz, door, bm]);
         // tmavý pás na zemi pri stene (kontaktné tienenie)
         { const w0 = 1.6, ex = (x2 - x1) / len * 0.5, ez = (z2 - z1) / len * 0.5; const A = [x1 - ex, z1 - ez], Bq = [x2 + ex, z2 + ez], C = [x2 + ex + nx * w0, z2 + ez + nz * w0], D = [x1 - ex + nx * w0, z1 - ez + nz * w0];
           for (const [p, a] of [[A, 1], [Bq, 1], [C, 0], [A, 1], [C, 0], [D, 0]]) G.ao.push(p[0], 0.06, p[1], a, i); }
@@ -813,7 +911,7 @@ class City {
     });
     // vchody (strieška, schodík) a balkóny
     const BAL = [0xd5d3cd, 0xe39a4f, 0xe8c75a, 0x9cbf6b, 0x709cc7, 0xc9755a, 0xa9adb0, 0x5fa3a0];
-    for (const [x1, z1, x2, z2, len, nx, nz, door] of extras) {
+    for (const [x1, z1, x2, z2, len, nx, nz, door, bm] of extras) {
       const hasDoor = !!door;
       const ux = (x2 - x1) / len, uz = (z2 - z1) / len;
       if (hasDoor) {
@@ -821,20 +919,34 @@ class City {
         const us = []; if (door.sp > 0) for (let q = door.u0; q < len - 1; q += door.sp) us.push(q); else us.push(door.u0);
         for (const du of us) {
           const px = x1 + ux * du, pz = z1 + uz * du, dep = big ? 1.4 : 0.9;
-          G.box(px + nx * dep / 2, pz + nz * dep / 2, dw * 2 + 0.8, 0.12, dep, 2.42, ux, uz, big ? 0x8d9094 : 0x7b5a3c, i);
-          G.box(px + nx * 0.45, pz + nz * 0.45, dw * 2 + 0.5, 0.16, 0.9, 0, ux, uz, 0x9d9a93, i);
+          const accE = G.acc; G.acc = 4; // druh 6 / acc 4 = statický vchod (nablízku ho nahradí stavebnica)
+          G.box(px + nx * dep / 2, pz + nz * dep / 2, dw * 2 + 0.8, 0.12, dep, 2.42, ux, uz, big ? 0x8d9094 : 0x7b5a3c, i, 6, 6);
+          G.box(px + nx * 0.45, pz + nz * 0.45, dw * 2 + 0.5, 0.16, 0.9, 0, ux, uz, 0x9d9a93, i, 6, 6);
+          G.acc = accE;
         }
       }
-      if (cls === 1 && h >= 11 && len > 16) {
-        const n = Math.floor(len / 3), cw = len / n, floors = Math.floor((h + 0.35) / 3);
-        let cols = 0;
-        for (let ci = 1; ci < n && cols < 6; ci += 3) {
-          const cu = (ci + 0.5) * cw;
-          if (hasDoor && (door.sp > 0 ? Math.abs(((cu - door.u0 + door.sp / 2) % door.sp + door.sp) % door.sp - door.sp / 2) < 2.6 : Math.abs(cu - door.u0) < 2.6)) continue;
-          cols++;
-          const px = x1 + ux * cu + nx * 0.6, pz = z1 + uz * cu + nz * 0.6;
-          for (let fl = 1; fl < floors; fl++) G.box(px, pz, cw * 0.86, 1.05, 1.2, fl * 3 - 0.05, ux, uz, BAL[G.acc >= 1 && G.acc <= 7 ? G.acc : 0], i);
+      if (bm) {
+        const st = facStyle(this, i), n = Math.max(1, Math.floor(len / 3)), cw = len / n, bi = facBalInfo(st, cw), floors = Math.floor((h + 0.35) / 3);
+        const railCol = bi.rail === 1 ? BAL[G.acc >= 1 && G.acc <= 7 ? G.acc : 0] : bi.rail === 2 ? 0x2a3a44 : bi.rail === 3 ? 0x2b2b2c : 0xefeee8;
+        const acc0 = G.acc; G.acc = bi.rail;
+        for (let ci = 0; ci < n; ci++) {
+          if (!facBalHas(bm, ci)) continue;
+          const cu = (ci + 0.5) * cw, cx = x1 + ux * cu, cz = z1 + uz * cu, hw = bi.w / 2, d = bi.d;
+          const A = [cx - ux * hw, cz - uz * hw], Bp = [cx + ux * hw, cz + uz * hw], Fa = [A[0] + nx * d, A[1] + nz * d], Fb = [Bp[0] + nx * d, Bp[1] + nz * d];
+          for (let fl = 1; fl < floors; fl++) {
+            const y = fl * 3, y1 = y - 0.17, yr = y + 1.0, slab = 0xa29d94;
+            G.face([[A[0], y, A[1], 0], [Bp[0], y, Bp[1], 0], [Fb[0], y, Fb[1], 0], [Fa[0], y, Fa[1], 0]], [0, 1, 0], slab, 6, i);
+            G.face([[A[0], y1, A[1], 0], [Bp[0], y1, Bp[1], 0], [Fb[0], y1, Fb[1], 0], [Fa[0], y1, Fa[1], 0]], [0, -1, 0], slab, 6, i);
+            G.face([[Fa[0], y1, Fa[1], 0], [Fb[0], y1, Fb[1], bi.w], [Fb[0], y, Fb[1], bi.w], [Fa[0], y, Fa[1], 0]], [nx, 0, nz], slab, 6, i);
+            G.face([[A[0], y1, A[1], 0], [Fa[0], y1, Fa[1], d], [Fa[0], y, Fa[1], d], [A[0], y, A[1], 0]], [-ux, 0, -uz], slab, 6, i);
+            G.face([[Bp[0], y1, Bp[1], 0], [Fb[0], y1, Fb[1], d], [Fb[0], y, Fb[1], d], [Bp[0], y, Bp[1], 0]], [ux, 0, uz], slab, 6, i);
+            // zábradlie (vzor prútov kreslí shader, druh 6)
+            G.face([[Fa[0], y, Fa[1], 0], [Fb[0], y, Fb[1], bi.w], [Fb[0], yr, Fb[1], bi.w], [Fa[0], yr, Fa[1], 0]], [nx, 0, nz], railCol, 6, i);
+            G.face([[A[0], y, A[1], 0], [Fa[0], y, Fa[1], d], [Fa[0], yr, Fa[1], d], [A[0], yr, A[1], 0]], [-ux, 0, -uz], railCol, 6, i);
+            G.face([[Bp[0], y, Bp[1], 0], [Fb[0], y, Fb[1], d], [Fb[0], yr, Fb[1], d], [Bp[0], yr, Bp[1], 0]], [ux, 0, uz], railCol, 6, i);
+          }
         }
+        G.acc = acc0;
       }
     }
     const c = Math.cos(this.ba[i]), s = Math.sin(this.ba[i]);
@@ -853,6 +965,8 @@ class City {
         const ny = (B.y - A.y) * (C.x - A.x) - (B.x - A.x) * (C.y - A.y);
         if (ny >= 0) G.idx.push(base + t[0], base + t[1], base + t[2]); else G.idx.push(base + t[0], base + t[2], base + t[1]);
       }
+      // oplechovanie atiky (plechová krycia lišta po obvode)
+      if (parapet) for (const [x1, z1, x2, z2, len] of extras) { const ux = (x2 - x1) / len, uz = (z2 - z1) / len; G.box((x1 + x2) / 2, (z1 + z2) / 2, len + 0.06, 0.06, 0.34, top, ux, uz, 0x8d9195, i); }
       // strojovne výťahov / výstupy schodísk nad každým vchodom bytového domu
       let housings = 0;
       if (cls === 1 && h >= 11) {
@@ -902,6 +1016,23 @@ class City {
         else G.face([Q(-hw, sg * hd, h - 0.15), Q(hw, sg * hd, h - 0.15), Q(0, 0, top2)], [0, 1, 0], rcol, K_ROOF, i);
         G.face([Q(sg * hw, -hd, h - 0.15), Q(sg * hw, hd, h - 0.15), Q(sg * rl, 0, top2)], [0, 1, 0], rcol, K_ROOF, i);
       }
+    }
+    // žľaby pod odkvapom (pozdĺžne strany; pri valbovej streche aj čelá)
+    { const gc = hash01(i, 70) < 0.6 ? 0x8f9396 : 0x5b4031;
+      for (const sg of [-1, 1]) {
+        const q = Q(0, sg * (hd + 0.05), 0); G.box(q[0], q[2], along ? 2 * hw : 0.13, 0.11, along ? 0.13 : 2 * hw, h - 0.3, c, s, gc, i);
+        if (roof !== 1) { const q2 = Q(sg * (hw + 0.05), 0, 0); G.box(q2[0], q2[2], along ? 0.13 : 2 * hd, 0.11, along ? 2 * hd : 0.13, h - 0.3, c, s, gc, i); }
+      } }
+    // rad komínov pri hrebeni bytovky (tehla, betónová krycia doska)
+    if ((cls === 1 || cls === 6) && W > 5) {
+      const nC = Math.max(1, Math.floor((2 * W - 4) / 8));
+      for (let k = 0; k < nC; k++) {
+        const a = -W + 2 + (k + 0.5) * (2 * W - 4) / nC, b = (k % 2 ? 1 : -1) * Math.min(D * 0.3, 1.4), q = Q(a, b, 0);
+        const ch = rh * (1 - Math.abs(b) / Math.max(D, 0.1)) + 0.9;
+        G.box(q[0], q[2], 0.62, ch, 0.48, h + rh * (Math.abs(b) / Math.max(D, 0.1)) * 0 + rh - ch + 0.9 - 0.2, c, s, 0x8a4a3a, i);
+        G.box(q[0], q[2], 0.78, 0.08, 0.64, h + rh + 0.7, c, s, 0x8b8a86, i);
+      }
+      if (hash01(i, 71) < 0.55) { const q = Q(W * 0.3, 0, 0); G.box(q[0], q[2], 0.05, 2.6, 0.05, h + rh, c, s, 0x6c6c6c, i); G.box(q[0], q[2], 1.1, 0.03, 0.03, h + rh + 2.2, c, s, 0x6c6c6c, i); G.box(q[0], q[2], 0.8, 0.03, 0.03, h + rh + 1.8, c, s, 0x6c6c6c, i); }
     }
     // komín
     if (cls === 0 && hash01(i, 7) < 0.65) {

@@ -14,6 +14,11 @@
 - `095_models.js` definuje Orion GT a Tour. Zdieľané geometrie podľa karosérie sú v `098z_perf.js`. Pri úprave jedného vozidla klonuj iba dotknutú geometriu.
 - Nočná panoráma je syntetická. Odrazy na laku a vo vode sú aproximované. Kolonáda je štylizovaná podľa existujúcej línie v `098v_bridges.js`.
 - Regresia pre príslušné zmeny je v `dev/test/cityplay.js` a `server/test.js`.
+- **Fasády (december 2026)**: budovy majú `MeshStandardMaterial`; okná, balkóny a vchody v okolí kamery kreslí 3D stavebnica
+  (`098p_facade.js`). Budova pokrytá stavebnicou má príznak v kanáli A stavovej textúry a shader v nej vyreže otvory okien
+  a dverí. Rozvrh okien, balkónov a svietenia je spoločný pre shader aj stavebnicu (rovnaké hashe), preto sa pri prechode
+  vzdialenosti nič nemení. Ďaleké okná majú v shaderi paralaxu ostenia, balkóny sú statické (druh 6). Stav: `dev/BUDOVY_STAV.md`.
+- **Predmety z kolesa (nôž, vodka, baterka)** – realistické modely 1:1 podľa predlôh sú v `hra/predmety/` (zatiaľ nezapojené, návod v `hra/predmety/README.md`).
 
 ## 1. O čo ide
 - **PIEŠČANY** je 3D akčná hra v prehliadači v štýle „open world“ (inšpirácia žánrom GTA, ale **nič sa
@@ -93,7 +98,7 @@ a `node --check`.
 | `098h_infra.js` | mobiliár zo skutočných polôh (lavičky, zastávky, koše, stĺpy VN, …), tabule podnikov |
 | `098i_weather.js`, `098j_profiles.js` | počasie, grafické profily LOW/MEDIUM/HIGH/ULTRA |
 | `098m_night.js` | vždy noc, svetlá lámp (aj s tieňom), svetlá áut |
-| `098p_facade.js` | 3D detaily fasád v okolí kamery (rímsy, parapety…) |
+| `098p_facade.js` | **3D stavebnica fasád** v okolí kamery (prompt `BUDOVY_HYPERREALIZMUS.md`): okná s ostením, šambránou, rámom a sklom s izbou za oknom (interior mapping, záclony, odraz), balkóny so zábradliami a obsahom, vchody (portál, strieška, dvere, číslo, zvončeky), výklady s markízami, mriežky, klimatizácie, satelity, káble, skrinky, bleskozvody, rímsy, sokel, zvody; typológia budov `facStyle` (A–G), pravidlo balkónov `facBalMask`, hash `facHash` (JS = GLSL), svetlo ďalších 16 lámp na fasádach `FAC_U`, svetelná hmla `FacHalos` |
 | `098q_damage.js` | poškodenie áut (dym → výbuch), preliačiny, lámanie stromov, zabitie vodiča |
 | `098r_multiplayer.js` | multiplayer cez `claude.use('room')` (presence) |
 | `098s_roads.js` | **cesty**: križovatky so zaoblenými rohmi, súvislé pásy, chodníky s obrubníkmi, vodorovné značenie, prispôsobenie terénu |

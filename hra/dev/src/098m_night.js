@@ -8,7 +8,7 @@ const NIGHT_H = 23.5;
     _setTime.call(this, NIGHT_H, silent);
     // temnejšia atmosféra: menej rozptýleného svetla, svetelné zdroje vyniknú
     const w = this.world;
-    w.hemi.intensity = 1.06; w.hemi.color.setHex(0x687c98); w.hemi.groundColor.setHex(0x413b32); w.sun.intensity = .32 * (1 - this.wx.cloud * .7);
+    w.hemi.intensity = 0.9; w.hemi.color.setHex(0x627089); w.hemi.groundColor.setHex(0x413b32); w.sun.intensity = .32 * (1 - this.wx.cloud * .7);
     this.renderer.toneMappingExposure = 1.12;
     if (w.clouds) w.clouds.visible = false;
     if (this.bloomPass) { this.bloomPass.strength = 0.62; this.bloomPass.radius = 0.55; this.bloomPass.threshold = 1.2; }
@@ -63,7 +63,7 @@ Game.prototype.lifeTick = function (dt) {
   this.lifeT = (this.lifeT || 0) - dt;
   if (this.lifeT > 0) return;
   this.lifeT = 0.3; this.lifeVis = true;
-  const N = this.lampLights.length, best = [];
+  const N = this.lampLights.length, M = N + 16, best = [];
   const ax = cam.x - gx0, az = cam.z - gz0;
   for (const t of this.nightTiles) {
     const bs = t.pools && t.pools.boundingSphere;
@@ -76,8 +76,8 @@ Game.prototype.lifeTick = function (dt) {
     for (let i = 0; i < h.length; i += 2) {
       const dx = h[i] - ax, dz = h[i + 1] - az, d2 = dx * dx + dz * dz;
       if (d2 > 160 * 160) continue;
-      if (best.length < N) { best.push([d2, h[i], h[i + 1], t.y]); best.sort((a, b) => a[0] - b[0]); }
-      else if (d2 < best[N - 1][0]) { best[N - 1] = [d2, h[i], h[i + 1], t.y]; best.sort((a, b) => a[0] - b[0]); }
+      if (best.length < M) { best.push([d2, h[i], h[i + 1], t.y]); best.sort((a, b) => a[0] - b[0]); }
+      else if (d2 < best[M - 1][0]) { best[M - 1] = [d2, h[i], h[i + 1], t.y]; best.sort((a, b) => a[0] - b[0]); }
     }
   }
   this.lampLights.forEach((l, i) => {
@@ -85,13 +85,31 @@ Game.prototype.lifeTick = function (dt) {
     if (!b) { l.intensity = 0; return; }
     const tall = b[3] > 10;
     const zone = Math.sin(Math.floor(b[1]/81)*73.15+Math.floor(b[2]/88)*21.6);
-    l.color.setHex(zone > .44 ? 0xd8eaff : zone < -.52 ? 0xffb372 : 0xffdbad);
+    l.color.setHex(zone > .5 ? 0xd8eaff : zone < 0.05 ? 0xffa04e : 0xffd2a0);
     const th = typeof TERR !== 'undefined' ? TERR.hObj(b[1], b[2]) : 0;
     l.position.set(b[1] + gx0, b[3] - 0.3 + th, b[2] + gz0);
     if (l.userData.spot) { l.intensity = tall ? 420 : 140; l.distance = tall ? 70 : 40; l.target.position.set(l.position.x, th, l.position.z); }
     else { l.intensity = tall ? 260 : 80; l.distance = tall ? 55 : 30; }
     l.intensity *= .87+.2*Math.sin(b[1]*.62+b[2]*1.3);
   });
+  // svetelná hmla okolo hláv lámp (najbližšie skutočné aj ďalšie)
+  if (this.facade && this.facade.halos) {
+    const H = [];
+    for (const b of best.slice(0, 32)) { const tall = b[3] > 10, zone = Math.sin(Math.floor(b[1]/81)*73.15+Math.floor(b[2]/88)*21.6), th = typeof TERR !== 'undefined' ? TERR.hObj(b[1], b[2]) : 0; H.push([b[1], b[3] - 0.25 + th, b[2], zone > .5 ? 0xbcd6ff : zone < 0.05 ? 0xff9a3e : 0xffc98a, tall ? 7 : 4.2]); }
+    this.facade.halos.set(H);
+  }
+  // ďalšie lampy svietia na fasády v shaderi (098p_facade.js: FAC_U), bez tieňov
+  if (typeof FAC_U !== 'undefined') {
+    const P = FAC_U.uLampP.value, Cc = FAC_U.uLampC.value;
+    for (let k = 0; k < 16; k++) {
+      const b = best[N + k];
+      if (!b) { P[k].set(0, -999, 0, 0); continue; }
+      const tall = b[3] > 10, zone = Math.sin(Math.floor(b[1]/81)*73.15+Math.floor(b[2]/88)*21.6);
+      const th = typeof TERR !== 'undefined' ? TERR.hObj(b[1], b[2]) : 0;
+      Cc[k].setHex(zone > .5 ? 0xd8eaff : zone < 0.05 ? 0xffa04e : 0xffd2a0);
+      P[k].set(b[1], b[3] - 0.3 + th, b[2], (tall ? 330 : 115) * (.87+.2*Math.sin(b[1]*.62+b[2]*1.3)));
+    }
+  }
 };
 // ---------------------------------------------------------------- svetlá áut (všetky autá v premávke + auto hráča)
 const CARL = {};
