@@ -77,7 +77,7 @@ function squareFinish(){
 }
 // Spoj statické diely do dávok podľa materiálu. UV sú v metroch.
 function squareKit(parent,materials,x=0,z=0,angle=0){
-  const root=new THREE.Group(),lists=[[],[],[]];
+  const root=new THREE.Group(),lists=materials.map(()=>[]);
   root.position.set(x,0,z);root.rotation.y=angle;parent.add(root);
   const put=(geo,col,kind=0)=>{
     const g=colorize(geo,col),p=g.attributes.position,n=g.attributes.normal;
@@ -99,7 +99,7 @@ function squareKit(parent,materials,x=0,z=0,angle=0){
     lists.forEach((list,i)=>{
       if(!list.length)return;
       const mesh=new THREE.Mesh(mergeGeometries(list),materials[i]);
-      mesh.castShadow=mesh.receiveShadow=i!==1;
+      mesh.castShadow=i===0||i===2;mesh.receiveShadow=i!==1;
       root.add(mesh);list.forEach(g=>g.dispose());
     });
     return root;
@@ -280,7 +280,8 @@ function buildSquare(g){
   g.base.group.add(root);
   const gym=squareSchool(root,mat,true),north=squareSchool(root,mat,false);
   squareMemorial(root,mat);
-  const kit=squareKit(root,mat),{B,Y,put,rod}=kit;
+  // Rovnaký posun hĺbky ako pri čiarach mesta, aby ich asfalt z diaľky nezakryl.
+  const kit=squareKit(root,[...mat,city.mats.mark]),{B,Y,put,rod}=kit;
   const rng=mulberry32(2026),paint=0xefe8d5,paver=0xaca89e;
   // Asfaltové zálivy majú rovnaký materiál, mierku a mokré odlesky ako okolité cesty.
   const pad=(u,v,w,d)=>{
@@ -306,9 +307,9 @@ function buildSquare(g){
     pad(start+n*w/2,z,n*w+.42,z<0?6.65:5.54);
     for(let i=0;i<=n;i++){
       const x=start+i*w;
-      B(x,.067,z,.107,.012,5.25,paint);
+      B(x,.067,z,.107,.012,5.25,paint,3);
       if(i<n){
-        B(x+w/2,.067,z-side*2.56,w,.012,.109,paint);
+        B(x+w/2,.067,z-side*2.56,w,.012,.109,paint,3);
         slot(x+w/2,z,side>0?0:Math.PI,i!==2&&i!==n-1);
       }
     }
@@ -320,26 +321,26 @@ function buildSquare(g){
   for(let i=0;i<7;i++){
     const zz=-40.45+i*.81;
     const w=2.93-.16*Math.pow(i-3,2);
-    B(22.6+w*.45,.072,zz,w,.01,.34,paint,0,0,-.43);
+    B(22.6+w*.45,.072,zz,w,.01,.34,paint,3,0,-.43);
   }
   for(let i=0;i<16;i++){
     const a=i*Math.PI/16;
-    B(22.63+2.86*Math.sin(a),.073,-37.97-2.86*Math.cos(a),.588,.012,.137,paint,0,0,-a);
+    B(22.63+2.86*Math.sin(a),.073,-37.97-2.86*Math.cos(a),.588,.012,.137,paint,3,0,-a);
   }
   Y(22.06,1.05,-37.92,.026,.043,2,0x929291);
   put(new THREE.CylinderGeometry(.397,.397,.065,32).rotateZ(Math.PI/2).translate(22.06,1.89,-37.92),0x25529a);
-  B(22.101,1.89,-37.92,.02,.083,.46,paint,0,.79);
-  B(22.104,1.731,-37.83,.021,.063,.17,paint);
-  B(22.104,1.813,-37.754,.021,.17,.061,paint);
+  B(22.101,1.89,-37.92,.02,.083,.46,paint,3,.79);
+  B(22.104,1.731,-37.83,.021,.063,.17,paint,3);
+  B(22.104,1.813,-37.754,.021,.17,.061,paint,3);
   // Priechod pri budove oproti a priechod pri bočnom vstupe.
-  for(let i=0;i<9;i++)B(24.68+i*.995,.075,-39.55,.51,.012,3.43,paint);
-  for(let i=0;i<8;i++)B(28.7,.074,18.05+i*.955,3.36,.012,.49,paint);
+  for(let i=0;i<9;i++)B(24.68+i*.995,.075,-39.55,.51,.012,3.43,paint,3);
+  for(let i=0;i<8;i++)B(28.7,.074,18.05+i*.955,3.36,.012,.49,paint,3);
   pad(33.42,-.42,2.89,46);
   for(const start of [-21.8,2.6]){
     for(let j=0;j<=3;j++){
-      B(33.44,.072,start+j*6.05,2.28,.013,.105,paint);
+      B(33.44,.072,start+j*6.05,2.28,.013,.105,paint,3);
       if(j<3){
-        B(32.33,.072,start+j*6.05+3,.102,.013,6,paint);
+        B(32.33,.072,start+j*6.05+3,.102,.013,6,paint,3);
         slot(33.46,start+j*6.05+3,Math.PI,j!==1||start<0,false);
       }
     }
