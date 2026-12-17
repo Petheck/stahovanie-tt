@@ -44,10 +44,18 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
     if(process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,key+'.png')});
     const result=await page.evaluate(()=>{
       const V=g.vm2,p=g.player;
+      const gun=['pistol','rifle'].includes(p.weapon.key);
+      const hand=V.items[p.weapon.key].userData.R.userData;
+      const before=hand.bones.map(b=>b.quaternion.clone());
       p.fire();step(2);
+      if(gun){
+        if(hand.bones[5].quaternion.angleTo(before[5])<.02)throw Error('Nehybný ukazovák');
+        if(hand.bones[2].quaternion.angleTo(before[2])>.001)throw Error('Posun palca pri streľbe');
+      }
       if(p.weapon.melee&&!V.contact)throw Error('Chýba náprah');
       const kick=V.kick;step(11);
-      const flex=V.items.fist.userData.R.userData.grip.children[0].morphTargetInfluences[0];
+      const {bones,flex}=hand;
+      if(bones.length!==17||bones.some(b=>!Number.isFinite(b.quaternion.w)))throw Error("Chybná kostra ruky");
       const swing=V.swing;
       if(p.weapon.key==='fist'&&V.contact)throw Error('Chýba dopad úderu');
       if(p.weapon.key==='fist'&&window.captureHands)g.render();

@@ -13,7 +13,9 @@ const HAND_PROFILES=${JSON.stringify(profiles)};
 ${fn('scaleUV')}
 ${fn('rbox')}
 ${read('../predmety/predmety.js')}
+${read('rig.js')}
 ${read('ruky.js')}
+await HANDS.load();
 window.ready={THREE,HANDS,GLTFExporter};`;
 const common=path.join(__dirname,'data');
 fs.mkdirSync(common,{recursive:true});
@@ -89,6 +91,7 @@ async function preview(id){
       const Type=[THREE.VectorKeyframeTrack,THREE.QuaternionKeyframeTrack,THREE.VectorKeyframeTrack,THREE.NumberKeyframeTrack][n];
       tracks.push(new Type(o.uuid+'.'+field,times,samples.flatMap(s=>s[index][n])));
     }
+    item.updateMatrixWorld(true);
     const meta=nodes.map(o=>o.userData);nodes.forEach(o=>o.userData={});
     const buffer=await new GLTFExporter().parseAsync(item,{binary:true,trs:true,maxTextureSize:512,animations:[new THREE.AnimationClip(key,duration,tracks)]});
     nodes.forEach((o,j)=>o.userData=meta[j]);
@@ -110,6 +113,7 @@ async function preview(id){
     });
     await page.exposeFunction('writeModel',(i,key,bytes)=>save(dirs[i],key,bytes));
     await page.goto('http://hands.localhost/');
+    await page.waitForFunction(()=>window.ready!==undefined);
     for(const [i,dir] of dirs.entries()){
       const jpg=await page.evaluate(preview,i);
       fs.writeFileSync(path.join(__dirname,dir,'nahlad.jpg'),Buffer.from(jpg,'base64'));

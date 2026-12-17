@@ -34,8 +34,8 @@ const __showReady = (g) => {
 try {
   await __prog(1, 'Mapové dáta');
   await unpackPDATA();
-  await __prog(6, 'Textúry vegetácie');
-  await Promise.all([loadVegTextures(),loadPeople()]);
+  await __prog(6, 'Textúry vegetácie a rúk');
+  await Promise.all([loadVegTextures(),loadPeople(),HANDS.load({night:true})]);
   await __prog(9, 'Grafika');
   const __g = new Game();
   await __g.boot(__prog);

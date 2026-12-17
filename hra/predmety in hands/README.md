@@ -13,9 +13,21 @@ Každý očíslovaný priečinok patrí jednému vzhľadu z výberu postáv. Obs
 
 Pri prenose ponechaj priečinok `data` vedľa očíslovaných priečinkov. Scény glTF odkazujú na spoločné binárne dáta vrátane textúr. Číselný prefix binárneho súboru označuje prvý profil, pri ktorom vznikol. Rovnaké bloky sa ukladajú iba raz. V Blenderi použi import glTF 2.0 a spusti časovú os. Pohľad je navrhnutý pre kameru v počiatku smerom po osi −Z s vertikálnym zorným uhlom 75°.
 
-Hra zostavuje ruky priamo z `ruky.js` a profilov, preto pri hraní nesťahuje 84 exportov. Tvar dlane, dĺžky článkov, tón kože, rukávy a doplnky sú odvodené z vizuálu postáv. Prsty pri údere interpolujú medzi otvorenou a zatvorenou polohou. Voľný pohyb, mierenie, nabíjanie, zásah, striedanie strán, nohy, kamera a prenos úderu do multiplayeru sú riadené hrou. Exporty sú samostatné ukážky úchopov a neobsahujú telo postavy ani hernú logiku. Materiály závislé od shaderov hry môžu v externých prehliadačoch vyzerať inak.
+## Model a pohyb
+
+Hra používa dáta z `rig.js`, animáciu z `ruky.js` a profil zvolenej postavy. Pri hraní sa 84 scén glTF nesťahuje. Všetkých 14 profilov používa spoločný model ruky z dodaného FBX Agent ULP. Šírka dlane, dĺžka prstov, odtieň kože, rukávy a doplnky sa menia podľa profilu. Mapy farby, normál a lesku pochádzajú z dodaného modelu Michael De Santa 2025. Hra dopĺňa póry, jemné škvrny na predlaktí a mäkké bočné svetlo. V externých prehliadačoch sa vlastný shader hry nepoužíva.
+
+Každá ruka má 17 kostí vrátane dlane, zápästia a troch článkov na každom prste. Kĺby sa otáčajú okolo pôvodných bodov z FBX. Prsty sa pri zovretí päste zatvárajú postupne. Pri úchope sa ich uhly odvodzujú z dĺžok článkov a približného eliptického prierezu predmetu. Palec a ukazovák pri spúšti majú samostatné polohy. Tento výpočet nesimuluje stlačenie mäkkého tkaniva ani presné kolízie so všetkými detailmi predmetu.
+
+Exporty zachytávajú krátke ukážky úchopov a neobsahujú telo postavy ani hernú logiku. Hra navyše riadi voľný pohyb, mierenie, nabíjanie, zásah, striedanie strán, nohy, kameru a prenos úderu do multiplayeru.
 
 ## Opätovné zostavenie
+
+Hotový `rig.js` je súčasťou projektu. Ak potrebuješ znova spracovať pôvodné modely, v tomto priečinku spusti nasledujúci príkaz pre Blender 4.3. Rozbalené adresáre `gta-v-agent-ulp/source` a `gta-v-michael-de-santa-2025/textures` musia byť v zadanom adresári.
+
+```sh
+blender -b --disable-autoexec -P rig.py -- /cesta/k/rozbalenym/modelom
+```
 
 V `hra/dev` spusti príkazy s dostupným Playwrightom, Chromiom a Three.js 0.160. Premenné GAME_MODULES a CHROMIUM môžu ukazovať na vlastný adresár node_modules a spustiteľný súbor prehliadača.
 
