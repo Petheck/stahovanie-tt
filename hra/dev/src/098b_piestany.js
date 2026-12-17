@@ -384,7 +384,8 @@ class TrafficManager {
       if (Math.hypot(sx - ax, sz - az) < 70) continue;
       if (this.list.some((t) => !t.dead && Math.hypot(game.world.absX(t.v.body.position.x) - sx, game.world.absZ(t.v.body.position.z) - sz) < 30)) continue;
       const offset=ROAD_CLS[L.cls].w*.25/Math.hypot(hx,hz);
-      const car = new Car(sx-hz*offset, sz+hx*offset, Math.atan2(-hx, -hz), false, 'sedan', randInt(0, 19));
+      const args = [sx-hz*offset, sz+hx*offset, Math.atan2(-hx, -hz)];
+      const car = Math.random()<.12 ? makePolice(new Car(...args,false,'sedan',0)) : streetCar(...args);
       game.vehicles.push(car);
       this.list.push(new TrafficDriver(car, this.net, li, dir, dir > 0 ? j + 1 : j));
       return;
@@ -559,7 +560,7 @@ class ParkedManager {
       const X=game.world.localX(slot.x), Z=game.world.localZ(slot.z);
       if(game.vehicles.some(v=>Math.hypot(v.body.position.x-X,v.body.position.z-Z)<(v.isBus?8:slot.cross?2.45:5.25)))continue;
       if(game.civilians.some(c=>Math.hypot(c.body.position.x-X,c.body.position.z-Z)<2.6))continue;
-      const car=new Car(slot.x,slot.z,slot.rot,false,'sedan',slot.paint);
+      const car=streetCar(slot.x,slot.z,slot.rot,true);
       car.parked=true;car.ctrl.handbrake=true;car.bay=slot;slot.used=true;
       game.vehicles.push(car);this.list.push(car);
       if(--limit<=0)break;

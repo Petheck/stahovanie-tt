@@ -641,7 +641,7 @@ class Game {
   makeVehicle(type, ax, az, rot, respawnable) {
     if (type === 'car') return new Car(ax, az, rot, respawnable);
     if (type === 'tank') return new Tank(ax, az, rot, respawnable);
-    if (type === 'sedan') return new Car(ax, az, rot, respawnable, 'sedan', (this.sedanCount = (this.sedanCount || 0) + 1));
+    if (type === 'sedan') return streetCar(ax,az,rot,true,respawnable);
     if (type === 'jet') return new Jet(ax, az, rot, respawnable);
     if (type === 'attack') return new Helicopter(ax, az, rot, respawnable, 'attack');
     return new Helicopter(ax, az, rot, respawnable, 'heli');

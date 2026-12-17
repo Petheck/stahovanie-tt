@@ -95,7 +95,8 @@ const vector=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>Number.isFinite(x
 function state(s){
   if(!vector(s?.p,3))return null;
   const v=s.v;
-  const car=c=>({t:'car',r:c.r==='sedan'?'sedan':'jeep',c:Math.abs(c.c|0)%20,q:c.q});
+  const car=c=>({t:'car',r:c.r==='sedan'?'sedan':'jeep',c:Math.abs(c.c|0)%20,
+    m:c.r==='sedan'&&Number.isInteger(c.m)&&c.m>=0&&c.m<9?c.m:undefined,q:c.q});
   const unit=x=>Number.isFinite(x)?Math.max(0,Math.min(1,x)):0;
   let vehicle=null;
   if(vector(v?.q,4)){

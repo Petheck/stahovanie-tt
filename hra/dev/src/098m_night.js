@@ -145,9 +145,10 @@ function carLightRig(car) {
     bb.union(ch.geometry.boundingBox.clone().applyMatrix4(ch.matrix));
   });
   if (!sedan && bb.isEmpty()) return null;
-  const front=sedan?-2.30:bb.min.z, rear=sedan?2.30:bb.max.z;
-  const y0=sedan?-.716:bb.min.y, hw=sedan?.826:(bb.max.x-bb.min.x)/2;
-  const ly=sedan?.102:y0+.85, ty=sedan?.145:y0+.9;
+  const spec=car.spec;
+  const front=spec?-spec.length/2:sedan?-2.30:bb.min.z, rear=spec?spec.length/2:sedan?2.30:bb.max.z;
+  const y0=spec?-spec.base:sedan?-.716:bb.min.y, hw=spec?spec.width*.46:sedan?.826:(bb.max.x-bb.min.x)/2;
+  const ly=spec?y0+spec.height*.46:sedan?.102:y0+.85, ty=spec?y0+spec.height*.56:sedan?.145:y0+.9;
   const rig = new THREE.Group(); root.add(rig);
   const q = new THREE.PlaneGeometry(1, 1);
   for (const s of [-1, 1]) {
@@ -158,10 +159,10 @@ function carLightRig(car) {
   const signals=[];
   if(sedan) for(const side of [-1,1]) {
     const strip=new THREE.Mesh(q,tailMat);
-    strip.scale.set(.045,.078,1); strip.position.set(side*.746,.107,2.332); rig.add(strip);
+    strip.scale.set(.045,.078,1); strip.position.set(side*hw*.9,ty-.038,rear+.032); rig.add(strip);
     for(const dir of [-1,1]){
       const light=new THREE.Mesh(q,CARL.amber ||= new THREE.MeshBasicMaterial({color:new THREE.Color(4,1.3,.01),toneMapped:false}));
-      light.scale.set(.152,.036,1); light.position.set(side*.625,.061,dir*2.337);
+      light.scale.set(.152,.036,1); light.position.set(side*hw*.755,(dir<0?ly:ty)-.06,dir*(rear+.037));
       light.rotation.y=dir<0?Math.PI:0; light.visible=false;
       rig.add(light); signals.push(light);
     }
