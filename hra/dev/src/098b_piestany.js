@@ -409,8 +409,8 @@ Game.prototype.initTown = async function (prog) {
   prog = prog || (async () => {});
   this.city = this.base.city;
   this.civilians = [];
-  this.civMgr = new CivilianManager();
-  this.trafficMgr = new TrafficManager();
+  this.civMgr = CITY_AI && new CivilianManager();
+  this.trafficMgr = CITY_AI && new TrafficManager();
   this.parkedMgr = new ParkedManager();
   await prog(54, 'Navigácia a mapa');
   this.nav = new Nav(this.city);
@@ -429,8 +429,7 @@ Game.prototype.initTown = async function (prog) {
   await prog(79,'Mosty a ulice');
   this.initBridges();
   this.initStreet();
-  await prog(80,'Mestská doprava');
-  this.initBus();
+  if (CITY_AI) { await prog(80,'Mestská doprava'); this.initBus(); }
   this.terrainDrop();
   this.initColliders();
   await prog(81,'Námestie SNP');
@@ -438,9 +437,9 @@ Game.prototype.initTown = async function (prog) {
   await prog(82,'Obchodný dom Prior');
   buildPrior(this);
   checkParking(this);
-  this.city.walkRoutes.push(...this.prior.walks, ...this.prior.walksIn); // trasy pri a v OD Prior (obrys budovy by ich odfiltroval)
+  if (CITY_AI) this.city.walkRoutes.push(...this.prior.walks, ...this.prior.walksIn); // trasy pri a v OD Prior (obrys budovy by ich odfiltroval)
   this.parkedMgr.fill(PDATA.spawn[0],PDATA.spawn[1],16);
-  for(const [route,t] of this.city.squareWalks) this.civMgr.walk(route,t);
+  if (CITY_AI) for(const [route,t] of this.city.squareWalks) this.civMgr.walk(route,t);
   this.initShadows();
   if (this.initCrash) this.initCrash();
   this.initGameplay();
@@ -474,7 +473,7 @@ Game.prototype.resetMap = function () {
   if (this.plots) this.plots.reset();
   if (this.signs) this.signs.reset();
   for (const v of this.vehicles.slice()) { if (v.respawnable) { if (v.carriedBy && v.carriedBy.release) v.carriedBy.release(); v.respawn(); } else v.remove(); }
-  this.trafficMgr.list.length = 0;
+  if (CITY_AI) this.trafficMgr.list.length = 0;
   for (const c of this.civilians) c.removeFromWorld();
   this.civilians.length = 0;
   this.projectiles.clear();

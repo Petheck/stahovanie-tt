@@ -440,6 +440,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 // =====================================================================
 //  KONŠTANTY A POMOCNÉ FUNKCIE
 // =====================================================================
+// Jediný prepínač simulácie obyvateľov, MHD a zásahov. GPS a semafory ostávajú.
+const CITY_AI = false;
 const FIXED_DT = 1 / 60;
 const MAX_SUBSTEPS = 5;
 const ORIGIN_SHIFT_DIST = 2000;
@@ -5117,14 +5119,14 @@ class AIDriver {
 const HEAT_LEVELS = [0, 1, 120, 260, 450, 700];
 class WantedSystem {
   constructor() {
-    this.heat = 0; this.stars = 0; this.lastSeen = -100; this.decayT = 0; this.disabled = false;
+    this.heat = 0; this.stars = 0; this.lastSeen = -100; this.decayT = 0; this.disabled = !CITY_AI;
     this.lastKnown = new THREE.Vector3();
     this.spawnT = 0; this.units = []; this.thefts = new WeakSet();
   }
   get seen() { return game.time - this.lastSeen < 1.2; }
   reportSeen() { this.lastSeen = game.time; this.lastKnown.copy(game.focusPos); }
   addHeat(h, minStars = 0) {
-    if (this.disabled || (game.player && game.player.dead)) return;
+    if (!CITY_AI || this.disabled || (game.player && game.player.dead)) return;
     const before = this.stars;
     this.heat = Math.max(this.heat + h, HEAT_LEVELS[minStars]);
     this.heat = Math.min(this.heat, 900);
@@ -5132,7 +5134,7 @@ class WantedSystem {
     if (this.stars > before) { this.reportSeen(); game.audio.ui(520, 0.12, 'square', 0.08); setTimeout(() => game.audio.ui(700, 0.12, 'square', 0.08), 130); }
   }
   updateStars() { let s = 0; for (let i = 1; i <= 5; i++) if (this.heat >= HEAT_LEVELS[i]) s = i; this.stars = s; }
-  setLevel(n) { this.heat = HEAT_LEVELS[n]; this.updateStars(); this.reportSeen(); }
+  setLevel(n) { if (!CITY_AI) return; this.heat = HEAT_LEVELS[n]; this.updateStars(); this.reportSeen(); }
   reset() { this.thefts = new WeakSet(); this.decayT = 0; this.heat = 0; this.stars = 0; this.lastSeen = -100; for (const u of this.units) if (!u.v.destroyed) u.v.remove(); this.units.length = 0; }
   inBase(pos) {
     const ax = game.world.absX(pos.x), az = game.world.absZ(pos.z);
@@ -5928,6 +5930,7 @@ class Game {
     return new Helicopter(ax, az, rot, respawnable, 'heli');
   }
   spawnSoldiers() {
+    if (!CITY_AI) return;
     for (const s of this.soldiers) s.removeFromWorld();
     this.soldiers.length = 0;
     for (const p of this.base.patrols) for (let i = 0; i < p.n; i++) this.soldiers.push(new Soldier(p, i));
@@ -6108,7 +6111,7 @@ class Game {
     v.ctrl.collective = null;
     if (v.type === 'jet' && v.airborne === false) v.throttle = 0;
     this.cameraRig.onEnterVehicle(v);
-    this.wanted.onVehicleEntered(v);
+    if (CITY_AI) this.wanted.onVehicleEntered(v);
     this.audio.ui(300, 0.08, 'square', 0.06);
     if (v.type === 'heli' || v.type === 'attack') { if (v.rpm < 0.5) this.hud.message('Motor sa roztáča…', 3); }
   }
@@ -6293,8 +6296,7 @@ class Game {
     this.fillPlayerCtrl(dt);
     // --- AI rozhodovanie
     for (const s of this.soldiers) s.think(dt);
-    this.civMgr.update(dt);
-    this.trafficMgr.update(dt);
+    if (CITY_AI) { this.civMgr.update(dt); this.trafficMgr.update(dt); }
     this.parkedMgr.update(dt);
     this.navTick(dt);
     this.phone.tick(dt);
@@ -6360,7 +6362,7 @@ class Game {
     this.projectiles.update(dt);
     this.effects.endTracers();
     this.effects.update(dt);
-    this.wanted.update(dt);
+    if (CITY_AI) this.wanted.update(dt);
     // --- smrť a respawn
     if (p.dead) {
       this.deathT += dt;
@@ -9786,8 +9788,8 @@ Game.prototype.initTown = async function (prog) {
   prog = prog || (async () => {});
   this.city = this.base.city;
   this.civilians = [];
-  this.civMgr = new CivilianManager();
-  this.trafficMgr = new TrafficManager();
+  this.civMgr = CITY_AI && new CivilianManager();
+  this.trafficMgr = CITY_AI && new TrafficManager();
   this.parkedMgr = new ParkedManager();
   await prog(54, 'Navigácia a mapa');
   this.nav = new Nav(this.city);
@@ -9806,8 +9808,7 @@ Game.prototype.initTown = async function (prog) {
   await prog(79,'Mosty a ulice');
   this.initBridges();
   this.initStreet();
-  await prog(80,'Mestská doprava');
-  this.initBus();
+  if (CITY_AI) { await prog(80,'Mestská doprava'); this.initBus(); }
   this.terrainDrop();
   this.initColliders();
   await prog(81,'Námestie SNP');
@@ -9815,9 +9816,9 @@ Game.prototype.initTown = async function (prog) {
   await prog(82,'Obchodný dom Prior');
   buildPrior(this);
   checkParking(this);
-  this.city.walkRoutes.push(...this.prior.walks, ...this.prior.walksIn); // trasy pri a v OD Prior (obrys budovy by ich odfiltroval)
+  if (CITY_AI) this.city.walkRoutes.push(...this.prior.walks, ...this.prior.walksIn); // trasy pri a v OD Prior (obrys budovy by ich odfiltroval)
   this.parkedMgr.fill(PDATA.spawn[0],PDATA.spawn[1],16);
-  for(const [route,t] of this.city.squareWalks) this.civMgr.walk(route,t);
+  if (CITY_AI) for(const [route,t] of this.city.squareWalks) this.civMgr.walk(route,t);
   this.initShadows();
   if (this.initCrash) this.initCrash();
   this.initGameplay();
@@ -9851,7 +9852,7 @@ Game.prototype.resetMap = function () {
   if (this.plots) this.plots.reset();
   if (this.signs) this.signs.reset();
   for (const v of this.vehicles.slice()) { if (v.respawnable) { if (v.carriedBy && v.carriedBy.release) v.carriedBy.release(); v.respawn(); } else v.remove(); }
-  this.trafficMgr.list.length = 0;
+  if (CITY_AI) this.trafficMgr.list.length = 0;
   for (const c of this.civilians) c.removeFromWorld();
   this.civilians.length = 0;
   this.projectiles.clear();
@@ -11044,7 +11045,7 @@ function makeOfficer(s) {
 }
 // ---------------------------------------------------------------- napojenie
 Game.prototype.initPolice = function () {
-  this.signals = new Signals(this.trafficMgr.net, this.base.group);
+  this.signals = new Signals(this.trafficMgr.net || new RoadNet(this.city), this.base.group);
 };
 // semafory v premávke
 (function () {
@@ -13016,8 +13017,8 @@ Game.prototype.warmup = async function (prog) {
     this.lifeT = 0; this.lifeTick(0.3);
   } catch (e) { console.warn('warmup', e); }
   this.initPerf();
-  await prog(93,'Vozidlá, svetlá a chodci');
-  this.prebuildCivilians(12);
+  await prog(93,'Vozidlá, svetlá a postavy');
+  if (CITY_AI) this.prebuildCivilians(12);
   await this.prepareDrive(prog);
   this.ready=true;
   await prog(100,'Pripravené');
@@ -22308,6 +22309,7 @@ function priorLife(P) {
       }
     }
     // ---- nakupujúci na poschodí (mestské trasy chodcov sú len na zemi)
+    if (!CITY_AI) return;
     for (let i = shoppers.length - 1; i >= 0; i--) if (!this.civilians.includes(shoppers[i])) shoppers.splice(i, 1);
     spawnT -= dt;
     if (spawnT <= 0) {

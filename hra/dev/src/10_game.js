@@ -658,6 +658,7 @@ class Game {
     return new Helicopter(ax, az, rot, respawnable, 'heli');
   }
   spawnSoldiers() {
+    if (!CITY_AI) return;
     for (const s of this.soldiers) s.removeFromWorld();
     this.soldiers.length = 0;
     for (const p of this.base.patrols) for (let i = 0; i < p.n; i++) this.soldiers.push(new Soldier(p, i));
@@ -838,7 +839,7 @@ class Game {
     v.ctrl.collective = null;
     if (v.type === 'jet' && v.airborne === false) v.throttle = 0;
     this.cameraRig.onEnterVehicle(v);
-    this.wanted.onVehicleEntered(v);
+    if (CITY_AI) this.wanted.onVehicleEntered(v);
     this.audio.ui(300, 0.08, 'square', 0.06);
     if (v.type === 'heli' || v.type === 'attack') { if (v.rpm < 0.5) this.hud.message('Motor sa roztáča…', 3); }
   }
@@ -1023,8 +1024,7 @@ class Game {
     this.fillPlayerCtrl(dt);
     // --- AI rozhodovanie
     for (const s of this.soldiers) s.think(dt);
-    this.civMgr.update(dt);
-    this.trafficMgr.update(dt);
+    if (CITY_AI) { this.civMgr.update(dt); this.trafficMgr.update(dt); }
     this.parkedMgr.update(dt);
     this.navTick(dt);
     this.phone.tick(dt);
@@ -1090,7 +1090,7 @@ class Game {
     this.projectiles.update(dt);
     this.effects.endTracers();
     this.effects.update(dt);
-    this.wanted.update(dt);
+    if (CITY_AI) this.wanted.update(dt);
     // --- smrť a respawn
     if (p.dead) {
       this.deathT += dt;

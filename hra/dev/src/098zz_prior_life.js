@@ -71,6 +71,7 @@ function priorLife(P) {
       }
     }
     // ---- nakupujúci na poschodí (mestské trasy chodcov sú len na zemi)
+    if (!CITY_AI) return;
     for (let i = shoppers.length - 1; i >= 0; i--) if (!this.civilians.includes(shoppers[i])) shoppers.splice(i, 1);
     spawnT -= dt;
     if (spawnT <= 0) {

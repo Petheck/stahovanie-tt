@@ -10,6 +10,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 // =====================================================================
 //  KONŠTANTY A POMOCNÉ FUNKCIE
 // =====================================================================
+// Jediný prepínač simulácie obyvateľov, MHD a zásahov. GPS a semafory ostávajú.
+const CITY_AI = false;
 const FIXED_DT = 1 / 60;
 const MAX_SUBSTEPS = 5;
 const ORIGIN_SHIFT_DIST = 2000;

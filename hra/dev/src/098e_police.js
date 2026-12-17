@@ -213,7 +213,7 @@ function makeOfficer(s) {
 }
 // ---------------------------------------------------------------- napojenie
 Game.prototype.initPolice = function () {
-  this.signals = new Signals(this.trafficMgr.net, this.base.group);
+  this.signals = new Signals(this.trafficMgr.net || new RoadNet(this.city), this.base.group);
 };
 // semafory v premávke
 (function () {

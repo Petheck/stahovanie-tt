@@ -223,8 +223,8 @@ Game.prototype.warmup = async function (prog) {
     this.lifeT = 0; this.lifeTick(0.3);
   } catch (e) { console.warn('warmup', e); }
   this.initPerf();
-  await prog(93,'Vozidlá, svetlá a chodci');
-  this.prebuildCivilians(12);
+  await prog(93,'Vozidlá, svetlá a postavy');
+  if (CITY_AI) this.prebuildCivilians(12);
   await this.prepareDrive(prog);
   this.ready=true;
   await prog(100,'Pripravené');
