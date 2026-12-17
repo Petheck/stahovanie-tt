@@ -96,7 +96,6 @@ function weatheringMap() {
 const streetUniforms = {
   uAge:{value:null}, uFault:{value:null}, uFaultN:{value:null},
   uStone:{value:null}, uStoneN:{value:null}, uScan:{value:0},
-  uStreetVP:{value:new THREE.Matrix4()}, uStreetRT:{value:null}, uStreetReflection:{value:0},
   uWet:CITY_UNI.uWet
 };
 
@@ -175,18 +174,20 @@ const pavementFinish = `
 
 function streetFinish(m,kind) {
   const road = kind==='asphalt';
+  // Spoločná nočná panoráma, drsnosť mlák riadi ostrosť odrazu.
+  m.envMap = cityReflection();
+  m.envMapIntensity = road ? .48 : .28;
   if (!streetUniforms.uAge.value) streetUniforms.uAge.value=weatheringMap();
   m.customProgramCacheKey=()=> 'post-rain-'+kind;
   m.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,streetUniforms);
-    const vars='varying vec3 vStreet; varying vec2 vWear; varying vec3 vPaving; varying vec4 vGlassPos;\n';
-    sh.vertexShader=vars+`attribute vec3 rd; attribute vec2 wear; uniform mat4 uStreetVP;\n`+
+    const vars='varying vec3 vStreet; varying vec2 vWear; varying vec3 vPaving;\n';
+    sh.vertexShader=vars+`attribute vec3 rd; attribute vec2 wear;\n`+
       sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        vStreet=position; vWear=wear; vPaving=rd;
-        vGlassPos=uStreetVP*modelMatrix*vec4(transformed,1.);`);
+        vStreet=position; vWear=wear; vPaving=rd;`);
     sh.fragmentShader=(kind==='path'?'#define FOOTPATH\n':'')+vars+`
-      uniform sampler2D uAge, uFault, uFaultN, uStone, uStoneN, uStreetRT;
-      uniform float uScan, uWet, uStreetReflection;
+      uniform sampler2D uAge, uFault, uFaultN, uStone, uStoneN;
+      uniform float uScan, uWet;
       float stHash(float t){return fract(sin(t*37.41+4.1)*1781.713);}
     `+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
       vec2 p = vStreet.xz;
@@ -219,18 +220,7 @@ function streetFinish(m,kind) {
         normal=normalize(mix(normal,raised,broken*.83*(1.-pit)));
       #endif
       normal=normalize(mix(normal,nonPerturbedNormal,puddle*.96));
-    `).replace('#include <opaque_fragment>',`
-      if(uStreetReflection>0. && vGlassPos.w>0. && puddle>.001){
-        vec2 st=vGlassPos.xy/vGlassPos.w*.5+.5;
-        float border=min(min(st.x,st.y),min(1.-st.x,1.-st.y));
-        float fade=smoothstep(.0,.062,border)*(1.-smoothstep(27.,67.,vGlassPos.w));
-        float fresnel=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),4.);
-        vec2 ripple=(grit.rg-.5)*vec2(.011,.026)*(1.12-.73*puddle+.27*uWet);
-        vec3 bounced=texture2D(uStreetRT,st+ripple).rgb;
-        float reflectance=(.21+.68*fresnel)*fade*puddle*uStreetReflection;
-        outgoingLight=outgoingLight*(1.-.55*reflectance)+bounced*reflectance;
-      }
-      #include <opaque_fragment>`);
+    `);
   };
   return m;
 }
@@ -262,53 +252,6 @@ function streetEdges(m,kind){
         `:''}`);
   };
 }
-
-// Jeden zrkadlový pohľad pre všetky malé vodné plochy pri hráčovi.
-// V samostatnej vrstve sú len okolité objekty. Žiaden z nich nečíta tento render target.
-Game.prototype.puddleView = function(){
-  const profile=this.settings.profile, cam=this.camera, u=streetUniforms;
-  if ((!this.started && !this.preparingDrive) || profile==='low' || cam.position.y>16 || cam.position.y<.12) {
-    u.uStreetReflection.value=0;
-    return;
-  }
-  const layer=28;
-  if(!this.waterView){
-    const c=new THREE.PerspectiveCamera();
-    c.layers.set(layer);
-    this.waterView={c,rt:new THREE.WebGLRenderTarget(384,216),dir:new THREE.Vector3(),wait:0};
-    this.world.sky.layers.enable(layer);
-    for(const t of this.nightTiles) if(t.glow) t.glow.layers.enable(layer);
-    for(const tile of this.plots?.bushTiles || []) tile.layers.enable(layer);
-    for(const mesh of [...this.city.tiles,...this.city.treeTiles,...this.city.lampTiles]){
-      mesh.layers.enable(layer);
-    }
-  }
-  const v=this.waterView, {c,rt,dir}=v;
-  // Odraz má vlastnú projekčnú maticu, medzi snímkami zostáva ukotvený vo svete.
-  const moved=Math.hypot(c.position.x-cam.position.x,c.position.z-cam.position.z);
-  const interval=(profile==='ultra'?1:profile==='medium'?4:2)+(this.detailPressure||0);
-  if(u.uStreetReflection.value && --v.wait>0 && moved<4 && !this.testMode)return;
-  v.wait=interval;
-  for(const light of this.scene.children) if(light.isLight) light.layers.enable(layer);
-  c.position.copy(cam.position); c.position.y=.084-cam.position.y;
-  cam.getWorldDirection(dir); dir.y*=-1;
-  c.up.set(0,1,0).applyQuaternion(cam.quaternion); c.up.y*=-1;
-  c.lookAt(dir.add(c.position));
-  c.fov=cam.fov; c.aspect=cam.aspect; c.zoom=cam.zoom; c.near=cam.near; c.far=145; c.updateProjectionMatrix();
-  c.updateMatrixWorld();
-  const r=this.renderer, old=r.getRenderTarget(), shadows=r.shadowMap.render;
-  try {
-    r.shadowMap.render=()=>{}; // použiť tiene z poslednej hlavnej snímky
-    r.setRenderTarget(rt);
-    r.render(this.scene,c);
-    u.uStreetVP.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse);
-    u.uStreetRT.value=rt.texture;
-    u.uStreetReflection.value=1;
-  } finally {
-    r.shadowMap.render=shadows;
-    r.setRenderTarget(old);
-  }
-};
 
 // Drobný štrk a burina len v okolí hráča. Jedna dávka pre všetky črepiny a trsy.
 class GutterDetail {

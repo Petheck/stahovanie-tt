@@ -481,10 +481,10 @@ City.prototype.buildRoadsGen = function* (group) {
   for (let i = 0; i < walkSegs.length; i += 9) { const cx = (walkSegs[i] + walkSegs[i + 4]) / 2, cz = (walkSegs[i + 1] + walkSegs[i + 5]) / 2; if (!onBridge(cx, cz)) walkSegs[i + 8] += TERR.h(cx, cz); }
   this.walkSegs = new Float32Array(walkSegs); this.walkCorners = corners.length; this.junctions = junc.length;
   yield [0.33, 'Mesto – geometria ciest'];
-  // ------------------------------------------------ meshe (rozdelené do dlaždíc 512 m – kreslí sa len okolie v zábere)
+  // ------------------------------------------------ meshe (rozdelené do dlaždíc podľa dohľadu – kreslí sa len okolie v zábere)
   this.roadTiles = this.roadTiles || [];
   const addTiled = (geo, mat, kind, setup) => {
-    for (const g of splitGeoTiles(geo, kind === 'far' ? 1024 : 512)) { freeAfterUpload(g); const m = new THREE.Mesh(g, mat); if (setup) setup(m); m.userData.rk = kind; group.add(m); this.roadTiles.push(m); }
+    for (const g of splitGeoTiles(geo, kind === 'far' ? 768 : kind === 'near' ? 224 : 320)) { freeAfterUpload(g); const m = new THREE.Mesh(g, mat); if (setup) setup(m); m.userData.rk = kind; group.add(m); this.roadTiles.push(m); }
     geo.dispose();
   };
   for (const key in buf) {

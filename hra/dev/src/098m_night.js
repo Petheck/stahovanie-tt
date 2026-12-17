@@ -25,16 +25,15 @@ Game.prototype.ensureLights = function () {
   if (this.lampLights) { for (const l of this.lampLights) { this.scene.remove(l); if (l.target) this.scene.remove(l.target); if (l.shadow && l.shadow.map) l.shadow.map.dispose(); } }
   this._lightProf = prof;
   this.lampLights = [];
-  // najbližšie lampy: reflektor nadol s tieňom (stĺpy, autá, ľudia, stromy vrhajú tiene)
+  // najbližšie lampy: reflektor nadol bez tieňovej mapy
   for (let i = 0; i < want[1]; i++) {
     const l = new THREE.SpotLight(0xffb066, 0, 46, 1.05, 0.65, 1.25);
-    l.castShadow = true; l.shadow.mapSize.set(512, 512); l.shadow.bias = -0.0008; l.shadow.normalBias = 0.04; l.shadow.camera.near = 0.5; l.shadow.camera.far = 46;
     l.userData.spot = true; this.scene.add(l); this.scene.add(l.target); this.lampLights.push(l);
   }
   for (let i = 0; i < want[0]; i++) { const l = new THREE.PointLight(0xffb468, 0, 30, 1.3); this.scene.add(l); this.lampLights.push(l); }
   if (!this.flash) { this.flash = new THREE.SpotLight(0xfff2dc, 0, 48, 0.42, 0.55, 1.1); this.scene.add(this.flash); this.scene.add(this.flash.target); }
   if (!this.headL) {
-    this.headL = new THREE.SpotLight(0xfff0d0, 0, 80, 0.6, 0.5, 1.1); this.headL.castShadow = prof !== 'low'; this.headL.shadow.mapSize.set(512, 512); this.headL.shadow.bias = -0.0008;
+    this.headL = new THREE.SpotLight(0xfff0d0, 0, 80, 0.6, 0.5, 1.1);
     this.scene.add(this.headL); this.scene.add(this.headL.target);
     this.tailL = new THREE.PointLight(0xff2a1a, 0, 9, 1.6); this.scene.add(this.tailL);
   }

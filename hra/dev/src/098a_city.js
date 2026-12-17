@@ -1335,7 +1335,16 @@ class City {
       const vs = game.viewScale || 1;
       const lim = ((air ? clamp(game.scene.fog.far, 3200, 6500) : 1700) * vs) ** 2, limT = ((air ? 2500 : 1100) * vs) ** 2, limS = ((air ? 900 : 500) * vs) ** 2;
       const cx = game.camera.position.x, cz = game.camera.position.z, gx0 = this.base.group.position.x, gz0 = this.base.group.position.z;
-      const vis = (im, L) => { const s = im.isInstancedMesh ? im.boundingSphere : im.geometry.boundingSphere; if (!s) return; const gx = s.center.x + gx0, gz = s.center.z + gz0; im.visible = (gx - cx) ** 2 + (gz - cz) ** 2 < L + s.radius * s.radius * 4; };
+      // Polsekundový predstih v smere jazdy. Aktuálny záber ostáva celý,
+      // aj keď sa hráč pozerá dozadu. Objekty úplne za hmlou sa nekreslia.
+      const speed = game.player.inVehicle?.body.velocity;
+      const aheadX = speed ? speed.x * .55 : 0, aheadZ = speed ? speed.z * .55 : 0;
+      const fog = game.scene.fog.far + 90;
+      const vis = (im, L) => { const s = im.isInstancedMesh ? im.boundingSphere : im.geometry.boundingSphere; if (!s) return; const gx = s.center.x + gx0, gz = s.center.z + gz0;
+        const dx = gx - cx, dz = gz - cz;
+        const d2 = Math.min(dx*dx + dz*dz, (dx-aheadX)**2 + (dz-aheadZ)**2);
+        im.visible = d2 < Math.min(L + 4*s.radius*s.radius, (fog + s.radius)**2);
+      };
       const limAO = ((air ? 900 : 600) * vs) ** 2; // tieňovanie pri zemi (AO) ďaleko nevidno
       for (const im of this.tiles) { vis(im, lim); const ao = im.userData.ao; if (ao) { vis(ao, limAO); ao.visible = ao.visible && im.visible; } }
       for (const im of this.treeTiles) vis(im, limT);

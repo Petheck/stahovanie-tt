@@ -263,23 +263,7 @@ class World {
     this.hemi = new THREE.HemisphereLight(0xc4dcff, 0x5b5639, 1.15);
     this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xfff0d8, 2.7);
-    this.sun.castShadow = true;
-    this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.04;
     this.scene.add(this.sun); this.scene.add(this.sun.target);
-    this.shadowExtent = 70;
-    this.setShadowQuality(game.settings.shadows);
-  }
-  setShadowQuality(q) {
-    const sizes = [0, 1024, 2048, 4096];
-    if (q === 0) { this.sun.castShadow = false; return; }
-    this.sun.castShadow = true;
-    const ext = q === 1 ? 80 : q === 2 ? 150 : 240;
-    this.shadowExtent = ext;
-    const cam = this.sun.shadow.camera;
-    cam.left = -ext; cam.right = ext; cam.top = ext; cam.bottom = -ext; cam.near = 1; cam.far = 700;
-    cam.updateProjectionMatrix();
-    this.sun.shadow.mapSize.set(sizes[q], sizes[q]);
-    if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
   }
   _buildGround() {
     this.groundSize = 24000; this.texPeriod = 24;
@@ -368,22 +352,8 @@ class World {
     this.rockAssignTimer -= dt;
     if (this.rockAssignTimer <= 0) { this.rockAssignTimer = 1.0; this._assignRockBodies(focus); }
     this._updateClouds(camPos, dt);
-    // tieňová kamera nasleduje hráča, prichytená na texely (bez blikania)
-    if (this.sun.castShadow) {
-      const ext = this.shadowExtent, size = this.sun.shadow.mapSize.x;
-      const texel = (ext * 2) / size;
-      const right = _v1.set(0, 1, 0).cross(SUN_DIR).normalize();
-      const upv = _v2.copy(SUN_DIR).cross(right).normalize();
-      const fx = focus.x, fy = Math.min(focus.y, 60), fz = focus.z;
-      const tmp = _v3.set(fx, fy, fz);
-      const r = Math.round(tmp.dot(right) / texel) * texel, u = Math.round(tmp.dot(upv) / texel) * texel, d = tmp.dot(SUN_DIR);
-      const tgt = _v4.copy(right).multiplyScalar(r).addScaledVector(upv, u).addScaledVector(SUN_DIR, d);
-      this.sun.target.position.copy(tgt);
-      this.sun.position.copy(tgt).addScaledVector(SUN_DIR, 350);
-    } else {
-      this.sun.target.position.copy(focus);
-      this.sun.position.copy(focus).addScaledVector(SUN_DIR, 350);
-    }
+    this.sun.target.position.copy(focus);
+    this.sun.position.copy(focus).addScaledVector(SUN_DIR, 350);
   }
   onShift(dx, dz) {
     // origin je absolútna poloha lokálnej nuly

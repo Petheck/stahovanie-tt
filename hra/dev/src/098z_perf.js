@@ -1,11 +1,9 @@
 // =====================================================================
-//  VÝKON VYKRESĽOVANIA: tiene lámp len od áut, ľudí a blízkych stromov (striedavo po snímkach),
+//  VÝKON VYKRESĽOVANIA: kontaktné tiene a orezávanie,
 //  vzdialené vozidlá a statické objekty za hmlou sa nekreslia
 // =====================================================================
 Game.prototype.initPerf = function () {
   if (this._perf) return; const P = this._perf = { n: 0, cullT: 0 };
-  const R = this.renderer, sm = R.shadowMap, _r = sm.render.bind(sm);
-  // objekty, ktoré nevrhajú tieň do reflektorov lámp (budovy, dlaždice stromov a kríkov, mobiliár, ploty)
   const heavy = P.heavy = [], seen = new Set();
   const add = (arr) => { for (const o of arr || []) if (o && o.isObject3D && !seen.has(o)) { seen.add(o); heavy.push(o); } };
   const C = this.city, PL = this.plots;
@@ -13,36 +11,6 @@ Game.prototype.initPerf = function () {
   if (this.infra) add(this.infra.tiles);
   if (PL) { for (const k of Object.keys(PL)) { const v = PL[k]; if (Array.isArray(v) && v.length && v[0] && v[0].isObject3D) add(v); } if (PL.veg) add(PL.veg.tiles); }
   if (this.terrain) add(this.terrain.tiles);
-  P.heavyOn = heavy.map((o) => o.castShadow);
-  sm.render = (lights, scene, camera) => {
-    if (!sm.enabled || !lights.length) return;
-    P.n++;
-    const dir = [], spot = [];
-    for (const l of lights) (l.isDirectionalLight ? dir : spot).push(l);
-    if (dir.length) {
-      // Nočná smerová mapa sa mení pomaly. Kontaktné tiene idú každú snímku.
-      for(const light of dir){
-        const sh=light.shadow, pos=light.position;
-        const prev=sh._lastLight ||= new THREE.Vector3(Infinity,0,0);
-        sh.autoUpdate=false;
-        if(!sh.map || prev.distanceToSquared(pos)>4 || P.n%3===0){
-          sh.needsUpdate=true;
-          prev.copy(pos);
-        }
-      }
-      _r(dir,scene,camera);
-    }
-    if (!spot.length) return;
-    // striedanie: každá lampa sa prepočíta každú 2. snímku (hneď, ak sa presunula)
-    for (let k = 0; k < spot.length; k++) {
-      const l = spot[k], sh = l.shadow; sh.autoUpdate = false;
-      if (!l.intensity && sh.map) continue;
-      const p = l.getWorldPosition(_v1), lp = sh._lp || (sh._lp = new THREE.Vector3(1e9, 0, 0));
-      if (lp.distanceToSquared(p) > 0.04 || ((k + P.n) & 1) === 0) { sh.needsUpdate = true; lp.copy(p); }
-    }
-    for (let i = 0; i < heavy.length; i++) { const o = heavy[i]; P.heavyOn[i] = o.castShadow; o.castShadow = false; }
-    try { _r(spot, scene, camera); } finally { for (let i = 0; i < heavy.length; i++) heavy[i].castShadow = P.heavyOn[i]; }
-  };
   // statické objekty mimo spravovaných zoznamov (letisko, mosty…) – skryť za hmlou
   const managed = new Set(heavy); for (const t of this.nightTiles || []) { if (t.pools) managed.add(t.pools); if (t.glow) managed.add(t.glow); }
   if (this.playBorder && this.playBorder.mesh) managed.add(this.playBorder.mesh);
@@ -85,7 +53,9 @@ Game.prototype.perfCull = function () {
     if (!v.root || v === pv) continue;
     const p = v.body.position, d2 = (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2, far = d2 > lim2;
     if (v.paint && !far){
-      const detailed=v.spec? (this.settings.profile==='ultra'?52:36) : 72;
+      // Projekčná veľkosť auta v pixeloch, hysterézia pri hranici LOD.
+      const scale=this.camera.projectionMatrix.elements[5]*this.renderer.domElement.height/1450;
+      const detailed=v.spec ? (this.settings.profile==='ultra'?52:36)*clamp(scale*v.spec.length/4.5,.85,1.8) : 72;
       const limit=(v.farModel?.visible?detailed:detailed+8)/(1+.18*(this.detailPressure||0));
       setOrionDetail(v,v.destroyed || d2<limit*limit);
     }
@@ -96,7 +66,6 @@ Game.prototype.perfCull = function () {
   const _r = Game.prototype.render;
   Game.prototype.render = function () {
     this.perfCull();
-    this.puddleView();
     return _r.call(this);
   };
 }

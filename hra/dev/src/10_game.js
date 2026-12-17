@@ -584,7 +584,7 @@ class Game {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.88;
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = false;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.applyResolution();
     this.scene = new THREE.Scene();
@@ -703,13 +703,9 @@ class Game {
     inv.onchange = () => { s.invertY = inv.checked; s.save(); };
     mf.onchange = () => { s.mouseFlight = mf.checked; s.save(); };
     vol.oninput = () => { s.volume = parseFloat(vol.value); s.save(); };
-    sh.onchange = () => {
-      s.shadows = parseInt(sh.value, 10); s.save();
-      this.world.setShadowQuality(s.shadows);
-      this.renderer.shadowMap.enabled = s.shadows > 0;
-      this.scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { m.needsUpdate = true; }); } });
-    };
-    this.renderer.shadowMap.enabled = s.shadows > 0;
+    s.shadows = 0;
+    sh.value = '0';
+    sh.closest('.row').style.display = 'none';
     res.onchange = () => { s.res = parseFloat(res.value); s.save(); this.applyResolution(); this.onResize(); };
     const ms = $('setMsaa'); ms.checked = !!s.msaa; ms.onchange = () => { s.msaa = ms.checked; s.save(); this.hud.message('Vyhladzovanie sa prejaví po obnovení stránky', 2.5); };
     const nc = $('setNight'); nc.checked = !!s.night; nc.onchange = () => this.setNight(nc.checked);
