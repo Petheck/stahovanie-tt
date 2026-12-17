@@ -20,10 +20,11 @@ const __prog=async (p,label)=>{
   await new Promise(resolve=>setTimeout(resolve,0));
 };
 try {
-  await __prog(1,'Pripravujem postavy a mapu');
-  await Promise.all([unpackPDATA(),loadVegTextures(),loadPeople().then(mountPeople),HANDS.load({night:true})]);
+  await __prog(1,'Pripravujem vozidlá, postavy a mapu');
+  await Promise.all([prepareFleet(),unpackPDATA(),loadVegTextures(),loadPeople().then(mountPeople),HANDS.load({night:true})]);
   await __prog(9, 'Grafika');
   const __g = new Game();
+  __g.fleetWorker=prepareFleet.worker;
   await __g.boot(__prog);
   await __prog(86,'Textúry ciest a budov');
   const until=performance.now()+30000;

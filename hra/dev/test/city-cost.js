@@ -64,7 +64,18 @@ process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
       times.sort((a,b)=>a-b);
       wall.sort((a,b)=>b-a);
       const fps=a=>a.length?1000*a.length/a.reduce((x,y)=>x+y):null;
-      return {ax,az,frames:wall.length,fps:fps(wall),low:wall.length>=100?fps(wall.slice(0,Math.ceil(wall.length/100))):null,worst:wall[0],foot,entry,vehicle,model:car.name,driving,exited:!g.player.inVehicle,
+      const lod=[0,0,0];
+      let omitted=0;
+      for(const tile of g.city.tiles){
+        const {geometry,userData}=tile;
+        if(!tile.visible||userData.lod===undefined)continue;
+        lod[userData.lod]++;
+        const counts=geometry.userData.lodCounts;
+        if(!counts[2]||counts[0]!==geometry.index.count||counts[1]<counts[2]||
+          counts[1]>counts[0]||geometry.drawRange.count!==counts[userData.lod])throw Error('Chybné LOD');
+        omitted+=(counts[0]-geometry.drawRange.count)/3;
+      }
+      return {lod,omitted,worker:g.fleetWorker,ktx:g.ktxMaps,pbr:g.pbrState,ax,az,frames:wall.length,fps:fps(wall),low:wall.length>=100?fps(wall.slice(0,Math.ceil(wall.length/100))):null,worst:wall[0],foot,entry,vehicle,model:car.name,driving,exited:!g.player.inVehicle,
         mean:times.reduce((a,b)=>a+b)/times.length,p99:times[594],max:times[599],
         npcs:g.civilians.length+g.soldiers.length+g.ais.length,
         traffic:g.vehicles.filter(v=>v.traffic||v.isBus).length,
@@ -79,6 +90,11 @@ process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
       }
     }
     console.log(JSON.stringify(result));
+    console.log(errors.filter(e=>/meshopt|ktx|basis|shader error|pageerror/i.test(e)).slice(0,4));
+    if(process.env.CHECK_ASSETS){
+      assert(result.worker && result.lod.every(n=>n>0) && result.omitted>0);
+      if(process.env.PROFILE==='high')assert(result.ktx===4&&result.pbr==='ok');
+    }
     assert(result.driving&&result.exited&&result.width===640&&!result.gl);
     assert(!errors.some(x=>/pageerror|shader error/i.test(x)),errors.join('\n'));
     if(!process.env.BASELINE)assert(!result.npcs&&!result.traffic&&!result.shadows);

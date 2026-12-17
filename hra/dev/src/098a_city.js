@@ -111,7 +111,7 @@ function freeAfterUpload(geo) { for (const k in geo.attributes) geo.attributes[k
 const _rp0 = [0, 0, 0], _rp1 = [0, 0, 0], _rlo = [0, 0, 0], _rhi = [0, 0, 0];
 // zbierač geometrie budov jednej dlaždice
 class BGeo {
-  constructor() { this.bl = []; this.bm = 0; this.p = []; this.n = []; this.c = []; this.d = []; this.idx = []; this.vc = 0; this.acc = 0; this.wl = 0; this.wh = 0; this.dr = []; this.d0 = -1; this.ds = 0; this.ao = []; }
+  constructor() { this.bl = []; this.bm = 0; this.p = []; this.n = []; this.c = []; this.d = []; this.idx = []; this.trim = []; this.balconies = []; this.vc = 0; this.acc = 0; this.wl = 0; this.wh = 0; this.dr = []; this.d0 = -1; this.ds = 0; this.ao = []; }
   v(x, y, z, nx, ny, nz, col, kind, bid, u) {
     this.p.push(x, y, z); this.n.push(Math.round(nx * 127), Math.round(ny * 127), Math.round(nz * 127));
     this.c.push((col >> 16) & 255, (col >> 8) & 255, col & 255, kind * 40 + (kind === 0 || kind === 6 ? this.acc : 0)); this.d.push(bid, u, this.wl, this.wh); this.dr.push(this.d0, this.ds); this.bl.push(this.bm);
@@ -128,7 +128,12 @@ class BGeo {
     if (nx * want[0] + ny * want[1] + nz * want[2] < 0) { nx = -nx; ny = -ny; nz = -nz; flip = true; }
     const base = this.vc;
     for (const q of pts) this.v(q[0], q[1], q[2], nx, ny, nz, col, kind, bid, q[3] || 0);
-    for (let k = 1; k < pts.length - 1; k++) { if (flip) this.idx.push(base, base + k + 1, base + k); else this.idx.push(base, base + k, base + k + 1); }
+    // Jeden indexový buffer pre tri úrovne. Pôdorys, strecha a veže sú vždy vpredu.
+    const dest = this.fine ? this.trim : kind === 6 ? this.balconies : this.idx;
+    for (let k = 1; k < pts.length - 1; k++) {
+      if (flip) dest.push(base, base + k + 1, base + k);
+      else dest.push(base, base + k, base + k + 1);
+    }
   }
   box(x, z, sx, sy, sz, y0, c, s, col, bid, kS = K_PLAIN, kT = K_ROOF) {
     const hx = sx / 2, hz = sz / 2, y1 = y0 + sy;
@@ -149,7 +154,15 @@ class BGeo {
     g.setAttribute('bdat', new THREE.Float32BufferAttribute(this.d, 4));
     g.setAttribute('bdoor', new THREE.Float32BufferAttribute(this.dr, 2));
     g.setAttribute('bbal', new THREE.Float32BufferAttribute(this.bl, 1));
-    g.setIndex(this.vc > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
+    const far=this.idx.length, mid=far+this.balconies.length;
+    const Index=this.vc>65535 ? Uint32Array : Uint16Array;
+    const indices=new Index(mid+this.trim.length);
+    indices.set(this.idx);
+    indices.set(this.balconies,far);
+    indices.set(this.trim,mid);
+    g.setIndex(new THREE.BufferAttribute(indices,1));
+    g.userData.lodCounts=[indices.length,mid,far];
+    g.computeBoundingBox();
     g.computeBoundingSphere();
     freeAfterUpload(g);
     const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; m.customDepthMaterial = depthMat;
@@ -495,7 +508,7 @@ class City {
       this.maxHp[i] = this.hp[i] = clamp(Math.sqrt(this.bw[i] * this.bd[i] * this.colH[i]) * 9, 120, 1600);
       this.curH[i] = this.colH[i];
       fcA[i] = fc ? c565(fc) : 0; rcA[i] = rc ? c565(rc) : 0;
-      const k = this.key(this.bx[i], this.bz[i], this.tile);
+      const k = this.key(this.bx[i], this.bz[i], 256);
       let a = tiles.get(k); if (!a) tiles.set(k, a = []); a.push(i);
     }
     this._fc = fcA; this._rc = rcA;
@@ -969,8 +982,10 @@ class City {
         const ny = (B.y - A.y) * (C.x - A.x) - (B.x - A.x) * (C.y - A.y);
         if (ny >= 0) G.idx.push(base + t[0], base + t[1], base + t[2]); else G.idx.push(base + t[0], base + t[2], base + t[1]);
       }
+      G.fine=true;
       // oplechovanie atiky (plechová krycia lišta po obvode)
       if (parapet) for (const [x1, z1, x2, z2, len] of extras) { const ux = (x2 - x1) / len, uz = (z2 - z1) / len; G.box((x1 + x2) / 2, (z1 + z2) / 2, len + 0.06, 0.06, 0.34, top, ux, uz, 0x8d9195, i); }
+      G.fine=false;
       // strojovne výťahov / výstupy schodísk nad každým vchodom bytového domu
       let housings = 0;
       if (cls === 1 && h >= 11) {
@@ -1021,12 +1036,14 @@ class City {
         G.face([Q(sg * hw, -hd, h - 0.15), Q(sg * hw, hd, h - 0.15), Q(sg * rl, 0, top2)], [0, 1, 0], rcol, K_ROOF, i);
       }
     }
+    G.fine=true;
     // žľaby pod odkvapom (pozdĺžne strany; pri valbovej streche aj čelá)
     { const gc = hash01(i, 70) < 0.6 ? 0x8f9396 : 0x5b4031;
       for (const sg of [-1, 1]) {
         const q = Q(0, sg * (hd + 0.05), 0); G.box(q[0], q[2], along ? 2 * hw : 0.13, 0.11, along ? 0.13 : 2 * hw, h - 0.3, c, s, gc, i);
         if (roof !== 1) { const q2 = Q(sg * (hw + 0.05), 0, 0); G.box(q2[0], q2[2], along ? 0.13 : 2 * hd, 0.11, along ? 2 * hd : 0.13, h - 0.3, c, s, gc, i); }
       } }
+    G.fine=false;
     // rad komínov pri hrebeni bytovky (tehla, betónová krycia doska)
     if ((cls === 1 || cls === 6) && W > 5) {
       const nC = Math.max(1, Math.floor((2 * W - 4) / 8));
@@ -1346,7 +1363,27 @@ class City {
         im.visible = d2 < Math.min(L + 4*s.radius*s.radius, (fog + s.radius)**2);
       };
       const limAO = ((air ? 900 : 600) * vs) ** 2; // tieňovanie pri zemi (AO) ďaleko nevidno
-      for (const im of this.tiles) { vis(im, lim); const ao = im.userData.ao; if (ao) { vis(ao, limAO); ao.visible = ao.visible && im.visible; } }
+      // Najbližší bod sektora, nie jeho stred. Pri jazde priprav plný
+      // detail v predstihu, pri vzďaľovaní ho drž o 15 % dlhšie.
+      const focal=game.renderer.domElement.height*game.camera.projectionMatrix.elements[5]*.5;
+      const trimRange=clamp(focal*.23,130,320), balconyRange=clamp(focal*.48,275,620);
+      for (const im of this.tiles) {
+        vis(im,lim);
+        const ao=im.userData.ao;
+        if (ao) { vis(ao,limAO); ao.visible=ao.visible && im.visible; }
+        if(!im.visible)continue;
+        const geo=im.geometry, box=geo.boundingBox;
+        const x=cx-gx0, z=cz-gz0;
+        const dx=Math.max(0,box.min.x-x-Math.max(0,aheadX),x+Math.min(0,aheadX)-box.max.x);
+        const dz=Math.max(0,box.min.z-z-Math.max(0,aheadZ),z+Math.min(0,aheadZ)-box.max.z);
+        const d2=dx*dx+dz*dz, old=im.userData.lod;
+        const level=d2<(trimRange*(old===0?1.15:1))**2 ? 0 :
+          d2<(balconyRange*(old===1?1.15:1))**2 ? 1 : 2;
+        if(old!==level){
+          im.userData.lod=level;
+          geo.setDrawRange(0,geo.userData.lodCounts[level]);
+        }
+      }
       for (const im of this.treeTiles) vis(im, limT);
       for (const im of this.lampTiles) vis(im, limS);
       // dlaždice ciest, chodníkov, obrubníkov, značenia, trávnikov a vody – dohľad podľa druhu
