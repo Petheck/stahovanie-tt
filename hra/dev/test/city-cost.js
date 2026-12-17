@@ -18,6 +18,7 @@ process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
     await page.click('#startbtn');
     const result=await page.evaluate(({samples,capture})=>{
       const g=window.__game,r=g.renderer,gl=r.getContext(),pixel=new Uint8Array(4);
+      if ('station' in g && !g.station) throw Error("Stanica sa nenačítala");
       r.info.autoReset=false;
       function draw(name){
         r.info.reset();

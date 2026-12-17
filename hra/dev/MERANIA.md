@@ -66,3 +66,9 @@ Po prvej spiatočnej ceste sa počty ustálili. Pri každom prejazde sa naplnil 
 | Najdlhšia aktualizácia (ms) | 30,9 | 25,2 |
 
 Čas synchronizovaného vykreslenia zahŕňa prácu CPU aj softvérové vykresľovanie a čakanie na čítanie pixela. Samostatný čas GPU sa týmto postupom nedá určiť.
+
+## Zlúčenie stanice
+
+Číselné porovnania vyššie boli vykonané pred zlúčením samostatnej zmeny stanice `cfa528a`. V porovnávaných zostavách bola preto rovnaká mapa. Stanica zostáva v odovzdanej verzii.
+
+Kontrola zlúčeného buildu na vysokom profile prešla vrátane nástupu, jazdy a výstupu. Po štarte za 37,44 s mala snímka pešo 538 volaní a 2 371 980 trojuholníkov, po nastúpení 510 volaní a 2 341 606 trojuholníkov. Oba serverové testy prešli aj po zlúčení.

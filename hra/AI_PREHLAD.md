@@ -29,6 +29,13 @@ Meranie spúšťaj z `dev` pri bežiacom HTTP serveri v priečinku hra. Nastav G
   (`098p_facade.js`). Budova pokrytá stavebnicou má príznak v kanáli A stavovej textúry a shader v nej vyreže otvory okien
   a dverí. Rozvrh okien, balkónov a svietenia je spoločný pre shader aj stavebnicu (rovnaké hashe), preto sa pri prechode
   vzdialenosti nič nemení. Ďaleké okná majú v shaderi paralaxu ostenia, balkóny sú statické (druh 6). Stav: `dev/BUDOVY_STAV.md`.
+- **Stanica Pieščany (december 2026)** – `098zz_station.js`: železničná a autobusová stanica s okolím ručne modelovaná podľa
+  fotiek z miesta (`hra/referencie/stanica/foto_01–18.jpg`). Generické budovy na ich mieste (`STN_DEF.skip`, kontrola indexu aj polohy)
+  sa nekreslia ani nekolidujú (`City.heroSkip`: bez geometrie, kolíznych kvádrov, fasádnej stavebnice, tabúľ obchodov; nezrútia sa).
+  Model sa skladá v rámcoch `STN_DEF.A` (výpravná budova, s pozdĺž koľají) a `STN_DEF.B` (AS) cez `SBuild` – geometria zlúčená podľa
+  materiálov (~20 draw callov na rámec), pražce ako inštancie. Lampy sú v `game.nightTiles` (v noci dostanú skutočné svetlá),
+  kolízie sú statické telesá (rampy naklonené), tráva sa v dlažbách maskuje (`CityGrass.drawMask`), generické prístrešky zastávok,
+  lavičky a fontána v nahradených zónach sa skryjú. Podchod: otvor schodiska sa kreslí cez stencil (maska `M.hole`, prepis hĺbky `M.holeD`, šachta renderOrder 7) – ciele post-processingu majú preto zapnutý stencil buffer. Denné porovnávacie zábery: `game.setTimeRaw(h)` (len pre testy). Stav: `dev/STANICA_STAV.md`.
 - **OD Prior (december 2026)** – budova 6511 je nahradená ručným modelom podľa fotiek používateľa: `098zz_prior.js` (rámec s/t,
   materiály so vzormi v shaderi, stavebnica `PriorKit`, kolízie), `_ext` (fasády, nápisy, schodisko), `_int` (prechodný interiér
   prízemia aj poschodia, eskalátory), `_lot` (parkovisko, značenie, lampy, stojany), `_life` (dvere, jazda eskalátorom, svetlo
@@ -125,6 +132,7 @@ a `node --check`.
 | `098x_shadows.js` | kontaktné tiene áut a ľudí, mesačný svit, počet svetiel |
 | `098y_crash.js` | **nárazy**: preliačiny a škrabance áut podľa rýchlosti v mieste nárazu, lámanie lámp/stĺpov, odhodenie mobiliáru, hydrant, praskliny budov |
 | `098z_perf.js` | **výkon vykresľovania a plynulosť**: výber LOD, skrývanie za hmlou, maska trávy po krokoch, šablóny áut, zásobník postáv, pevné rozlíšenie |
+| `098zz_station.js` | **stanica Pieščany podľa fotiek**: výpravná budova (krídla, štít, priechod s WC a rampou, vstupný prístrešok, schody, sokel, okná s mrežami), predstaničný priestor (dlažba, stĺpiky, stojany, bicykle, lampy, značky), nástupištia (dlažba, zámková dlažba, hmatové pásy, žlté čiary), prístrešky (betónový, oceľový s polykarbonátom), koľajisko (štrk, pražce, koľajnice), trakčné vedenie, vlak a cisterny, výťah a vstupy do podchodu, AS (prístrešky s nápisom, ostrovčeky s červenými obrubníkmi, stanovištia, lavičky, automat, biele zábradlia), pergola „AS PIEŠČANY“, kiosk s krytým stojanom bicyklov, park s lotosovou fontánou, červená veža |
 | `99_start.js` | štart, postup podľa skutočných fáz, prvý obraz a PBR na pozadí |
 | `intro.html`, `intro.css`, `access.js` | vstupná obrazovka, účet cez /enter, výber postavy a lokálny režim |
 
