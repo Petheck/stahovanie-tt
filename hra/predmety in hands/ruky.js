@@ -204,7 +204,7 @@ const HANDS=(()=>{
           const path={
             open:[[-.58,.57,-.61],[-.37,.19,-.9],[-.23,.04,-1]],
             fist:[[-.42,.22,-.88],[-.38,-.16,-.90],[-.16,-.95,-.29]],
-            knife:[[-.68,.22,-.72],[-.34,-.25,-.9],[-.1,-.93,-.33]],
+            knife:[[-.60,.55,-.58],[-.49,.14,-.86],[-.44,-.44,-.78]],
             torch:[[-.81,.21,-.57],[-.39,-.27,-.88],[-.13,-.94,-.35]],
             vodka:[[-.78,.31,-.54],[-.58,.11,-.8],[-.1,-.24,-.96]],
             support:[[-.81,.41,-.43],[-.44,.45,-.76],[-.14,.24,-.96]],
@@ -307,13 +307,14 @@ const HANDS=(()=>{
     const hand=palm(p,m.hand,side>0,m.geometry),{mesh,bones}=hand;
     mesh.receiveShadow=atlas.night;
     grip.add(mesh);
-    const radius={open:2,fist:1,knife:10,torch:15.5,support:24,vodka:34,rifle:16,pistol:16,cradle:30}[mode];
-    const angles={knife:[-.43,.55],torch:[1.89,-.11],support:[1.52,-.1],vodka:[-.06,.13],open:[.19,-.29],fist:[.07,-.2],cradle:[-.2,.09]};
+    const radius={open:2,fist:1,knife:9,torch:15.5,support:24,vodka:34,rifle:16,pistol:16,cradle:30}[mode];
+    const angles={knife:[0,0],torch:[1.89,-.11],support:[1.52,-.1],vodka:[-.06,.13],open:[.19,-.29],fist:[.07,-.2],cradle:[-.2,.09]};
     const [pitch,roll]=angles[mode]||[-.14,0];
     grip.rotation.set(pitch,0,roll);
-    mesh.position.set(radius+14*W,mode==='cradle'?-6:0,mode==='fist'?6:mode==='vodka'?-6:mode==='torch'?-3:0);
+    mesh.position.set(radius+14*W,mode==='cradle'?-6:mode==='knife'?3:0,mode==='fist'?6:mode==='vodka'?-6:mode==='torch'?-3:mode==='knife'?8:0);
     mesh.rotation.y=mode==='vodka'?-.025:mode==='cradle'?-.08:-.19;
-    const wrist=v(0,0,32*L);
+    if(mode==='knife')mesh.rotation.x=.12;
+    const wrist=v(0,0,(mode==='knife'?6:32)*L);
     const dir=v(0,0,1);
     const ring=(t,a,b,c=1)=>[...wrist.clone().addScaledVector(dir,t).toArray(),a*W,b*W,c];
     const band=(material,list,fold=0)=>loft(arm,material,list.map(k=>ring(...k)),[0,1,0],22,fold);
@@ -352,7 +353,7 @@ const HANDS=(()=>{
   function align(arm){
     const {bones,grip,side,mesh}=arm.userData;
     // Ruka a zápästie sú súčasťou rovnakej siete. Otočenie sa rozloží cez zápästie.
-    const dest=v(side*.29,-.32,.06).sub(arm.position).applyQuaternion(arm.quaternion.clone().invert());
+    const dest=(arm.userData.mode==='knife'?v(.378,-.283,.06):v(side*.29,-.32,.06)).sub(arm.position).applyQuaternion(arm.quaternion.clone().invert());
     dest.x*=side;
     dest.multiplyScalar(1000).applyQuaternion(grip.quaternion.clone().invert()).sub(mesh.position)
       .applyQuaternion(mesh.quaternion.clone().invert()).sub(bones[16].position);
@@ -374,7 +375,7 @@ const HANDS=(()=>{
         L.position.copy(R.position).add(rifle?v(0,.061,-.3):v(0,-.013,-.009));
         g.userData.hip=R.position.clone();g.userData.offset=L.position.clone().sub(R.position);
       }else {
-        const pos={knife:[.208,-.163,-.36],torch:[.182,-.136,-.334],vodka:[.195,-.17,-.37]}[key];
+        const pos={knife:[.123,-.097,-.26],torch:[.182,-.136,-.334],vodka:[.195,-.17,-.37]}[key];
         R.position.fromArray(pos);g.userData.home=R.position.clone();
       }
       align(R);if(L)align(L);poses[key]=g;
@@ -456,7 +457,7 @@ const HANDS=(()=>{
   }
   function props(){
     const knife=ITEMS.knife({step:1.13}),torch=ITEMS.torch(),vodka=ITEMS.vodka();
-    knife.rotation.z=-Math.PI/2;
+    knife.rotation.set(0,-Math.PI/2,-Math.PI/2);
     torch.rotation.x=Math.PI;torch.position.y=-.024;
     vodka.position.y=-.068;
     const glass=vodka.children[0].material;
@@ -582,15 +583,23 @@ const HANDS=(()=>{
     }
     R.position.copy(home);R.rotation.set(0,0,0);
     if(key==='knife'){
-      R.position.x+=wind*.095-hit*.35;R.position.z+=wind*.04-hit*.232;
-      R.position.y+=wind*.09+hit*.082;
-      R.rotation.set(-.71*hit,.46*twist,.84*hit-.55*wind);
-      L.position.set(-.211-.078*hit,-.157-.101*hit+.009*step,-.365+.054*guard);
+      const t=1-V.swing;
+      // Náprah doľava, stred rezu pri zásahu (t = .48), dobeh doprava a návrat.
+      const windup=ease(t,0,.32)-ease(t,.32,.66);
+      const slice=ease(t,.32,.66)-ease(t,.66,1);
+      const reach=ease(t,.08,.48)-ease(t,.52,.97);
+      const bend=ease(t,.13,.36)-ease(t,.36,.57);
+      const follow=ease(t,.48,.7)-ease(t,.7,.98);
+      const guard=ease(t,0,.25)-ease(t,.64,.98);
+      R.position.x+=-.296*windup+.214*slice;
+      R.position.y+=.05*windup-.048*reach-.022*slice;
+      R.position.z-=.225*reach+.055*windup+.046*slice;
+      R.rotation.set(-.07+.54*bend-.14*reach-.07*follow,.85+.18*windup-.12*reach-.38*slice,
+        -.025+.82*bend-1.04*follow+pulse,'ZXY');
+      L.position.set(-.17-.052*guard,-.127-.049*guard+.006*step,-.32+.045*guard);
       curl(R,.96+.04*guard);
-      curl(L,.23+.055*step+.18*guard);
-      R.rotation.z+=pulse;
-      L.position.y+=pulse*.34;
-      L.rotation.set(.26+.08*step,-.31,-.27-.13*twist);
+      curl(L,.31+.038*step+.19*guard);
+      L.rotation.set(.21,-.38,-.88-.15*guard);
     }
     if(key==='torch'){
       curl(R,.98-.08*V.switchT);R.rotation.x=-.095+Math.sin(t*1.9)*.018+.12*V.switchT;

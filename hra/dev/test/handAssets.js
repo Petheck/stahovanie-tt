@@ -37,6 +37,22 @@ const three=path.resolve(process.env.GAME_MODULES||path.join(__dirname,'../node_
           throw Error(dir+'/'+key+' nesprávny pohyb prstov pravej ruky');
         const mixer=new THREE.AnimationMixer(scene);
         mixer.clipAction(animations[0]).play();
+        if(key==='knife'){
+          const arm=scene.getObjectByName('R'),wrist=right.skeleton.bones[16];
+          const pose=t=>{
+            mixer.setTime(t*animations[0].duration);
+            return {p:arm.position.clone(),q:arm.quaternion.clone(),w:wrist.quaternion.clone()};
+          };
+          const start=pose(0),left=pose(.32),hit=pose(.48),end=pose(.66),rest=pose(.999);
+          const up=new THREE.Vector3(0,1,0).applyQuaternion(start.q);
+          // Pri zásahu prechádza stredom obrazu čepeľ, dlaň je už vpravo.
+          const edge=pose=>new THREE.Vector3(0,.18,0).applyQuaternion(pose.q).add(pose.p);
+          if(up.y<.98||edge(left).x>=0||Math.abs(edge(hit).x)>.04||edge(end).x<=edge(start).x||
+            hit.p.z>start.p.z-.15||left.w.angleTo(start.w)<.15||
+            rest.p.distanceTo(start.p)>.002||rest.q.angleTo(start.q)>.012)
+            throw Error(dir+' nesprávny náprah, rez alebo návrat noža');
+          mixer.setTime(0);
+        }
         for(let i=0;i<5;i++){
           mixer.update(animations[0].duration/5);scene.updateMatrixWorld(true);
           scene.traverse(o=>{if(!o.matrixWorld.elements.every(Number.isFinite))throw Error(dir+' '+key+' NaN');});
