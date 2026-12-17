@@ -101,6 +101,7 @@ class Character {
     this.lastVy = 0; this.lastDamageTime = -100;
     this.chuteOpen = false;
     this.model = opts && opts.civ ? buildCivilianModel() : buildSoldierModel(enemy);
+    if(enemy) dress(this.model,neighbourhoodLook(ax,az));
     game.scene.add(this.model.root);
     const b = new CANNON.Body({ mass: 80, material: game.pmat.char, fixedRotation: true, linearDamping: 0.0, allowSleep: false,
       collisionFilterGroup: enemy ? CG.NPC : CG.PLAYER, collisionFilterMask: CG.GROUND | CG.STATIC | CG.VEHICLE | CG.PROP | CG.NPC | CG.PLAYER });
@@ -215,6 +216,7 @@ class Character {
     const v = this.body.velocity;
     const sp = Math.hypot(v.x, v.z);
     if (this.grounded) this.animPhase += dt * (sp * 2.1 + 0.001);
+    if(m.skin) stridePose(m.skin,this.animPhase,sp);
     const amp = clamp(sp / 6, 0, 1) * 0.85;
     const s = Math.sin(this.animPhase);
     if (this.grounded) {
@@ -245,6 +247,7 @@ class Character {
   removeFromWorld() {
     game.physics.removeBody(this.body);
     game.scene.remove(this.model.root);
+    this.model.skin?.skeleton.dispose();
     disposeObject(this.model.root);
     const i = game.characters.indexOf(this); if (i >= 0) game.characters.splice(i, 1);
   }

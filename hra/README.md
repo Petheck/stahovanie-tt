@@ -9,6 +9,25 @@ z `cdn.jsdelivr.net`, takže pri prvom spustení treba internet.
 - Pri otvorení `index.html` priamo zo súboru hra funguje, ale prehliadač nedovolí načítať fotografické
   textúry z disku – použijú sa procedurálne náhradné textúry.
 
+## Výber postavy
+
+Po načítaní zadaj prezývku, šípkami pri 3D náhľade vyber jeden zo 14 vzhľadov a vstúp do hry.
+Prehliadač si pamätá posledný výber. Ostatní hráči vidia zvolenú postavu pri pohybe pešo.
+Na server nahraj spolu nový `index.html` aj `server/server.js` a reštartuj Node.
+Pri prázdnych rukách (5) sa pohybujú ruky aj nohy. Pri pohľade nadol uvidíš oblečenie zvolenej postavy.
+Chôdzu zrýchliš podržaním Shift pri pohybe dopredu.
+
+Modely pochádzajú z dodaných archívov. Pred verejným vydaním over práva na ich použitie.
+Hotové dáta sú v `dev/src/098zz_people_data.js`. Na bežné zostavenie hry stačí `bash build.sh` v `dev`.
+Pri opakovanom prevode rozbaľ každý archív do samostatného adresára pomenovaného podľa archívu.
+V `dev` spusti s Blenderom 4.3 a ImageMagickom nasledujúce príkazy. Cesty nahraď svojimi.
+
+```sh
+blender -b --disable-autoexec -P tools/people.py -- /cesta/archivy /cesta/vystup
+python3 tools/pack_people.py /cesta/vystup
+bash build.sh
+```
+
 ## Nočná zmena
 
 Po načítaní klikni na **VSTÚPIŤ DO HRY**. Klávesom **P** otvoríš mobil. Hra sa pozastaví a môžeš klikať myšou. Ďalšie stlačenie **P** alebo Esc ho zavrie.
@@ -36,7 +55,7 @@ Otvor [lokálnu hru](http://127.0.0.1:8118/). Vstupná obrazovka ponúka účet 
 
 Server počúva na 127.0.0.1. Port nastavuje `PORT`, povolenú adresu `ORIGIN`. Pri nasadení na doménu použiješ HTTPS reverzný proxy s podporou WebSocket na ceste `/room` a rovnakú verejnú adresu v `ORIGIN`. Po zostavení hry reštartuj proces, pretože HTML číta pri spustení.
 
-V jednej miestnosti sa môže vidieť najviac 24 klientov. Zdieľajú polohy, mená, pohyb a vizuály áut. Premávka, polícia, poškodenie a zákazky bežia lokálne. V tomto režime nie je sieťové PvP ani hlas. Server prijíma postup z klienta a neoveruje splnenie úloh. Ide o vývojovú verziu pre dôveryhodných testerov. Prezývka v hre nie je doklad totožnosti. Pri súčasnom hraní na viacerých zariadeniach vyhráva posledný zápis. Pred verejnou súťažou treba presunúť rozhodovanie o odmenách na server.
+V jednej miestnosti sa môže vidieť najviac 24 klientov. Zdieľajú polohy, mená, vzhľady postáv, pohyb a vizuály áut. Premávka, polícia, poškodenie a zákazky bežia lokálne. V tomto režime nie je sieťové PvP ani hlas. Server prijíma postup z klienta a neoveruje splnenie úloh. Ide o vývojovú verziu pre dôveryhodných testerov. Prezývka v hre nie je doklad totožnosti. Pri súčasnom hraní na viacerých zariadeniach vyhráva posledný zápis. Pred verejnou súťažou treba presunúť rozhodovanie o odmenách na server.
 
 ## Testy
 
@@ -201,7 +220,7 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
   zo šablóny, chodci z pripraveného zásobníka, maska trávy sa kreslí po malých krokoch, posun súradníc je lacný.
 - **Dynamické rozlíšenie**: pri poklese pod ~55 FPS sa jemne zníži rozlíšenie (až na 60 %), pri rezerve sa vráti.
 - **Načítanie**: percentá idú postupne po jednom (0 → 100 %), čiara pod nimi sa posúva s nimi, popis ukazuje
-  práve pripravovanú časť (cesty, budovy x / 197, stromy…). Po načítaní sa zobrazí „Hra je úspešne načítaná“,
+  práve pripravovanú časť (cesty, budovy x / 197, stromy…). Po načítaní sa zobrazí 3D výber postavy,
   pole na prezývku a tlačidlo **VSTÚPIŤ DO HRY** (alebo Enter v prezývke).
 
 ## Výkon (slabé počítače)

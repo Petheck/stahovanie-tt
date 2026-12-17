@@ -27,7 +27,7 @@ class CameraRig {
     let targetFov = 70;
     if (!v) {
       this.mode = 'foot';
-      this.yaw -= mouseDX; this.pitch = clamp(this.pitch - mouseDY + kick, -1.25, 1.1);
+      this.yaw -= mouseDX; this.pitch = clamp(this.pitch - mouseDY + kick, g.fpView && p.weapon?.key==='fist' ? -1.48 : -1.25, 1.1);
       p.camYaw = this.yaw;
       const aiming = p.aiming && !p.dead;
       targetFov = aiming ? 50 : 70;
