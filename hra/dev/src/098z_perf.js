@@ -112,7 +112,7 @@ Game.prototype.perfCull = function () {
     for (let ox = -R2; ox <= R2; ox += 100) for (let oz = -R2; oz <= R2; oz += 100) for (const li of city.rgrid.get(city.key(ax + ox, az + oz, 100)) || []) {
       if (seen.has(li)) continue; seen.add(li);
       const L = city.lines[li], rc = ROAD_CLS[L.cls]; if (!rc) continue;
-      const half = rc.w / 2 + ((L.flags & 1) && L.cls <= 6 ? 2.65 : 0.1), p = L.pts;
+      const half = rc.w / 2 + (L.baySides ? 4.12 : (L.flags & 1) && L.cls <= 6 ? 2.65 : 0.1), p = L.pts;
       c.lineWidth = half * 2 * k; c.beginPath(); c.moveTo(X(p[0]), Z(p[1])); for (let q = 2; q < p.length; q += 2) c.lineTo(X(p[q]), Z(p[q + 1])); c.stroke();
       if (++n % 80 === 0) yield;
     }
@@ -129,6 +129,11 @@ Game.prototype.perfCull = function () {
       const bb = this.wb[wi]; if (bb[1] < x0 || bb[0] > x0 + S || bb[3] < z0 || bb[2] > z0 + S) continue;
       path(PDATA.water[wi]); c.fill('evenodd'); c.lineWidth = 1.2 * k; c.stroke();
       if (++n % 10 === 0) yield;
+    }
+    if(Math.abs(ax+3631)<S && Math.abs(az-987)<S){
+      c.save();c.translate(X(-3631),Z(987));c.scale(k,k);c.rotate(-SNP.angle);
+      for(const r of [[-3.8,-4.4,8,9],[-23,-42,50,9],[-22,34,48,7],[31,-43,12,76],[-22,-54,65,8],[-24,-29,50,5],[-24,24,51,6],[-24,-25,5,50],[21,-25,5,50]])c.fillRect(...r);
+      c.restore();
     }
     c.fillRect(X(-700), Z(-420), 1400 * k, 840 * k);
     yield;

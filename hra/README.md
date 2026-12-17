@@ -9,6 +9,25 @@ z `cdn.jsdelivr.net`, takže pri prvom spustení treba internet.
 - Pri otvorení `index.html` priamo zo súboru hra funguje, ale prehliadač nedovolí načítať fotografické
   textúry z disku – použijú sa procedurálne náhradné textúry.
 
+## Výber postavy
+
+Po načítaní zadaj prezývku, šípkami pri 3D náhľade vyber jeden zo 14 vzhľadov a vstúp do hry.
+Prehliadač si pamätá posledný výber. Ostatní hráči vidia zvolenú postavu pri pohybe pešo.
+Na server nahraj spolu nový `index.html` aj `server/server.js` a reštartuj Node.
+Pri prázdnych rukách (5) sa pohybujú ruky aj nohy. Pri pohľade nadol uvidíš oblečenie zvolenej postavy.
+Chôdzu zrýchliš podržaním Shift pri pohybe dopredu.
+
+Modely pochádzajú z dodaných archívov. Pred verejným vydaním over práva na ich použitie.
+Hotové dáta sú v `dev/src/098zz_people_data.js`. Na bežné zostavenie hry stačí `bash build.sh` v `dev`.
+Pri opakovanom prevode rozbaľ každý archív do samostatného adresára pomenovaného podľa archívu.
+V `dev` spusti s Blenderom 4.3 a ImageMagickom nasledujúce príkazy. Cesty nahraď svojimi.
+
+```sh
+blender -b --disable-autoexec -P tools/people.py -- /cesta/archivy /cesta/vystup
+python3 tools/pack_people.py /cesta/vystup
+bash build.sh
+```
+
 ## Nočná zmena
 
 Po načítaní klikni na **VSTÚPIŤ DO HRY**. Klávesom **P** otvoríš mobil. Hra sa pozastaví a môžeš klikať myšou. Ďalšie stlačenie **P** alebo Esc ho zavrie.
@@ -36,7 +55,7 @@ Otvor [lokálnu hru](http://127.0.0.1:8118/). Vstupná obrazovka ponúka účet 
 
 Server počúva na 127.0.0.1. Port nastavuje `PORT`, povolenú adresu `ORIGIN`. Pri nasadení na doménu použiješ HTTPS reverzný proxy s podporou WebSocket na ceste `/room` a rovnakú verejnú adresu v `ORIGIN`. Po zostavení hry reštartuj proces, pretože HTML číta pri spustení.
 
-V jednej miestnosti sa môže vidieť najviac 24 klientov. Zdieľajú polohy, mená, pohyb a vizuály áut. Premávka, polícia, poškodenie a zákazky bežia lokálne. V tomto režime nie je sieťové PvP ani hlas. Server prijíma postup z klienta a neoveruje splnenie úloh. Ide o vývojovú verziu pre dôveryhodných testerov. Prezývka v hre nie je doklad totožnosti. Pri súčasnom hraní na viacerých zariadeniach vyhráva posledný zápis. Pred verejnou súťažou treba presunúť rozhodovanie o odmenách na server.
+V jednej miestnosti sa môže vidieť najviac 24 klientov. Zdieľajú polohy, mená, vzhľady postáv, pohyb, autá, stíhačky a vrtuľníky. Ostatní vidia aj vysunutý magnet a zavesené auto. Fyzika nákladu, premávka, polícia, poškodenie a zákazky bežia lokálne. V tomto režime nie je sieťové PvP ani hlas. Server prijíma postup z klienta a neoveruje splnenie úloh. Ide o vývojovú verziu pre dôveryhodných testerov. Prezývka v hre nie je doklad totožnosti. Pri súčasnom hraní na viacerých zariadeniach vyhráva posledný zápis. Pred verejnou súťažou treba presunúť rozhodovanie o odmenách na server.
 
 ## Testy
 
@@ -53,8 +72,9 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 - **Hranica mapy**: červená stena (viditeľná zblízka) podľa vyznačeného obrysu, na strane Váhu v strede rieky;
   pešo ani autom sa ďalej nedostaneš, lietadlom áno.
 - **Prvá osoba** pešo (rukavice, zbrane a predmety v rukách), tretia osoba vo vozidlách.
-- **Tab (podržať)** – koleso predmetov (spomalenie času): päste, pištoľ, puška, sekera, nožnice,
-  baterka, nekonečná fľaša vodky (dúšok = štvrť fľaše, opitosť: kývanie, rozmazanie, hviezdičky), snack (+40 zdravia).
+- **Tab (podržať)** otvorí koleso. Vyber myšou a uvoľni Tab. Kláves 1 vyberie AK, 2 pištoľ, 3 nôž, 5 prázdne ruky, 6 baterku a 7 vodku.
+- Ľavé tlačidlo vykoná akciu. Pri prázdnych rukách sa striedajú údery, pravé tlačidlo zdvihne ruky do postoja.
+- [Modely a animácie pre jednotlivé postavy](predmety%20in%20hands/README.md)
 - **Streľba**: rozptyl podľa pohybu, spätný ráz, záblesk osvetlí okolie; mierenie pravým tlačidlom.
 - **Autá**: ~10 s na 100 km/h, max ~180 km/h, brzdná dráha zo 100 km/h ~42 m, drift ručnou brzdou (medzerník);
   svetlá stále, brzdové a cúvacie svetlá; rýchlomer. Po strelách auto dymí, horí a až potom vybuchne;
@@ -106,7 +126,7 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
   Cez deň budovy a stromy vrhajú tiene (predvolene stredná kvalita tieňov, dosah ~150 m).
 - **Pozemky**: rodinné domy majú oplotené pozemky (pletivo, drevený plot, kovový plot, múr, živý
   plot) s vrátami a bránkou – **E** ich otvorí/zatvorí. Do domov sa nevchádza. Auto pri náraze plot
-  prerazí, **nožnicami (4)** sa dá prestrihnúť pletivo, **sekerou (3)** rozbiť drevený či živý plot.
+  prerazí.
 - **Zeleň**: osem druhov stromov (smrek, borovica, guľatý listnáč, lipa, breza, topoľ, javor,
   ovocné stromy), kríky (guľaté, zastrihnuté, kvitnúce), kvetinové záhony pri domoch, trsy trávy
   v meste okolo hráča, nová textúra trávnika (odtiene, suchšie miesta, ďatelina, kvietky).
@@ -117,14 +137,18 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 - **Polícia**: hliadky jazdia medzi bežnou premávkou. Pri hľadanosti v meste prichádza najprv polícia
   (sirény, majáky, navigácia po uliciach), policajti vystúpia a zasahujú; armáda až od 3 hviezd.
   Streľba v blízkosti polície spustí hľadanosť.
-- **Pohľad z prvej osoby (V)** s modelmi v ruke: puška, pištoľ, sekera, nožnice, baterka (L).
+- **Pohľad z prvej osoby** používa ruky podľa postavy. Zameriavač sa zobrazuje pri AK a pištoli.
 - Hra začína pred **Gymnáziom Pierra de Coubertina** (Námestie SNP); tam sa hráč aj vracia po smrti.
-- Mapa má **hranicu** (červená priesvitná stena) – za ňu sa nedá vyjsť ani vyletieť.
+- Mapa má **hranicu** pre peších a pozemné vozidlá. Stíhačky a oba typy vrtuľníkov ju môžu preletieť.
 - **Vojenská základňa** stojí na mieste piešťanského letiska (dráha v smere 014° ako skutočná,
   posunutá o 140 m, aby Žilinská cesta viedla mimo plotu). **Brána** je na mieste, kde do letiska
   v skutočnosti ústi prístupová cesta od Žilinskej cesty (juhozápadný roh areálu).
-  Dráha 1 400 m so svetlami, hangáre, riadiaca veža, heliporty, kasárne, garáže, depo palív,
-  strážne veže, plot s ostnatým drôtom, brána so závorou.
+  Na základni Kobalt je 1 400 m dlhá dráha 01/19. V štyroch otvorených hangároch stoja stíhačky
+  Sokol. Na plochách H1 a H3 sú nákladné Byvoly, na H2 je ľahká Osa.
+  Prvý vstup do areálu alebo prelet do výšky 120 m privolá hliadku a znamená najmenej jednu
+  hviezdičku až do odchodu. Samotný pobyt ďalšie body nepridáva. Krádež vojenskej techniky,
+  streľba, zranenia a škody zvyšujú hľadanosť. Rovnaké vozidlo sa pri opakovanom nasadnutí
+  počas jedného prenasledovania započíta len raz.
 - **Ničenie budov**: rakety (stíhačka, vrtuľník, tank) budovy poškodzujú (zuhoľnatená fasáda, dym)
   a po vyčerpaní odolnosti sa budova **zrúti** – klesne na hromadu sutín, padajú kusy múrov,
   stúpa prach a dym. Rodinný dom padne po jednom zásahu, panelák vydrží viac.
@@ -201,7 +225,7 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
   zo šablóny, chodci z pripraveného zásobníka, maska trávy sa kreslí po malých krokoch, posun súradníc je lacný.
 - **Dynamické rozlíšenie**: pri poklese pod ~55 FPS sa jemne zníži rozlíšenie (až na 60 %), pri rezerve sa vráti.
 - **Načítanie**: percentá idú postupne po jednom (0 → 100 %), čiara pod nimi sa posúva s nimi, popis ukazuje
-  práve pripravovanú časť (cesty, budovy x / 197, stromy…). Po načítaní sa zobrazí „Hra je úspešne načítaná“,
+  práve pripravovanú časť (cesty, budovy x / 197, stromy…). Po načítaní sa zobrazí 3D výber postavy,
   pole na prezývku a tlačidlo **VSTÚPIŤ DO HRY** (alebo Enter v prezývke).
 
 ## Výkon (slabé počítače)
@@ -212,9 +236,28 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 - **Automatická kvalita** (zapnutá v pauze): pri FPS pod 28 postupne vypne efekty, skráti dohľadnosť mesta, zníži tiene
   a rozlíšenie (až na 50 %).
 
+## Lietanie na základni Kobalt
+
+V telefóne (**P → Navigácia**) vyber bránu, hangáre alebo heliport. **M → Navigovať na základňu**
+vedie cez kontrolné stanovište pred hangáre. Nastupuješ cez **F**, kameru prepínaš cez **V**.
+
+- **Sokol**. Stlač **B** na pomalé rolovanie, smer upravuj cez **Q/E**. Na čiare dráhy
+  zaboč podľa žltého oblúka smerom k vzdialenejšiemu koncu. **Space** brzdí.
+  Vysuň klapky cez **Z**, pridávaj plyn cez **Shift**. Keď panel ukáže výzvu na zdvihnutie
+  nosa, potiahni **S**. Po vzlete zasuň podvozok cez **G** a klapky cez **Z**.
+  Pri priblížení ukazujú dve biele a dve červené svetlá správny uhol zostupu.
+- **Byvol a Osa**. Drž **Shift** na roztočenie rotora a vzlet. **C** znižuje výšku,
+  **W/S** mení sklon, **A/D** náklon a **Q/E** otáčanie. Po uvoľnení kolektívu sa
+  vrtuľník postupne ustáli. Pri pristávaní znižuj rýchlosť klesania.
+- **Magnet Byvola**. Nad prázdnym autom stlač **B** na pohľad pod trup a **T** na spustenie
+  magnetu. Modrý kruh označuje strechu. Približuj sa pomaly, najlepšie z výšky 10 až 16 m.
+  Magnet zachytáva neobsadené autá do 2,8 t. **J** predlžuje lano, **K** ho skracuje.
+  Maximálna dĺžka je 22 m. Ďalšie **T** odpojí náklad. Pri prudkom preťažení môže odpadnúť.
+
+Test `node test/airfield.js` v priečinku `dev` preverí hliadku, rolovanie, vzlet troch typov
+strojov, manipuláciu s autom a modely vzdialených pilotov v prehliadači.
+
 ## Poznámky k ovládaniu
-- Vo vrtuľníku je **Q/E** otáčanie, preto je **navijak na T** (zadanie malo E pre oboje).
-- Kolektív vrtuľníka: po pustení Shift/C drží asistent aktuálnu výšku.
 - Namiesto **Ctrl** funguje všade aj **C** – Ctrl+W by v prehliadači zatvorilo kartu
   (v režime celej obrazovky z menu pauzy hra Ctrl+W zachytí).
 - Stíhačka: myš ovláda knipel (dá sa vypnúť v nastaveniach), stredné tlačidlo = rozhliadanie.
@@ -272,6 +315,18 @@ Automatická kvalita pri dlhodobo nízkom FPS postupne znižuje efekty, dohľadn
   z tohto prostredia ukončí šifrované spojenie (TLS reset), takže tieto dáta zatiaľ nie sú použité.
   Ak sa podarí stiahnuť dlaždice LLS pre Piešťany (napr. ručne z geoportal.sk), dajú sa doplniť
   bez zmeny mapy: výška, hrebeň a sklon strechy sa zmerajú nad existujúcimi pôdorysmi.
+
+## Fasády budov (3D stavebnica)
+- V okolí hráča majú budovy skutočné 3D okná: hlboké ostenie, vystupujúce šambrány, plechové parapety, drevené alebo plastové
+  rámy a za sklom izby s nábytkom, záclonami, závesmi, žalúziami a rôznym svetlom (asi tretina okien svieti).
+- Bytovky majú balkóny s betónovou doskou a kovovým zábradlím (ozdobné prúty 50. rokov, plech lodžií na panelákoch,
+  sklo pri hoteloch), na balkónoch kvety, stoličky, sušiaky a vianočné svetielka.
+- Vchody: odstupňovaný portál, strieška, presklené dvere s osvetlenou chodbou, schodíky, svetlo, číslo domu a zvončeky.
+- Na fasádach sú vetracie mriežky, klimatizácie, satelity, káble, plynové a elektromerové skrinky, bleskozvody, suterénne okná,
+  zvody, rímsy a sokel; obchody majú výklady s markízami. Strechy majú žľaby, rady komínov a antény.
+- Pouličné lampy svietia aj na fasády (16 ďalších lámp v shaderi) a majú svetelnú hmlu. Ďaleké okná majú hĺbku (paralaxa).
+- Typy budov: rodinné domy, bytovky 50. rokov, paneláky (škáry, zateplenie), meštianske domy v centre (bosáž, rímsy),
+  kúpeľné hotely. Návrh a stav: `BUDOVY_HYPERREALIZMUS.md`, `dev/BUDOVY_STAV.md`.
 
 ## Licencie assetov
 - Textúry: ambientCG a Poly Haven, CC0 – zoznam v `tex/LICENSES.md`.

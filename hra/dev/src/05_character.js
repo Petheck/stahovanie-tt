@@ -101,6 +101,7 @@ class Character {
     this.lastVy = 0; this.lastDamageTime = -100;
     this.chuteOpen = false;
     this.model = opts && opts.civ ? buildCivilianModel() : buildSoldierModel(enemy);
+    if(enemy) dress(this.model,neighbourhoodLook(ax,az));
     game.scene.add(this.model.root);
     const b = new CANNON.Body({ mass: 80, material: game.pmat.char, fixedRotation: true, linearDamping: 0.0, allowSleep: false,
       collisionFilterGroup: enemy ? CG.NPC : CG.PLAYER, collisionFilterMask: CG.GROUND | CG.STATIC | CG.VEHICLE | CG.PROP | CG.NPC | CG.PLAYER });
@@ -215,6 +216,7 @@ class Character {
     const v = this.body.velocity;
     const sp = Math.hypot(v.x, v.z);
     if (this.grounded) this.animPhase += dt * (sp * 2.1 + 0.001);
+    if(m.skin) stridePose(m.skin,this.animPhase,sp);
     const amp = clamp(sp / 6, 0, 1) * 0.85;
     const s = Math.sin(this.animPhase);
     if (this.grounded) {
@@ -245,6 +247,7 @@ class Character {
   removeFromWorld() {
     game.physics.removeBody(this.body);
     game.scene.remove(this.model.root);
+    this.model.skin?.skeleton.dispose();
     disposeObject(this.model.root);
     const i = game.characters.indexOf(this); if (i >= 0) game.characters.splice(i, 1);
   }
@@ -291,7 +294,7 @@ class Player extends Character {
   get weapon() { return this.weapons[this.wi]; }
   respawn(ax, az) {
     this.dead = false; this.health = 100; this.armor = 50;
-    this.weapons[0].ammo = 30; this.weapons[0].reserve = 210; this.weapons[1].ammo = 12; this.weapons[1].reserve = 72;
+    this.weapons[0].ammo = 30; this.weapons[0].reserve = 210; this.weapons[1].ammo = this.weapons[1].mag; this.weapons[1].reserve = 72;
     this.weapons.forEach((w) => { w.reloading = 0; w.cooldown = 0; });
     this.body.collisionFilterGroup = CG.PLAYER; this.body.collisionFilterMask = CG.GROUND | CG.STATIC | CG.VEHICLE | CG.PROP | CG.NPC;
     this.body.position.set(game.world.localX(ax), 0.95, game.world.localZ(az));
@@ -321,11 +324,9 @@ class Player extends Character {
     if (this.inVehicle || this.dead) return;
     const inp = game.input;
     // výber zbrane
-    if (inp.hit('Digit1')) { this.wi = 0; game.audio.click(); }
-    if (inp.hit('Digit2')) { this.wi = 1; game.audio.click(); }
     if (inp.hit('KeyR')) this.weapon.reload();
     for (const w of this.weapons) w.update(dt);
-    this.aiming = inp.btn(2);
+    this.aiming = inp.btn(2)&&!this.weapon.item;
     this.aimPitch = game.cameraRig.pitch;
     // padák
     if (!this.grounded && !this.chuteOpen && this.body.velocity.y < -7) {

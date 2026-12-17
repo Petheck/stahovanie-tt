@@ -24,6 +24,7 @@ const __prog = async (p, label) => {
 const __waitPct = () => new Promise((r) => { const w = () => { if (document.hidden) { LOADUI.shown = 100; __showPct(100); __showLbl(); } if (LOADUI.shown >= 100) r(); else setTimeout(w, 30); }; w(); });
 // hra je načítaná: správa, prezývka a tlačidlo na vstup
 const __showReady = (g) => {
+  mountPeople();
   const st = __el('start'); if (st) st.classList.add('loaded');
   const l = __el('loadlbl'); if (l) l.textContent = 'Načítanie dokončené';
   const b = __el('startbtn'); if (b) { b.textContent = 'VSTÚPIŤ DO HRY'; b.classList.add('ready'); }
@@ -33,8 +34,8 @@ const __showReady = (g) => {
 try {
   await __prog(1, 'Mapové dáta');
   await unpackPDATA();
-  await __prog(6, 'Textúry vegetácie');
-  await loadVegTextures();
+  await __prog(6, 'Textúry vegetácie a rúk');
+  await Promise.all([loadVegTextures(),loadPeople(),HANDS.load({night:true})]);
   await __prog(9, 'Grafika');
   const __g = new Game();
   await __g.boot(__prog);

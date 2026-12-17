@@ -406,10 +406,16 @@ Jet.prototype.buildModel = function (enemy) {
     A(new THREE.BoxGeometry(0.6, 0.85, 0.05), MAT.intake, s * 1.05, -0.24, -3.08);
     A(new THREE.BoxGeometry(0.05, 0.9, 1.0), C, s * 0.72, -0.24, -2.75);
   }
+  // Samostatné závesy krídeliek, klapiek a plávajúcich výškoviek.
+  this.controls = [];
   // krídla s nábehovým predĺžením, klapky, koncové lišty
   for (const s of [-1, 1]) {
-    A(planform([[s * 0.75, -4.6], [s * 1.3, -2.1], [s * 2.0, -0.9], [s * 5.6, 2.1], [s * 5.6, 3.05], [s * 1.2, 3.55]], 0.14), C, 0, -0.08, 0);
-    A(new THREE.BoxGeometry(2.6, 0.06, 0.45), MAT.metalDark, s * 3.1, -0.08, 3.25, 0, s * 0.05, 0);
+    A(planform([[s * 0.75, -4.6], [s * 1.3, -2.1], [s * 2.0, -0.9], [s * 5.6, 2.1], [s * 5.6, 2.67], [s * 1.2, 3.09]], 0.14), C, 0, -0.08, 0);
+    const flap = A(planform([[0,0],[s*1.95,0],[s*1.95,.42],[0,.49]],.098),C,s*1.41,-.09,3.09,0,s*.094);
+    const aileron = A(planform([[0,0],[s*2.08,0],[s*2.08,.32],[0,.42]],.08),C,s*3.43,-.09,2.9,0,s*.094);
+    flap.userData.dyn = aileron.userData.dyn = true;
+    this.controls.push({s,flap,aileron});
+    for (let k=0;k<4;k++) A(new THREE.BoxGeometry(.065,.065,.22),MAT.metalDark,s*(1.46+k*1.27),-.078,3.06-.12*k);
     A(new THREE.BoxGeometry(0.1, 0.12, 1.4), C, s * 5.62, -0.08, 2.5);
     // podvesníky
     for (const x of [3.0, 4.2]) A(new THREE.BoxGeometry(0.1, 0.22, 1.0), MAT.metalDark, s * x, -0.25, 1.5 + (x - 3) * 0.4);
@@ -418,15 +424,21 @@ Jet.prototype.buildModel = function (enemy) {
   for (const s of [-1, 1]) {
     const fin = new THREE.Shape(); fin.moveTo(0, 0); fin.lineTo(2.8, 0); fin.lineTo(3.1, 2.7); fin.lineTo(2.0, 2.7); fin.lineTo(0, 0);
     const fg = new THREE.ExtrudeGeometry(fin, { depth: 0.1, bevelEnabled: false }); fg.rotateY(-Math.PI / 2); scaleUV(fg, 0.3);
-    A(fg, C, s * 0.62, 0.45, 4.3, 0, 0, s * 0.3);
-    A(planform([[0, 0], [s * 2.5, 1.25], [s * 2.5, 2.05], [0, 2.05]], 0.08), C, s * 0.7, -0.08, 5.3);
+    A(fg, C, s * 0.62, 0.45, 4.3, 0, 0, -s * 0.3);
+    const tail = A(planform([[0,-1.1],[s*2.5,.15],[s*2.5,.95],[0,.95]],.08),C,s*.7,-.08,6.4);
+    tail.userData.dyn = true;
+    this.controls.find(c=>c.s===s).tail = tail;
     A(new THREE.BoxGeometry(0.06, 0.55, 1.1), C, s * 0.62, -0.85, 5.6, 0, 0, s * 0.35);
   }
   // dýzy s lamelami
   for (const s of [-0.45, 0.45]) {
     A(cylZ(0.46, 0.5, 0.5, 16), MAT.nozzle, s, -0.05, 7.4);
     A(new THREE.CylinderGeometry(0.42, 0.5, 0.7, 16, 1, true).rotateX(-Math.PI / 2), MAT.nozzle, s, -0.05, 7.95);
-    A(new THREE.CircleGeometry(0.4, 14), MAT.intake, s, -0.05, 7.6, 0, 0, 0);
+    A(new THREE.CircleGeometry(.4, 20), MAT.intake, s, -.05, 7.6);
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/8;
+      A(new THREE.BoxGeometry(.045,.018,.55),MAT.metalDark,s+Math.sin(a)*.467,-.05+Math.cos(a)*.467,7.94,-.11,0,-a);
+    }
   }
   // označenia
   const rTex = textTex(128, 128, (c, w) => {
@@ -555,7 +567,14 @@ Helicopter.prototype.buildTransport = function () {
   // rotory
   this.addRotor(0, 2.65, -5.0, 1, 7.6, 3);
   this.addRotor(0, 3.95, 5.3, -1, 7.6, 3);
-  this.winchAttach = new THREE.Vector3(0, -1.3, 0);
+  // Rám, bubon a dvojica vodiacich valčekov navijaka pod podlahou.
+  A(new THREE.BoxGeometry(1.05,.14,.83),MAT.metalDark,0,-1.30,0);
+  A(cylX(.17,.61,20), MAT.metal,0,-1.45,0);
+  for(const s of [-1,1]) {
+    A(cylX(.21,.08,16),MAT.yellow,s*.34,-1.45,0);
+    A(cylX(.052,.51,12),MAT.metalDark,0,-1.63,s*.092);
+  }
+  this.winchAttach = new THREE.Vector3(0, -1.65, 0);
   this.rocketPods = [new THREE.Vector3(-2.1, -0.75, -2.5), new THREE.Vector3(2.1, -0.75, -2.5)];
   this.seatOffset = new THREE.Vector3(0, 0.9, -6.3);
   mergeChildrenByMaterial(R);

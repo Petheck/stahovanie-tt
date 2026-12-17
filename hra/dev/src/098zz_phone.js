@@ -17,6 +17,8 @@ class CityPhone {
       }
       return place;
     });
+    this.places.push({label:'Letecká základňa · brána',x:GATE_W.x-36,z:GATE_W.z-11},
+      {label:'Hangáre · Sokol',x:-180,z:-64}, {label:'Heliport · Byvol',x:250,z:-65});
     this.jobs=[
       {name:'Nočný kuriér',msg:'Vyzdvihni zásielku na Winterovej a doruč ju na Teplickú.',route:[0,1],pay:24},
       {name:'Taxi po záverečnej',msg:'Vyzdvihni Lenku autom na Sasinkovej. Zavezieš ju na Winterovu.',route:[2,0],pay:42,taxi:true},

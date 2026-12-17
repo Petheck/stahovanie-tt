@@ -141,6 +141,14 @@ function vegSpruce(o, seed) {
       const Up1 = new _vV().crossVectors(side, out).normalize().multiplyScalar(w); // vodorovná karta (normála hore)
       leaf.strip(S, D, side.clone().multiplyScalar(w), uvr, N, col);
       leaf.strip(S, D, Up1, uvr, N, col);
+      // Previsnuté postranné vetvičky rozbijú medzery medzi praslenmi.
+      for(let j=0;j<5;j++){
+        const start=S.clone().addScaledVector(D,.19+j*.135);
+        const delta=D.clone().multiplyScalar(.24+.08*rnd()).addScaledVector(side,(j%2?1:-1)*w*(.47+.29*rnd()));
+        delta.y-=w*(.21+.32*rnd());
+        const span=side.clone().multiplyScalar(w*.39);span.y=w*(.46+.33*rnd());
+        leaf.strip(start,delta,span,UV_NEEDLE[j%2],N,col.map(c=>c*(.71+.28*rnd())));
+      }
     }
   }
   // vrcholec
@@ -301,17 +309,22 @@ function vegBushGeos() {
     }
     void C; return b.geo();
   };
-  out.bush = bush(30, [0.95, 1.05, 0.85]);
+  out.bush = bush(44, [0.78, 0.92, 0.73]);
   out.bloom = bush(30, [1.0, 1.05, 0.85], true);
-  // strihaný živý plot: kvádr s textúrou listov + niekoľko kariet navrchu
-  { const b = new VGB(), c = [0.82, 0.95, 0.78], R = [0.08, 0.58, 0.42, 0.92];
-    const hx = 0.65, hy = 0.45, hz = 0.65;
-    const faces = [[new _vV(hx, hy, 0), new _vV(0, 0, hz), new _vV(0, hy, 0), new _vV(1, 0, 0)], [new _vV(-hx, hy, 0), new _vV(0, 0, -hz), new _vV(0, hy, 0), new _vV(-1, 0, 0)],
-      [new _vV(0, hy, hz), new _vV(-hx, 0, 0), new _vV(0, hy, 0), new _vV(0, 0, 1)], [new _vV(0, hy, -hz), new _vV(hx, 0, 0), new _vV(0, hy, 0), new _vV(0, 0, -1)],
-      [new _vV(0, hy * 2, 0), new _vV(hx, 0, 0), new _vV(0, 0, hz), new _vV(0, 1, 0)]];
-    for (const [P, U, Vv, N] of faces) b.card(P, U, Vv, R, N, c);
-    for (let k = 0; k < 14; k++) { const P = new _vV((rnd() - 0.5) * 1.41, 0.64 + rnd() * 0.37, (rnd() - 0.5) * 1.41), f = rndDir(rnd); f.y = Math.abs(f.y) + 0.5; f.normalize(); const u = new _vV().crossVectors(f, new _vV(1, 0, 0)).normalize(), v = new _vV().crossVectors(f, u).normalize(); b.card(P, u.multiplyScalar(0.32), v.multiplyScalar(0.32), UV_CROWN[k & 1], new _vV(0, 1, 0), c); }
-    out.box = b.geo(); }
+  // Strihaný živý plot má husté vnútro, zaoblené boky a vystupujúce vetvičky.
+  const hedge = new VGB();
+  for(let i=0;i<52;i++){
+    const a=2.4*i+rnd()*.41, f=rnd(), outer=i>12;
+    const r=(outer?.52:.25)*(.78+.31*rnd())*(1.-.25*Math.pow(f,4));
+    const n=new _vV(Math.cos(a),f*.84+.25,Math.sin(a)).normalize();
+    const p=new _vV(r*Math.cos(a),.19+.69*f,r*Math.sin(a));
+    const width=.286+.139*rnd();
+    const u=new _vV(-Math.sin(a)*width,(rnd()-.5)*.24,Math.cos(a)*width);
+    const v=new _vV(n.x*(.08-.32*f),width*.83,n.z*(.08-.32*f));
+    const shade=(outer?.52:.26)+.39*f;
+    hedge.card(p,u,v,UV_CROWN[i%2],n,[.72*shade,.86*shade,.69*shade]);
+  }
+  out.box=hedge.geo();
   return out;
 }
 // ---------------------------------------------------------------- systém stromov: impostory po dlaždiciach + detailné stromy okolo kamery

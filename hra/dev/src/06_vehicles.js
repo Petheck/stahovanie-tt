@@ -101,18 +101,21 @@ class Vehicle {
     game.wanted.onVehicleDestroyed(this);
   }
   respawn() {
+    if (this.carriedBy) this.carriedBy.release();
+    if (game.wanted) game.wanted.thefts.delete(this);
     this.destroyed = false; this.health = this.maxHealth; this.burnTimer = 0; this.lastHitBy = null;
     this.root.traverse((o) => { if (o.isMesh) { o.material = o.userData.origMat || o.material; o.visible = true; } });
     const b = this.body;
     b.position.set(game.world.localX(this.spawn.ax), this.spawnY, game.world.localZ(this.spawn.az));
     b.quaternion.setFromEuler(0, this.spawn.rot, 0);
     b.velocity.setZero(); b.angularVelocity.setZero();
-    b.angularDamping = this.defaultAngDamp || 0.01; b.linearDamping = this.defaultLinDamp || 0.01;
+    b.angularDamping = this.defaultAngDamp ?? 0.01; b.linearDamping = this.defaultLinDamp ?? 0.01;
     b.wakeUp();
     this.syncPrev();
     if (this.onRespawn) this.onRespawn();
   }
   remove() {
+    if (this.carriedBy) this.carriedBy.release();
     game.physics.removeBody(this.body);
     game.scene.remove(this.root);
     disposeObject(this.root);
@@ -201,8 +204,11 @@ class Vehicle {
     this.prevPos.x += dx; this.prevPos.z += dz; this.renderPos.x += dx; this.renderPos.z += dz;
     if (this.onShift) this.onShift(dx, dz);
   }
-  // pre AI hľadáčiky a zameriavanie
-  hookPoint(out) { return out.set(this.body.position.x, this.body.position.y + (this.hookY || 1), this.body.position.z); }
+  // Bod uchytenia sa otáča spolu s karosériou, aj pri výkyvoch pod lanom.
+  hookPoint(out,render=false) {
+    const q = render ? this.renderQuat : this.body.quaternion;
+    return out.set(0,this.hookY || 1,0).applyQuaternion(q).add(render ? this.renderPos : this.body.position);
+  }
 }
 
 function cylWheel(r, w, mat) {
