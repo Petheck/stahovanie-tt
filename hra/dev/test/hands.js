@@ -3,11 +3,11 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.stringify({profile:'low',autoQ:false}))";
 (async()=>{
- const {browser,page,errors}=await open({w:960,h:540});
+ const {browser,page,errors}=await open(process.env.SHOTS?{w:960,h:540}:{w:640,h:360});
  try{
   page.setDefaultTimeout(180000);
   console.log(await page.evaluate(()=>document.querySelector('#loadtxt').textContent));
-  await page.evaluate(()=>{window.g=__game;g.testMode=true;});
+  await page.evaluate(capture=>{window.captureHands=capture;window.g=__game;g.testMode=true;},!!process.env.SHOTS);
   await page.fill('#nick','Miro');
   await page.click('#casting button:last-child');
   await page.click('#startbtn');
@@ -34,7 +34,7 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
     const state=await page.evaluate(n=>{
       press('Digit'+n);step(25);
       const V=g.vm2,k=g.player.weapon.key,{R,L}=V.items[k].userData;
-      g.render();
+      if(window.captureHands)g.render();
       return {k,arms:+!!R+!!L,look:V.avatar,cross:getComputedStyle(document.getElementById('crosshair')).display,
         visible:Object.keys(V.items).filter(k=>V.items[k].visible),gl:g.renderer.getContext().getError()};
     },n);
@@ -46,11 +46,11 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
       const V=g.vm2,p=g.player;
       p.fire();step(2);
       if(p.weapon.melee&&!V.contact)throw Error('Chýba náprah');
-      const kick=V.kick;step(9);
+      const kick=V.kick;step(11);
       const flex=V.items.fist.userData.R.userData.grip.children[0].morphTargetInfluences[0];
       const swing=V.swing;
       if(p.weapon.key==='fist'&&V.contact)throw Error('Chýba dopad úderu');
-      if(p.weapon.key==='fist')g.render();
+      if(p.weapon.key==='fist'&&window.captureHands)g.render();
       return {kick,swing,flex,switched:!g.flashOn,drinking:g.itemAnim?.kind};
     });
     if(key==='fist'){

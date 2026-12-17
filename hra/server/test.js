@@ -6,7 +6,7 @@ import {WebSocket} from 'ws';
 
 test('Účty, postup, izolácia hosťa a dvaja hráči', {timeout:14000},async t=>{
   const origin='http://127.0.0.1:18118';
-  const child=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:'18118',ORIGIN:origin,DB_FILE:':memory:'}});
+  const child=spawn(process.execPath,['server.js'],{cwd:import.meta.dirname,env:{...process.env,PORT:'18118',ORIGIN:origin,DB_FILE:':memory:'}});
   t.after(()=>child.kill());
   await once(child.stdout,'data');
   const post=(route,body,cookie='',site=origin)=>fetch(origin+route,{method:'POST',redirect:'manual',headers:{origin:site,cookie},body});
