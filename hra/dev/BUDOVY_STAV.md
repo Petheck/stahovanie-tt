@@ -13,7 +13,7 @@ cez SendUserFile.
 - [x] 5. Vzdialené okná v shaderi (hĺbka, interiér, odraz), omietka s normálovou mapou
 - [x] 6. Typológia budov A–G (štýl okien, zábradlí, dverí, omietky, vek)
 - [x] 7. Výkon, profily, testy, finálne porovnanie s fotkami
-- [ ] 8. Hero budovy – čaká na fotky od používateľa (kap. 6 promptu)
+- [ ] 8. Hero budovy – OD Prior hotový podľa 22 fotiek používateľa; ďalšie dominanty čakajú na fotky (kap. 6 promptu)
 
 ## Denník
 - 2026-12-16 21:40 UTC – začiatok, plán fáz.
@@ -38,3 +38,7 @@ cez SendUserFile.
   lámp na fasády 58 m, slabšie modré mesačné svetlo; diely stavebnice zrútenej budovy sa hneď skryjú (aBid + stavová
   textúra); stavebnica je aj v odrazoch mlák (vrstva 28). Test `cityplay.js` (mobil, zákazky, garáž, jazda, chôdza): OK.
 - Zostáva: hero budovy (kap. 6 promptu) – potrebujú vlastné fotky dominánt od používateľa. Nič necommitnuté ani nepushnuté.
+- 2026-12-17 – OD Prior (budova 6511) podľa fotiek používateľa: exteriér (severný vchod s nápisom PRIOR, červený pás, tmavé piliere,
+  blok Lidl so strešnými reklamami, východná veža so schodiskom), priechodný interiér (prízemie: chodba, Lidl za sklom, TABAK-PRESS,
+  pekáreň, drogéria, Dr. Max, zádverie so SLSP; poschodie: TEDi, sinsay, PLANEO, Robel, KLENOTY, výťah), eskalátory s jazdou,
+  teraco dlažba v shaderi, parkovisko s 193 miestami, ostrovčekmi, lampami a opotrebeným značením. Test `prior.js` a `cityplay.js`: OK.

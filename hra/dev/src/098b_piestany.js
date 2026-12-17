@@ -431,7 +431,9 @@ Game.prototype.initTown = async function (prog) {
   this.terrainDrop();
   this.initColliders();
   buildSquare(this);
+  buildPrior(this);
   checkParking(this);
+  this.city.walkRoutes.push(...this.prior.walks, ...this.prior.walksIn); // trasy pri a v OD Prior (obrys budovy by ich odfiltroval)
   this.parkedMgr.fill(PDATA.spawn[0],PDATA.spawn[1],16);
   for(const [route,t] of this.city.squareWalks) this.civMgr.walk(route,t);
   this.initShadows();

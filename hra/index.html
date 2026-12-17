@@ -8080,6 +8080,7 @@ class City {
     this.fixRoofs();
     yield [0.47, 'Mesto – pôdorysy budov'];
     this.buildRects();
+    this.rCnt[PRIOR.id] = 0; // OD Prior má vlastný model aj kolízie (098zz_prior.js)
     this.computeDoors();
     this.tiles = [];
     let tN = 0; const tAll = tiles.size;
@@ -8117,6 +8118,7 @@ class City {
     return out;
   }
   buildOne(G, i) {
+    if (i === PRIOR.id) return;
     this.buildBody(G, i);
     const t = this.tower.get(i); if (t) this.buildTower(G, i, t);
   }
@@ -8571,7 +8573,7 @@ class City {
   explode(pos, R, dmg) {
     const ax = game.world.absX(pos.x), az = game.world.absZ(pos.z), rr = R * 1.7;
     this.near(ax, az, rr, (i) => {
-      if (this.state[i] !== 0) return;
+      if (this.state[i] !== 0 || i === PRIOR.id) return;
       const d = Math.max(this.dist2D(i, ax, az), pos.y > this.curH[i] ? pos.y - this.curH[i] : 0);
       if (d > rr) return;
       this.hp[i] -= dmg * (1 - d / rr) * 1.4;
@@ -9185,7 +9187,9 @@ Game.prototype.initTown = async function (prog) {
   this.terrainDrop();
   this.initColliders();
   buildSquare(this);
+  buildPrior(this);
   checkParking(this);
+  this.city.walkRoutes.push(...this.prior.walks, ...this.prior.walksIn); // trasy pri a v OD Prior (obrys budovy by ich odfiltroval)
   this.parkedMgr.fill(PDATA.spawn[0],PDATA.spawn[1],16);
   for(const [route,t] of this.city.squareWalks) this.civMgr.walk(route,t);
   this.initShadows();
@@ -10007,6 +10011,7 @@ class Plots {
     const allTrees = city.vegItems.concat(trees);
     // stromy: detailné 3D (kmeň, vetvy, karty listov) okolo kamery, ďalej impostory
     squarePlanting(allTrees,this.bushes,this.beds);
+    priorPlanting(allTrees,this.bushes,this.beds);
     this.veg = new VegTrees(this.group, allTrees); this.treeTiles = this.veg.tiles;
     { const w = game.world, v = this.veg;
       if (w.conifers) { w.conifers.geometry = v.loGeo.spruce; w.conifers.material = v.loMatFar; w.conifers.customDepthMaterial = v.loDepthFar; }
@@ -10717,7 +10722,7 @@ class Infra {
       if (n >= MAX) break;
       // budova pri podniku
       let bi = -1, bd = 14; city.near(x, z, 16, (j) => { const dd = city.dist2D(j, x, z); if (dd < bd && city.cls[j] !== 4) { bd = dd; bi = j; } });
-      if (bi < 0) continue;
+      if (bi < 0 || bi === PRIOR.id) continue;
       const R = city.rings(bi)[0], m = R.length / 2;
       // stena: so vchodom, inak najbližšia k podniku/ulici
       const doors = city.doorOf.get(bi); let k = -1, u0 = 0;
@@ -14560,7 +14565,7 @@ class FacadeDetail {
     }
   }
   building(i) {
-    if(i===4541||i===6339)return false;
+    if(i===4541||i===6339||i===PRIOR.id)return false;
     const C = this.city, cls = C.cls[i];
     if (cls === 3 || cls === 4 || C.state[i] !== 0) return false;
     const kind = B_KIND[cls] ?? 0; if (kind > 1.5) return false;
@@ -17259,6 +17264,7 @@ Game.prototype.perfCull = function () {
       for(const r of [[-3.8,-4.4,8,9],[-23,-42,50,9],[-22,34,48,7],[31,-43,12,76],[-22,-54,65,8],[-24,-29,50,5],[-24,24,51,6],[-24,-25,5,50],[21,-25,5,50]])c.fillRect(...r);
       c.restore();
     }
+    if (Math.abs(ax - PRIOR.ox) < S + 120 && Math.abs(az - PRIOR.oz) < S + 120) priorGrassMask(c, X, Z, k);
     c.fillRect(X(-700), Z(-420), 1400 * k, 840 * k);
     yield;
     this.maskTex.needsUpdate = true; this.U.uMaskC.value.set(ax, az);
@@ -19059,6 +19065,1681 @@ function buildSquare(g){
     root.visible=Math.hypot(this.world.absX(this.camera.position.x)+3631,this.world.absZ(this.camera.position.z)-987)<480;
     gym.visible=city.state[4541]===0;north.visible=city.state[6339]===0;
     update.call(this,dt);
+  };
+}
+
+// =====================================================================
+//  OD PRIOR pri A. Hlinku – skutočná budova namiesto zjednodušeného kvádra.
+//  Fasády, priechodné prízemie aj poschodie (eskalátory, výťah), vonkajšie
+//  schodisko a parkovisko podľa fotografií z decembra (vianočná výzdoba).
+//  Súradnice: s = metre na juh od severného čela, t = metre na východ od
+//  západného čela, y = výška nad terénom. Koreň má rotation.y = ang - π/2,
+//  takže lokálne (x, y, z) = (t, y, s).
+// =====================================================================
+const PRIOR = {
+  id: 6511, ox: -3400, oz: 528, ang: 0.0349,
+  F0: .12, C0: 3.3, F1: 4.92, C1: 8.32,
+  world(s, t) { const c = Math.cos(this.ang), n = Math.sin(this.ang); return [this.ox - s * c + t * n, this.oz + s * n + t * c]; },
+  local(x, z) { const c = Math.cos(this.ang), n = Math.sin(this.ang), dx = x - this.ox, dz = z - this.oz; return [-dx * c + dz * n, dx * n + dz * c]; },
+  // pôdorys (s, t) podľa mapy
+  outline: [[0, -.3], [0, 9.1], [2.8, 9.1], [2.8, 58.15], [64.6, 58.15], [64.6, 60.7], [77.9, 60.7], [77.9, 29.5], [87.6, 29.5], [87.6, 6.8], [74.7, 6.8], [74.7, 8.8], [29.2, 8.8], [29.2, 4.9], [32, 4.9], [32, -.3]],
+  // spevnené plochy bez trávy a stromov: [s0, s1, t0, t1] – parkovisko, vjazd, námestíčko pri západnom vchode,
+  // obslužná cesta a rampa na juhu, chodník pri severnom bloku, plochy na severe a východe
+  paved: [[26.6, 91.3, -85.2, -10.3], [91.3, 97.9, -98, -10.3], [26.6, 97.9, -10.3, 9], [87.6, 97.9, -10.3, 62],
+    [77.9, 91.3, 29.5, 61], [-7, 26.6, -6, -.3], [-7, 2.8, -6, 64], [-7, 97.9, 58.15, 66.5]],
+  // parkovisko podľa obslužných ciest mapy: osi pruhov (s), osi okružných ciest (t), kolmé státia medzi ostrovčekmi
+  lot: { A: [31.6, 47.8, 63.4, 79.0, 94.6], TW: -80.2, TE: -13.3, slot0: -74.25, n: 22 },
+  islands() {
+    if (!this._isl) { const A = this.lot.A; this._isl = []; for (let k = 0; k < 4; k++) this._isl.push([A[k] + 3.5, A[k + 1] - 3.5, -76.7, -74.6], [A[k] + 3.5, A[k + 1] - 3.5, -18.9, -16.8]); }
+    return this._isl;
+  },
+  inPoly(s, t, poly) {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [si, ti] = poly[i], [sj, tj] = poly[j];
+      if ((ti > t) !== (tj > t) && s < (sj - si) * (t - ti) / (tj - ti) + si) c = !c;
+    }
+    return c;
+  },
+  inside(s, t) { return this.inPoly(s, t, this.outline); },
+  isPaved(s, t) {
+    const r = ([a, b, c, d]) => s > a && s < b && t > c && t < d;
+    return this.inside(s, t) || (this.paved.some(r) && !this.islands().some(r));
+  }
+};
+// stromy a kríky z výsadby mesta: na parkovisku a pri budove nerastú
+function priorPlanting(trees, bushes, beds) {
+  for (const a of [trees, bushes, beds]) {
+    let end = 0;
+    for (let i = 0; i < a.length; i += 4) {
+      if (Math.abs(a[i] + 3450) < 110 && Math.abs(a[i + 1] - 505) < 110) {
+        const [s, t] = PRIOR.local(a[i], a[i + 1]);
+        if (PRIOR.isPaved(s, t)) continue;
+      }
+      for (let j = 0; j < 4; j++) a[end++] = a[i + j];
+    }
+    a.length = end;
+  }
+  // nízke kríky na ostrovčekoch parkoviska (lampa stojí v strede)
+  const rnd = mulberry32(911);
+  for (const [s0, s1, t0, t1] of PRIOR.islands()) for (const s of [s0 + 1.3, s1 - 1.3]) {
+    if (rnd() < .3) continue;
+    bushes.push(...PRIOR.world(s + (rnd() - .5) * .6, (t0 + t1) / 2 + (rnd() - .5) * .4), rnd() < .5 ? 'box' : 'bush', .55 + rnd() * .3);
+  }
+}
+// maska trávy (čierna = bez trávy)
+function priorGrassMask(c, X, Z, k) {
+  c.save(); c.fillStyle = '#000';
+  const poly = (pts) => { c.beginPath(); pts.forEach(([s, t], i) => { const [x, z] = PRIOR.world(s, t); i ? c.lineTo(X(x), Z(z)) : c.moveTo(X(x), Z(z)); }); c.closePath(); c.fill(); };
+  for (const [a, b, d, e] of PRIOR.paved) poly([[a, d], [a, e], [b, e], [b, d]]);
+  poly(PRIOR.outline);
+  c.fillStyle = 'rgb(255,0,0)';
+  for (const [a, b, d, e] of PRIOR.islands()) poly([[a + .15, d + .15], [a + .15, e - .15], [b - .15, e - .15], [b - .15, d + .15]]);
+  c.restore();
+}
+// ---------------------------------------------------------------- atlas nápisov, plagátov a tovaru
+function priorAtlas() {
+  const S = 2048, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const c = cv.getContext('2d'), rnd = mulberry32(6511), spr = {};
+  c.fillStyle = '#fff'; c.fillRect(0, 0, S, S);
+  let x = 72, y = 0, rowH = 64;
+  const F = 'Arial, Helvetica, sans-serif';
+  const font = (px, w = 'bold', f = F) => { c.font = `${w} ${px}px ${f}`; };
+  const T = (s, px, py, size, col, opt = {}) => {
+    font(size, opt.w || 'bold', opt.f); c.fillStyle = col; c.textAlign = opt.a || 'center'; c.textBaseline = 'middle';
+    if (opt.sp) { c.letterSpacing = opt.sp + 'px'; }
+    c.fillText(s, px, py, opt.max || 4000);
+    if (opt.sp) c.letterSpacing = '0px';
+  };
+  const rr = (px, py, w, h, r, col) => { c.fillStyle = col; c.beginPath(); c.roundRect(px, py, w, h, r); c.fill(); };
+  const add = (name, w, h, draw, clear = false) => {
+    if (x + w + 8 > S) { x = 0; y += rowH + 8; rowH = 0; }
+    const px = x + 4, py = y + 4;
+    c.save(); c.translate(px, py);
+    if (clear) c.clearRect(0, 0, w, h);
+    c.beginPath(); c.rect(0, 0, w, h); c.clip(); draw(w, h); c.restore();
+    spr[name] = [px / S, 1 - (py + h) / S, (px + w) / S, 1 - py / S];
+    x += w + 8; rowH = Math.max(rowH, h);
+  };
+  // značky obchodov (len písmo a farby, bez kópií log)
+  add('tedi', 256, 256, (w, h) => {
+    rr(0, 0, w, h, 10, '#1d4f9f'); rr(14, 14, w - 28, h - 28, 8, '#215bb3');
+    T('TEDi', w / 2, h / 2 + 4, 104, '#ffe11a', { f: '"Arial Rounded MT Bold", Arial, sans-serif' });
+    c.strokeStyle = '#ffe11a'; c.lineWidth = 7; c.beginPath(); c.arc(w / 2, h / 2 + 4, 98, .15 * Math.PI, .85 * Math.PI); c.stroke();
+  });
+  add('sinsay', 256, 256, (w, h) => { rr(0, 0, w, h, 6, '#1a1a1a'); T('sinsay', w / 2, h / 2, 70, '#f4f4f4', { w: '600' }); });
+  add('lidl', 256, 256, (w, h) => {
+    rr(0, 0, w, h, 6, '#0050aa'); c.fillStyle = '#fff000'; c.beginPath(); c.arc(w / 2, h / 2, 104, 0, 7); c.fill();
+    c.strokeStyle = '#e60a14'; c.lineWidth = 8; c.beginPath(); c.arc(w / 2, h / 2, 96, 0, 7); c.stroke();
+    T('LiDL', w / 2, h / 2 + 4, 76, '#0050aa', { f: 'Impact, "Arial Black", Arial, sans-serif', w: '900' });
+  });
+  add('tedi_round', 128, 128, (w, h) => { c.fillStyle = '#ffe11a'; c.beginPath(); c.arc(64, 64, 62, 0, 7); c.fill(); T('TEDi', 64, 66, 40, '#1d4f9f'); }, true);
+  add('prior_box', 512, 128, (w, h) => { rr(0, 0, w, h, 6, '#f6f7f9'); T('PRIOR', w / 2, h / 2 + 3, 96, '#1f4a9a', { w: '900', sp: 6 }); });
+  add('prior_small', 256, 64, (w, h) => { c.fillStyle = '#f4f5f7'; c.fillRect(0, 0, w, h); T('PRIOR', w / 2, h / 2 + 2, 46, '#1f4a9a', { w: '900', sp: 3 }); });
+  add('sinsay_small', 256, 64, (w, h) => { c.fillStyle = '#2152a6'; c.fillRect(0, 0, w, h); T('sinsay', w / 2, h / 2, 44, '#fff', { w: '600' }); });
+  add('b365', 256, 160, (w, h) => { rr(0, 0, w, h, 18, '#13a04a'); T('365.', w / 2, h / 2 + 4, 92, '#fff', { w: '900' }); });
+  add('tatra', 256, 128, (w, h) => {
+    c.fillStyle = '#16181b'; c.fillRect(0, 0, w, h); c.fillStyle = '#e8c35a'; c.fillRect(18, 22, 30, 30);
+    T('Tatra banka', 150, 40, 34, '#f2f2f2', { max: 190 }); c.fillStyle = '#2b2e33'; c.fillRect(20, 70, 216, 46); T('BANKOMAT', w / 2, 94, 26, '#e8c35a');
+  });
+  add('slsp', 256, 160, (w, h) => { c.fillStyle = '#2b6fd6'; c.fillRect(0, 0, w, h); T('SLSP', w / 2, 52, 64, '#fff', { w: '900' }); T('VÝBERY A VKLADY', w / 2, 118, 24, '#fff'); });
+  add('alzabox', 384, 96, (w, h) => { c.fillStyle = '#1c2a4a'; c.fillRect(0, 0, w, h); T('alzaBox', w / 2, h / 2 + 2, 62, '#fff', { w: '900' }); });
+  add('vivax', 512, 128, (w, h) => {
+    c.fillStyle = 'rgba(235,238,242,.9)'; c.fillRect(0, 0, w, h); c.fillStyle = '#d41f26'; c.fillRect(20, 30, 150, 68);
+    T('VIVAX', 95, 66, 46, '#fff', { w: '900' }); T('TESLA', 330, 66, 58, '#1c1c1c', { w: '900', sp: 4 });
+  });
+  add('planeo', 512, 128, (w, h) => {
+    c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); T('PLANEO', w / 2 - 20, h / 2 + 3, 82, '#1b3f8f', { w: '900' });
+    c.strokeStyle = '#f07c13'; c.lineWidth = 10; c.beginPath(); c.arc(w - 66, h / 2, 34, -1.2, 1.9); c.stroke();
+  });
+  add('robel', 512, 128, (w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); T('Robel', w / 2, 52, 76, '#2a2a2a', { w: '700', f: 'Georgia, serif' }); T('obuv a módne doplnky', w / 2, 104, 24, '#555', { w: '400' }); });
+  add('band1f', 1024, 128, (w, h) => {
+    c.fillStyle = '#f7f7f8'; c.fillRect(0, 0, w, h);
+    T('sinsay', 130, 64, 62, '#111', { w: '600' });
+    rr(270, 16, 190, 96, 8, '#1d4f9f'); T('TEDi', 365, 66, 60, '#ffe11a');
+    T('PLANEO', 610, 64, 64, '#1b3f8f', { w: '900' }); T('Robel', 880, 64, 64, '#2a2a2a', { w: '700', f: 'Georgia, serif' });
+  });
+  add('nav', 1024, 192, (w, h) => {
+    c.fillStyle = '#23306b'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.fillRect(w / 2 - 2, 18, 4, h - 36);
+    T('←  ESKALÁTOR', 40, 62, 46, '#fff', { a: 'left' }); T('←  WC', 40, 136, 46, '#fff', { a: 'left' });
+    T('VÝŤAH  →', w - 40, 62, 46, '#fff', { a: 'right' }); T('VÝCHOD PARKOVISKO  →', w - 40, 136, 40, '#fff', { a: 'right' });
+  });
+  add('vychod', 512, 128, (w, h) => { c.fillStyle = '#23306b'; c.fillRect(0, 0, w, h); T('↑  VÝCHOD', w / 2, h / 2 + 2, 64, '#fff'); });
+  add('vytah', 384, 96, (w, h) => { c.fillStyle = '#23306b'; c.fillRect(0, 0, w, h); T('VÝŤAH', w / 2, h / 2 + 2, 60, '#fff'); });
+  add('wc', 192, 96, (w, h) => { c.fillStyle = '#23306b'; c.fillRect(0, 0, w, h); T('WC', w / 2, h / 2 + 2, 62, '#fff'); });
+  add('exit', 256, 96, (w, h) => {
+    c.fillStyle = '#0d9a4a'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff';
+    c.beginPath(); c.arc(64, 24, 10, 0, 7); c.fill(); c.lineWidth = 9; c.strokeStyle = '#fff'; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(60, 38); c.lineTo(52, 62); c.lineTo(36, 82); c.moveTo(52, 62); c.lineTo(70, 80); c.moveTo(58, 42); c.lineTo(80, 50); c.moveTo(58, 42); c.lineTo(38, 52); c.stroke();
+    c.fillRect(120, 20, 112, 56); c.fillStyle = '#0d9a4a'; c.beginPath(); c.moveTo(214, 48); c.lineTo(180, 26); c.lineTo(180, 70); c.fill(); c.fillRect(136, 40, 48, 16);
+  });
+  add('tabak', 1024, 128, (w, h) => {
+    c.fillStyle = '#e1e3e5'; c.fillRect(0, 0, w, h); rr(40, 24, 110, 80, 6, '#c8202a'); T('GGT', 95, 66, 38, '#fff', { w: '900' });
+    T('TABAK·PRESS', 590, 66, 84, '#9da2a8', { w: '400', sp: 8 });
+  });
+  add('lidl_banner', 1024, 256, (w, h) => {
+    c.fillStyle = '#0050aa'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff000'; c.fillRect(0, 128, w, 128);
+    T('KAŽDÝ DEŇ', w / 2, 66, 96, '#fff000', { w: '900' }); T('NÍZKE CENY', w / 2, 194, 100, '#e60a14', { w: '900' });
+  });
+  add('lidl_poster', 256, 384, (w, h) => {
+    c.fillStyle = '#fff000'; c.fillRect(0, 0, w, h); rr(18, 18, 220, 120, 10, '#e60a14'); T('AKCIA', 128, 80, 64, '#fff', { w: '900' });
+    T('-30 %', 128, 210, 92, '#0050aa', { w: '900' }); T('na vybraný', 128, 290, 30, '#0050aa'); T('sortiment', 128, 326, 30, '#0050aa');
+  });
+  add('drmax', 512, 128, (w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); T('Dr.Max', w / 2, h / 2 + 4, 88, '#0f8a3c', { w: '900' }); });
+  add('drmax_screen', 256, 384, (w, h) => {
+    c.fillStyle = '#35b24a'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.fillRect(20, 30, 216, 170);
+    c.fillStyle = '#b5d9f0'; c.fillRect(70, 60, 116, 110); T('0,99 €', 128, 262, 70, '#fff', { w: '900' }); T('pri nákupe nad 10 €', 128, 330, 22, '#eaffea');
+  });
+  add('drogeria', 512, 128, (w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); rr(16, 16, 96, 96, 48, '#0aa39a'); T('DROGÉRIA', 300, 66, 60, '#0a7f78', { w: '900' }); });
+  add('teal_film', 512, 128, (w, h) => {
+    c.clearRect(0, 0, w, h); c.strokeStyle = '#139a94'; c.lineWidth = 13;
+    for (let i = 0; i < 9; i++) { const cx = 30 + i * 58, cy = 64 + (i % 2 ? 18 : -14); c.beginPath(); c.ellipse(cx, cy, 22, 30, .4 * (i % 3 - 1), 0, 7); c.stroke(); }
+    c.fillStyle = '#139a94'; for (let i = 0; i < 9; i++) { c.beginPath(); c.arc(58 + i * 58, i % 2 ? 26 : 100, 9, 0, 7); c.fill(); }
+  }, true);
+  add('sinsay_decal', 512, 512, (w, h) => {
+    c.clearRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 7;
+    for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(80 + (i % 3) * 170, 120 + Math.floor(i / 3) * 250, 56 + (i % 2) * 22, 0, 7); c.stroke(); }
+    c.beginPath(); for (let i = 0; i < 5; i++) { c.moveTo(i * 110, 0); c.lineTo(i * 110 + 160, h); } c.stroke();
+    c.lineWidth = 4; c.beginPath(); c.moveTo(0, 250); c.lineTo(w, 250); c.stroke();
+  }, true);
+  add('sinsay_logo', 512, 128, (w, h) => { c.clearRect(0, 0, w, h); T('sinsay', w / 2, h / 2, 104, '#fff', { w: '600' }); }, true);
+  add('vypredaj', 512, 192, (w, h) => { c.fillStyle = '#e3171e'; c.fillRect(0, 0, w, h); T('VÝPREDAJ', w / 2, 80, 92, '#fff', { w: '900' }); T('až do -50 %', w / 2, 150, 42, '#fff'); });
+  add('erika', 384, 96, (w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); T('ERIKA', w / 2, 44, 58, '#1b1b1b', { w: '700', f: 'Georgia, serif', sp: 6 }); T('domáce potreby', w / 2, 80, 20, '#666', { w: '400' }); });
+  add('klenoty', 512, 96, (w, h) => { c.fillStyle = '#1b1712'; c.fillRect(0, 0, w, h); T('KLENOTY IMPRESS', w / 2, h / 2 + 2, 50, '#d8b25e', { w: '700', f: 'Georgia, serif' }); });
+  add('prior_banner', 512, 512, (w, h) => {
+    c.fillStyle = '#1e2a5c'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.06)'; for (let i = 0; i < 8; i++) c.fillRect(0, i * 64, w, 2);
+    T('PRIOR', w / 2, 260, 150, '#f2f4f8', { w: '900', max: 480 }); c.fillStyle = '#fff'; c.fillRect(60, 350, 392, 5); T('obchodný dom', w / 2, 400, 40, '#c9d1e6', { w: '400' });
+  });
+  add('prenajom', 512, 256, (w, h) => {
+    c.fillStyle = '#e9ecef'; c.fillRect(0, 0, w, h); T('OBCHODNÁ PLOCHA', w / 2, 70, 48, '#23306b'); T('NA PRENAJOM', w / 2, 130, 58, '#23306b', { w: '900' });
+    T('informácie: správa OD Prior', w / 2, 200, 26, '#4a5576', { w: '400' });
+  });
+  add('kniha', 512, 128, (w, h) => { c.fillStyle = '#d31a21'; c.fillRect(0, 0, w, h); T('VEĽKÝ KNIŽNÝ VÝPREDAJ', w / 2, 52, 44, '#fff', { w: '900' }); T('každá kniha od 2 €', w / 2, 100, 28, '#ffe9a8'); });
+  add('kniha_aboard', 256, 384, (w, h) => {
+    c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#d31a21'; c.fillRect(0, 0, w, 120);
+    T('VEĽKÝ', 128, 40, 40, '#fff', { w: '900' }); T('KNIŽNÝ VÝPREDAJ', 128, 88, 26, '#fff', { w: '900' });
+    for (let i = 0; i < 6; i++) { c.fillStyle = ['#2b5', '#36c', '#c52', '#a3c', '#fb2', '#3aa'][i]; c.fillRect(24 + (i % 3) * 72, 150 + Math.floor(i / 3) * 104, 60, 88); }
+  });
+  add('priorbar', 256, 384, (w, h) => {
+    c.fillStyle = '#1d1f1e'; c.fillRect(0, 0, w, h); c.strokeStyle = '#8a6a43'; c.lineWidth = 14; c.strokeRect(7, 7, w - 14, h - 14);
+    T('Prior Bar', 128, 70, 46, '#f3efe4', { f: '"Comic Sans MS", cursive' }); T('káva', 128, 150, 34, '#f6d77a', { w: '400', f: '"Comic Sans MS", cursive' });
+    T('zákusky', 128, 200, 34, '#f3efe4', { w: '400', f: '"Comic Sans MS", cursive' }); T('denné menu', 128, 250, 34, '#9fd6f0', { w: '400', f: '"Comic Sans MS", cursive' });
+    T('→ 1. posch.', 128, 320, 30, '#f3efe4', { w: '400', f: '"Comic Sans MS", cursive' });
+  });
+  add('citylight', 256, 384, (w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0c3b6e'); g.addColorStop(1, '#d0283a'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#ffd35c'; for (let i = 0; i < 26; i++) { c.beginPath(); c.arc(rnd() * w, rnd() * 200, 2 + rnd() * 4, 0, 7); c.fill(); }
+    T('ZAŽI', 128, 150, 54, '#fff', { w: '900' }); T('VIANOCE', 128, 206, 50, '#fff', { w: '900' }); rr(28, 270, 200, 60, 8, '#ffd35c'); T('OD PRIOR', 128, 302, 34, '#7a1020', { w: '900' });
+  });
+  add('citylight2', 256, 384, (w, h) => {
+    c.fillStyle = '#f1e9d8'; c.fillRect(0, 0, w, h); c.fillStyle = '#ce3d2b'; c.beginPath(); c.arc(128, 150, 90, 0, 7); c.fill();
+    T('SVIATOČNÉ', 128, 280, 36, '#2b2b2b', { w: '900' }); T('ZĽAVY', 128, 324, 44, '#ce3d2b', { w: '900' }); T('-20 %', 128, 150, 60, '#fff', { w: '900' });
+  });
+  add('notice', 256, 320, (w, h) => {
+    c.fillStyle = '#fbfbf8'; c.fillRect(0, 0, w, h); T('OZNAM', 128, 40, 36, '#222', { w: '900' });
+    c.fillStyle = '#777'; for (let i = 0; i < 12; i++) c.fillRect(24, 80 + i * 18, 150 + rnd() * 60, 5);
+  });
+  add('kids', 256, 256, (w, h) => {
+    c.fillStyle = '#fffdf6'; c.fillRect(0, 0, w, h); c.lineWidth = 6;
+    for (let i = 0; i < 7; i++) { c.strokeStyle = ['#e33', '#39c', '#3a3', '#fa0', '#a3c', '#333', '#0aa'][i]; c.beginPath(); c.moveTo(rnd() * w, rnd() * h); for (let k = 0; k < 4; k++) c.quadraticCurveTo(rnd() * w, rnd() * h, rnd() * w, rnd() * h); c.stroke(); }
+    c.fillStyle = '#fc3'; c.beginPath(); c.arc(200, 50, 30, 0, 7); c.fill();
+  });
+  for (let k = 0; k < 3; k++) add('graffiti' + k, 512, 256, (w, h) => {
+    c.clearRect(0, 0, w, h); c.lineCap = 'round'; c.lineJoin = 'round';
+    const col = [['#1f2a44', '#e8edf5'], ['#3a64c8', '#111'], ['#c43a7a', '#2b2b2b']][k];
+    for (let p = 0; p < 2; p++) {
+      c.strokeStyle = col[p]; c.lineWidth = p ? 6 : 22;
+      let px = 40, py = 140;
+      c.beginPath(); c.moveTo(px, py);
+      for (let i = 0; i < 9; i++) { const nx = 40 + i * 52 + rnd() * 20, ny = 60 + rnd() * 140; c.bezierCurveTo(px + 30, py - 90, nx - 30, ny + 80, nx, ny); px = nx; py = ny; }
+      c.stroke();
+    }
+    c.fillStyle = col[1]; for (let i = 0; i < 40; i++) c.fillRect(rnd() * w, rnd() * h, 2, 2);
+  }, true);
+  // police s tovarom: prehľadné rady farebných balení
+  const shelf = (name, pal, kind) => add(name, 512, 256, (w, h) => {
+    c.fillStyle = kind === 'pharma' ? '#f4f6f5' : '#e9e6e0'; c.fillRect(0, 0, w, h);
+    for (let r = 0; r < 4; r++) {
+      const y0 = r * 64; c.fillStyle = '#cfd2d4'; c.fillRect(0, y0 + 58, w, 6);
+      for (let px = 4; px < w - 6;) {
+        const bw = kind === 'bottle' ? 10 + rnd() * 10 : 14 + rnd() * 22, bh = kind === 'bottle' ? 30 + rnd() * 24 : 26 + rnd() * 28;
+        const col = pal[Math.floor(rnd() * pal.length)]; c.fillStyle = col;
+        if (kind === 'bottle') { rr(px, y0 + 58 - bh, bw, bh, 4, col); c.fillRect(px + bw * .3, y0 + 58 - bh - 6, bw * .4, 7); }
+        else c.fillRect(px, y0 + 58 - bh, bw, bh);
+        c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(px + 2, y0 + 62 - bh, bw * .3, bh * .5);
+        px += bw + 2 + rnd() * 3;
+      }
+    }
+  });
+  shelf('shelf_food', ['#e33b2e', '#f5c63c', '#2f7cc9', '#f7f2e4', '#3c9a46', '#9a5a32', '#e87a1e', '#7b3b8f', '#ffffff'], 'box');
+  shelf('shelf_drug', ['#f6f6f6', '#9fd3e6', '#f4b6c9', '#d9e8a2', '#5aa1d8', '#ffffff', '#f7d9a6', '#b59ad6'], 'bottle');
+  shelf('shelf_pharma', ['#ffffff', '#f1f1f1', '#1e9a46', '#d8ecde', '#4b8fd1', '#e8f3fb', '#f9e3a3'], 'pharma');
+  shelf('shelf_tedi', ['#e94b3c', '#2fa3d8', '#ffd43c', '#7cc46a', '#f3f3f3', '#a56bd0', '#f08ab0', '#333'], 'box');
+  shelf('shelf_shoes', ['#2b2b2b', '#6b4a33', '#a37c5a', '#d9d4cc', '#1d2f4a', '#8b1d1d'], 'box');
+  add('clothes', 512, 256, (w, h) => {
+    c.fillStyle = '#efefef'; c.fillRect(0, 0, w, h); c.fillStyle = '#9a9a9a'; c.fillRect(0, 18, w, 5); c.fillRect(0, 140, w, 5);
+    for (const y0 of [22, 144]) for (let px = 2; px < w;) { const bw = 12 + rnd() * 8; c.fillStyle = ['#c9302c', '#f2f2f2', '#2c3e66', '#e8d7c0', '#1f1f1f', '#d98aa3', '#5d7d4a', '#c9a14a'][Math.floor(rnd() * 8)]; c.fillRect(px, y0, bw, 70 + rnd() * 40); px += bw + 1; }
+  });
+  add('press', 512, 256, (w, h) => {
+    c.fillStyle = '#d8d2c6'; c.fillRect(0, 0, w, h);
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 11; k++) { c.fillStyle = `hsl(${rnd() * 360},55%,${45 + rnd() * 30}%)`; c.fillRect(6 + k * 46, 6 + r * 62, 42, 56); c.fillStyle = 'rgba(255,255,255,.8)'; c.fillRect(10 + k * 46, 10 + r * 62, 30, 8); }
+  });
+  add('bakery', 512, 256, (w, h) => {
+    c.fillStyle = '#f3ece0'; c.fillRect(0, 0, w, h);
+    for (let r = 0; r < 3; r++) { c.fillStyle = '#d9d2c4'; c.fillRect(0, r * 85 + 78, w, 7); for (let k = 0; k < 14; k++) { c.fillStyle = ['#c88a45', '#b56f2e', '#e3b46a', '#d69a55', '#8a5326'][Math.floor(rnd() * 5)]; c.beginPath(); c.ellipse(20 + k * 35 + rnd() * 6, r * 85 + 62, 15, 10, 0, 0, 7); c.fill(); } }
+  });
+  add('jewel', 256, 128, (w, h) => {
+    c.fillStyle = '#e9e2d6'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 60; i++) { c.fillStyle = rnd() < .6 ? '#e2c26a' : '#d9dde2'; c.beginPath(); c.arc(rnd() * w, rnd() * h, 2 + rnd() * 5, 0, 7); c.fill(); }
+  });
+  add('christmas', 256, 64, (w, h) => { c.fillStyle = '#c81e2a'; c.fillRect(0, 0, w, h); T('Veselé Vianoce', w / 2, h / 2 + 2, 34, '#ffe7a3', { f: 'Georgia, serif', w: '700' }); });
+  add('window_poster', 256, 384, (w, h) => {
+    c.fillStyle = '#f7f2ec'; c.fillRect(0, 0, w, h); c.fillStyle = '#e94b3c'; c.fillRect(0, 0, w, 90);
+    T('NOVÁ', 128, 46, 54, '#fff', { w: '900' }); c.fillStyle = '#2b3d6b'; c.fillRect(30, 120, 196, 160); T('KOLEKCIA', 128, 330, 40, '#2b3d6b', { w: '900' });
+  });
+  add('stairs_ad', 512, 128, (w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); T('knihy pre každého', w / 2, 46, 48, '#d31a21', { w: '900' }); T('VEĽKÝ KNIŽNÝ VÝPREDAJ', w / 2, 98, 34, '#1b1b1b', { w: '700' }); });
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.generateMipmaps = true;
+  spr.plain = [30 / S, 1 - 30 / S, 30 / S, 1 - 30 / S];
+  return { tex, spr };
+}
+// ---------------------------------------------------------------- materiály (vzory v shaderi, bez textúr)
+const PRIOR_GLSL = `
+varying vec2 vPuv; varying float vPat; varying vec3 vLP; varying vec3 vLN;
+float pH(vec2 p){ p=fract(p*vec2(443.897,441.423)); p+=dot(p,p.yx+19.19); return fract((p.x+p.y)*p.x); }
+float pN(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(pH(i),pH(i+vec2(1.,0.)),f.x),mix(pH(i+vec2(0.,1.)),pH(i+vec2(1.,1.)),f.x),f.y); }
+float pF(vec2 p){ return .5*pN(p)+.25*pN(p*2.07+3.1)+.125*pN(p*4.13+7.7)+.0625*pN(p*8.21+1.3); }
+float pJ(vec2 p,vec2 sz){ vec2 f=fract(p/sz); f=min(f,1.-f)*sz; return min(f.x,f.y); }
+vec3 pV(vec2 p){ vec2 i=floor(p),f=fract(p); float d1=8.,d2=8.; vec2 id=vec2(0.);
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 o=vec2(float(x),float(y)); vec2 r=o+vec2(pH(i+o),pH(i+o+17.3))*.8+.1-f; float d=dot(r,r); if(d<d1){d2=d1;d1=d;id=i+o;} else if(d<d2) d2=d; }
+  return vec3(sqrt(d2)-sqrt(d1),pH(id+3.7),pH(id+9.1)); }
+vec3 pStone(float h){ return h<.22?vec3(.3,.29,.28):h<.31?vec3(.12,.12,.13):h<.45?vec3(.32,.17,.11):h<.57?vec3(.6,.52,.42):h<.72?vec3(.45,.43,.4):h<.88?vec3(.26,.17,.11):vec3(.22,.23,.2); }
+vec3 pBump(vec3 sp,vec3 sn,vec2 dh,float fd){
+  vec3 sx=dFdx(sp),sy=dFdy(sp); vec3 r1=cross(sy,sn),r2=cross(sn,sx); float det=dot(sx,r1)*fd;
+  return normalize(abs(det)*sn-sign(det)*(dh.x*r1+dh.y*r2)); }
+`;
+const PRIOR_PATTERN = `
+  float pid=floor(vPat+.5); vec2 P=vPuv; float pa=max(length(fwidth(P)),1e-4);
+  vec3 pk=vec3(1.); float pr=0.,ph=0.;
+  if(pid>-.5){
+    float gr=pF(P*1.7);
+    if(pid<.5){ pk*=.93+.12*gr; }
+    else if(pid<1.5){ // lamelové panely
+      float rb=fract(P.y/.16); ph=.008*smoothstep(0.,.18,rb)*smoothstep(1.,.82,rb)*(1.-smoothstep(.01,.03,pa));
+      float jl=1.-smoothstep(.006,.008+pa,min(pJ(vec2(P.x+.62,0.),vec2(1.25,99.)),pJ(vec2(0.,P.y),vec2(99.,2.5))));
+      float pn=pH(floor(vec2(P.x/1.25+.5,P.y/2.5))+5.);
+      float st=smoothstep(.62,.95,pN(vec2(P.x*1.9,P.y*.15)))*.2;
+      pk*=(.9+.13*pn)*(1.-.55*jl)*(.9+.15*gr)*(1.-st)*(.96+.06*smoothstep(.3,.7,rb));
+    }
+    else if(pid<2.5){ pk*=.8+.3*pF(P*2.3); ph=.0025*pF(P*11.); pk*=1.-.16*smoothstep(.55,.8,pF(P*.6+3.)); }
+    else if(pid<3.5){ // tehla
+      vec2 b=P/vec2(.25,.075); b.x+=.5*mod(floor(b.y),2.); vec2 f=fract(b);
+      float m=min(min(f.x,1.-f.x)*.25,min(f.y,1.-f.y)*.075); float mo=1.-smoothstep(.005,.008+pa*.7,m); float bt=pH(floor(b)+1.3);
+      pk*=mix(vec3(.85+.3*bt,.88+.2*bt,.9+.14*bt)*(.88+.18*gr),vec3(1.45,1.38,1.25),mo); ph=-.004*mo;
+    }
+    else if(pid<4.5){ // betónové dlaždice, praskliny a škvrny
+      vec2 id=floor(P); float jl=1.-smoothstep(.007,.011+pa,pJ(P,vec2(1.)));
+      float cr=abs(pF(P*1.7+pH(id)*9.)-.5); float crk=(1.-smoothstep(0.,.012+pa,cr))*step(.52,pN(P*.6+id*1.7));
+      pk*=(.84+.2*pH(id+.5))*(1.-.5*jl)*(1.-.45*crk)*(.84+.22*gr)*(1.-.25*smoothstep(.6,.8,pF(P*.4+7.)));
+      ph=-.006*jl-.004*crk;
+    }
+    else if(pid<5.5){ // štvorcová dlažba 0,4 m
+      vec2 id=floor(P/.4); float jl=1.-smoothstep(.004,.007+pa,pJ(P,vec2(.4)));
+      pk*=(.86+.2*pH(id+4.))*(1.-.45*jl)*(.9+.14*gr); ph=-.005*jl;
+    }
+    else if(pid<6.5){ // strešná fólia
+      float jl=1.-smoothstep(.01,.014+pa,pJ(vec2(P.x,0.),vec2(1.05,99.)));
+      pk*=(.78+.3*gr)*(1.+.25*jl)*(1.-.2*smoothstep(.6,.85,pF(P*.3))); ph=.003*jl;
+    }
+    else if(pid<7.5){ // zvislé rebrá plechu
+      float f=fract(P.x/.2); ph=.01*smoothstep(.25,.4,f)*smoothstep(.95,.8,f); pk*=.9+.12*gr;
+    }
+    else if(pid<8.5){ // kosoštvorcová mreža (priehľadná)
+      vec2 q=vec2(P.x+P.y,P.x-P.y)/.11; vec2 f=abs(fract(q)-.5);
+      float wire=1.-smoothstep(.06,.06+pa*12.,min(f.x,f.y));
+      if(pa<.01){ if(wire<.5) discard; } else pk*=.55;
+      pk*=.8; pr=-.3;
+    }
+    else if(pid<9.5){ // rolovacia mreža / roleta – vodorovné lamely
+      float f=fract(P.y/.1); ph=.005*sin(f*6.2832)*(1.-smoothstep(.01,.03,pa)); pk*=(.9+.08*gr)*(1.-.35*(1.-smoothstep(.0,.06+pa*8.,abs(f-.5)-.44)));
+    }
+    else if(pid<10.5){ // keramický obklad 0,3 m
+      float jl=1.-smoothstep(.002,.004+pa,pJ(P,vec2(.3))); pk*=(.97+.04*pH(floor(P/.3)))*(1.-.22*jl); pr=-.35;
+    }
+    else if(pid<11.5){ // drevené lamely
+      float d=abs(fract(P.x/.12)-.5)*.12; float gp=smoothstep(.042,.046+pa,d);
+      pk*=(.86+.22*pH(vec2(floor(P.x/.12),1.)))*(.9+.16*pN(vec2(P.x*70.,P.y*2.5)))*mix(1.,.3,gp); ph=-.01*gp;
+    }
+    else if(pid<12.5){ // kazetový podhľad 0,6 m
+      float tb=1.-smoothstep(.008,.011+pa,pJ(P+.3,vec2(.6))); float h=pH(floor((P+.3)/.6)+11.);
+      pk*=(.95+.05*pN(P*37.))*(h>.982?vec3(.86,.8,.68):vec3(1.))*mix(1.,.9,tb);
+      if(h<.007) pk*=.1; ph=-.004*tb;
+    }
+    else if(pid<13.5){ // béžová dlažba 0,4 m
+      float jl=1.-smoothstep(.002,.004+pa,pJ(P,vec2(.4))); pk*=(.95+.08*pH(floor(P/.4)))*(1.-.3*jl)*(.95+.08*gr); pr=-.25;
+    }
+    else if(pid<14.5){ // hnedé leštené terazzo s veľkými kamienkami (sivé, tmavohnedé, ružové, biele), dosky 1,2 m
+      vec3 bs=max(diffuseColor.rgb,vec3(.02)); float lod=smoothstep(.014,.06,pa);
+      vec3 v=pV(P/.115), m=pV(P/.048+3.1), w=pV(P/.022+7.3);
+      vec3 chip=w.y<.35?vec3(.6,.56,.52):w.y<.6?vec3(.16,.12,.1):vec3(.5,.36,.26);
+      vec3 cc=mix(bs*1.04,chip,smoothstep(.05,.12,w.x)*step(.5,w.z)*.85);
+      cc=mix(cc,pStone(m.y)*(.8+.4*m.z),smoothstep(.24,.31,m.x)*step(.5,m.z));
+      cc=mix(cc,pStone(v.y)*(.78+.44*v.z)*(.93+.14*pN(P*9.)),smoothstep(.17,.24,v.x)*step(.3,v.z));
+      cc=mix(cc,bs,lod);
+      float jl=(1.-smoothstep(.002,.005+pa,pJ(P,vec2(1.2))))*(1.-lod*.5);
+      pk*=cc/bs*(.94+.1*pH(floor(P/1.2)+2.))*(1.-.5*jl); pr=-.32;
+    }
+    else if(pid<15.5){ // svetlé terazzo s jemnými zrnkami (poschodie)
+      float lod=smoothstep(.006,.028,pa); vec3 v=pV(P/.024);
+      vec3 ck=v.y<.25?vec3(1.2):v.y<.5?vec3(.9):v.y<.6?vec3(.42):v.y<.68?vec3(.6,.58,.56):vec3(1.03);
+      ck=mix(vec3(1.),ck,smoothstep(.02,.07,v.x));
+      pk*=mix(ck,vec3(.97),lod)*(.95+.1*pF(P*.7)); pr=-.34;
+    }
+    else if(pid<16.5){ float lod=smoothstep(.003,.01,pa); pk*=mix(.78+.3*pN(P*120.),.93,lod)*(1.-.25*(1.-smoothstep(.0,.02,pJ(vec2(P.x,0.),vec2(.05,99.))))*(1.-lod)); }
+    else if(pid<17.5){ pk*=.9+.12*pN(vec2(P.x*2.,P.y*260.)); pr=-.2; }
+    else if(pid<18.5){ float lod=smoothstep(.002,.006,pa); pk*=mix(1.-.45*(1.-smoothstep(.0012,.0022,pJ(vec2(0.,P.y),vec2(99.,.009)))),.8,lod); }
+    else if(pid<19.5){ // tehlová potlač na rolete
+      vec2 b=P/vec2(.3,.1); b.x+=.5*mod(floor(b.y),2.); vec2 f=fract(b); float m=min(min(f.x,1.-f.x)*.3,min(f.y,1.-f.y)*.1);
+      float mo=1.-smoothstep(.008,.012+pa,m); pk*=mix(vec3(.9+.2*pH(floor(b))),vec3(1.5,1.45,1.4),mo)*(1.-.25*(1.-smoothstep(0.,.008+pa,pJ(vec2(0.,P.y),vec2(99.,.1)))));
+    }
+  }
+  diffuseColor.rgb*=pk;
+`;
+// osvetlenie interiéru: pravidelná mriežka LED panelov (maska), odrazy na lesklej podlahe
+const PRIOR_INT_GLSL = `
+uniform sampler2D uLm; uniform vec4 uLg; uniform vec3 uCamL; uniform float uLk,uAk,uRk,uHk;
+float pMask(vec2 c,float up){ vec4 m=texture2D(uLm,(c+.5)/vec2(PRIOR_NT,PRIOR_NS)); return up>.5?m.g:m.r; }
+float pPanels(vec3 p,vec3 n,float up){
+  float cy=up>.5?8.3:3.28; vec2 q=(p.xz-uLg.xy)/uLg.z; vec2 c0=floor(q-1.5); float s=0.;
+  for(int i=0;i<4;i++) for(int j=0;j<4;j++){
+    vec2 c=c0+vec2(float(i),float(j)); float on=pMask(c,up); if(on<=0.) continue;
+    vec2 lc=uLg.xy+(c+.5)*uLg.z; vec3 L=vec3(lc.x,cy,lc.y)-p;
+    float d2=dot(L,L)+.15, il=inversesqrt(d2);
+    s+=on*max(dot(n,L)*il,0.)*max(L.y*il,0.)/d2*smoothstep(2.8,1.6,length(L.xz));
+  }
+  return s;
+}
+vec3 pRefl(vec3 p,float up){
+  vec3 V=normalize(p-uCamL); vec3 R=reflect(V,vec3(0.,1.,0.)); if(R.y<.02) return vec3(0.);
+  float cy=up>.5?8.3:3.28; float tt=(cy-p.y)/R.y; vec3 h=p+R*tt;
+  vec2 q=(h.xz-uLg.xy)/uLg.z; vec2 c=floor(q); vec2 f=abs(q-c-.5)*uLg.z;
+  float on=pMask(c,up); float bl=clamp(.03+.045*tt,.03,.5);
+  float r=smoothstep(.3+bl,.3-bl*.4,f.x)*smoothstep(.3+bl,.3-bl*.4,f.y);
+  float fr=mix(.04,.9,pow(1.-clamp(-V.y,0.,1.),4.));
+  return vec3(1.,.98,.95)*(on*r*2.2/(1.+bl*5.)+.06)*fr*uRk;
+}
+`;
+function priorMaterial(o, U) {
+  const m = o.basic ? new THREE.MeshBasicMaterial({ map: o.map, vertexColors: true, alphaTest: .5, side: o.side || THREE.FrontSide })
+    : new THREE.MeshStandardMaterial({ map: o.map || null, vertexColors: true, roughness: o.rough ?? .85, metalness: o.metal ?? 0, side: o.side || THREE.FrontSide,
+      transparent: !!o.glass, opacity: o.glass ? o.opacity ?? .2 : 1, depthWrite: !o.glass, alphaTest: o.glass ? 0 : .5, envMapIntensity: .6 });
+  if (o.int) m.defines = { PRIOR_INT: '', PRIOR_NT: U.nt.toFixed(1), PRIOR_NS: U.ns.toFixed(1) };
+  if (o.basic) return m;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uDoor = U.uDoor; sh.uniforms.uWet = CITY_UNI.uWet;
+    if (o.int) Object.assign(sh.uniforms, { uLm: U.uLm, uLg: U.uLg, uCamL: U.uCamL, uLk: U.uLk, uAk: U.uAk, uRk: U.uRk, uHk: U.uHk });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+      attribute vec2 puv; attribute float pat; attribute vec3 dsl; uniform float uDoor[6];
+      varying vec2 vPuv; varying float vPat; varying vec3 vLP; varying vec3 vLN;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      { int di=int(dsl.z+.5); if(di>0){ float od=uDoor[di]; transformed.x+=dsl.x*od; transformed.z+=dsl.y*od; } }
+      vPuv=puv; vPat=pat; vLP=transformed; vLN=normal;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWet;\n' + PRIOR_GLSL + (o.int ? PRIOR_INT_GLSL : ''))
+      .replace('#include <color_fragment>', '#include <color_fragment>\n' + PRIOR_PATTERN)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor=clamp(roughnessFactor+pr${o.int ? '' : '-uWet*.45*step(.6,vLN.y)'},.04,1.);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal=pBump(-vViewPosition,normal,vec2(dFdx(ph),dFdy(ph)),faceDirection);`);
+    if (o.int) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      { vec3 ln=normalize(vLN)*faceDirection; float up=step(4.6,vLP.y);
+        float fy=up>.5?4.92:.12, cy=up>.5?8.32:3.3, ao=1.;
+        if(abs(ln.y)<.5) ao=mix(.7,1.,smoothstep(0.,.8,vLP.y-fy))*mix(.84,1.,smoothstep(0.,.5,cy-vLP.y));
+        float pl=pPanels(vLP,ln,up);
+        reflectedLight.indirectDiffuse*=uHk;
+        reflectedLight.directDiffuse+=diffuseColor.rgb*(uLk*pl*vec3(1.,.985,.96)+uAk*(ln.y<-.5?1.1:1.))*ao;
+        if(ln.y>.9) reflectedLight.indirectSpecular+=pRefl(vLP,up)*(1.-roughnessFactor*.7); }`);
+  };
+  m.customProgramCacheKey = () => 'prior' + (o.int ? 'I' : 'E');
+  return m;
+}
+// ---------------------------------------------------------------- stavebnica: kvádre, štvoruholníky a kolízie
+const _pcol = new Map();
+function pC(c, k = 1) {
+  if (Array.isArray(c)) return k === 1 ? c : [c[0] * k, c[1] * k, c[2] * k];
+  let v = _pcol.get(c); if (!v) { const q = new THREE.Color(c); v = [q.r, q.g, q.b]; _pcol.set(c, v); }
+  return k === 1 ? v : [v[0] * k, v[1] * k, v[2] * k];
+}
+class PriorKit {
+  constructor(spr) { this.spr = spr; this.L = new Map(); this.solid = []; this.ramps = []; this.vblock = []; this.door = 0; }
+  arr(k) { let a = this.L.get(k); if (!a) this.L.set(k, a = { p: [], n: [], c: [], u: [], q: [], m: [], d: [] }); return a; }
+  // jeden vrchol: poloha [t, y, s], normála, farba, uv atlasu, uv vzoru (metre), vzor, posun dverí
+  vtx(a, P, N, C, U, Q, pat, D) { a.p.push(P[0], P[1], P[2]); a.n.push(N[0], N[1], N[2]); a.c.push(C[0], C[1], C[2]); a.u.push(U[0], U[1]); a.q.push(Q[0], Q[1]); a.m.push(pat); a.d.push(D[0], D[1], D[2]); }
+  pq(P, N) { const ax = Math.abs(N[0]), ay = Math.abs(N[1]), az = Math.abs(N[2]); return ay >= ax && ay >= az ? [P[0], P[2]] : ax >= az ? [P[2], P[1]] : [P[0], P[1]]; }
+  // štvoruholník a, b, c, d proti smeru hodín pri pohľade spredu; spr = názov obrázka z atlasu
+  quad(k, A, B, Cc, D, col, pat = 0, spr = null, door = null, flip = false) {
+    const a = this.arr(k), e1 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], e2 = [Cc[0] - A[0], Cc[1] - A[1], Cc[2] - A[2]];
+    let N = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    const l = Math.hypot(...N) || 1; N = [N[0] / l, N[1] / l, N[2] / l];
+    const C = pC(col), S = spr ? this.spr[spr] : this.spr.plain, D0 = door || [0, 0, 0];
+    const uv = flip ? [[S[2], S[1]], [S[0], S[1]], [S[0], S[3]], [S[2], S[3]]] : [[S[0], S[1]], [S[2], S[1]], [S[2], S[3]], [S[0], S[3]]];
+    const pts = [A, B, Cc, D], pt = spr ? -1 : pat;
+    for (const i of [0, 1, 2, 0, 2, 3]) this.vtx(a, pts[i], N, C, uv[i], this.pq(pts[i], N), pt, D0);
+  }
+  // kváder [t0,t1] × [y0,y1] × [s0,s1]; skip: 1 -t, 2 +t, 4 dno, 8 vrch, 16 -s, 32 +s
+  box(k, t0, t1, y0, y1, s0, s1, col, pat = 0, skip = 4, door = null) {
+    if (t1 < t0) [t0, t1] = [t1, t0]; if (s1 < s0) [s0, s1] = [s1, s0];
+    const q = (a, b, c, d) => this.quad(k, a, b, c, d, col, pat, null, door);
+    if (!(skip & 2)) q([t1, y0, s1], [t1, y0, s0], [t1, y1, s0], [t1, y1, s1]);
+    if (!(skip & 1)) q([t0, y0, s0], [t0, y0, s1], [t0, y1, s1], [t0, y1, s0]);
+    if (!(skip & 32)) q([t0, y0, s1], [t1, y0, s1], [t1, y1, s1], [t0, y1, s1]);
+    if (!(skip & 16)) q([t1, y0, s0], [t0, y0, s0], [t0, y1, s0], [t1, y1, s0]);
+    if (!(skip & 8)) q([t0, y1, s1], [t1, y1, s1], [t1, y1, s0], [t0, y1, s0]);
+    if (!(skip & 4)) q([t0, y0, s0], [t1, y0, s0], [t1, y0, s1], [t0, y0, s1]);
+  }
+  // zvislý obrázok: rovina t = at (os 't') alebo s = at (os 's'), dir = smer normály (+1/-1)
+  sign(k, name, axis, at, u0, u1, y0, y1, dir, col = 0xffffff) {
+    if (axis === 't') {
+      if (dir > 0) this.quad(k, [at, y0, u1], [at, y0, u0], [at, y1, u0], [at, y1, u1], col, 0, name);
+      else this.quad(k, [at, y0, u0], [at, y0, u1], [at, y1, u1], [at, y1, u0], col, 0, name);
+    } else {
+      if (dir > 0) this.quad(k, [u0, y0, at], [u1, y0, at], [u1, y1, at], [u0, y1, at], col, 0, name);
+      else this.quad(k, [u1, y0, at], [u0, y0, at], [u0, y1, at], [u1, y1, at], col, 0, name);
+    }
+  }
+  // ľubovoľná geometria three.js v lokálnych súradniciach
+  geo(k, g, col, pat = 0) {
+    const G = g.index ? g.toNonIndexed() : g; if (!G.attributes.normal) G.computeVertexNormals();
+    const P = G.attributes.position, Nn = G.attributes.normal, a = this.arr(k), C = pC(col), S = this.spr.plain;
+    for (let i = 0; i < P.count; i++) {
+      const p = [P.getX(i), P.getY(i), P.getZ(i)], n = [Nn.getX(i), Nn.getY(i), Nn.getZ(i)];
+      this.vtx(a, p, n, C, [S[0], S[1]], this.pq(p, n), pat, [0, 0, 0]);
+    }
+    if (G !== g) G.dispose(); g.dispose();
+  }
+  cyl(k, t, y0, y1, s, r, col, n = 10, pat = 0, r2 = r) { this.geo(k, new THREE.CylinderGeometry(r2, r, y1 - y0, n).translate(t, (y0 + y1) / 2, s), col, pat); }
+  rod(k, A, B, r, col, n = 6, pat = 17) {
+    const a = new THREE.Vector3(...A), d = new THREE.Vector3(...B).sub(a), m = a.clone().addScaledVector(d, .5);
+    this.geo(k, new THREE.CylinderGeometry(r, r, d.length(), n, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize())).translate(m.x, m.y, m.z), col, pat);
+  }
+  // kolízia (statický kváder) a kvádre len pre autá
+  col(t0, t1, y0, y1, s0, s1) { this.solid.push([Math.min(t0, t1), Math.max(t0, t1), y0, y1, Math.min(s0, s1), Math.max(s0, s1)]); }
+  wall(k, t0, t1, y0, y1, s0, s1, col, pat = 0, skip = 4) { this.box(k, t0, t1, y0, y1, s0, s1, col, pat, skip); this.col(t0, t1, y0, y1, s0, s1); }
+  // šikmá rampa: horná plocha stúpa z yA na yB pozdĺž osi (t alebo s), hrúbka th
+  ramp(axis, a0, a1, b0, b1, yA, yB, th = .3, esc = 0) { this.ramps.push({ axis, a0, a1, b0, b1, yA, yB, th, esc }); }
+  meshes(mats) {
+    const out = {};
+    for (const [k, a] of this.L) {
+      if (!a.p.length) continue;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(a.p, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(a.n, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(a.c, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(a.u, 2));
+      g.setAttribute('puv', new THREE.Float32BufferAttribute(a.q, 2));
+      g.setAttribute('pat', new THREE.Float32BufferAttribute(a.m, 1));
+      g.setAttribute('dsl', new THREE.Float32BufferAttribute(a.d, 3));
+      g.computeBoundingSphere();
+      const mat = mats[k.split(':')[0]];
+      out[k] = new THREE.Mesh(g, mat);
+    }
+    this.L.clear();
+    return out;
+  }
+}
+// ---------------------------------------------------------------- stavba
+function buildPrior(g) {
+  const t0 = performance.now(), city = g.city;
+  const root = new THREE.Group(); root.name = 'OD Prior';
+  root.position.set(PRIOR.ox, 0, PRIOR.oz); root.rotation.y = PRIOR.ang - Math.PI / 2;
+  g.base.group.add(root);
+  const atlas = priorAtlas();
+  // mriežka svetiel: bunky 1,8 m (t, s), R = prízemie, G = poschodie
+  const NT = 38, NS = 52, LG = [-3.3, .3, 1.8];
+  const lm = new Uint8Array(NT * NS * 4);
+  const U = {
+    nt: NT, ns: NS, uDoor: { value: [0, 0, 0, 0, 0, 0] }, uLm: { value: null }, uLg: { value: new THREE.Vector4(LG[0], LG[1], LG[2], 0) },
+    uCamL: { value: new THREE.Vector3() }, uLk: { value: 1.55 }, uAk: { value: .17 }, uRk: { value: .55 }, uHk: { value: .3 }
+  };
+  const P = {
+    g, root, U, atlas, NT, NS, LG, lm, panels: [[], []],
+    // LED panely v obdĺžniku (fl 0 = prízemie, 1 = poschodie); v = jas
+    lights(fl, ta, tb, sa, sb, v = 1, every = 1) {
+      for (let i = 0; i < NT; i++) for (let j = 0; j < NS; j++) {
+        if ((i + j) % every) continue;
+        const t = LG[0] + (i + .5) * LG[2], s = LG[1] + (j + .5) * LG[2];
+        if (t < ta || t > tb || s < sa || s > sb) continue;
+        const o = (j * NT + i) * 4 + fl; if (lm[o]) continue;
+        lm[o] = Math.round(255 * v); this.panels[fl].push([t, s, v]);
+      }
+    }
+  };
+  const mats = {
+    ext: priorMaterial({ map: atlas.tex, rough: .86 }, U),
+    met: priorMaterial({ map: atlas.tex, rough: .34, metal: .55 }, U),
+    int: priorMaterial({ map: atlas.tex, rough: .7, int: true }, U),
+    imet: priorMaterial({ map: atlas.tex, rough: .32, metal: .45, int: true }, U),
+    glass: priorMaterial({ glass: true, rough: .06, metal: .3, opacity: .17, side: THREE.DoubleSide }, U),
+    lit: priorMaterial({ basic: true, map: atlas.tex, side: THREE.DoubleSide }, U),
+    road: city.mats.road, mark: city.mats.mark
+  };
+  mats.glass.color.setHex(0xa9c3c8);
+  const K = new PriorKit(atlas.spr);
+  P.K = K;
+  priorExterior(P);
+  priorInterior(P);
+  priorLot(P);
+  const tex = new THREE.DataTexture(lm, NT, NS, THREE.RGBAFormat);
+  tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.needsUpdate = true; U.uLm.value = tex;
+  // LED panely (žiariace štvorce) podľa masky
+  for (const fl of [0, 1]) for (const [t, s, v] of P.panels[fl]) {
+    const y = fl ? PRIOR.C1 - .012 : PRIOR.C0 - .012, h = .29, c = pC([1.75 * v, 1.77 * v, 1.84 * v]);
+    K.quad(fl ? 'lit:in' : 'lit:in', [t - h, y, s - h], [t + h, y, s - h], [t + h, y, s + h], [t - h, y, s + h], c);
+    K.quad('int:in', [t - .315, y + .006, s - .315], [t + .315, y + .006, s - .315], [t + .315, y + .006, s + .315], [t - .315, y + .006, s + .315], 0xcfd2d6, 17);
+  }
+  const ms = K.meshes(mats);
+  P.meshes = ms;
+  const ext = new THREE.Group(), inner = new THREE.Group(); root.add(ext, inner);
+  for (const k in ms) {
+    const m = ms[k], kind = k.split(':')[0];
+    m.name = 'Prior ' + k;
+    m.castShadow = kind === 'ext' || kind === 'met';
+    m.receiveShadow = kind !== 'lit' && kind !== 'glass';
+    if (!k.endsWith(':in') && kind !== 'road' && kind !== 'mark') m.layers.enable(28); // vrstva 28 = odrazy v mlákach
+    if (kind === 'road' || kind === 'mark') m.renderOrder = 1;
+    (k.endsWith(':in') ? inner : ext).add(m);
+  }
+  P.ext = ext; P.inner = inner;
+  priorPhysics(P);
+  priorLife(P);
+  g.prior = P;
+  P.ms = Math.round(performance.now() - t0);
+}
+// statické kolízne telesá (pridané natrvalo – broadphase ich drží v bunkách)
+function priorPhysics(P) {
+  const K = P.K, g = P.g, yaw = PRIOR.ang - Math.PI / 2, qy = new CANNON.Quaternion().setFromAxisAngle(new CANNON.Vec3(0, 1, 0), yaw);
+  P.bodies = [];
+  const make = (tc, yc, sc, hx, hy, hz, q, ud, group = CG.STATIC, mask = MASK_ALL) => {
+    const b = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, material: g.pmat.static, collisionFilterGroup: group, collisionFilterMask: mask });
+    b.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)));
+    const [x, z] = PRIOR.world(sc, tc);
+    b.position.set(g.world.localX(x), yc, g.world.localZ(z)); b.quaternion.copy(q);
+    b.userData = ud || { kind: 'building', bidx: -2, prior: true };
+    g.physics.addBody(b); P.bodies.push(b); return b;
+  };
+  for (const [t0, t1, y0, y1, s0, s1] of K.solid) make((t0 + t1) / 2, (y0 + y1) / 2, (s0 + s1) / 2, Math.max(.02, (t1 - t0) / 2), Math.max(.02, (y1 - y0) / 2), Math.max(.02, (s1 - s0) / 2), qy);
+  for (const [t0, t1, y0, y1, s0, s1] of K.vblock) make((t0 + t1) / 2, (y0 + y1) / 2, (s0 + s1) / 2, (t1 - t0) / 2, (y1 - y0) / 2, (s1 - s0) / 2, qy, { kind: 'building', bidx: -2, prior: true }, 64, CG.VEHICLE);
+  // rampy: náklon okolo vodorovnej osi kolmej na stúpanie
+  P.esc = [];
+  for (const r of K.ramps) {
+    const L = r.a1 - r.a0, rise = r.yB - r.yA, ang = Math.atan2(rise, L), len = Math.hypot(L, rise);
+    const am = (r.a0 + r.a1) / 2, bm = (r.b0 + r.b1) / 2, ym = (r.yA + r.yB) / 2;
+    // stred kvádra posunutý o polovicu hrúbky pod hornú plochu
+    const nx = -Math.sin(ang), ny = Math.cos(ang);
+    const ac = am - nx * r.th / 2, yc = ym - ny * r.th / 2;
+    let q;
+    if (r.axis === 't') q = qy.mult(new CANNON.Quaternion().setFromAxisAngle(new CANNON.Vec3(0, 0, 1), ang));
+    else q = qy.mult(new CANNON.Quaternion().setFromAxisAngle(new CANNON.Vec3(1, 0, 0), -ang));
+    const hb = (r.b1 - r.b0) / 2;
+    const b = r.axis === 't' ? make(ac, yc, bm, len / 2, r.th / 2, hb, q) : make(bm, yc, ac, hb, r.th / 2, len / 2, q);
+    if (r.esc) { b.userData.esc = r.esc; P.esc.push({ b, r, ang }); }
+  }
+}
+
+// =====================================================================
+//  OD PRIOR – exteriér: čelá, piliere s hlavicami, červené pásy, 3D písmená,
+//  reklamy na streche, strieška vchodu, bankomaty, vonkajšie schodisko, strecha
+// =====================================================================
+// 3D písmená PRIOR (tučné geometrické písmo); dir 's' = čelo s = at (pohľad na juh), 't' = čelo t = at (pohľad na východ)
+function priorLetters(K, key, text, start, y0, at, h, depth, col, axis) {
+  const w = .21 * h, shapes = [];
+  let u = 0;
+  for (const ch of text) {
+    const S = new THREE.Shape(), x = u;
+    if (ch === 'P' || ch === 'R') {
+      const r = .3 * h, cx = x + .36 * h, cy = h - r;
+      S.moveTo(x, 0); S.lineTo(x + w, 0); S.lineTo(x + w, cy - r); S.lineTo(cx, cy - r);
+      S.absarc(cx, cy, r, -Math.PI / 2, Math.PI / 2, false); S.lineTo(x, h); S.lineTo(x, 0);
+      const H = new THREE.Path(); H.moveTo(x + w, cy - r + w); H.lineTo(cx, cy - r + w); H.absarc(cx, cy, r - w, -Math.PI / 2, Math.PI / 2, false); H.lineTo(x + w, h - w); H.lineTo(x + w, cy - r + w);
+      S.holes.push(H); shapes.push(S);
+      if (ch === 'R') { const L = new THREE.Shape(); L.moveTo(x + .3 * h, cy - r + .02 * h); L.lineTo(x + .52 * h, cy - r + .02 * h); L.lineTo(x + .74 * h, 0); L.lineTo(x + .5 * h, 0); L.lineTo(x + .3 * h, cy - r + .02 * h); shapes.push(L); }
+      u += (ch === 'R' ? .76 : .68) * h;
+    } else if (ch === 'I') {
+      S.moveTo(x, 0); S.lineTo(x + w, 0); S.lineTo(x + w, h); S.lineTo(x, h); S.lineTo(x, 0); shapes.push(S); u += w;
+    } else if (ch === 'O') {
+      const rx = .46 * h, ry = .5 * h; S.absellipse(x + rx, ry, rx, ry, 0, Math.PI * 2, false);
+      const H = new THREE.Path(); H.absellipse(x + rx, ry, rx - w * 1.05, ry - w * .95, 0, Math.PI * 2, true); S.holes.push(H); shapes.push(S); u += 2 * rx;
+    }
+    u += .13 * h;
+  }
+  const g = new THREE.ExtrudeGeometry(shapes, { depth, bevelEnabled: false, curveSegments: 14 });
+  if (axis === 's') g.rotateY(Math.PI).translate(start, y0, at);
+  else g.rotateY(-Math.PI / 2).translate(at, y0, start);
+  K.geo(key, g, col, -1);
+}
+function priorExterior(P) {
+  const K = P.K, rng = mulberry32(2412);
+  const GREY = 0xc8cbcf, DARK = 0x4d5055, RED = 0xe0401f, BROWN = 0x7e2f27, BLUE = 0x2f62b8, ALU = 0x9ba1a7, CONC = 0xb3afa8;
+  const H = 10.3, ROOF = 9.7;
+  const B = (...a) => K.box('ext', ...a), M = (...a) => K.box('met', ...a);
+  // ---------------------------------------------------------------- pilier s odstupňovanými hlavicami (na čele s alebo t)
+  const pier = (axis, at, dir, u, w = 1, top = H + .3) => {
+    const d = .5 * dir;
+    const bx = (u0, u1, y0, y1, e) => axis === 's' ? B(u0, u1, y0, y1, at, at + d * e, DARK, 0, 4 | (dir < 0 ? 32 : 16)) : B(at, at + d * e, y0, y1, u0, u1, DARK, 0, 4 | (dir < 0 ? 2 : 1));
+    bx(u - w / 2, u + w / 2, 0, top, 1);
+    axis === 's' ? K.col(u - w / 2, u + w / 2, 0, top, Math.min(at, at + d), Math.max(at, at + d)) : K.col(Math.min(at, at + d), Math.max(at, at + d), 0, top, u - w / 2, u + w / 2);
+    for (const [y0, y1, e, ww] of [[4.25, 5.0, 1.8, 1.4], [6.85, 7.8, 1.7, 1.3], [9.15, top + .02, 2, 1.5]]) bx(u - ww / 2, u + ww / 2, y0, y1, e);
+    for (const [y0, y1] of [[4.25, 5.0], [6.85, 7.8]]) axis === 's' ? B(u - .72, u + .72, y0 - .04, y0, at, at + d * 1.86, 0x3c3f43, 0, 4 | (dir < 0 ? 32 : 16)) : B(at, at + d * 1.86, y0 - .04, y0, u - .72, u + .72, 0x3c3f43, 0, 4 | (dir < 0 ? 2 : 1));
+  };
+  // okno (nepriehľadné sklo s rámom) na čele
+  const win = (axis, at, dir, u0, u1, y0, y1, glass = 0x2d2824, frame = 0xd9dcdf, lit = 0) => {
+    const o = .02 * dir, f = .06;
+    if (axis === 's') {
+      if (lit) K.quad('lit', ...(dir < 0 ? [[u1, y0, at + o], [u0, y0, at + o], [u0, y1, at + o], [u1, y1, at + o]] : [[u0, y0, at + o], [u1, y0, at + o], [u1, y1, at + o], [u0, y1, at + o]]), lit);
+      else M(u0, u1, y0, y1, at, at + o, glass, 0, 4 | (dir < 0 ? 32 : 16));
+      for (const [a, b, c, d2] of [[u0 - f, u0, y0 - f, y1 + f], [u1, u1 + f, y0 - f, y1 + f], [u0, u1, y0 - f, y0], [u0, u1, y1, y1 + f]]) B(a, b, c, d2, at, at + o * 3, frame, 0, 4 | (dir < 0 ? 32 : 16));
+      B(u0 - .1, u1 + .1, y0 - .1, y0 - .04, at, at + dir * .14, 0x9c9ea1, 0, 4 | (dir < 0 ? 32 : 16));
+    } else {
+      if (lit) K.quad('lit', ...(dir < 0 ? [[at + o, y0, u0], [at + o, y0, u1], [at + o, y1, u1], [at + o, y1, u0]] : [[at + o, y0, u1], [at + o, y0, u0], [at + o, y1, u0], [at + o, y1, u1]]), lit);
+      else M(at, at + o, y0, y1, u0, u1, glass, 0, 4 | (dir < 0 ? 2 : 1));
+      for (const [a, b, c, d2] of [[u0 - f, u0, y0 - f, y1 + f], [u1, u1 + f, y0 - f, y1 + f], [u0, u1, y0 - f, y0], [u0, u1, y1, y1 + f]]) B(at, at + o * 3, c, d2, a, b, frame, 0, 4 | (dir < 0 ? 2 : 1));
+      B(at, at + dir * .14, y0 - .1, y0 - .04, u0 - .1, u1 + .1, 0x9c9ea1, 0, 4 | (dir < 0 ? 2 : 1));
+    }
+  };
+  // vonkajší múr s kolíziou; vnútorná strana sa nekreslí (interiér má vlastné obklady)
+  const wallS = (s, t0, t1, y0, y1, col, pat, dir) => { K.box('ext', t0, t1, y0, y1, dir < 0 ? s : s - .3, dir < 0 ? s + .3 : s, col, pat, 4 | (dir < 0 ? 32 : 16)); K.col(t0, t1, y0, y1, dir < 0 ? s : s - .3, dir < 0 ? s + .3 : s); };
+  const wallT = (t, s0, s1, y0, y1, col, pat, dir) => { K.box('ext', dir < 0 ? t : t - .3, dir < 0 ? t + .3 : t, y0, y1, s0, s1, col, pat, 4 | (dir < 0 ? 2 : 1)); K.col(dir < 0 ? t : t - .3, dir < 0 ? t + .3 : t, y0, y1, s0, s1); };
+
+  // ================================================================ SEVERNÉ ČELO (s = 2.8), vchod z A. Hlinku
+  wallS(2.8, 9.1, 12.4, 0, 3.4, DARK, 0, -1);
+  wallS(2.8, 13.6, 26.5, 2.95, 3.4, DARK, 0, -1);
+  wallS(2.8, 26.5, 28.5, 0, 3.4, DARK, 0, -1);
+  wallS(2.8, 9.1, 28.5, 3.4, 5.6, RED, 0, -1);
+  B(9.1, 28.5, 3.4, 3.48, 2.66, 2.8, 0xb8361d, 0, 4 | 32); B(9.1, 28.5, 5.52, 5.6, 2.66, 2.8, 0xb8361d, 0, 4 | 32);
+  B(9.1, 28.5, 3.48, 5.52, 2.68, 2.8, RED, 0, 1 | 2 | 4 | 8 | 32);
+  wallS(2.8, 9.1, 28.5, 5.6, H, 0xc5c8cc, 0, -1);
+  for (let t = 10.3; t < 28.5; t += 1.2) B(t - .006, t + .006, 5.6, H - .05, 2.795, 2.8, 0xa7abb0, 0, 4 | 32 | 1 | 2);
+  priorLetters(K, 'lit', 'PRIOR', 23.2, 6.85, 2.78, 1.6, .14, [.28, .5, 1.45], 's');
+  pier('s', 2.8, -1, 13.0, 1.2);
+  // presklenie vchodu: rámy, dvere, nadsvetlík s nápismi
+  const gl = (t0, t1, y0, y1, door = null) => K.quad('glass', [t1, y0, 2.86], [t0, y0, 2.86], [t0, y1, 2.86], [t1, y1, 2.86], 0xffffff, 0, null, door);
+  for (const [a, b] of [[13.6, 16.3], [18.7, 21.5], [21.5, 26.5]]) { gl(a, b, .06, 2.32); K.col(a, b, 0, 2.95, 2.8, 3.0); }
+  gl(13.6, 26.5, 2.4, 2.95);
+  for (const t of [13.6, 14.95, 16.3, 18.7, 20.1, 21.5, 23.0, 24.5, 26.45]) M(t - .05, t + .05, 0, 2.95, 2.76, 2.92, BLUE, 0, 4);
+  M(13.6, 26.5, 2.32, 2.4, 2.76, 2.92, BLUE, 0, 4); M(13.6, 26.5, 0, .06, 2.76, 2.92, BLUE, 0, 4);
+  K.sign('lit', 'sinsay_small', 's', 2.75, 16.4, 17.45, 2.47, 2.88, -1, [1.3, 1.3, 1.3]);
+  K.sign('lit', 'prior_small', 's', 2.75, 17.55, 18.6, 2.47, 2.88, -1, [1.3, 1.3, 1.3]);
+  K.sign('ext', 'tedi_round', 's', 2.84, 19.0, 19.9, .9, 1.8, -1);
+  K.sign('ext', 'window_poster', 's', 2.84, 14.0, 14.9, .35, 1.7, -1);
+  K.sign('ext', 'notice', 's', 2.84, 19.95, 20.4, 1.2, 1.75, -1);
+  // automatické posuvné dvere (dvere č. 1)
+  for (const [a, b, dx] of [[16.3, 17.52, -1], [17.48, 18.7, 1]]) {
+    const D = [dx, 0, 1];
+    K.quad('glass', [b, .04, 2.97], [a, .04, 2.97], [a, 2.3, 2.97], [b, 2.3, 2.97], 0xffffff, 0, null, D);
+    for (const [u0, u1, y0, y1] of [[a, a + .07, 0, 2.32], [b - .07, b, 0, 2.32], [a, b, 0, .1], [a, b, 2.24, 2.32]]) K.box('met', u0, u1, y0, y1, 2.93, 3.01, BLUE, 0, 4, D);
+  }
+  M(16.2, 18.8, 2.32, 2.55, 2.95, 3.12, 0x8d9399, 0, 4);
+  K.vblock.push([16.2, 18.8, 0, 2.3, 2.5, 3.2]);
+  // tmavá stena s bankomatom Tatra banky
+  M(27.0, 27.95, .75, 2.0, 2.68, 2.8, 0x2a2c30, 0, 4 | 32);
+  K.quad('lit', [27.78, 1.32, 2.67], [27.17, 1.32, 2.67], [27.17, 1.78, 2.67], [27.78, 1.78, 2.67], [.45, .75, 1.1]);
+  M(27.12, 27.83, 1.05, 1.12, 2.5, 2.68, 0x56595e, 0, 4);
+  K.sign('lit', 'tatra', 's', 2.66, 26.95, 28.0, 2.15, 2.65, -1, [1.2, 1.2, 1.2]);
+  // východná časť severného čela: lamely, piliere, výklady s modrými rámami
+  wallS(2.8, 28.5, 58.15, 3.6, H, GREY, 1, -1);
+  wallS(2.8, 28.5, 58.15, 0, .45, 0x9fa3a7, 0, -1);
+  wallS(2.8, 28.5, 58.15, 3.2, 3.6, 0xb6babe, 0, -1);
+  for (const [a, b] of [[28.5, 29.0], [34.0, 35.0], [42.0, 43.0], [50.0, 51.0]]) wallS(2.8, a, b, .45, 3.2, DARK, 0, -1);
+  for (const [a, b] of [[29.0, 34.0], [35.0, 42.0], [43.0, 50.0], [51.0, 57.6]]) {
+    K.col(a, b, .45, 3.2, 2.8, 3.1);
+    for (let t = a, k = 0; t < b - .1; t += (b - a) / Math.round((b - a) / 1.7), k++) {
+      const t2 = Math.min(b, t + (b - a) / Math.round((b - a) / 1.7));
+      M(t, t2, .45, 3.2, 2.86, 2.9, rng() < .3 ? 0x3a3936 : 0x26282b, 0, 4 | 32);
+      M(t - .04, t + .04, .45, 3.2, 2.78, 2.86, BLUE, 0, 4);
+    }
+    M(a, b, 2.55, 2.62, 2.76, 2.86, BLUE, 0, 4);
+  }
+  K.sign('ext', 'graffiti1', 's', 2.75, 36.0, 38.2, .7, 1.8, -1);
+  K.sign('ext', 'vypredaj', 's', 2.84, 44.0, 45.4, 1.2, 1.7, -1);
+  for (const t of [34.5, 42.5, 50.5]) pier('s', 2.8, -1, t);
+  // ================================================================ SV roh a VÝCHODNÉ ČELO (t = 58.15)
+  B(57.65, 58.75, 0, H + .3, 2.3, 3.3, DARK, 0, 4);
+  for (const [y0, y1, e] of [[4.25, 5.0, .45], [6.85, 7.8, .4], [9.15, H + .32, .5]]) B(57.65 - e * .2, 58.75 + e, y0, y1, 2.3 - e, 3.3 + e * .2, DARK, 0, 4);
+  wallT(58.15, 3.3, 64.6, 3.6, ROOF, GREY, 1, 1);
+  wallT(58.15, 3.3, 64.6, 0, .45, 0x9fa3a7, 0, 1);
+  wallT(58.15, 3.3, 64.6, 3.2, 3.6, 0xb6babe, 0, 1);
+  // prízemie: hnedé výklady, biele panely, grafity
+  const bays = [[3.6, 8.6], [9.8, 14.8], [16.0, 21.0], [22.2, 27.2], [28.4, 33.4], [34.6, 39.6], [40.8, 45.8], [55.0, 60.0]];
+  let last = 3.3;
+  for (const [a, b] of bays) {
+    if (a > last) wallT(58.15, last, a, .45, 3.2, 0xdfe1e2, 0, 1);
+    K.col(57.85, 58.15, .45, 3.2, a, b);
+    win('t', 58.15, 1, a + .1, b - .1, .5, 3.1, rng() < .5 ? 0x3b2f27 : 0x2f2a25, 0x8e9398);
+    last = b;
+  }
+  wallT(58.15, last, 64.6, .45, 3.2, 0xdfe1e2, 0, 1);
+  K.sign('ext', 'graffiti0', 't', 58.215, 22.4, 25.2, .9, 2.4, 1);
+  K.sign('ext', 'graffiti2', 't', 58.215, 28.6, 31.0, .7, 2.0, 1);
+  B(58.15, 58.2, .5, 2.9, 22.25, 27.15, 0xf2f2f0, 0, 4 | 1);
+  B(58.15, 58.2, .5, 2.9, 28.45, 33.35, 0xf2f2f0, 0, 4 | 1);
+  // klimatizačné jednotky
+  for (const s of [17.2, 18.4]) { B(58.15, 58.5, 3.7, 4.42, s, s + .95, 0xe3e4e2, 0, 4); K.geo('met', new THREE.CylinderGeometry(.24, .24, .03, 14).rotateZ(Math.PI / 2).translate(58.51, 4.06, s + .45), 0x3a3c3e); }
+  // červenohnedé zvislé pásy s parapetom a okná poschodia
+  for (const s of [9.5, 15.0, 27.6, 33.0, 39.8, 44.6]) {
+    B(58.15, 58.19, 4.6, 8.8, s - .35, s + .35, BROWN, 0, 4 | 1);
+    B(58.15, 58.42, 4.3, 4.6, s - .5, s + .5, 0x9b9da0, 0, 1);
+  }
+  win('t', 58.15, 1, 19.6, 20.9, 5.0, 6.9, 0x3c4248, 0xe9eaeb);
+  win('t', 58.15, 1, 21.2, 22.5, 5.0, 6.9, 0x3c4248, 0xe9eaeb);
+  win('t', 58.15, 1, 24.0, 25.3, 5.0, 6.9, 0, 0xe9eaeb, [1.5, .95, .45]);
+  win('t', 58.15, 1, 35.5, 36.8, 5.0, 6.9, 0x3c4248, 0xe9eaeb);
+  // ================================================================ VONKAJŠIE SCHODISKO (východ), 4 ramená až na strechu
+  priorStairs(P);
+  // ================================================================ JV krídlo (3 podlažia), tehlová schodisková veža
+  wallS(64.6, 58.15, 60.7, 0, H, GREY, 1, -1);
+  wallT(60.7, 64.6, 77.9, 0, H, 0xcdd0d3, 1, 1);
+  B(60.7, 62.3, 0, 11.4, 66.0, 69.2, 0x8a4b3b, 3, 4); K.col(60.7, 62.3, 0, 11.4, 66.0, 69.2);
+  B(60.6, 62.4, 11.4, 11.55, 65.9, 69.3, 0x6f6f6d, 0, 4);
+  win('t', 62.3, 1, 67.0, 68.2, 1.6, 2.6, 0x2c2a28, 0xb9bcbe); win('t', 62.3, 1, 67.0, 68.2, 5.6, 6.6, 0x2c2a28, 0xb9bcbe); win('t', 62.3, 1, 67.0, 68.2, 8.8, 9.8, 0x2c2a28, 0xb9bcbe);
+  for (const y of [1.0, 4.2, 7.4]) for (const [a, b] of [[70.0, 72.6], [73.0, 75.6]]) win('t', 60.7, 1, a, b, y, y + 1.45, 0x30343a, 0xe5e6e7, rng() < .15 ? [1.3, .9, .5] : 0);
+  for (const s of [70.6, 76.4]) { B(60.7, 60.74, 3.2, 8.6, s - .3, s + .3, BROWN, 0, 4 | 1); }
+  // ================================================================ JUŽNÉ ČELO (s = 77.9) s rampou zásobovania
+  wallS(77.9, 29.5, 60.7, 4.4, H, 0xcdd0d3, 1, 1);
+  wallS(77.9, 29.5, 39.6, 0, 4.4, 0xcdd0d3, 1, 1);
+  wallS(77.9, 45.2, 60.7, 0, 4.4, 0xcdd0d3, 1, 1);
+  B(39.6, 45.2, 0, 4.2, 77.85, 77.9, 0x9fa4a8, 9, 4); K.col(39.6, 45.2, 0, 4.4, 77.6, 77.9);
+  B(39.4, 45.4, 4.2, 4.4, 77.9, 78.05, 0x5f6265, 0, 4);
+  B(38.6, 46.2, 0, 1.1, 77.9, 80.6, CONC, 2, 4); K.col(38.6, 46.2, 0, 1.1, 77.9, 80.6);
+  for (const t of [38.3, 46.5]) { K.cyl('ext', t, 0, 1.05, 80.4, .1, 0xe1b51e, 10); K.col(t - .1, t + .1, 0, 1.05, 80.3, 80.5); }
+  B(38.2, 46.6, 4.4, 4.65, 77.9, 80.9, 0x6b6e71, 0, 0);
+  for (const y of [1.0, 4.4, 7.4]) for (let t = 31; t < 60; t += 3.4) { if (y < 4.6 && t > 37.5 && t < 47.5) continue; win('s', 77.9, 1, t, t + 2.4, y + (y > 4 ? .2 : 0), y + 1.45, 0x30343a, 0xe5e6e7, rng() < .08 ? [1.2, .85, .5] : 0); }
+  // ================================================================ JZ prístavba (s 77.9–87.6, t 6.8–29.5)
+  wallT(29.5, 77.9, 87.6, 0, H, 0xcdd0d3, 1, 1);
+  wallS(87.6, 6.8, 29.5, 0, H, 0xcdd0d3, 1, 1);
+  wallT(6.8, 74.7, 87.6, 0, H, 0xcdd0d3, 1, -1);
+  wallS(74.7, 6.8, 8.8, 0, H, 0xcdd0d3, 1, -1);
+  for (const y of [1.0, 4.4, 7.4]) {
+    for (let t = 8.5; t < 28; t += 3.3) win('s', 87.6, 1, t, t + 2.3, y, y + 1.45, 0x30343a, 0xe5e6e7, rng() < .1 ? [1.25, .9, .5] : 0);
+    for (let s = 76.2; s < 86.5; s += 3.4) win('t', 6.8, -1, s, s + 2.3, y, y + 1.45, 0x30343a, 0xe5e6e7);
+  }
+  M(29.5, 29.56, 0, 2.2, 80.0, 81.1, 0x5a5e62, 0, 4 | 1);
+  B(29.5, 30.6, 2.25, 2.4, 79.8, 81.3, 0x77797b, 0, 0);
+  // ================================================================ ZÁPADNÉ ČELO (t = 8.8)
+  // vstupný blok: tmavosivý, červený pás s vianočnými cencúľmi, modrá oblúková strieška
+  wallT(8.8, 29.2, 32.0, 0, 8.0, DARK, 0, -1);
+  wallT(8.8, 36.0, 41.0, 2.75, 8.0, DARK, 0, -1);
+  wallT(8.8, 32.0, 36.0, 2.75, 8.0, DARK, 0, -1);
+  wallT(8.8, 36.0, 36.4, 0, 2.75, DARK, 0, -1);
+  wallT(8.8, 40.6, 41.0, 0, 2.75, DARK, 0, -1);
+  B(8.68, 8.8, 7.42, 8.0, 29.1, 41.0, RED, 0, 4 | 2); B(8.62, 8.8, 7.94, 8.04, 29.0, 41.05, 0xa8301a, 0, 2);
+  wallT(9.6, 29.2, 41.0, 8.0, H, GREY, 1, -1);
+  B(8.8, 9.6, 7.96, 8.02, 29.2, 41.0, 0x5d6064, 0, 4);
+  // horný pás okien s nálepkami
+  K.col(8.8, 9.1, 4.8, 6.7, 30.4, 40.6);
+  win('t', 8.8, -1, 30.6, 40.4, 4.95, 6.65, 0xd9dde0, 0xf1f2f3);
+  for (const s of [33.0, 35.6, 38.0]) B(8.76, 8.8, 4.95, 6.65, s - .04, s + .04, 0xf1f2f3, 0, 4 | 2);
+  K.sign('ext', 'vivax', 't', 8.75, 30.9, 32.8, 5.1, 5.6, -1);
+  // presklenie prízemia: bočné dvere, posuvné dvere (č. 2), výklady
+  const glT = (s0, s1, y0, y1, at = 8.74, door = null) => K.quad('glass', [at, y0, s0], [at, y0, s1], [at, y1, s1], [at, y1, s0], 0xffffff, 0, null, door);
+  glT(32.05, 33.15, .06, 2.7); glT(36.4, 40.6, .35, 2.7);
+  for (const s of [32.0, 33.15, 36.0, 36.4, 38.5, 40.6]) M(8.7, 8.86, 0, 2.75, s - .045, s + .045, ALU, 0, 4);
+  M(8.7, 8.86, 2.7, 2.78, 32.0, 40.6, ALU, 0, 4); M(8.7, 8.86, .3, .36, 36.4, 40.6, ALU, 0, 4);
+  K.col(8.7, 9.0, 0, 2.75, 31.95, 33.2); K.col(8.7, 9.0, 0, 2.75, 36.0, 40.65);
+  M(8.72, 8.78, 1.0, 1.1, 32.95, 33.05, 0xd0d3d6, 0, 4);
+  for (const [a, b, ds] of [[33.2, 34.62, -1], [34.58, 36.0, 1]]) {
+    const D = [0, ds, 2];
+    glT(a, b, .04, 2.66, 8.66, D);
+    for (const [u0, u1, y0, y1] of [[a, a + .07, 0, 2.7], [b - .07, b, 0, 2.7], [a, b, 0, .1], [a, b, 2.6, 2.7]]) K.box('met', 8.62, 8.7, y0, y1, u0, u1, ALU, 0, 4, D);
+  }
+  K.vblock.push([8.0, 9.4, 0, 2.6, 33.1, 36.1]);
+  K.sign('ext', 'tedi_round', 't', 8.7, 38.6, 39.5, 1.7, 2.55, -1);
+  K.sign('ext', 'sinsay_small', 't', 8.7, 36.7, 38.3, 2.05, 2.45, -1);
+  K.sign('ext', 'lidl_poster', 't', 8.7, 39.7, 40.45, .5, 1.6, -1);
+  K.sign('ext', 'priorbar', 't', 8.7, 36.6, 37.3, .45, 1.5, -1);
+  K.sign('ext', 'window_poster', 't', 8.7, 32.25, 32.95, .6, 1.7, -1);
+  // oblúková strieška (modrý plech, biely podhľad) s nápisom PRIOR a svetlami
+  {
+    const prof = [], N = 12;
+    for (let i = 0; i <= N; i++) { const a = i / N; prof.push([8.8 - 2.25 * a, 3.42 + .42 * Math.sin(a * Math.PI * .82) - .5 * a * a]); }
+    for (let i = 0; i < N; i++) {
+      const [t0, y0] = prof[i], [t1, y1] = prof[i + 1];
+      K.quad('met', [t0, y0, 31.7], [t0, y0, 37.3], [t1, y1, 37.3], [t1, y1, 31.7], 0x2d6db5);
+      K.quad('ext', [t1, y1 - .06, 31.7], [t1, y1 - .06, 37.3], [t0, y0 - .06, 37.3], [t0, y0 - .06, 31.7], 0xe9ebec);
+    }
+    for (const s of [31.7, 37.3]) for (let i = 0; i < N; i++) {
+      const [t0, y0] = prof[i], [t1, y1] = prof[i + 1];
+      const q = s < 34 ? [[t1, y1 - .08, s], [t0, y0 - .08, s], [t0, y0, s], [t1, y1, s]] : [[t0, y0 - .08, s], [t1, y1 - .08, s], [t1, y1, s], [t0, y0, s]];
+      K.quad('met', ...q, 0x2d6db5);
+    }
+    const [te, ye] = prof[N]; M(te - .05, te + .02, ye - .22, ye, 31.7, 37.3, 0x2a63a8, 0, 0);
+    K.sign('lit', 'prior_box', 't', 8.72, 33.3, 35.9, 2.82, 3.28, -1, [1.25, 1.25, 1.25]);
+    for (const s of [32.6, 36.4]) K.quad('lit', [7.55, 3.25, s - .12], [7.55, 3.25, s + .12], [7.31, 3.25, s + .12], [7.31, 3.25, s - .12], [2.2, 2.1, 1.9]);
+  }
+  // lekáreň: zelený kríž (dvojstranná tabuľa) a modrá tabuľka banky
+  M(7.95, 8.8, 4.0, 4.08, 40.85, 40.95, 0x55595d, 0, 0);
+  for (const [a, b, c, d] of [[7.55, 7.85, 3.55, 4.55], [7.2, 8.2, 3.9, 4.2]]) K.box('lit', a, b, c, d, 40.86, 40.94, [.25, 1.7, .4], 0, 0);
+  K.sign('ext', 'slsp', 't', 8.74, 40.65, 41.15, 3.0, 3.32, -1);
+  // hlavná západná stena: svetlosivá, písmená PRIOR na atike, výklenok, AlzaBox
+  wallT(8.8, 41.0, 74.7, 0, H, 0xc9ccd0, 0, -1);
+  for (let s = 42.2; s < 74.7; s += 1.2) B(8.795, 8.8, .4, H - .05, s - .006, s + .006, 0xa9adb1, 0, 4 | 2 | 16 | 32);
+  priorLetters(K, 'lit', 'PRIOR', 43.6, 8.7, 8.78, 1.05, .12, [.28, .5, 1.45], 't');
+  B(8.5, 8.8, .6, 9.9, 52.9, 53.6, 0x393b3e, 0, 4 | 2); B(8.35, 8.8, 9.6, 9.75, 52.95, 53.55, 0xe5e5e5, 0, 0);
+  {
+    const a0 = 44.0, a1 = 47.6;
+    B(8.05, 8.8, 0, 2.05, a0, a1, 0xd5d8db, 0, 4); K.col(8.05, 8.8, 0, 2.05, a0, a1);
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) B(8.04, 8.05, .15 + j * .44, .55 + j * .44, a0 + .1 + i * .58, a0 + .62 + i * .58, rng() < .5 ? 0xc4c8cc : 0xbcc0c5, 0, 4 | 2);
+    K.sign('ext', 'alzabox', 't', 8.03, a0 + .35, a1 - .35, 2.08, 2.5, -1);
+    B(7.95, 8.8, 2.05, 2.12, a0 - .05, a1 + .05, 0x2b3d63, 0, 0);
+    K.quad('lit', [8.035, 1.1, 46.1], [8.035, 1.1, 46.6], [8.035, 1.45, 46.6], [8.035, 1.45, 46.1], [.6, .8, 1.1]);
+  }
+  K.cyl('ext', 8.25, 0, .95, 48.4, .3, 0x8f9498, 14, 0, .32); K.col(7.95, 8.55, 0, .95, 48.1, 48.7);
+  for (const s of [58.5, 64.5, 70.0]) win('t', 8.8, -1, s, s + 1.6, 5.5, 6.7, 0x30343a, 0xe1e2e3);
+  M(8.74, 8.8, 0, 2.2, 61.0, 62.1, 0x5c6064, 0, 4 | 2);
+  // ================================================================ SEVERNÝ BLOK (t -0.3…9.1, s 0…32) a prístavok 365
+  wallT(-.3, 2.8, 32.0, 0, 8.7, DARK, 0, -1);
+  B(-.42, -.3, 8.6, 9.4, 2.7, 32.1, 0xd23c28, 0, 4 | 2); B(-.46, -.3, 9.36, 9.46, 2.65, 32.1, 0xa53021, 0, 2);
+  wallT(-.3, 2.8, 32.0, 8.7, 9.4, DARK, 0, -1);
+  wallS(32.0, -.3, 4.9, 0, 9.4, DARK, 0, 1);
+  wallT(4.9, 29.2, 32.0, 0, 9.4, DARK, 0, 1);
+  wallS(29.2, 4.9, 8.8, 0, 9.4, DARK, 0, 1);
+  B(-.3, 4.9, 8.6, 9.4, 32.0, 32.12, 0xd23c28, 0, 4 | 16); B(4.9, 8.8, 8.6, 9.4, 29.2, 29.32, 0xd23c28, 0, 4 | 16);
+  wallS(2.8, -.3, 9.1, 4.7, 9.4, DARK, 0, -1);
+  B(-.3, 9.1, 8.6, 9.4, 2.68, 2.8, 0xd23c28, 0, 4 | 32);
+  // pole 3D dlaždíc (zaoblené štvorce) na západnej stene
+  B(-.36, -.3, .85, 7.75, 14.4, 29.6, 0x55595e, 0, 4 | 2);
+  for (let i = 0; i < 23; i++) for (let j = 0; j < 10; j++) {
+    const s = 14.62 + i * .64, y = 1.0 + j * .67, v = .94 + rng() * .1;
+    K.box('ext', -.43, -.36, y, y + .6, s, s + .58, pC(0x5a5e63, v), 0, 4 | 2);
+    B(-.45, -.43, y + .04, y + .56, s + .04, s + .54, pC(0x5c6065, v), 0, 4 | 2);
+  }
+  win('t', -.3, -1, 3.4, 6.6, 6.3, 7.8, 0xd6dadd, 0xeceeef); win('t', -.3, -1, 8.2, 11.4, 6.3, 7.8, 0x353a40, 0xeceeef);
+  M(-.36, -.3, 0, 2.15, 6.4, 7.5, 0x56595d, 0, 4 | 2);
+  // vianočné cencúle pod červenými pásmi
+  const icicles = (axis, at, u0, u1, y) => {
+    for (let u = u0; u < u1; u += .16) {
+      const l = .12 + rng() * .32;
+      if (axis === 't') K.box('lit', at - .02, at, y - l, y, u, u + .025, [1.8, 1.75, 1.6], 0, 12);
+      else K.box('lit', u, u + .025, y - l, y, at - .02, at, [1.8, 1.75, 1.6], 0, 12);
+    }
+  };
+  icicles('t', -.43, 3.0, 32.0, 8.6); icicles('t', 8.66, 29.3, 40.9, 7.42);
+  // reklamy na streche: oceľový rám a tri svetelné boxy otočené na parkovisko
+  for (const [s, name] of [[17.6, 'tedi'], [21.6, 'sinsay'], [25.6, 'lidl']]) {
+    K.box('ext', .3, .72, 9.55, 12.15, s - 1.32, s + 1.32, 0x2b2d30, 0, 4);
+    K.sign('lit', name, 't', .28, s - 1.25, s + 1.25, 9.62, 12.08, -1, [1.45, 1.45, 1.45]);
+    for (const ds of [-.9, .9]) { M(.75, .85, 9.0, 12.0, s + ds - .05, s + ds + .05, 0x4a4d50, 0, 4); K.rod('met', [.8, 9.0, s + ds], [2.6, 9.0, s + ds - .2], .04, 0x4a4d50); K.rod('met', [.8, 11.6, s + ds], [2.6, 9.0, s + ds], .035, 0x4a4d50); }
+  }
+  M(.75, .85, 10.8, 10.9, 16.0, 27.2, 0x4a4d50, 0, 0);
+  // prístavok 365: tmavý, červený pás, zelená tabuľa, bankomat, presklené dvere
+  B(-.3, 9.1, 0, 4.7, 0, 2.8, 0x4a4d52, 0, 4 | 32); K.col(-.3, 9.1, 0, 4.7, 0, 2.8);
+  B(-.32, 9.12, 4.4, 4.72, -.04, 2.8, 0xc93a26, 0, 4 | 32);
+  B(-.32, 9.12, 4.72, 4.8, -.06, 2.8, 0x6a6d70, 0, 4);
+  K.sign('lit', 'b365', 's', -.03, 3.7, 5.5, 3.05, 4.05, -1, [1.25, 1.25, 1.25]);
+  M(6.3, 7.45, .75, 2.05, -.03, 0, 0x2b2d31, 0, 4 | 32);
+  K.quad('lit', [7.25, 1.35, -.035], [6.5, 1.35, -.035], [6.5, 1.85, -.035], [7.25, 1.85, -.035], [.45, .9, .6]);
+  K.sign('lit', 'b365', 's', -.035, 6.55, 7.2, 2.1, 2.42, -1, [1.1, 1.1, 1.1]);
+  K.quad('glass', [2.4, .05, -.02], [1.0, .05, -.02], [1.0, 2.3, -.02], [2.4, 2.3, -.02], 0xffffff);
+  K.quad('lit', [2.35, .1, .05], [1.05, .1, .05], [1.05, 2.25, .05], [2.35, 2.25, .05], [.55, .55, .5]);
+  for (const t of [.97, 1.7, 2.43]) M(t - .04, t + .04, 0, 2.35, -.06, .02, 0x8d9399, 0, 4);
+  M(.97, 2.43, 2.3, 2.38, -.06, .02, 0x8d9399, 0, 4);
+  // ================================================================ STRECHY a atiky
+  const roof = (t0, t1, s0, s1, y) => { B(t0, t1, y - .3, y, s0, s1, 0x5d6064, 6, 4 | 1 | 2 | 16 | 32); K.col(t0, t1, y - .3, y, s0, s1); };
+  roof(9.1, 58.15, 2.8, 64.6, ROOF); roof(9.1, 60.7, 64.6, 77.9, ROOF); roof(6.8, 29.5, 77.9, 87.6, ROOF); roof(8.8, 9.1, 29.2, 74.7, ROOF);
+  roof(-.3, 4.9, 2.8, 32.0, 8.9); roof(4.9, 9.1, 2.8, 29.2, 8.9); roof(-.3, 9.1, 0, 2.8, 4.7);
+  wallT(9.1, 2.8, 29.2, 8.9, H, GREY, 1, -1);
+  const parS = (s, t0, t1, top = H) => { B(t0, t1, ROOF, top, s - .15, s + .15, 0xb9bcc0, 0, 4); B(t0, t1, top, top + .06, s - .2, s + .2, 0x8e9295, 0, 4); K.col(t0, t1, ROOF, top, s - .15, s + .15); };
+  const parT = (t, s0, s1, top = H) => { B(t - .15, t + .15, ROOF, top, s0, s1, 0xb9bcc0, 0, 4); B(t - .2, t + .2, top, top + .06, s0, s1, 0x8e9295, 0, 4); K.col(t - .15, t + .15, ROOF, top, s0, s1); };
+  parS(2.95, 9.1, 58.0); parT(57.95, 3.1, 46.8); parT(57.95, 49.2, 64.4); parS(64.75, 58.1, 60.6); parT(60.55, 64.9, 77.7);
+  parS(77.75, 29.5, 60.5); parT(29.65, 77.9, 87.4); parS(87.45, 6.9, 29.5); parT(6.95, 74.9, 87.4); parT(8.95, 41, 74.7);
+  // vybavenie strechy: strojovňa výťahu, klimatizácie, svetlík, výlez
+  B(9.6, 12.8, ROOF, 11.7, 41.0, 44.0, 0xbfc2c5, 0, 4); K.col(9.6, 12.8, ROOF, 11.7, 41.0, 44.0); B(9.5, 12.9, 11.7, 11.82, 40.9, 44.1, 0x77797c, 0, 4);
+  for (const [t, s] of [[20, 12], [24, 12], [36, 20], [44, 30], [30, 52], [48, 58], [18, 70]]) {
+    B(t, t + 2.2, ROOF, ROOF + 1.15, s, s + 1.1, 0xdadcdd, 0, 4); K.col(t, t + 2.2, ROOF, ROOF + 1.15, s, s + 1.1);
+    K.geo('met', new THREE.CylinderGeometry(.36, .36, .04, 16).translate(t + .6, ROOF + 1.17, s + .55), 0x3a3c3e);
+    K.geo('met', new THREE.CylinderGeometry(.36, .36, .04, 16).translate(t + 1.6, ROOF + 1.17, s + .55), 0x3a3c3e);
+  }
+  B(33.6, 44.0, ROOF, ROOF + .55, 39.2, 44.0, 0xa9adb1, 0, 4); K.col(33.6, 44.0, ROOF, ROOF + .55, 39.2, 44.0);
+  for (let t = 34.2; t < 43.6; t += 1.3) K.quad('met', [t, ROOF + .56, 43.6], [t + 1.1, ROOF + .56, 43.6], [t + 1.1, ROOF + 1.1, 41.6], [t, ROOF + 1.1, 41.6], 0x8fa6b4);
+  for (const [t, s] of [[52, 8], [26, 40], [50, 70]]) { K.cyl('met', t, ROOF, ROOF + .9, s, .18, 0xaeb2b6, 10); }
+  // zvody a odkvapy na fasádach
+  for (const s of [3.6, 31.0, 63.9]) { K.cyl('met', 58.32, 0, ROOF + .1, s, .055, 0x8f9499, 8); K.col(58.2, 58.45, 0, 3, s - .1, s + .1); }
+  for (const t of [29.2, 57.4]) K.cyl('met', t, 0, ROOF + .1, 2.63, .055, 0x8f9499, 8);
+}
+// vonkajšie betónové schodisko pri východnom čele (s 46–56, t 58.15–62.9)
+function priorStairs(P) {
+  const K = P.K, CO = 0xcfccc4, RAIL = 0x8a8e91;
+  const tA = [58.45, 60.45], tB = [60.85, 62.85];
+  const flights = [[tB, 49.0, 53.6, 0, 2.45], [tA, 53.6, 49.0, 2.45, 4.9], [tB, 49.0, 53.6, 4.9, 7.35], [tA, 53.6, 49.0, 7.35, 9.8]];
+  for (const [[t0, t1], sA, sB, yA, yB] of flights) {
+    const n = 14, dir = sB > sA ? 1 : -1, run = Math.abs(sB - sA), tr = run / n, rs = (yB - yA) / n;
+    for (let i = 0; i < n; i++) {
+      const s0 = sA + dir * i * tr, s1 = s0 + dir * tr, y1 = yA + (i + 1) * rs;
+      K.box('ext', t0, t1, y1 - rs - .02, y1, s0, s1, pC(CO, .93 + .1 * (i % 2)), 2, 4);
+    }
+    // spodná doska ramena (šikmá)
+    const th = .22;
+    K.quad('ext', [t1, yA - th, sA], [t0, yA - th, sA], [t0, yB - th, sB], [t1, yB - th, sB], 0xb9b6ae, 2, null, null);
+    K.quad('ext', [t0, yA - th, sA], [t1, yA - th, sA], [t1, yB - th, sB], [t0, yB - th, sB], 0xb9b6ae, 2);
+    const sLo = Math.min(sA, sB), sHi = Math.max(sA, sB), yLo = dir > 0 ? yA : yB, yHi = dir > 0 ? yB : yA;
+    K.ramp('s', sLo, sHi, t0, t1, (dir > 0 ? yA : yB) - rs / 2, (dir > 0 ? yB : yA) - rs / 2, .3);
+    // plné betónové zábradlie na vonkajšej strane, rúrkové pri stene
+    const outer = t1 > 61.5;
+    if (outer) {
+      const g = new THREE.BufferGeometry(), y0a = yLo - .25, y0b = yHi - .25, ta = t1 - .02, tb = t1 + .16;
+      const V = [[ta, y0a, sLo], [tb, y0a, sLo], [tb, y0b, sHi], [ta, y0b, sHi], [ta, yLo + 1.05, sLo], [tb, yLo + 1.05, sLo], [tb, yHi + 1.05, sHi], [ta, yHi + 1.05, sHi]];
+      const F = [[1, 2, 6, 5], [3, 0, 4, 7], [4, 5, 6, 7], [0, 3, 2, 1], [0, 1, 5, 4], [2, 3, 7, 6]];
+      for (const f of F) K.quad('ext', V[f[0]], V[f[1]], V[f[2]], V[f[3]], 0xdedbd3, 2);
+      K.col(t1 - .02, t1 + .16, yLo, yHi + 1.05, sLo, sHi);
+    } else {
+      for (const k of [0, 1]) K.rod('met', [t0 + .08, yLo + .95 - k * .45, sLo], [t0 + .08, yHi + .95 - k * .45, sHi], .025, RAIL);
+    }
+  }
+  // podesty: L1, L3 na juhu (s 53.6–55.6), L2 a horná na severe (s 46.8–49.0)
+  for (const [s0, s1, y] of [[53.6, 55.6, 2.45], [46.8, 49.0, 4.9], [53.6, 55.6, 7.35], [46.8, 49.0, 9.8]]) {
+    K.box('ext', 58.15, 62.85, y - .25, y, s0, s1, 0xc9c6be, 2, 0); K.col(58.15, 62.85, y - .25, y, s0, s1);
+    const se = s0 > 50 ? s1 : s0;
+    for (const k of [0, 1]) K.rod('met', [58.3, y + 1.0 - k * .5, se], [62.85, y + 1.0 - k * .5, se], .028, RAIL);
+    for (let t = 58.6; t < 62.9; t += 1.05) K.rod('met', [t, y, se], [t, y + 1.0, se], .022, RAIL);
+    K.rod('met', [62.85, y + 1.0, s0], [62.85, y + 1.0, s1], .028, RAIL);
+    K.col(62.75, 62.95, y, y + 1.05, s0, s1); K.col(58.15, 62.95, y, y + 1.05, se - .08, se + .08);
+  }
+  // nosná stena medzi ramenami a masívny pilier s grafitmi
+  K.box('ext', 60.45, 60.85, 0, 10.6, 49.0, 53.6, 0xd6d3cb, 2, 4); K.col(60.45, 60.85, 0, 10.6, 49.0, 53.6);
+  K.box('ext', 61.0, 63.35, 0, 8.4, 45.6, 46.5, 0xd9d6ce, 2, 4); K.col(61.0, 63.35, 0, 8.4, 45.6, 46.5);
+  K.box('ext', 58.15, 63.35, 7.9, 8.4, 45.6, 46.8, 0xd9d6ce, 2, 4);
+  K.sign('ext', 'graffiti0', 't', 63.37, 45.62, 46.48, 1.2, 3.6, 1);
+  K.sign('ext', 'graffiti1', 's', 45.58, 61.1, 63.25, 1.0, 3.2, -1);
+  K.sign('ext', 'graffiti2', 't', 63.03, 49.2, 53.4, .9, 2.6, 1);
+  K.sign('ext', 'graffiti0', 't', 63.03, 49.6, 53.2, 5.6, 7.0, 1);
+  for (const [s, y] of [[54.6, 2.45], [47.9, 4.9], [54.6, 7.35]]) { K.box('met', 58.12, 58.2, y, y + 2.1, s - .5, s + .5, 0x5b5f63, 0, 4 | 1); }
+  // otvor v atike pre výstup na strechu
+  K.col(57.8, 58.15, 9.7, 9.8, 46.8, 49.2);
+}
+
+// =====================================================================
+//  OD PRIOR – interiér: prízemie a poschodie (priechodné), eskalátory,
+//  výklady obchodov s tovarom, vianočná výzdoba. Obchody sú za sklom.
+// =====================================================================
+function priorInterior(P) {
+  const K = P.K, rng = mulberry32(1712);
+  const F0 = PRIOR.F0, C0 = PRIOR.C0, F1 = PRIOR.F1, C1 = PRIOR.C1;
+  const fy = (fl) => fl ? F1 : F0, cy = (fl) => fl ? C1 : C0;
+  const WALL = 0xe8e6e1, TZ = 0xb39a86, TZ1 = 0xc8c4bf, CEIL = 0xefefeb, ST = 0xc3c7cb, WOOD = 0xb98957;
+  const I = (...a) => K.box('int:in', ...a), M = (...a) => K.box('imet:in', ...a), L = (...a) => K.box('lit:in', ...a);
+  // podlaha / podhľad (len horná / spodná plocha)
+  const floor = (t0, t1, s0, s1, fl, col, pat) => I(t0, t1, fy(fl) - .1, fy(fl), s0, s1, col, pat, 1 | 2 | 4 | 16 | 32);
+  const ceil = (t0, t1, s0, s1, fl, col = CEIL) => I(t0, t1, cy(fl), cy(fl) + .1, s0, s1, col, 12, 1 | 2 | 8 | 16 | 32);
+  // stena od podlahy po podhľad s kolíziou
+  const W = (t0, t1, s0, s1, fl, col = WALL, pat = 0, y0 = null, y1 = null) => {
+    const a = y0 ?? fy(fl), b = y1 ?? cy(fl);
+    I(t0, t1, a, b, s0, s1, col, pat, 4 | 8); K.col(t0, t1, a, b, s0, s1);
+  };
+  // sklenená výkladná stena s rámami a kolíziou (os s = at alebo t = at)
+  const G = (axis, at, u0, u1, fl, y0 = .02, y1 = 2.9, frame = 0xb7bcc1, step = 1.5, solid = true) => {
+    const b = fy(fl) + y0, e = fy(fl) + y1;
+    if (axis === 's') {
+      K.quad('glass:in', [u0, b, at], [u1, b, at], [u1, e, at], [u0, e, at], 0xffffff);
+      M(u0, u1, b - .02, b + .08, at - .05, at + .05, frame, 17, 4); M(u0, u1, e - .02, e + .06, at - .05, at + .05, frame, 17, 4);
+      const n = Math.max(1, Math.round((u1 - u0) / step)); for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * i / n; M(u - .03, u + .03, b, e, at - .05, at + .05, frame, 17, 4); }
+      if (solid) K.col(u0, u1, b, e, at - .06, at + .06);
+    } else {
+      K.quad('glass:in', [at, b, u1], [at, b, u0], [at, e, u0], [at, e, u1], 0xffffff);
+      M(at - .05, at + .05, b - .02, b + .08, u0, u1, frame, 17, 4); M(at - .05, at + .05, e - .02, e + .06, u0, u1, frame, 17, 4);
+      const n = Math.max(1, Math.round((u1 - u0) / step)); for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * i / n; M(at - .05, at + .05, b, e, u - .03, u + .03, frame, 17, 4); }
+      if (solid) K.col(at - .06, at + .06, b, e, u0, u1);
+    }
+  };
+  const sign = (name, axis, at, u0, u1, y0, y1, dir, lit = false, k = 1) => K.sign(lit ? 'lit:in' : 'int:in', name, axis, at, u0, u1, y0, y1, dir, lit ? [k, k, k] : 0xffffff);
+  // regál s tovarom (obojstranný), pozdĺž osi t alebo s
+  const gondola = (axis, a0, a1, b, fl, h, spr, col = 0xe3e4e5, w = .9) => {
+    const y = fy(fl);
+    if (axis === 't') {
+      I(a0, a1, y, y + h, b - w / 2, b + w / 2, col, 0, 4); K.col(a0, a1, y, y + h, b - w / 2, b + w / 2);
+      for (let u = a0; u < a1 - .2; u += 2.5) { const u1 = Math.min(a1, u + 2.5); sign(spr, 's', b - w / 2 - .005, u + .05, u1 - .05, y + .15, y + h - .1, -1); sign(spr, 's', b + w / 2 + .005, u + .05, u1 - .05, y + .15, y + h - .1, 1); }
+    } else {
+      I(b - w / 2, b + w / 2, y, y + h, a0, a1, col, 0, 4); K.col(b - w / 2, b + w / 2, y, y + h, a0, a1);
+      for (let u = a0; u < a1 - .2; u += 2.5) { const u1 = Math.min(a1, u + 2.5); sign(spr, 't', b - w / 2 - .005, u + .05, u1 - .05, y + .15, y + h - .1, -1); sign(spr, 't', b + w / 2 + .005, u + .05, u1 - .05, y + .15, y + h - .1, 1); }
+    }
+  };
+  // ================================================================ PRÍZEMIE – podlahy, podhľady, svetlá
+  const gfPublic = [[13.6, 26.5, 3.1, 7.0], [14.5, 20.5, 7.0, 30.5], [15, 24, 30.5, 44], [9.1, 15, 32.5, 41], [24, 46, 37.5, 44], [27, 29, 44, 50], [26, 30.5, 50, 53]];
+  floor(13.6, 26.5, 3.1, 7.0, 0, 0xd9c8ab, 13);
+  for (const r of gfPublic.slice(1)) if (r[0] !== 9.1) floor(r[0], r[1], r[2], r[3], 0, TZ, 14);
+  floor(11.3, 15, 32.5, 41, 0, TZ, 14); floor(9.1, 11.3, 32.5, 36.2, 0, TZ, 14); floor(9.1, 11.3, 36.2, 40.8, 0, 0xdccab0, 13); floor(9.1, 11.3, 40.8, 41, 0, TZ, 14);
+  for (const [t0, t1, s0, s1] of gfPublic) {
+    if (t0 === 24) { ceil(24, 34, 37.5, 44, 0); ceil(34, 46, 37.5, 39.4, 0); ceil(41.31, 46, 39.4, 44, 0); ceil(34, 41.31, 43.8, 44, 0); }
+    else ceil(t0, t1, s0, s1, 0);
+  }
+  P.lights(0, 13.6, 26.5, 3.1, 7.0); P.lights(0, 14.5, 20.5, 7, 30.5); P.lights(0, 15, 24, 30.5, 44); P.lights(0, 9.1, 15, 32.5, 41, .9);
+  P.lights(0, 24, 34, 37.5, 44); P.lights(0, 34, 46, 37.5, 39.4); P.lights(0, 41.31, 46, 39.4, 44, .8);
+  P.lights(0, 27, 29, 44, 50); P.lights(0, 26, 30.5, 50, 53, .8);
+  // podhľadový pás medzi chodbou a halou, vyústenia vzduchotechniky
+  I(14.5, 20.5, 2.95, C0, 20.5, 21.4, 0xebebe7, 0, 4 | 8);
+  I(14.5, 20.5, 2.95, 2.96, 20.5, 21.4, 0xe2e2de, 0, 8);
+  for (const [t, s] of [[17.5, 9.2], [16.2, 26.5], [19.5, 34.2], [12.2, 34.6], [12.2, 39.0], [28.5, 40.5], [16.8, 4.8], [23.4, 4.8], [44.5, 38.4]]) {
+    K.geo('imet:in', new THREE.CylinderGeometry(.3, .3, .03, 20).translate(t, C0 - .016, s), 0xe4e5e3, 17);
+    for (let r = .08; r < .3; r += .07) K.geo('int:in', new THREE.TorusGeometry(r, .008, 4, 20).rotateX(Math.PI / 2).translate(t, C0 - .035, s), 0xbfc1c0);
+  }
+  // ---------------------------------------------------------------- severná vstupná hala (s 2.8–7)
+  W(13.3, 13.6, 3.1, 7.0, 0, WALL); W(13.6, 14.5, 6.85, 7.0, 0, WALL);
+  W(26.5, 26.8, 3.1, 7.0, 0, WALL); W(20.5, 26.5, 7.0, 7.3, 0, WALL);
+  I(13.6, 26.5, 2.95, C0, 2.8, 3.1, 0xe9e9e5, 0, 4);
+  I(9.1, 13.6, F0, C0, 3.1, 3.12, WALL, 0, 4);
+  sign('notice', 't', 13.62, 4.0, 4.6, 1.3, 2.0, 1); sign('kids', 't', 13.62, 5.0, 5.7, 1.2, 1.9, 1);
+  sign('citylight2', 't', 26.48, 4.0, 5.1, .9, 2.5, -1);
+  // smerová tabuľa nad vchodom
+  I(15.2, 19.8, 2.42, 2.92, 6.52, 6.6, 0x23306b, 0, 0);
+  sign('nav', 's', 6.51, 15.25, 19.75, 2.45, 2.89, -1); sign('nav', 's', 6.61, 15.25, 19.75, 2.45, 2.89, 1);
+  for (const t of [15.6, 19.4]) M(t - .01, t + .01, 2.92, C0, 6.55, 6.57, 0x9a9da0, 17, 4);
+  // rohož a vozíky Lidla
+  I(16.0, 19.0, F0, F0 + .012, 3.15, 6.6, 0x2b2d2e, 16, 4);
+  const cart = (t, s, ang, n = 1) => {
+    for (let i = 0; i < n; i++) {
+      const g = new THREE.Group(), o = i * .28;
+      const parts = [];
+      const bx = (w, h, d, x, y, z, col, mat = 'imet:in', pat = 8) => parts.push([new THREE.BoxGeometry(w, h, d).translate(x, y, z), col, mat, pat]);
+      bx(.55, .5, .02, 0, .78, -.42 + o, 0x1d4fa8); bx(.55, .45, .02, 0, .76, .42 + o, 0x1d4fa8);
+      bx(.02, .48, .84, -.27, .77, o, 0x1d4fa8); bx(.02, .48, .84, .27, .77, o, 0x1d4fa8); bx(.53, .02, .82, 0, .53, o, 0x1d4fa8);
+      bx(.6, .04, .05, 0, 1.04, .5 + o, 0x2b2b2b, 'imet:in', 0); bx(.5, .03, .95, 0, .14, o, 0xb4b8bb, 'imet:in', 17);
+      for (const [x, z] of [[-.22, -.35], [.22, -.35], [-.22, .4], [.22, .4]]) parts.push([new THREE.CylinderGeometry(.055, .055, .035, 10).rotateZ(Math.PI / 2).translate(x, .06, z + o), 0x1b1b1b, 'imet:in', 0]);
+      for (const [geo, col, mat, pat] of parts) { geo.rotateY(ang).translate(t, F0, s); K.geo(mat, geo, col, pat); }
+    }
+    const c = Math.abs(Math.cos(ang)), sn = Math.abs(Math.sin(ang)), len = .95 + (n - 1) * .28;
+    K.col(t - (c * .3 + sn * len / 2), t + (c * .3 + sn * len / 2), F0, F0 + 1.05, s - (sn * .3 + c * len / 2), s + (sn * .3 + c * len / 2));
+  };
+  cart(22.4, 4.2, 0, 5); cart(23.4, 4.2, 0, 5); cart(24.4, 4.2, 0, 4); cart(25.6, 4.6, Math.PI / 2, 1);
+  // ---------------------------------------------------------------- západný pás: trafika, pekáreň, zatvorený stánok, stena s plagátmi
+  W(9.1, 9.5, 7.0, 30.5, 0, WALL);
+  // TABAK·PRESS
+  floor(9.5, 14.5, 7.5, 12.0, 0, 0x8f8f8c, 13); ceil(9.5, 14.5, 7.5, 12.0, 0); P.lights(0, 9.5, 14.5, 7.5, 12, .8);
+  W(9.5, 14.5, 7.3, 7.5, 0, 0xd9dbdc); W(9.5, 14.5, 12.0, 12.3, 0, WALL);
+  I(14.25, 14.65, F0, C0, 7.35, 7.75, 0xc8cbcd, 0, 4); K.col(14.25, 14.65, F0, C0, 7.35, 7.75);
+  I(14.3, 14.55, 2.55, C0, 7.5, 12.0, 0xe1e3e5, 0, 4);
+  sign('tabak', 't', 14.56, 7.8, 11.8, 2.6, 3.05, 1);
+  I(13.5, 14.3, F0, 1.05, 8.6, 11.2, 0xb4874f, 11, 4); I(13.45, 14.35, 1.05, 1.1, 8.55, 11.25, 0xc4a06d, 0, 0); K.col(13.4, 14.4, F0, 1.1, 7.5, 12.0);
+  sign('press', 't', 14.31, 8.7, 11.1, .2, 1.0, 1);
+  for (const s of [8.2, 10.4]) sign('press', 's', s, 9.6, 12.9, .3, 2.4, 1);
+  sign('press', 't', 9.52, 7.6, 11.9, .4, 2.4, 1);
+  sign('shelf_food', 't', 9.53, 7.7, 11.8, 1.3, 2.4, 1);
+  // pekáreň: sklenené pulty, drevená stena
+  floor(9.5, 14.5, 12.3, 19.5, 0, 0x9b9a97, 13); ceil(9.5, 14.5, 12.3, 19.5, 0); P.lights(0, 9.5, 14.5, 12.3, 19.5, .9);
+  I(9.5, 9.55, F0, C0, 12.3, 19.5, WOOD, 11, 4);
+  W(9.5, 14.5, 19.5, 19.8, 0, WALL);
+  for (let s = 12.6; s < 19.2; s += 2.25) {
+    const s1 = Math.min(19.3, s + 2.15);
+    I(13.4, 14.45, F0, .85, s, s1, 0xf2f2f0, 0, 4);
+    I(13.45, 14.4, .85, .87, s, s1, 0xe9e5dc, 0, 0);
+    sign('bakery', 't', 14.0, s + .05, s1 - .05, .88, 1.2, 1);
+    K.quad('glass:in', [14.44, .87, s1], [14.44, .87, s], [14.2, 1.32, s], [14.2, 1.32, s1], 0xffffff);
+    M(13.45, 14.25, 1.31, 1.34, s, s1, 0xd4d7da, 17, 0);
+    L(13.5, 14.3, 1.27, 1.3, s + .1, s1 - .1, [1.6, 1.5, 1.3], 0, 0);
+  }
+  K.col(13.4, 14.5, F0, 1.34, 12.3, 19.5);
+  I(9.55, 10.2, F0, 2.2, 12.6, 19.2, 0xc99f6b, 0, 4); sign('bakery', 't', 10.21, 12.7, 19.1, .9, 2.1, 1);
+  I(9.55, 9.6, 2.2, 2.9, 12.4, 19.4, 0x8b5a36, 11, 4);
+  for (const s of [13.3, 15.8, 18.4]) K.cyl('lit:in', 12.0, C0 - .55, C0, s, .015, [1, 1, 1], 4);
+  for (const s of [13.3, 15.8, 18.4]) K.geo('lit:in', new THREE.CylinderGeometry(.09, .16, .18, 14, 1, true).translate(12.0, C0 - .64, s), [2.0, 1.6, 1.0]);
+  sign('christmas', 't', 14.47, 13.0, 15.6, 2.5, 2.95, 1);
+  // zatvorený stánok s napoly zdvihnutou mrežou
+  floor(9.5, 14.5, 19.8, 23.5, 0, 0x8b8a88, 13); ceil(9.5, 14.5, 19.8, 23.5, 0);
+  W(9.5, 14.5, 23.5, 23.8, 0, WALL);
+  I(13.6, 14.4, F0, 1.0, 20.0, 23.3, 0xd8d6d0, 0, 4); K.col(13.6, 14.5, F0, 1.0, 19.8, 23.5);
+  M(14.38, 14.42, 1.55, 3.0, 19.85, 23.45, 0xb9bdc0, 8, 0); M(14.3, 14.5, 3.0, 3.2, 19.8, 23.5, 0xa9adb0, 17, 4);
+  K.col(14.35, 14.45, 1.0, C0, 19.8, 23.5);
+  sign('notice', 't', 13.62, 20.6, 21.4, 1.2, 1.9, 1); sign('kids', 't', 9.52, 20.4, 22.6, 1.0, 2.3, 1);
+  // stena s plagátmi, hasiaci prístroj, služobné dvere
+  W(14.2, 14.5, 23.8, 30.5, 0, WALL);
+  sign('kids', 't', 14.51, 24.4, 25.3, 1.2, 2.0, 1); sign('kids', 't', 14.51, 25.5, 26.3, 1.25, 2.05, 1); sign('notice', 't', 14.51, 26.6, 27.2, 1.3, 2.05, 1);
+  I(14.5, 14.72, .95, 1.75, 28.0, 28.6, 0xc4222b, 0, 0);
+  M(14.5, 14.53, F0, 2.15, 29.0, 30.0, 0xd5d8da, 17, 4);
+  K.cyl('int:in', 14.85, F0, .85, 25.8, .22, 0x6d7276, 12);
+  // ---------------------------------------------------------------- Lidl: sklenená stena, pokladne, regály
+  G('t', 20.5, 7.0, 25.4, 0, .02, 3.18, 0xb7bcc1, 1.45);
+  G('t', 20.5, 25.4, 29.6, 0, 1.0, 3.18, 0xb7bcc1, 2.1, false);
+  K.col(20.44, 20.56, F0, C0, 25.4, 29.6);
+  W(20.5, 20.8, 29.6, 30.5, 0, WALL); W(20.5, 24.0, 30.5, 30.8, 0, WALL); W(24.0, 24.3, 30.8, 37.5, 0, WALL);
+  I(24.3, 58, F0, C0, 37.5, 37.8, WALL, 0, 4);
+  floor(20.5, 57.85, 7.0, 30.5, 0, 0xcfcfca, 13); floor(24.3, 57.85, 30.5, 37.5, 0, 0xcfcfca, 13); floor(26.8, 57.85, 3.1, 7.0, 0, 0xcfcfca, 13);
+  ceil(20.5, 57.85, 7.0, 30.5, 0); ceil(24.3, 57.85, 30.5, 37.5, 0); ceil(26.8, 57.85, 3.1, 7.0, 0);
+  P.lights(0, 20.5, 57.85, 7.0, 37.5, .95); P.lights(0, 26.8, 57.85, 3.1, 7, .95);
+  I(26.8, 57.85, F0, C0, 3.1, 3.12, WALL, 0, 4); I(57.83, 57.85, F0, C0, 3.1, 37.5, WALL, 0, 4);
+  // pokladne
+  for (let k = 0; k < 4; k++) {
+    const s = 8.4 + k * 3.6;
+    I(21.6, 25.0, F0, .88, s, s + .85, 0xdfe0de, 0, 4); I(21.6, 24.0, .88, .9, s + .1, s + .75, 0x202224, 0, 0);
+    I(24.2, 24.9, .88, 1.35, s + .15, s + .7, 0x2b2d30, 0, 4);
+    L(24.25, 24.27, .98, 1.28, s + .2, s + .65, [.5, .7, 1.0], 0, 0);
+    I(22.0, 23.2, F0, 1.6, s + 1.35, s + 1.95, 0xf0f0ee, 0, 4); sign('lidl_poster', 't', 21.99, s + 1.4, s + 1.9, .8, 1.55, -1);
+    K.cyl('imet:in', 24.6, .9, 2.4, s + .45, .025, ST, 6); L(24.4, 24.8, 2.4, 2.65, s + .3, s + .6, [.3, .55, 1.6], 0, 0);
+  }
+  // vstupné bránky a reklamné tabule za sklom
+  for (const s of [26.0, 27.4, 28.8]) { M(20.6, 21.7, F0, 1.0, s - .04, s + .04, ST, 17, 4); K.quad('glass:in', [21.7, .3, s], [20.6, .3, s], [20.6, 1.0, s], [21.7, 1.0, s], 0xffffff); }
+  for (const s of [10.0, 18.5]) { I(21.0, 21.06, 2.15, 2.95, s, s + 3.6, 0xffffff, 0, 4); sign('lidl_banner', 't', 20.99, s, s + 3.6, 2.15, 2.95, -1); }
+  for (let k = 0; k < 7; k++) gondola('t', 28.0, 46.0, 9.0 + k * 3.4, 0, 1.85, 'shelf_food');
+  for (let k = 0; k < 3; k++) gondola('s', 9.0, 34.0, 49.5 + k * 2.8, 0, 1.6, 'shelf_food', 0xe3e4e5, 1.0);
+  I(55.8, 57.83, F0, 2.3, 4.0, 36.5, 0xeef0f1, 0, 4);
+  for (let s = 4.2; s < 36.3; s += 2.5) { sign('shelf_food', 't', 55.79, s, s + 2.4, .3, 2.0, -1); L(55.6, 55.78, 2.05, 2.12, s, s + 2.4, [1.6, 1.7, 1.9], 0, 0); }
+  // ---------------------------------------------------------------- hala s vianočným stromčekom a výstupmi
+  priorTree(K, 22.4, 36.2, 0, 2.9);
+  for (const [t, s, y, c] of [[17.5, 33, 2.55, 0], [21, 39, 2.45, 1], [18.5, 41.5, 2.6, 0], [16.5, 37.5, 2.35, 1], [29.5, 40, 2.5, 0], [36, 38.6, 2.6, 1], [44, 38.5, 2.45, 0], [17.5, 12.0, 2.5, 1], [18.5, 25.5, 2.5, 0]]) priorStar(K, t, s, y, C0, c);
+  W(14.5, 15.0, 30.5, 30.8, 0, WALL); W(14.7, 15.0, 30.8, 32.5, 0, WALL);
+  // vnútorné posuvné dvere západného vstupu (č. 3) a stena okolo
+  W(14.7, 15.0, 32.5, 34.6, 0, 0xdedcd6); W(14.7, 15.0, 37.4, 41.0, 0, 0xdedcd6);
+  I(14.7, 15.0, 2.62, C0, 34.6, 37.4, 0xdedcd6, 0, 4); K.col(14.7, 15.0, 2.62, C0, 34.6, 37.4);
+  for (const [a, b, ds] of [[34.6, 36.02, -1], [35.98, 37.4, 1]]) {
+    const D = [0, ds, 3];
+    K.quad('glass:in', [14.85, .14, a], [14.85, .14, b], [14.85, 2.56, b], [14.85, 2.56, a], 0xffffff, 0, null, D);
+    for (const [u0, u1, y0, y1] of [[a, a + .08, F0, 2.6], [b - .08, b, F0, 2.6], [a, b, F0, .22], [a, b, 2.52, 2.6]]) K.box('imet:in', 14.81, 14.89, y0, y1, u0, u1, 0xb9bdc1, 17, 4, D);
+    I(14.83, 14.87, .95, 1.9, a + .25, b - .25, 0xf3f3f1, 0, 0, D);
+  }
+  for (const t of [14.6, 15.1]) { I(t - .12, t + .12, 2.66, 2.92, 34.4, 37.6, 0xf1f1ef, 0, 0); I(t - .1, t + .1, 2.65, 2.66, 34.5, 37.5, 0x8c9094, 0, 0); }
+  L(15.12, 15.16, 2.95, 3.18, 35.5, 36.3, [1.4, 1.4, 1.4], 0, 0); sign('exit', 't', 15.17, 35.5, 36.3, 2.95, 3.18, 1, true, 1.6);
+  sign('vychod', 't', 14.68, 35.1, 36.9, 2.84, 3.12, -1);
+  // ---------------------------------------------------------------- západné zádverie: dlažba, SLSP, stojan, drevený obklad
+  W(9.1, 14.7, 32.3, 32.5, 0, 0xdedcd6); W(9.1, 9.6, 41.0, 41.3, 0, 0xdedcd6); W(12.8, 15.0, 41.0, 41.3, 0, 0xdedcd6);
+  I(9.1, 9.12, F0, C0, 29.2, 33.2, 0xdedcd6, 0, 4); I(9.1, 9.12, 2.75, C0, 33.2, 40.6, 0xdedcd6, 0, 4);
+  I(9.1, 9.14, F0, 2.75, 36.0, 36.4, 0xdedcd6, 0, 4); I(9.1, 9.14, F0, 2.75, 40.6, 41.0, 0xdedcd6, 0, 4);
+  I(14.68, 14.7, F0, C0, 37.5, 41.0, WOOD, 11, 4);
+  I(10.35, 10.85, F0, C0, 35.95, 36.45, 0xf0efea, 0, 4); K.col(10.35, 10.85, F0, C0, 35.95, 36.45);
+  I(12.6, 13.4, F0, 1.85, 32.55, 33.3, 0x2f6fd0, 0, 4); K.col(12.6, 13.4, F0, 1.85, 32.5, 33.3); sign('slsp', 's', 33.31, 12.65, 13.35, 1.0, 1.75, 1);
+  L(12.75, 13.25, 1.05, 1.4, 33.3, 33.32, [.5, .8, 1.2], 0, 0);
+  I(9.5, 9.9, F0, 1.6, 39.3, 40.3, 0x2f5fb0, 0, 4); K.col(9.4, 10.0, F0, 1.6, 39.3, 40.3);
+  for (let y = .3; y < 1.5; y += .32) I(9.9, 10.15, y, y + .02, 39.35, 40.25, 0x2f5fb0, 0, 0);
+  sign('priorbar', 't', 10.5, 38.0, 38.6, F0, 1.0, -1); I(10.5, 10.55, F0, 1.0, 38.0, 38.6, 0x2a2a2a, 0, 4);
+  I(9.15, 11.1, F0, F0 + .012, 33.4, 35.9, 0x26282a, 16, 4); I(11.4, 14.4, F0, F0 + .012, 34.9, 37.1, 0x26282a, 16, 4);
+  for (const t of [9.4, 9.7]) { I(t - .12, t + .12, 2.66, 2.92, 33.0, 36.2, 0xf1f1ef, 0, 0); }
+  K.geo('int:in', new THREE.CylinderGeometry(.18, .2, .5, 12).translate(12.0, F0 + .25, 40.6), 0x6b4a33); K.geo('int:in', new THREE.SphereGeometry(.45, 10, 8).scale(1, 1.2, 1).translate(12.0, 1.0, 40.6), 0x2f5a2c);
+  // výťah – dvere na prízemí
+  W(9.6, 12.8, 41.0, 44.0, 0, 0xcfd2d4, 0);
+  M(10.4, 12.0, F0, 2.25, 40.96, 41.0, 0xc4c8cb, 17, 4); M(11.19, 11.21, F0, 2.25, 40.95, 40.96, 0x6f7377, 0, 4);
+  sign('vytah', 's', 40.97, 10.6, 11.8, 2.45, 2.75, -1);
+  I(12.95, 13.25, .9, 1.4, 40.9, 40.98, 0xb5b9bc, 17, 0);
+  W(14.7, 15.0, 41.3, 44.0, 0, WALL);
+  // ---------------------------------------------------------------- juh haly: drogéria, drevený stĺp, pasáž, Dr. Max
+  I(21.75, 22.25, F0, C0, 43.25, 43.75, WOOD, 11, 4); K.col(21.75, 22.25, F0, C0, 43.25, 43.75);
+  G('s', 44.0, 15.0, 17.0, 0, .02, 2.9); G('s', 44.0, 19.5, 27.0, 0, .02, 2.9);
+  G('s', 44.0, 17.0, 19.5, 0, .02, 2.9, 0xb7bcc1, 1.25);
+  I(15.0, 27.0, 2.9, C0, 43.95, 44.05, 0xf4f4f2, 0, 4);
+  for (let t = 15.2; t < 26.8; t += 2.0) sign('teal_film', 's', 43.94, t, t + 1.9, .95, 1.55, -1);
+  M(15.0, 27.0, F0, .75, 43.9, 43.95, 0x8d9296, 8, 4);
+  sign('drogeria', 's', 43.93, 18.2, 21.4, 2.93, 3.25, -1);
+  floor(15.0, 27.0, 44.0, 58.0, 0, 0xefefec, 13); ceil(15.0, 27.0, 44.0, 58.0, 0); P.lights(0, 15.0, 27.0, 44.0, 58.0, .95);
+  for (let k = 0; k < 4; k++) gondola('s', 46.5, 56.0, 16.8 + k * 2.6, 0, 1.7, 'shelf_drug', 0xf2f2f2);
+  I(15.0, 27.0, F0, C0, 57.9, 58.0, WALL, 0, 4); for (let t = 15.2; t < 26.5; t += 2.5) sign('shelf_drug', 's', 57.89, t, t + 2.4, .2, 2.1, -1);
+  I(14.9, 15.0, F0, C0, 44.0, 58.0, WALL, 0, 4); I(27.0, 27.1, F0, C0, 44.0, 58.0, WALL, 0, 4);
+  // pasáž k bielemu priestoru s napoly otvorenou roletou
+  W(26.7, 27.0, 44.0, 50.0, 0, WALL); W(29.0, 29.3, 44.0, 50.0, 0, WALL);
+  W(25.7, 26.0, 50.0, 53.3, 0, 0xf1f1ef); W(30.5, 30.8, 50.0, 53.3, 0, 0xf1f1ef);
+  W(26.0, 27.0, 49.9, 50.0, 0, 0xf1f1ef, 0); W(29.0, 30.5, 49.9, 50.0, 0, 0xf1f1ef, 0);
+  I(26.0, 30.5, 1.35, C0, 53.0, 53.3, 0xf1f1ef, 0, 4); K.col(26.0, 30.5, F0, C0, 53.0, 53.3);
+  M(26.6, 29.9, 1.35, 2.35, 52.92, 52.98, 0xbfc3c6, 9, 4); M(26.5, 30.0, 2.35, 2.6, 52.85, 53.0, 0xaeb2b5, 0, 4);
+  I(26.6, 29.9, F0, 1.35, 53.2, 53.25, 0x141516, 0, 4);
+  sign('notice', 's', 52.99, 25.8, 26.4, 1.4, 2.1, -1);
+  // Dr. Max
+  G('s', 44.0, 29.0, 33.0, 0, .02, 2.9, 0xb7bcc1, 1.0); G('s', 44.0, 33.0, 44.0, 0, .75, 2.9, 0xb7bcc1, 1.8);
+  M(33.0, 44.0, F0, .75, 43.9, 43.95, 0x8d9296, 8, 4); K.col(33.0, 44.0, F0, .8, 43.9, 44.05);
+  I(29.0, 44.0, 2.9, C0, 43.95, 44.05, 0xf4f4f2, 0, 4);
+  sign('drmax', 's', 43.93, 34.0, 37.2, 2.93, 3.25, -1);
+  for (const [a, b] of [[30.2, 30.32], [29.95, 30.57]]) L(a, b, a < 30 ? 1.9 : 1.69, a < 30 ? 2.27 : 2.47, 43.86, 43.9, [.25, 1.9, .45], 0, 0);
+  floor(29.0, 44.0, 44.0, 54.0, 0, 0xf1f1ef, 13); ceil(29.0, 44.0, 44.0, 54.0, 0); P.lights(0, 29.0, 44.0, 44.0, 54.0);
+  for (const t of [34.5, 37.0, 39.5]) { I(t - .03, t + .03, .8, 2.5, 44.25, 44.3, 0x222, 0, 0); L(t - .55, t + .55, 1.0, 2.6, 44.22, 44.25, [1.1, 1.1, 1.1], 0, 0); sign('drmax_screen', 's', 44.21, t - .55, t + .55, 1.0, 2.6, -1, true, 1.25); }
+  I(29.3, 43.7, F0, 2.4, 53.4, 54.0, 0xf6f6f4, 0, 4); for (let t = 29.5; t < 43.3; t += 2.5) sign('shelf_pharma', 's', 53.39, t, t + 2.4, .3, 2.3, -1);
+  I(32.0, 39.0, F0, 1.05, 49.8, 50.6, 0xf3f3f1, 0, 4); I(31.95, 39.05, 1.05, 1.09, 49.75, 50.65, 0x5ab14a, 0, 0);
+  for (let k = 0; k < 3; k++) gondola('s', 45.5, 48.8, 31.0 + k * 3.5, 0, 1.6, 'shelf_pharma', 0xf6f6f4);
+  I(28.9, 29.0, F0, C0, 44.0, 54.0, WALL, 0, 4); I(44.0, 44.1, F0, C0, 44.0, 54.0, WALL, 0, 4);
+  // ---------------------------------------------------------------- chodba k eskalátorom: drevený obklad, WC, koniec chodby
+  I(24.3, 46.0, F0, C0, 37.5, 37.52, WOOD, 11, 4); K.col(24.3, 46.0, F0, C0, 37.4, 37.5);
+  M(29.6, 30.6, F0, 2.15, 37.52, 37.55, 0xd8dadc, 17, 4); sign('wc', 's', 37.56, 29.8, 30.4, 2.3, 2.6, 1);
+  W(46.0, 46.3, 37.5, 44.0, 0, WALL); W(44.0, 46.3, 44.0, 44.2, 0, WALL); M(45.98, 46.0, F0, 2.15, 38.0, 39.0, 0xc9ccce, 17, 4);
+  sign('kniha_aboard', 's', 38.0, 25.4, 26.0, F0, 1.1, 1); I(25.4, 26.0, F0, 1.1, 37.9, 37.98, 0x2a2a2a, 0, 4);
+  L(45.98, 46.0, 2.6, 2.85, 40.6, 41.6, [1.4, 1.4, 1.4], 0, 0); sign('exit', 't', 45.97, 40.6, 41.6, 2.6, 2.85, -1, true, 1.6);
+  // ================================================================ ESKALÁTORY a svetlík do poschodia
+  priorEscalator(P, 39.95, 41.5, 1);
+  priorEscalator(P, 41.7, 43.25, -1);
+  // pod eskalátormi uzavretý priestor: bočné trojuholníky pod konštrukciou, schodovité kolízie hlboko pod pásom
+  {
+    const k = Math.tan(Math.PI / 6), t0 = 33.0 + 1.05 / k, t1 = 41.31, y1 = F1 - 1.05, E = 0xe6e6e2;
+    for (const [s, d] of [[39.93, -1], [43.27, 1]]) {
+      const T = [[t0, F0, s], [t1, F0, s], [t1, y1, s]], R = [[t1, F0, s], [43.6, F0, s], [43.6, C0, s], [t1, C0, s]];
+      if (d > 0) { K.quad('int:in', T[0], T[1], T[2], T[2], E); K.quad('int:in', R[0], R[1], R[2], R[3], E); }
+      else { K.quad('int:in', T[1], T[0], T[2], T[2], E); K.quad('int:in', R[1], R[0], R[3], R[2], E); }
+    }
+    I(43.58, 43.6, F0, C0, 39.93, 43.27, E, 0, 4);
+    for (let t = t0; t < 43.6; t += 1) K.col(t, Math.min(t + 1, 43.6), F0, Math.min(C0, F0 + (t + 1 - t0) * k), 39.95, 43.25);
+  }
+  // hrana stropu okolo svetlíka
+  I(34.0, 41.31, C0, F1, 39.25, 39.4, 0xe3e3df, 0, 0); I(34.0, 41.31, C0, F1, 43.8, 43.95, 0xe3e3df, 0, 0);
+  I(33.85, 34.0, C0, F1, 39.25, 43.95, 0xe3e3df, 0, 0); I(41.31, 41.45, C0, 4.2, 39.4, 43.8, 0xe3e3df, 0, 0);
+  // ================================================================ POSCHODIE
+  floor(12.8, 34.0, 37.5, 47.0, 1, TZ1, 15);
+  floor(34.0, 52.0, 34.0, 39.4, 1, TZ1, 15); floor(34.0, 52.0, 43.8, 50.0, 1, TZ1, 15); floor(41.31, 52.0, 39.4, 43.8, 1, TZ1, 15);
+  ceil(12.8, 34.0, 37.5, 47.0, 1); ceil(34.0, 52.0, 34.0, 50.0, 1);
+  P.lights(1, 12.8, 34.0, 37.5, 47.0); P.lights(1, 34.0, 52.0, 34.0, 50.0);
+  for (const [t, s, y, c] of [[20, 42, 6.9, 0], [26, 39.5, 7.2, 1], [31, 45, 6.8, 0], [37.5, 41.6, 6.0, 1], [39, 37, 6.7, 0], [44, 45.5, 6.9, 1], [48.5, 38.5, 7.1, 0], [36, 47.5, 7.2, 1], [15.5, 39, 7.0, 1]]) priorStar(K, t, s, y, C1, c);
+  priorTree(K, 47.6, 47.0, F1, 3.1);
+  // zábradlie svetlíka (sklo, nerezové madlo)
+  const rail = (axis, at, u0, u1) => {
+    const y = F1, top = F1 + 1.05;
+    if (axis === 's') { K.quad('glass:in', [u0, y + .08, at], [u1, y + .08, at], [u1, top - .06, at], [u0, top - .06, at], 0xffffff); M(u0, u1, top - .06, top, at - .04, at + .04, ST, 17, 0); M(u0, u1, y, y + .08, at - .03, at + .03, ST, 17, 4); K.col(u0, u1, y, top, at - .05, at + .05); for (let u = u0; u <= u1 + .01; u += (u1 - u0) / Math.max(1, Math.round((u1 - u0) / 1.2))) M(u - .02, u + .02, y, top, at - .03, at + .03, ST, 17, 4); }
+    else { K.quad('glass:in', [at, y + .08, u1], [at, y + .08, u0], [at, top - .06, u0], [at, top - .06, u1], 0xffffff); M(at - .04, at + .04, top - .06, top, u0, u1, ST, 17, 0); M(at - .03, at + .03, y, y + .08, u0, u1, ST, 17, 4); K.col(at - .05, at + .05, y, top, u0, u1); for (let u = u0; u <= u1 + .01; u += (u1 - u0) / Math.max(1, Math.round((u1 - u0) / 1.2))) M(at - .03, at + .03, y, top, u - .02, u + .02, ST, 17, 4); }
+  };
+  rail('s', 39.4, 34.0, 41.31); rail('s', 43.8, 34.0, 41.31); rail('t', 34.0, 39.4, 43.8);
+  rail('s', 39.42, 41.31, 41.9); rail('s', 43.78, 41.31, 41.9);
+  // pás s nápismi nad eskalátormi (pri pohľade z prízemia)
+  I(34.05, 34.15, F1 + 2.1, F1 + 2.6, 39.6, 43.6, 0xf7f7f8, 0, 0); sign('band1f', 't', 34.16, 39.6, 43.6, F1 + 2.1, F1 + 2.6, 1);
+  // stojan s letákmi a reklamné áčko
+  I(44.0, 44.45, F1, F1 + 1.5, 38.4, 39.0, 0x6cae3c, 0, 4); K.col(44.0, 44.45, F1, F1 + 1.5, 38.4, 39.0); I(44.45, 44.6, F1 + .4, F1 + 1.4, 38.45, 38.95, 0x58912f, 0, 0);
+  sign('kniha_aboard', 's', 49.2, 39.5, 40.1, F1, F1 + 1.1, -1); I(39.5, 40.1, F1, F1 + 1.1, 49.21, 49.28, 0x2a2a2a, 0, 4);
+  // ---------------------------------------------------------------- sever poschodia: PLANEO, Robel, banery PRIOR, prenájom, tehlová roleta
+  floor(13.0, 26.0, 30.0, 37.5, 1, 0xdad6cf, 13); ceil(13.0, 26.0, 30.0, 37.5, 1); P.lights(1, 13.0, 26.0, 30.0, 37.5, .9);
+  G('s', 37.5, 13.0, 15.4, 1, .02, 2.75); G('s', 37.5, 17.0, 20.0, 1, .02, 2.75); G('s', 37.5, 15.4, 17.0, 1, .02, 2.75, 0xb7bcc1, 1.6);
+  G('s', 37.5, 20.0, 26.0, 1, .02, 2.75);
+  I(13.0, 26.0, F1 + 2.75, C1, 37.45, 37.55, 0xf4f4f2, 0, 4);
+  sign('planeo', 's', 37.56, 14.6, 18.4, F1 + 2.8, F1 + 3.3, 1, true, 1.2); sign('robel', 's', 37.56, 21.2, 24.8, F1 + 2.8, F1 + 3.3, 1, true, 1.2);
+  W(19.95, 20.05, 30.0, 37.4, 1, WALL); I(13.0, 26.0, F1, C1, 30.0, 30.1, WALL, 0, 4);
+  for (let k = 0; k < 2; k++) gondola('s', 31.5, 36.0, 15.0 + k * 2.6, 1, 1.5, 'shelf_tedi', 0xeeeeee);
+  for (let t = 20.3; t < 25.6; t += 2.5) sign('shelf_shoes', 's', 30.11, t, t + 2.4, F1 + .2, F1 + 2.2, 1);
+  gondola('s', 31.6, 36.0, 23.0, 1, 1.3, 'shelf_shoes', 0x3a3a3a);
+  W(26.0, 34.0, 37.4, 37.5, 1, 0x1e2a5c); W(33.9, 34.0, 34.0, 37.5, 1, 0x1e2a5c);
+  for (let t = 26.1; t < 33.8; t += 2.6) sign('prior_banner', 's', 37.51, t, t + 2.5, F1 + .2, F1 + 3.0, 1);
+  W(34.0, 52.0, 33.9, 34.0, 1, 0x1e2a5c);
+  for (let t = 34.1; t < 39.9; t += 2.9) sign('prior_banner', 's', 34.01, t, t + 2.8, F1 + .2, F1 + 3.0, 1);
+  I(40.0, 46.0, F1, C1, 34.01, 34.03, 0xe8ecef, 0, 4); sign('prenajom', 's', 34.04, 41.5, 44.5, F1 + 1.1, F1 + 2.6, 1);
+  for (const t of [40.0, 43.0, 46.0]) M(t - .03, t + .03, F1, C1, 34.0, 34.08, 0xb7bcc1, 17, 4);
+  M(46.0, 52.0, F1, F1 + 2.9, 34.01, 34.05, 0xb4705c, 19, 4); M(46.0, 52.0, F1 + 2.9, F1 + 3.2, 34.0, 34.12, 0xa9adb1, 17, 4);
+  // ---------------------------------------------------------------- TEDi (priechodný predný priestor)
+  floor(52.0, 57.85, 30.0, 50.0, 1, 0xdcdcd8, 13); ceil(52.0, 57.85, 30.0, 50.0, 1); P.lights(1, 52.0, 57.85, 30.0, 50.0);
+  G('t', 52.0, 34.0, 39.0, 1, .02, 2.75); G('t', 52.0, 43.0, 50.0, 1, .02, 2.75);
+  I(51.95, 52.05, F1 + 2.75, C1, 34.0, 50.0, 0xf4f4f2, 0, 4);
+  I(51.75, 51.95, F1 + 2.8, F1 + 3.35, 39.4, 42.6, 0x1d4f9f, 0, 0); sign('tedi', 't', 51.74, 40.25, 41.75, F1 + 2.8, F1 + 3.35, -1, true, 1.5);
+  for (const s of [35.0, 45.5]) sign('window_poster', 't', 51.94, s, s + 1.3, F1 + .5, F1 + 2.4, -1);
+  I(52.0, 57.85, F1, C1, 33.9, 34.0, WALL, 0, 4); K.col(52.0, 57.85, F1, C1, 33.9, 34.0); I(52.0, 57.85, F1, C1, 50.0, 50.1, WALL, 0, 4); K.col(52.0, 57.85, F1, C1, 50.0, 50.1);
+  I(57.75, 57.85, F1, C1, 30.0, 50.0, WALL, 0, 4); K.col(57.75, 57.85, F1, C1, 34.0, 50.0);
+  for (let s = 34.2; s < 49.6; s += 2.5) sign('shelf_tedi', 't', 57.74, s, s + 2.4, F1 + .2, F1 + 2.3, -1);
+  gondola('t', 53.6, 56.6, 36.0, 1, 1.5, 'shelf_tedi'); gondola('t', 53.6, 56.6, 46.5, 1, 1.5, 'shelf_tedi'); gondola('t', 54.6, 56.6, 41.0, 1, 1.4, 'shelf_tedi');
+  I(52.6, 53.4, F1, F1 + 1.0, 43.4, 45.4, 0xf0f0ee, 0, 4); K.col(52.6, 53.4, F1, F1 + 1.0, 43.4, 45.4); I(52.65, 53.35, F1 + 1.0, F1 + 1.4, 44.6, 45.2, 0x2b2d30, 0, 4);
+  for (const s of [39.2, 42.8]) { M(52.2, 52.35, F1, F1 + 1.5, s - .1, s + .1, 0xd9dcdf, 17, 4); K.col(52.2, 52.35, F1, F1 + 1.5, s - .1, s + .1); }
+  sign('erika', 't', 51.94, 44.2, 46.2, F1 + 2.8, F1 + 3.3, -1);
+  // ---------------------------------------------------------------- juh poschodia: sinsay (matné sklo s kresbami), ERIKA, prázdna jednotka
+  floor(14.0, 34.0, 47.0, 58.0, 1, 0xcbb89d, 13); ceil(14.0, 34.0, 47.0, 58.0, 1); P.lights(1, 14.0, 34.0, 47.0, 58.0);
+  I(14.0, 28.0, F1 + .02, F1 + 2.75, 46.98, 47.04, 0xeef1f3, 0, 4); K.col(14.0, 28.0, F1, F1 + 2.75, 46.95, 47.07);
+  for (let t = 14.1; t < 27.6; t += 2.8) sign('sinsay_decal', 's', 46.97, t, t + 2.7, F1 + .1, F1 + 2.7, -1);
+  for (const t of [14.0, 16.8, 19.6, 22.4, 25.2, 28.0]) M(t - .03, t + .03, F1, F1 + 2.8, 46.92, 47.06, 0xb7bcc1, 17, 4);
+  G('s', 47.0, 28.0, 32.0, 1, .02, 2.75, 0xb7bcc1, 1.0); G('s', 47.0, 32.0, 34.0, 1, .02, 2.75);
+  I(14.0, 34.0, F1 + 2.75, C1, 46.95, 47.05, 0xf4f4f2, 0, 4);
+  sign('sinsay_logo', 's', 46.93, 28.4, 31.6, F1 + 2.85, F1 + 3.3, -1, true, 1.6);
+  sign('vypredaj', 's', 46.96, 32.3, 33.7, F1 + 1.2, F1 + 1.8, -1);
+  W(12.8, 14.0, 46.9, 47.0, 1, WALL);
+  for (let k = 0; k < 3; k++) { const t = 22 + k * 4; M(t - 1.2, t + 1.2, F1 + 1.55, F1 + 1.58, 51.0, 51.03, ST, 17, 0); sign('clothes', 's', 50.98, t - 1.2, t + 1.2, F1 + .3, F1 + 1.55, -1); sign('clothes', 's', 51.05, t - 1.2, t + 1.2, F1 + .3, F1 + 1.55, 1); }
+  for (const t of [29.0, 31.2]) { K.cyl('int:in', t, F1, F1 + .05, 48.6, .18, 0xdddddd, 12); K.geo('int:in', new THREE.CapsuleGeometry(.17, .9, 4, 10).translate(t, F1 + 1.25, 48.6), 0xe7e2dc); K.geo('int:in', new THREE.SphereGeometry(.11, 10, 8).translate(t, F1 + 1.86, 48.6), 0xe7e2dc); }
+  I(14.0, 34.0, F1, C1, 57.9, 58.0, WALL, 0, 4); for (let t = 14.2; t < 33.5; t += 2.5) sign('clothes', 's', 57.89, t, t + 2.4, F1 + .3, F1 + 2.2, -1);
+  W(33.9, 34.0, 47.0, 50.0, 1, WALL);
+  floor(34.0, 52.0, 50.0, 56.0, 1, 0xd6d3cd, 13); ceil(34.0, 52.0, 50.0, 56.0, 1); P.lights(1, 40.0, 48.0, 50.0, 56.0, .9);
+  M(34.0, 40.0, F1, F1 + 2.9, 50.0, 50.05, 0xb8bcbf, 9, 4); M(34.0, 40.0, F1 + 2.9, C1, 49.98, 50.1, 0xe9e9e6, 0, 4); K.col(34.0, 40.0, F1, C1, 49.95, 50.1);
+  G('s', 50.0, 40.0, 48.0, 1, .02, 2.75); I(40.0, 48.0, F1 + 2.75, C1, 49.95, 50.05, 0xf4f4f2, 0, 4);
+  sign('erika', 's', 49.94, 42.5, 45.5, F1 + 2.8, F1 + 3.3, -1, true, 1.2);
+  W(48.0, 52.0, 50.0, 50.1, 1, WALL); sign('citylight', 's', 49.99, 49.0, 50.2, F1 + .6, F1 + 2.4, -1);
+  I(40.0, 48.0, F1, C1, 55.9, 56.0, WALL, 0, 4); for (let t = 40.2; t < 47.6; t += 2.5) sign('shelf_tedi', 's', 55.89, t, t + 2.4, F1 + .2, F1 + 2.2, -1);
+  gondola('t', 41.0, 47.0, 53.0, 1, 1.5, 'shelf_tedi');
+  // ---------------------------------------------------------------- západný koniec poschodia: výťah, VIVAX
+  W(12.5, 12.8, 37.5, 41.0, 1, WALL, 0, F1 + 2.75, C1); G('t', 12.8, 37.6, 41.0, 1, .02, 2.75);
+  floor(9.6, 12.8, 37.5, 41.0, 1, 0xcfcfcf, 13); ceil(9.6, 12.8, 37.5, 41.0, 1); P.lights(1, 9.6, 12.8, 37.5, 41.0, .8);
+  for (const s of [38.0, 39.6]) { I(9.62, 9.7, F1 + 1.2, F1 + 2.0, s, s + 1.3, 0x111214, 0, 4); L(9.7, 9.71, F1 + 1.25, F1 + 1.95, s + .05, s + 1.25, [.5, .65, 1.0], 0, 0); }
+  sign('vivax', 't', 12.9, 37.7, 40.9, F1 + 2.8, F1 + 3.3, 1);
+  W(9.6, 12.8, 41.0, 44.0, 1, 0xcfd2d4);
+  M(12.8, 12.84, F1, F1 + 2.25, 41.7, 43.3, 0xc4c8cb, 17, 4); M(12.84, 12.85, F1, F1 + 2.25, 42.49, 42.51, 0x6f7377, 0, 4);
+  sign('vytah', 't', 12.86, 41.9, 43.1, F1 + 2.45, F1 + 2.75, 1);
+  W(12.5, 12.8, 44.0, 47.0, 1, WALL);
+  // ---------------------------------------------------------------- klenotnícky ostrovček KLENOTY IMPRESS
+  {
+    const t0 = 25.5, t1 = 31.0, s0 = 41.5, s1 = 45.5, y = F1;
+    for (const [a, b, c, d] of [[t0, t1, s0, s0 + .6], [t0, t1, s1 - .6, s1], [t0, t0 + .6, s0, s1], [t1 - .6, t1, s0, s1]]) {
+      I(a, b, y, y + .95, c, d, 0xc49a63, 11, 4); M(a, b, y + .95, y + .98, c, d, 0xdcd3c5, 17, 0);
+      K.quad('glass:in', [a, y + 1.25, d], [b, y + 1.25, d], [b, y + 1.25, c], [a, y + 1.25, c], 0xffffff);
+      L(a + .05, b - .05, y + .985, y + .99, c + .05, d - .05, [1.2, 1.1, .9], 0, 0);
+      K.quad('int:in', [a + .05, y + .992, d - .05], [b - .05, y + .992, d - .05], [b - .05, y + .992, c + .05], [a + .05, y + .992, c + .05], 0xffffff, 0, 'jewel');
+    }
+    K.col(t0, t1, y, y + 1.25, s0, s1);
+    K.geo('glass:in', new THREE.CylinderGeometry(.55, .55, 1.6, 6, 1, true).translate((t0 + t1) / 2, y + 1.0, (s0 + s1) / 2), 0xffffff);
+    K.geo('int:in', new THREE.CylinderGeometry(.6, .6, .2, 6).translate((t0 + t1) / 2, y + 1.9, (s0 + s1) / 2), 0xc49a63);
+    for (let k = 0; k < 4; k++) K.geo('lit:in', new THREE.CylinderGeometry(.42, .42, .02, 6).translate((t0 + t1) / 2, y + .35 + k * .4, (s0 + s1) / 2), [1.5, 1.35, 1.0]);
+    I((t0 + t1) / 2 - 1.6, (t0 + t1) / 2 + 1.6, y + 2.6, y + 2.95, (s0 + s1) / 2 - .04, (s0 + s1) / 2 + .04, 0x1b1712, 0, 0);
+    sign('klenoty', 's', (s0 + s1) / 2 - .045, (t0 + t1) / 2 - 1.55, (t0 + t1) / 2 + 1.55, y + 2.62, y + 2.93, -1, true, 1.3);
+    sign('klenoty', 's', (s0 + s1) / 2 + .045, (t0 + t1) / 2 - 1.55, (t0 + t1) / 2 + 1.55, y + 2.62, y + 2.93, 1, true, 1.3);
+    for (const t of [(t0 + t1) / 2 - 1.4, (t0 + t1) / 2 + 1.4]) M(t - .01, t + .01, y + 2.95, C1, (s0 + s1) / 2 - .01, (s0 + s1) / 2 + .01, 0x888, 17, 4);
+  }
+  // východ poschodia: núdzový východ nad TEDi a nad výťahom
+  L(51.9, 51.92, F1 + 3.05, F1 + 3.3, 36.0, 37.0, [1.4, 1.4, 1.4], 0, 0); sign('exit', 't', 51.89, 36.0, 37.0, F1 + 3.05, F1 + 3.3, -1, true, 1.6);
+  // fyzika: podlahy, strop prízemia/podlaha poschodia (bez svetlíka), strop poschodia
+  K.col(8.8, 58.15, -.3, F0, 2.8, 64.6);
+  K.col(8.8, 58.15, C0, F1, 2.8, 39.4); K.col(8.8, 58.15, C0, F1, 43.8, 64.6);
+  K.col(8.8, 34.0, C0, F1, 39.4, 43.8); K.col(41.31, 58.15, C0, F1, 39.4, 43.8);
+  K.col(8.8, 58.15, C1, 9.4, 2.8, 64.6);
+}
+// eskalátor stúpajúci na východ (t 33 → 41.31), dir 1 = hore, -1 = dole
+function priorEscalator(P, s0, s1, dir) {
+  const K = P.K, F0 = PRIOR.F0, F1 = PRIOR.F1, tF = 31.8, tA = 33.0, tB = 41.31, tT = 43.6, k = Math.tan(Math.PI / 6);
+  const yAt = (t) => t <= tA ? F0 : t >= tB ? F1 : F0 + (t - tA) * k;
+  const b0 = s0 + .28, b1 = s1 - .28, ST = 0xc6cacd;
+  // schody (ryhované stupne)
+  const n = Math.round((tB - tA) / .4), w = (tB - tA) / n;
+  for (let i = 0; i < n; i++) {
+    const a = tA + i * w, y = F0 + (i + 1) * w * k;
+    K.box('imet:in', a, a + w, y - w * k - .02, y, b0, b1, 0x6d7174, 18, 4 | 16 | 32);
+    K.box('imet:in', a + w - .03, a + w, y - .005, y + .002, b0, b1, 0xd6b21e, 0, 4 | 16 | 32);
+  }
+  // hrebeňové dosky a kryty strojovne
+  for (const [a, b, y] of [[tF, tA, F0], [tB, tT, F1]]) { K.box('imet:in', a, b, y, y + .012, b0 - .02, b1 + .02, 0xb9bdc0, 17, 4); K.box('imet:in', dir > 0 === (y === F0) ? b - .04 : a, dir > 0 === (y === F0) ? b : a + .04, y, y + .016, b0, b1, 0xd6b21e, 0, 4); }
+  // bočné opláštenie (nerez), sokle, sklo, gumové madlo
+  const side = (s, out) => {
+    const lo = (t) => Math.max(F0, yAt(t) - 1.05);
+    const pts = [tF - .4, tA, tB, tT + .3];
+    for (let i = 0; i < 3; i++) {
+      const a = pts[i], b = pts[i + 1], ya = yAt(Math.max(a, tF)) + .15, yb = yAt(Math.min(b, tT)) + .15, la = i === 0 ? F0 : lo(a), lb = lo(b);
+      const q = [[a, la, s], [b, lb, s], [b, yb, s], [a, ya, s]];
+      if (out < 0) K.quad('imet:in', q[1], q[0], q[3], q[2], ST, 17); else K.quad('imet:in', q[0], q[1], q[2], q[3], ST, 17);
+    }
+  };
+  side(s0, -1); side(s1, 1);
+  for (const s of [s0, s1]) {
+    const inner = s === s0 ? s0 + .2 : s1 - .2;
+    // šikmé sklo a madlo
+    const gp = [[tF - .2, F0], [tA, F0], [tB, F1], [tT + .1, F1]];
+    for (let i = 0; i < 3; i++) {
+      const [a, ya] = gp[i], [b, yb] = gp[i + 1];
+      K.quad('glass:in', [a, ya + .17, inner], [b, yb + .17, inner], [b, yb + .92, inner], [a, ya + .92, inner], 0xffffff);
+      K.rod('met:in', [a, ya + .95, inner], [b, yb + .95, inner], .045, 0x141414, 8, 0);
+      K.box('imet:in', Math.min(a, b), Math.max(a, b), Math.min(ya, yb) + .05, Math.min(ya, yb) + .17, inner - .04, inner + .04, 0xb5b9bc, 17, 0);
+    }
+    for (const [t, y] of [[tF - .2, F0], [tT + .1, F1]]) K.geo('met:in', new THREE.TorusGeometry(.42, .045, 6, 12, Math.PI).rotateZ(t < tA ? Math.PI / 2 : -Math.PI / 2).translate(t, y + .53, inner), 0x141414, 0);
+    // nálepky TEDi na skle a reklamný pás na opláštení
+    for (const t of [35.0, 38.5]) { const y = yAt(t); K.quad('int:in', [t - .35, y + .35, inner + (s === s0 ? -.01 : .01)], [t + .35, y + .35 + .7 * k, inner + (s === s0 ? -.01 : .01)], [t + .35, y + 1.05 + .7 * k, inner + (s === s0 ? -.01 : .01)], [t - .35, y + 1.05, inner + (s === s0 ? -.01 : .01)], 0xffffff, 0, 'tedi_round', null, s !== s0); }
+    const o = s === s0 ? -.006 : .006, ya = yAt(34.0), yb = yAt(40.5);
+    if (s === s0 ? dir > 0 : dir < 0) {
+      const q = [[34.0, ya - .5, s + o], [40.5, yb - .5, s + o], [40.5, yb + .05, s + o], [34.0, ya + .05, s + o]];
+      if (s === s0) K.quad('int:in', q[1], q[0], q[3], q[2], 0xffffff, 0, 'stairs_ad'); else K.quad('int:in', q[0], q[1], q[2], q[3], 0xffffff, 0, 'stairs_ad');
+    }
+  }
+  // fyzika: rampa (stredy stupňov) a šikmé bočnice
+  K.ramp('t', tA, tB, b0 - .05, b1 + .05, F0 + .004, F1 + .004, .3, dir);
+  for (const s of [s0 + .1, s1 - .1]) K.ramp('t', tA - .4, tB + .4, s - .1, s + .1, F0 + 1.0 - .4 * k, F1 + 1.0 + .4 * k, 1.25);
+  K.col(tF - .45, tA, F0, F0 + 1.0, s0, s0 + .2); K.col(tF - .45, tA, F0, F0 + 1.0, s1 - .2, s1);
+  K.col(tB, tT + .3, F1, F1 + 1.0, s0, s0 + .2); K.col(tB, tT + .3, F1, F1 + 1.0, s1 - .2, s1);
+  P.escapes = P.escapes || []; P.escapes.push({ s0: b0, s1: b1, dir });
+}
+// vianočný stromček so žiarovkami a guľami
+function priorTree(K, t, s, y0, h) {
+  const rng = mulberry32(Math.round(t * 100 + s));
+  K.geo('int:in', new THREE.CylinderGeometry(.42, .5, .35, 12).translate(t, y0 + .175, s), 0x7c1d22);
+  K.geo('int:in', new THREE.CylinderGeometry(.07, .09, .5, 8).translate(t, y0 + .5, s), 0x4b3424);
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6, r = (1 - a) * h * .36 + .15, hh = h * .3, y = y0 + .45 + a * h * .74;
+    K.geo('int:in', new THREE.ConeGeometry(r, hh, 14).translate(t, y + hh / 2, s), pC(0x1f4a2a, .85 + rng() * .3), 0);
+  }
+  for (let i = 0; i < 70; i++) {
+    const a = rng(), ang = rng() * Math.PI * 2, y = y0 + .5 + a * h * .86, r = ((1 - (a * .86 + .05)) * h * .36 + .1) * .92;
+    if (i % 3) K.geo('lit:in', new THREE.SphereGeometry(.025, 5, 4).translate(t + Math.cos(ang) * r, y, s + Math.sin(ang) * r), [2.4, 2.0, 1.2]);
+    else K.geo('imet:in', new THREE.SphereGeometry(.06, 8, 6).translate(t + Math.cos(ang) * r, y, s + Math.sin(ang) * r), [0xd9dde2, 0x2b4fa8, 0xf2f2f2][i % 3 === 0 ? (i / 3) % 3 : 0], 17);
+  }
+  K.geo('lit:in', new THREE.OctahedronGeometry(.13).translate(t, y0 + h + .12, s), [2.4, 2.1, 1.1]);
+  K.col(t - .55, t + .55, y0, y0 + h, s - .55, s + .55);
+}
+// závesná 3D hviezda (strieborná alebo tmavomodrá) na lanku
+function priorStar(K, t, s, y, ceilY, c) {
+  const sh = new THREE.Shape();
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? .13 : .34; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+  const g = new THREE.ExtrudeGeometry(sh, { depth: .04, bevelEnabled: true, bevelThickness: .07, bevelSize: .02, bevelSegments: 1 });
+  g.translate(0, 0, -.02).rotateY((t * 7.3 + s) % 3).translate(t, y, s);
+  K.geo('imet:in', g, c ? 0x24264f : 0xd5d9dd, 17);
+  K.rod('imet:in', [t, y + .34, s], [t, ceilY, s], .004, 0xcccccc, 3, 0);
+}
+
+// =====================================================================
+//  OD PRIOR – parkovisko podľa obslužných ciest mapy (asfalt mesta so
+//  záplatami a prasklinami, ošúchané čiary, ostrovčeky s lampami, kolmé
+//  státia), chodníky a spevnené plochy okolo budovy, drobný mobiliár
+// =====================================================================
+function priorLot(P) {
+  const K = P.K, g = P.g, city = g.city, rng = mulberry32(5512), L = PRIOR.lot, A = L.A;
+  const AY = .062, SW = .11, CONC = 0xaaa69d, PAVE = 0xc9c5bb, BRICK = 0x9c8076, yaw = PRIOR.ang - Math.PI / 2;
+  // ---------------------------------------------------------------- asfalt: materiál mestských ciest (atribúty rd = naprieč, pozdĺž, polovica šírky)
+  const pos = [], uv = [], rd = [], wr = [], ix = [];
+  const asph = (t0, t1, s0, s1, axis = null, c = 0, seed = .42) => {
+    const b = pos.length / 3;
+    for (const [t, s] of [[t0, s1], [t1, s1], [t1, s0], [t0, s0]]) {
+      pos.push(t, AY, s); uv.push(t / 8, s / 8);
+      // pruhy: dve vyjazdené koľaje 1,56 m od osi, bez okrajov a poklopov; plochy státí: rovný asfalt
+      if (axis === 't') rd.push((s - c) * .5, t, 2.39); else if (axis === 's') rd.push((t - c) * .5, s, 2.39); else rd.push(1.6, t, 3);
+      wr.push(seed, 0);
+    }
+    ix.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  };
+  // okružné cesty, pruhy, južná cesta s vjazdom zo Žilinskej (pokračuje k rampe na juhu budovy)
+  asph(-83.2, -77.2, 28.6, 91.3, 's', L.TW, .4);
+  asph(-16.3, -10.3, 28.6, 91.3, 's', L.TE, .4);
+  for (let k = 0; k < 4; k++) asph(-77.2, -16.3, A[k] - 3, A[k] + 3, 't', A[k], .4);
+  asph(-98, 64, 91.3, 97.9, 't', A[4], .37);
+  // dvojité rady státí s otvormi pre trávnaté ostrovčeky na koncoch
+  for (let k = 0; k < 4; k++) {
+    const s0 = A[k] + 3, s1 = A[k + 1] - 3, i0 = A[k] + 3.5, i1 = A[k + 1] - 3.5, sd = .45 + k * .02;
+    asph(-77.2, -16.3, s0, i0, null, 0, sd); asph(-77.2, -16.3, i1, s1, null, 0, sd);
+    asph(-77.2, -76.7, i0, i1, null, 0, sd); asph(-74.6, -18.9, i0, i1, null, 0, sd); asph(-16.8, -16.3, i0, i1, null, 0, sd);
+  }
+  // kolmé státia pri budove, plochy pred severným čelom, pozdĺž východného čela a pri rampe
+  asph(-10.3, -5.3, 41.5, 87.6, null, 0, .47);
+  asph(9.1, 64, -6.3, 2.8, null, 0, .5); asph(-.3, 9.1, -6.3, 0, null, 0, .5); asph(-6, -.3, -6.3, -5.2, null, 0, .5);
+  asph(58.15, 64, 2.8, 64.6, null, 0, .44); asph(60.7, 64, 64.6, 77.9, null, 0, .44); asph(29.5, 64, 77.9, 91.3, null, 0, .44);
+  {
+    const geo = new THREE.BufferGeometry(), nrm = pos.map((_, i) => i % 3 === 1 ? 1 : 0);
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('rd', new THREE.Float32BufferAttribute(rd, 3));
+    geo.setAttribute('wear', new THREE.Float32BufferAttribute(wr, 2));
+    geo.setIndex(ix); geo.computeBoundingSphere();
+    const m = new THREE.Mesh(geo, city.mats.road); m.name = 'Prior parkovisko';
+    m.receiveShadow = true; m.renderOrder = 1; P.root.add(m); P.lotMesh = m;
+  }
+  // ---------------------------------------------------------------- chodníky, námestíčko pri vchode, obrubníky
+  const top = (t0, t1, s0, s1, col = PAVE, pat = 5, y = SW) => K.box('ext', t0, t1, y - .1, y, s0, s1, col, pat, 1 | 2 | 4 | 16 | 32);
+  const curb = (t0, t1, s0, s1, h = .14) => K.box('ext', t0, t1, 0, h, s0, s1, CONC, 2, 4);
+  top(-10.3, -.3, 26.6, 32); top(-10.3, 8.8, 32, 41.5); top(4.9, 8.8, 29.2, 32);
+  top(-5.3, 8.8, 41.5, 74.7); top(-5.3, 6.8, 74.7, 87.6); top(-10.3, 29.5, 87.6, 91.3);
+  top(-6, -.3, -5.2, 26.6, 0xbdb9af, 4); top(-85.2, -10.3, 26.6, 28.6, 0xbdb9af, 4); top(-85.2, -83.2, 28.6, 91.3, 0xbdb9af, 4);
+  top(64, 66.5, -6.3, 91.3, BRICK, 5);
+  curb(-85.2, -10.3, 28.45, 28.6); curb(-85.2, -10.3, 26.45, 26.6, .13); curb(-83.35, -83.2, 28.6, 91.3); curb(-85.35, -85.2, 26.45, 91.3, .13);
+  curb(-10.3, -10.15, 28.6, 41.5); curb(-10.3, -10.15, 87.6, 91.15); curb(-5.3, -5.15, 41.5, 87.6);
+  curb(-10.3, -5.3, 41.35, 41.5); curb(-10.3, -5.3, 87.6, 87.75); curb(-10.3, 29.5, 91.15, 91.3);
+  curb(64, 64.15, -6.3, 91.3); curb(-6.15, -6, -5.2, 26.45, .13);
+  // ostrovčeky: obrubník okolo trávy, lampa v strede
+  for (const [s0, s1, t0, t1] of PRIOR.islands()) {
+    curb(t0 - .15, t1 + .15, s0 - .15, s0); curb(t0 - .15, t1 + .15, s1, s1 + .15);
+    curb(t0 - .15, t0, s0, s1); curb(t1, t1 + .15, s0, s1);
+  }
+  // ---------------------------------------------------------------- vodorovné značenie (ošúchané biele čiary)
+  const line = (t0, t1, s0, s1) => K.box('mark', t0, t1, AY, AY + .004, s0, s1, 0xffffff, 0, 1 | 2 | 4 | 16 | 32);
+  for (let k = 0; k < 4; k++) {
+    const mid = (A[k] + A[k + 1]) / 2;
+    for (let i = 0; i <= L.n; i++) { const t = L.slot0 + i * 2.5 + (rng() - .5) * .05; line(t - .06, t + .06, A[k] + 3.1, A[k + 1] - 3.1); }
+    line(L.slot0, L.slot0 + L.n * 2.5, mid - .06, mid + .06);
+  }
+  for (let i = 0; i <= 18; i++) { const s = 41.75 + i * 2.5; line(-10.2, -5.45, s - .06, s + .06); }
+  // priechod pre chodcov cez okružnú cestu k západnému vchodu
+  for (let i = 0; i < 6; i++) { const t = -15.9 + i; line(t - .25, t + .25, 31.6, 34.6); }
+  // dve miesta pre imobilných pri vchode (modrá plocha)
+  for (const s of [41.75, 44.25]) K.box('ext', -10.15, -5.5, AY + .004, AY + .005, s + .12, s + 2.38, 0x2f5fb8, 0, 1 | 2 | 4 | 16 | 32);
+  // šípky smeru jazdy v pruhoch
+  for (let k = 1; k < 4; k++) for (const [t, d] of [[-60, 1], [-33, -1]]) {
+    const s = A[k] + d * 1.5, tip = t + d * 2.2;
+    line(Math.min(t, t + d * 1.6), Math.max(t, t + d * 1.6), s - .08, s + .08);
+    K.quad('mark', [t + d * 1.5, AY + .004, s - .45 * d], [t + d * 1.5, AY + .004, s + .45 * d], [tip, AY + .004, s], [tip, AY + .004, s], 0xffffff);
+  }
+  // ---------------------------------------------------------------- státia pre zaparkované autá
+  const bay = (t, s, rot) => {
+    const [x, z] = PRIOR.world(s + (rng() - .5) * .12, t + (rng() - .5) * .12);
+    city.bays.push({ x, z, rot: rot + (rng() < .18 ? Math.PI : 0) + (rng() - .5) * .04, cross: true, taken: rng() < .5, paint: Math.floor(rng() * 20), prior: true });
+  };
+  for (let k = 0; k < 4; k++) for (let i = 0; i < L.n; i++) {
+    const t = L.slot0 + (i + .5) * 2.5, mid = (A[k] + A[k + 1]) / 2;
+    bay(t, (A[k] + 3 + mid) / 2, yaw + Math.PI); bay(t, (mid + A[k + 1] - 3) / 2, yaw);
+  }
+  for (let i = 0; i < 18; i++) bay(-7.8, 43 + i * 2.5, yaw + Math.PI / 2);
+  // ---------------------------------------------------------------- lampy (stožiar, výložníky, LED svietidlá) – svetlá dodá nočný systém
+  const heads = [];
+  const lamp = (t, s, arms, h = 8) => {
+    K.cyl('ext', t, 0, .45, s, .2, 0x9d9a93, 10, 2, .17);
+    K.cyl('met', t, .45, h, s, .085, 0x9aa0a4, 10, 17, .055);
+    for (const [dt, ds] of arms) {
+      const ht = t + dt * 1.15, hs = s + ds * 1.15;
+      K.rod('met', [t, h - .18, s], [t + dt * .85, h - .02, s + ds * .85], .03, 0x9aa0a4, 6);
+      const a0 = .7, a1 = 1.45, w = .15;
+      const bt0 = t + dt * a0 - Math.abs(ds) * w, bt1 = t + dt * a1 + Math.abs(ds) * w, bs0 = s + ds * a0 - Math.abs(dt) * w, bs1 = s + ds * a1 + Math.abs(dt) * w;
+      K.box('met', Math.min(bt0, bt1), Math.max(bt0, bt1), h - .1, h, Math.min(bs0, bs1), Math.max(bs0, bs1), 0x3b3e41, 0, 0);
+      const it0 = Math.min(bt0, bt1) + .04, it1 = Math.max(bt0, bt1) - .04, is0 = Math.min(bs0, bs1) + .04, is1 = Math.max(bs0, bs1) - .04;
+      K.quad('lit', [it0, h - .102, is1], [it0, h - .102, is0], [it1, h - .102, is0], [it1, h - .102, is1], [2.6, 2.5, 2.3]);
+      heads.push(...PRIOR.world(hs, ht));
+    }
+    K.col(t - .13, t + .13, 0, h, s - .13, s + .13);
+  };
+  for (const [s0, s1, t0, t1] of PRIOR.islands()) lamp((t0 + t1) / 2, (s0 + s1) / 2, [[0, 1], [0, -1]]);
+  for (const s of [53, 69, 84]) lamp(-4.5, s, [[-1, 0]]);
+  lamp(-47, 27.6, [[0, 1]]); lamp(-84.2, 61, [[1, 0]]); lamp(-84.2, 36, [[1, 0]]);
+  g.nightTiles.push({ heads, y: 7.95 });
+  // svetlá pod striežkou západného vchodu a nad severným vchodom
+  g.nightTiles.push({ heads: [...PRIOR.world(34.5, 6.6), ...PRIOR.world(1.3, 17.5)], y: 3.55 });
+  // ---------------------------------------------------------------- mobiliár: stojany na bicykle, bicykle, koše, reklamné stojany, smetie
+  const rack = (t, s, n, axis) => {
+    for (let i = 0; i < n; i++) {
+      const u = i * .8, a = axis === 't' ? [t + u, s] : [t, s + u];
+      const p0 = axis === 't' ? [a[0], 0, a[1] - .35] : [a[0] - .35, 0, a[1]], p1 = axis === 't' ? [a[0], 0, a[1] + .35] : [a[0] + .35, 0, a[1]];
+      K.rod('met', [p0[0], .1, p0[2]], [p0[0], .75, p0[2]], .024, 0xa9adb0, 6); K.rod('met', [p1[0], .1, p1[2]], [p1[0], .75, p1[2]], .024, 0xa9adb0, 6);
+      K.rod('met', [p0[0], .75, p0[2]], [p1[0], .75, p1[2]], .024, 0xa9adb0, 6);
+    }
+  };
+  rack(3.0, 37.8, 4, 's'); rack(23.2, -.9, 3, 't');
+  priorBike(K, 3.0, 39.0, .04, 0x2c2d33); priorBike(K, 22.4, 2.2, Math.PI + .08, 0x1c1c1e, -.14);
+  priorBike(K, -.85, 27.6, Math.PI / 2, 0x8a1f1f, -.12);
+  const bin = (t, s) => { K.cyl('ext', t, .11, .95, s, .29, 0x6b4a30, 14, 11); K.cyl('met', t, .95, 1.02, s, .32, 0x2a2b2d, 14, 0); K.col(t - .3, t + .3, 0, 1, s - .3, s + .3); };
+  bin(20.6, 1.85); bin(-1.0, 33.0); bin(-4.6, 45.3); bin(-84.4, 45.2); bin(-10.8, 27.9);
+  const stand = (t, s, along, spr) => {
+    const [a, b] = along === 't' ? [[t - .6, t + .6], [s - .05, s + .05]] : [[s - .6, s + .6], [t - .05, t + .05]];
+    if (along === 't') { K.box('met', a[0], a[1], .35, 2.25, b[0], b[1], 0x2b2c2e, 17, 4); K.sign('lit', spr, 's', b[0] - .005, a[0] + .06, a[1] - .06, .41, 2.19, -1, [1.15, 1.15, 1.15]); K.sign('lit', spr, 's', b[1] + .005, a[0] + .06, a[1] - .06, .41, 2.19, 1, [1.15, 1.15, 1.15]); K.col(a[0], a[1], 0, 2.25, b[0], b[1]); }
+    else { K.box('met', b[0], b[1], .35, 2.25, a[0], a[1], 0x2b2c2e, 17, 4); K.sign('lit', spr, 't', b[0] - .005, a[0] + .06, a[1] - .06, .41, 2.19, -1, [1.15, 1.15, 1.15]); K.sign('lit', spr, 't', b[1] + .005, a[0] + .06, a[1] - .06, .41, 2.19, 1, [1.15, 1.15, 1.15]); K.col(b[0], b[1], 0, 2.25, a[0], a[1]); }
+    for (const u of [-.45, .45]) along === 't' ? K.box('met', t + u - .04, t + u + .04, 0, .36, s - .25, s + .25, 0x2b2c2e, 0, 4) : K.box('met', t - .25, t + .25, 0, .36, s + u - .04, s + u + .04, 0x2b2c2e, 0, 4);
+  };
+  stand(14.3, 1.4, 't', 'citylight2'); stand(-1.6, 30.4, 's', 'citylight');
+  // papieriky a ohorky na zemi pri vchodoch (nedokonalosti)
+  for (let i = 0; i < 46; i++) {
+    const north = i < 24, t = north ? 10 + rng() * 22 : -6 + rng() * 14, s = north ? -4.5 + rng() * 6.5 : 29 + rng() * 14;
+    const y = north ? AY + .004 : SW + .004, w = .04 + rng() * .14, d = .03 + rng() * .09, a = rng() * Math.PI;
+    K.geo('ext', new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).rotateY(a).translate(t, y, s), rng() < .75 ? 0xe9e6dd : 0xb9a98c, 0);
+  }
+  // ---------------------------------------------------------------- trasy chodcov (pridajú sa až po kontrole parkovania – pri budove by ich odfiltroval jej obrys)
+  const W = (s0, t0, s1, t1) => [...PRIOR.world(s0, t0), ...PRIOR.world(s1, t1)];
+  P.walks = [
+    W(27.6, -84, 27.6, -11), W(28, -84.2, 90, -84.2), W(29, -3, 88, -3), W(-5, -3.2, 26, -3.2),
+    W(-2, -5, -2, 57), W(-5, 65.2, 90, 65.2), W(89.5, -8, 89.5, 28), W(33.1, -22, 33.1, -4),
+    W(A[1], -75, A[1], -18), W(A[2], -75, A[2], -18), W(A[3], -75, A[3], -18)
+  ];
+}
+// bicykel opretý o stojan (ang = smer bicykla v rovine t, s; lean = náklon)
+function priorBike(K, t, s, ang, col, lean = 0) {
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  const P = (u, y, w = 0) => { const ww = w + y * lean; return [t + ca * u - sa * ww, y, s + sa * u + ca * ww]; };
+  for (const u of [-.53, .53]) {
+    const c = P(u, .34);
+    K.geo('met', new THREE.TorusGeometry(.33, .022, 5, 20).rotateX(lean).rotateY(-ang).translate(c[0], c[1], c[2]), 0x141414, 0);
+    K.geo('met', new THREE.TorusGeometry(.3, .006, 3, 16).rotateX(lean).rotateY(-ang).translate(c[0], c[1], c[2]), 0x9a9ea2, 17);
+  }
+  const rh = P(-.53, .34), bb = P(0, .3), seat = P(-.14, .86), head = P(.4, .9), fh = P(.53, .34);
+  for (const [a, b] of [[rh, bb], [rh, seat], [bb, seat], [seat, head], [bb, head], [head, fh]]) K.rod('met', a, b, .018, col, 5, 0);
+  K.rod('met', P(.38, 1.02, -.26), P(.38, 1.02, .26), .014, 0x2a2a2a, 5, 0); K.rod('met', head, P(.38, 1.02), .016, col, 5, 0);
+  K.rod('met', P(-.16, .9), P(-.16, .95), .016, 0x222222, 5, 0); K.geo('met', new THREE.BoxGeometry(.24, .05, .1).rotateY(-ang).translate(...P(-.16, .97)), 0x151515, 0);
+}
+
+// =====================================================================
+//  OD PRIOR – život budovy: interiér sa kreslí len nablízku, posuvné dvere
+//  sa otvárajú pred ľuďmi, eskalátory vezú hráča, vo vnútri svieti
+//  chladné biele svetlo panelov (svetlá nočného systému sa presunú k nim)
+//  a na poschodí sa prechádzajú nakupujúci
+// =====================================================================
+const _pIn = new THREE.Color(0xe9edf2), _pInG = new THREE.Color(0x9a948a), _pV = new THREE.Vector3();
+function priorLife(P) {
+  const g = P.g, U = P.U, root = P.root, F1 = PRIOR.F1, sA = Math.sin(PRIOR.ang), cA = Math.cos(PRIOR.ang);
+  // dvere: 1 sever, 2 západ (vonkajšie), 3 západ (vnútorné)
+  const doors = [[2.8, 17.5, .1], [34.6, 8.8, .1], [36.0, 14.85, .1]].map(([s, t, y]) => ({ p: PRIOR.world(s, t), y }));
+  const W = (s0, t0, s1, t1) => [...PRIOR.world(s0, t0), ...PRIOR.world(s1, t1)];
+  const upper = [W(39.5, 13.5, 39.5, 33), W(36.6, 34.5, 36.6, 51), W(45.5, 34.5, 45.5, 51), W(41.5, 43.8, 41.5, 54)];
+  P.walksIn = [W(-3, 17.5, 42, 17.5), W(38.6, 18, 38.6, 45), W(34.6, -8, 34.6, 11.6), W(36.0, 11.6, 36.0, 21)];
+  const C = PRIOR.world(44, 30), shoppers = [];
+  let inF = 0, spawnT = 1, hb = null, hl = -1, bb = null, bl = -1;
+  P.state = { inside: false, floor: 0 };
+  const update = g.lifeTick;
+  g.lifeTick = function (dt) {
+    update.call(this, dt);
+    const cam = this.camera.position, ax = this.world.absX(cam.x), az = this.world.absZ(cam.z);
+    const dC = Math.hypot(ax - C[0], az - C[1]);
+    P.inner.visible = dC < 120;
+    if (dC > 260) return;
+    _pV.copy(cam); root.worldToLocal(_pV); U.uCamL.value.copy(_pV);
+    const [cs, ct] = PRIOR.local(ax, az), inside = PRIOR.inside(cs, ct) && cam.y < 9.6 && cam.y > -1;
+    P.state.inside = inside; P.state.floor = cam.y > 4.6 ? 1 : 0;
+    // ---- posuvné dvere: otvoria sa, keď je niekto do 3 m
+    const pl = this.player, pp = pl && !pl.inVehicle && !pl.dead ? pl.body.position : null;
+    for (let k = 0; k < 3; k++) {
+      const d = doors[k], dx = this.world.localX(d.p[0]), dz = this.world.localZ(d.p[1]);
+      let want = pp && (pp.x - dx) ** 2 + (pp.z - dz) ** 2 < 9.5 && pp.y < 3.5 ? 1 : 0;
+      if (!want) for (const c of this.civilians) { if (c.dead || c.frozen) continue; const q = c.body.position; if ((q.x - dx) ** 2 + (q.z - dz) ** 2 < 9 && q.y < 3.5) { want = 1; break; } }
+      const v = U.uDoor.value[k + 1]; U.uDoor.value[k + 1] = want ? Math.min(1, v + dt * 1.7) : Math.max(0, v - dt * 1.1);
+    }
+    // ---- eskalátory: hráč stojaci na rampe eskalátora sa vezie 0,5 m/s
+    if (pp && pl.grounded && pl.groundBody && pl.groundBody.userData && pl.groundBody.userData.esc) {
+      const e = pl.groundBody.userData.esc * .55 * Math.min(dt, .05); // ~0,43 m/s vodorovne po odrátaní trenia
+      pl.body.position.x += e * sA; pl.body.position.z += e * cA;
+    }
+    // ---- vozidlá narážajú do zábran pri dverách (skupina 64)
+    for (const v of this.vehicles) if (v.body) v.body.collisionFilterMask |= 64;
+    // ---- svetlo vo vnútri: rozptýlené svetlo a svetlá nočného systému pri paneloch nad hráčom
+    inF += ((inside ? 1 : 0) - inF) * Math.min(1, dt * 2.5);
+    const H = this.world.hemi;
+    if (inF > .002 || hb) {
+      if (!hb || H.intensity !== hl) hb = [H.intensity, H.color.getHex(), H.groundColor.getHex()];
+      H.intensity = hb[0] + (1.0 - hb[0]) * inF; H.color.setHex(hb[1]).lerp(_pIn, inF); H.groundColor.setHex(hb[2]).lerp(_pInG, inF);
+      hl = H.intensity;
+      if (inF <= .002) { H.intensity = hb[0]; H.color.setHex(hb[1]); H.groundColor.setHex(hb[2]); hb = null; }
+    }
+    // vo vnútri slabší bloom: desiatky LED panelov by inak zahalili celý obraz do bieleho oparu
+    const BP = this.bloomPass;
+    if (BP && (inF > .002 || bb)) {
+      if (!bb || BP.strength !== bl) bb = [BP.strength, BP.threshold];
+      BP.strength = bb[0] + (.2 - bb[0]) * inF; BP.threshold = bb[1] + (1.65 - bb[1]) * inF; bl = BP.strength;
+      if (inF <= .002) { BP.strength = bb[0]; BP.threshold = bb[1]; bb = null; }
+    }
+    if (inF > .02 && this.lampLights) {
+      const fl = P.state.floor, list = P.panels[fl], best = [];
+      for (const p of list) { const d = (p[0] - ct) ** 2 + (p[1] - cs) ** 2; if (best.length < 4 || d < best[3][0]) { best.push([d, p]); best.sort((a, b) => a[0] - b[0]); if (best.length > 4) best.pop(); } }
+      const gx0 = this.base.group.position.x, gz0 = this.base.group.position.z, y = (fl ? PRIOR.C1 : PRIOR.C0) - .06;
+      let i = 0;
+      for (const l of this.lampLights) {
+        const b = best[i]; if (!b) break;
+        const [x, z] = PRIOR.world(b[1][1], b[1][0]);
+        l.position.set(x + gx0, y, z + gz0); l.color.setHex(0xf2f5ff);
+        if (l.userData.spot) { l.intensity = 9 * inF; l.distance = 12; l.target.position.set(x + gx0, y - 3, z + gz0); }
+        else { l.intensity = 4 * inF; l.distance = 9; }
+        if (++i >= 4) break;
+      }
+    }
+    // ---- nakupujúci na poschodí (mestské trasy chodcov sú len na zemi)
+    for (let i = shoppers.length - 1; i >= 0; i--) if (!this.civilians.includes(shoppers[i])) shoppers.splice(i, 1);
+    spawnT -= dt;
+    if (spawnT <= 0) {
+      spawnT = 1.3;
+      if (dC < 75 && shoppers.length < 5 && this.civilians.length < 60) {
+        const r = upper[Math.floor(Math.random() * upper.length)], t = .1 + Math.random() * .8;
+        const c = new Civilian(r, t); c.solo = true; c.target = t < .5 ? 1 : 0; c.waitT = .3 + Math.random() * 2;
+        c.body.position.y = c.prevPos.y = c.renderPos.y = F1 + .93; c.body.velocity.set(0, 0, 0); c.prior1F = true;
+        shoppers.push(c);
+      }
+    }
   };
 }
 

@@ -755,6 +755,7 @@ class City {
     this.fixRoofs();
     yield [0.47, 'Mesto – pôdorysy budov'];
     this.buildRects();
+    this.rCnt[PRIOR.id] = 0; // OD Prior má vlastný model aj kolízie (098zz_prior.js)
     this.computeDoors();
     this.tiles = [];
     let tN = 0; const tAll = tiles.size;
@@ -792,6 +793,7 @@ class City {
     return out;
   }
   buildOne(G, i) {
+    if (i === PRIOR.id) return;
     this.buildBody(G, i);
     const t = this.tower.get(i); if (t) this.buildTower(G, i, t);
   }
@@ -1246,7 +1248,7 @@ class City {
   explode(pos, R, dmg) {
     const ax = game.world.absX(pos.x), az = game.world.absZ(pos.z), rr = R * 1.7;
     this.near(ax, az, rr, (i) => {
-      if (this.state[i] !== 0) return;
+      if (this.state[i] !== 0 || i === PRIOR.id) return;
       const d = Math.max(this.dist2D(i, ax, az), pos.y > this.curH[i] ? pos.y - this.curH[i] : 0);
       if (d > rr) return;
       this.hp[i] -= dmg * (1 - d / rr) * 1.4;
