@@ -6,7 +6,7 @@ Každý očíslovaný priečinok patrí jednému vzhľadu z výberu postáv. Obs
 | --- | --- | --- |
 | rifle.gltf | 1 | AK, podopretie predpažbia ľavou rukou a spätný ráz |
 | pistol.gltf | 2 | Pištoľ, obojručný úchop a pohyb záveru |
-| knife.gltf | 3 | Zvislý úchop, náprah, rez zľava doprava a návrat |
+| knife.gltf | 3 | Zvislý úchop, náprah, rez zľava doprava, spätný rez doľava a návrat |
 | fist.gltf | 5 | Zovretie prstov a úder |
 | torch.gltf | 6 | Baterka v pravej ruke |
 | vodka.gltf | 7 | Zdvihnutie fľaše pravou rukou a napitie |

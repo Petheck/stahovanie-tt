@@ -584,18 +584,19 @@ const HANDS=(()=>{
     R.position.copy(home);R.rotation.set(0,0,0);
     if(key==='knife'){
       const t=1-V.swing;
-      // Náprah doľava, stred rezu pri zásahu (t = .48), dobeh doprava a návrat.
+      // Náprah doľava, stred rezu pri zásahu (t = .48), spätný rez a stiahnutie ruky.
       const windup=ease(t,0,.32)-ease(t,.32,.66);
-      const slice=ease(t,.32,.66)-ease(t,.66,1);
-      const reach=ease(t,.08,.48)-ease(t,.52,.97);
+      const slice=ease(t,.32,.66)-ease(t,.66,.85);
+      const back=ease(t,.66,.85)-ease(t,.85,1);
+      const reach=ease(t,.08,.48)-ease(t,.79,1);
       const bend=ease(t,.13,.36)-ease(t,.36,.57);
-      const follow=ease(t,.48,.7)-ease(t,.7,.98);
-      const guard=ease(t,0,.25)-ease(t,.64,.98);
-      R.position.x+=-.296*windup+.214*slice;
-      R.position.y+=.05*windup-.048*reach-.022*slice;
-      R.position.z-=.225*reach+.055*windup+.046*slice;
-      R.rotation.set(-.07+.54*bend-.14*reach-.07*follow,.85+.18*windup-.12*reach-.38*slice,
-        -.025+.82*bend-1.04*follow+pulse,'ZXY');
+      const follow=ease(t,.48,.7)-ease(t,.7,.86);
+      const guard=ease(t,0,.25)-ease(t,.82,1);
+      R.position.x+=-.296*windup+.214*slice-.258*back;
+      R.position.y+=.05*windup-.048*reach-.022*slice+.077*back;
+      R.position.z-=.225*reach+.055*windup+.046*slice+.018*back;
+      R.rotation.set(-.07+.54*bend+.39*back-.14*reach-.07*follow,.85+.18*windup-.12*reach-.38*slice,
+        -.025+.82*bend+.78*back-1.04*follow+pulse,'ZXY');
       L.position.set(-.17-.052*guard,-.127-.049*guard+.006*step,-.32+.045*guard);
       curl(R,.96+.04*guard);
       curl(L,.31+.038*step+.19*guard);
