@@ -149,7 +149,8 @@ function carLightRig(car) {
   const y0=spec?-spec.base:sedan?-.716:bb.min.y, hw=spec?spec.width*.46:sedan?.826:(bb.max.x-bb.min.x)/2;
   const ly=spec?y0+spec.height*.46:sedan?.102:y0+.85, ty=spec?y0+spec.height*.56:sedan?.145:y0+.9;
   const rig = new THREE.Group(); root.add(rig);
-  const q = new THREE.PlaneGeometry(1, 1);
+  const q = CARL.quad ||= new THREE.PlaneGeometry(1, 1);
+  q.userData.shared = true;
   for (const s of [-1, 1]) {
     const h = new THREE.Mesh(q, M.head); h.scale.set(0.37, sedan ? .041 : .1, 1); h.position.set(s * hw * 0.66, ly, front - 0.03); h.rotation.y = Math.PI; rig.add(h);
   }
@@ -180,6 +181,7 @@ function carLightRig(car) {
   const _cu = Car.prototype.update;
   Car.prototype.update = function (dt, alpha) {
     _cu.call(this, dt, alpha);
+    if (!this.driver && !this.lightRig) return;
     if (this.lightRig === undefined) this.lightRig = carLightRig(this);
     const L = this.lightRig; if (!L) return;
     const on = !!this.driver && !this.destroyed;
@@ -192,7 +194,9 @@ function carLightRig(car) {
       (this.signal ? this.signal*light.position.x>0 : c.steer*light.position.x>.23);
     const rev = this.gear < 0 && c.throttle < -0.05;
     const brake = (!rev && c.throttle < -0.05 && vf > 0.3) || !!c.handbrake || (this.ai && this.ai.braking);
-    this.lightState = { brake, rev };
+    this.lightState ||= {};
+    this.lightState.brake = brake;
+    this.lightState.rev = rev;
     const k = brake ? 3.4 : 0.9;
     L.tailMat.color.setRGB(k, k * 0.05, k * 0.03);
     L.glowMat.opacity = brake ? 0.2 : 0.07;

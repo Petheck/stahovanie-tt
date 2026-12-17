@@ -3581,6 +3581,7 @@ class Car extends Vehicle {
     this.vehicle = veh;
   }
   fixedUpdate(dt) {
+    if (this.parked && !this.driver && this.body.sleepState === CANNON.Body.SLEEPING) return;
     const c = this.ctrl, veh = this.vehicle;
     if (this.destroyed) { for (let i = 0; i < 4; i++) { veh.applyEngineForce(0, i); veh.setBrake(30, i); } return; }
     const b = this.body;
@@ -3651,11 +3652,15 @@ class Car extends Vehicle {
   }
   update(dt, alpha) {
     this.interpolate(alpha);
-    this.updateWheels();
+    // Po uspatí dokonči poslednú polohu. Náraz aj vodič telo prebudia.
+    const resting = this.parked && !this.driver && this.body.sleepState === CANNON.Body.SLEEPING;
+    if (!resting || !this.wheelsResting) this.updateWheels();
+    this.wheelsResting = resting;
     this.commonUpdate(dt);
     if (this.destroyed) return;
     // guľomet – mieri kamerou (civilné auto guľomet nemá)
     const c = this.ctrl;
+    if (!this.gun && !this.driver && !this.engineVoice && !this.engineRunning) return;
     if (!this.gun) { this.updateEngineSound(clamp((this.rpm - 800) / 5600, 0, 1), this.load || 0); return; }
     if (this.driver && c.hasAim) {
       const inv = _q1.copy(this.renderQuat).invert();
@@ -5358,6 +5363,7 @@ class CameraRig {
     if (Math.abs(cam.fov - this.fov) > 0.01 || cam.userData.near !== cam.near) { cam.fov = this.fov; cam.userData.near = cam.near; cam.updateProjectionMatrix(); g.effects.setScale(g.renderer.domElement.height, cam.fov); }
     cam.updateMatrixWorld();
     // bod mierenia (stred obrazovky) pre zbrane vozidiel
+    if (v?.spec && !v.gun) return; // civilné auto nemá zbraň ani využitie pre 1,5 km lúč
     const fwd = cam.getWorldDirection(_v1);
     const from = cam.position;
     const to = _v2.copy(from).addScaledVector(fwd, 1500);
@@ -5985,6 +5991,10 @@ class Game {
     });
     // debug
     const dbg = $('debug');
+    if (!CITY_AI) {
+      $('dbgNoWanted').closest('label').hidden=true;
+      dbg.querySelector('[data-wanted]').parentElement.hidden=true;
+    }
     dbg.querySelectorAll('[data-spawn]').forEach((b) => b.onclick = () => this.debugSpawn(b.dataset.spawn));
     dbg.querySelectorAll('[data-wanted]').forEach((b) => b.onclick = () => { this.wanted.disabled = false; $('dbgNoWanted').checked = false; this.wanted.setLevel(parseInt(b.dataset.wanted, 10)); if (b.dataset.wanted === '0') this.wanted.reset(); });
     dbg.querySelectorAll('[data-tp]').forEach((b) => b.onclick = () => this.debugTeleport(b.dataset.tp));
@@ -9903,11 +9913,28 @@ class ParkedManager {
     this.fill(game.world.absX(p.x),game.world.absZ(p.z),1);
   }
   fill(x,z,limit){
-    const choices=[];
-    for(const slot of game.city.bays){
-      if(!slot.taken||slot.used||slot.blocked)continue;
-      const d=(slot.x-x)**2+(slot.z-z)**2;
-      if(d<155**2&&d>7**2)choices.push({slot,d});
+    // Po dokončení námestia a Prioru sú súradnice miest nemenné.
+    // Index obsahuje odkazy, takže obsadenosť ostáva aktuálna.
+    const size=160;
+    if(!this.sectors){
+      this.sectors=new Map();
+      for(const slot of game.city.bays){
+        const key=Math.floor(slot.x/size)*100003+Math.floor(slot.z/size);
+        if(!this.sectors.has(key))this.sectors.set(key,[]);
+        this.sectors.get(key).push(slot);
+      }
+    }
+    const choices=this.choices ||= [];
+    choices.length=0;
+    const sx=Math.floor(x/size), sz=Math.floor(z/size);
+    for(let i=sx-1;i<=sx+1;i++)for(let j=sz-1;j<=sz+1;j++){
+      const slots=this.sectors.get(i*100003+j);
+      if(!slots)continue;
+      for(const slot of slots){
+        if(!slot.taken||slot.used||slot.blocked)continue;
+        const d=(slot.x-x)**2+(slot.z-z)**2;
+        if(d<155**2&&d>7**2)choices.push({slot,d});
+      }
     }
     choices.sort((a,b)=>a.d-b.d);
     for(const {slot} of choices){
@@ -12171,6 +12198,9 @@ class VegTrees {
     this.grid = new Map(); this.G = 64;
     for (let i = 0; i < items.length; i += 4) { const k = this.key(items[i], items[i + 1]); let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(i); }
     this.M = M;
+    this.frustum = new THREE.Frustum();
+    this.projView = new THREE.Matrix4();
+    this.bounds = new THREE.Sphere();
   }
   key(x, z) { return (Math.floor(x / this.G) + 1000) * 10000 + Math.floor(z / this.G) + 1000; }
   inst(i, im, c) {
@@ -12192,14 +12222,17 @@ class VegTrees {
     bark.frustumCulled = leaves.frustumCulled = false; bark.count = leaves.count = 0;
     bark.layers.enable(28); leaves.layers.enable(28);
     this.group.add(bark, leaves);
-    h = { bark, leaves, cap }; this.hi.set(key, h); return h;
+    // Obal kmeňa aj koruny vrátane rezervy na vietor.
+    const sphere = g.bark.boundingSphere.clone().union(g.leaves.boundingSphere);
+    sphere.radius += 2;
+    h = { bark, leaves, cap, sphere, visibleIds:new Int32Array(cap) }; this.hi.set(key, h); return h;
   }
   update() {
     const cp = game.camera.position; VEG_UNI.uCam.value.copy(cp);
     const ax = game.world.absX(cp.x), az = game.world.absZ(cp.z);
     const R = this.R;
     // vysoko nad mestom (lietadlo) len impostory
-    if (cp.y > Math.max(70, R * 0.7)) { if(this.floor) this.floor.shade.count=this.floor.stone.count=this.floor.litter.count=0; VEG_UNI.uHiR.value = 0; for (const [, h] of this.hi) h.bark.count = h.leaves.count = 0; this.last.set(1e9, 1e9); return; }
+    if (cp.y > Math.max(70, R * 0.7)) { if(this.floor) this.floor.shade.count=this.floor.stone.count=this.floor.litter.count=0; VEG_UNI.uHiR.value = 0; for (const h of this.hi.values()) { h.ids=null; h.bark.count = h.leaves.count = 0; } this.last.set(1e9, 1e9); return; }
     VEG_UNI.uHiR.value = R;
     if (Math.hypot(ax - this.last.x, az - this.last.y) < 15) return;
     this.last.set(ax, az);
@@ -12214,13 +12247,45 @@ class VegTrees {
       }
     }
     groveFloor(this,want,ax,az);
-    for (const [key, h] of this.hi) if (!want.has(key)) h.bark.count = h.leaves.count = 0;
+    for (const [key, h] of this.hi) if (!want.has(key)) { h.ids=null; h.bark.count = h.leaves.count = 0; }
     for (const [key, l] of want) {
       const sp = key.slice(0, -1), v = +key.slice(-1), h = this.hiMesh(sp, v, l.length);
-      l.forEach((i, c) => this.inst(i, h.bark, c));
-      h.bark.count = h.leaves.count = l.length;
-      h.bark.instanceMatrix.needsUpdate = true; if (h.bark.instanceColor) h.bark.instanceColor.needsUpdate = true;
-      if (h.leaves.instanceColor !== h.bark.instanceColor) { h.leaves.instanceColor = h.bark.instanceColor; }
+      h.ids = l;
+    }
+  }
+  // Hi a impostor majú rovnaký transform. Do spoločnej dávky kmeňov
+  // a listov kopírujeme iba viditeľné stromy, ak sa zmenil ich výber.
+  cullDetail(camera) {
+    if (!this.loIdx) return;
+    camera.updateMatrixWorld();
+    this.frustum.setFromProjectionMatrix(this.projView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    const offset=this.group.position, R2=this.R*this.R;
+    for (const h of this.hi.values()) {
+      if (!h.ids) continue;
+      let count=0, dirty=false;
+      for (const i of h.ids) {
+        const ref=this.loIdx.get(i);
+        if (!ref || this.broken.has(i)) continue;
+        const [tile,index]=ref;
+        tile.getMatrixAt(index,_vegM4);
+        const e=_vegM4.elements;
+        if ((e[12]+offset.x-camera.position.x)**2+(e[14]+offset.z-camera.position.z)**2 > R2) continue;
+        this.bounds.copy(h.sphere).applyMatrix4(_vegM4).translate(offset);
+        if (!this.frustum.intersectsSphere(this.bounds)) continue;
+        if (count>=h.bark.count || h.visibleIds[count]!==i) {
+          h.visibleIds[count]=i;
+          h.bark.setMatrixAt(count,_vegM4);
+          tile.getColorAt(index,_vegCol);
+          h.bark.setColorAt(count,_vegCol);
+          dirty=true;
+        }
+        count++;
+      }
+      h.bark.count=h.leaves.count=count;
+      if (dirty) {
+        h.leaves.instanceColor=h.bark.instanceColor;
+        h.bark.instanceColor.needsUpdate=h.bark.instanceMatrix.needsUpdate=true;
+      }
     }
   }
 }
@@ -12910,7 +12975,8 @@ function carLightRig(car) {
   const y0=spec?-spec.base:sedan?-.716:bb.min.y, hw=spec?spec.width*.46:sedan?.826:(bb.max.x-bb.min.x)/2;
   const ly=spec?y0+spec.height*.46:sedan?.102:y0+.85, ty=spec?y0+spec.height*.56:sedan?.145:y0+.9;
   const rig = new THREE.Group(); root.add(rig);
-  const q = new THREE.PlaneGeometry(1, 1);
+  const q = CARL.quad ||= new THREE.PlaneGeometry(1, 1);
+  q.userData.shared = true;
   for (const s of [-1, 1]) {
     const h = new THREE.Mesh(q, M.head); h.scale.set(0.37, sedan ? .041 : .1, 1); h.position.set(s * hw * 0.66, ly, front - 0.03); h.rotation.y = Math.PI; rig.add(h);
   }
@@ -12941,6 +13007,7 @@ function carLightRig(car) {
   const _cu = Car.prototype.update;
   Car.prototype.update = function (dt, alpha) {
     _cu.call(this, dt, alpha);
+    if (!this.driver && !this.lightRig) return;
     if (this.lightRig === undefined) this.lightRig = carLightRig(this);
     const L = this.lightRig; if (!L) return;
     const on = !!this.driver && !this.destroyed;
@@ -12953,7 +13020,9 @@ function carLightRig(car) {
       (this.signal ? this.signal*light.position.x>0 : c.steer*light.position.x>.23);
     const rev = this.gear < 0 && c.throttle < -0.05;
     const brake = (!rev && c.throttle < -0.05 && vf > 0.3) || !!c.handbrake || (this.ai && this.ai.braking);
-    this.lightState = { brake, rev };
+    this.lightState ||= {};
+    this.lightState.brake = brake;
+    this.lightState.rev = rev;
     const k = brake ? 3.4 : 0.9;
     L.tailMat.color.setRGB(k, k * 0.05, k * 0.03);
     L.glowMat.opacity = brake ? 0.2 : 0.07;
@@ -18733,6 +18802,7 @@ Game.prototype.perfCull = function () {
   const _r = Game.prototype.render;
   Game.prototype.render = function () {
     this.perfCull();
+    this.plots.veg.cullDetail(this.camera);
     return _r.call(this);
   };
 }

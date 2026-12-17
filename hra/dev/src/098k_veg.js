@@ -373,6 +373,9 @@ class VegTrees {
     this.grid = new Map(); this.G = 64;
     for (let i = 0; i < items.length; i += 4) { const k = this.key(items[i], items[i + 1]); let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(i); }
     this.M = M;
+    this.frustum = new THREE.Frustum();
+    this.projView = new THREE.Matrix4();
+    this.bounds = new THREE.Sphere();
   }
   key(x, z) { return (Math.floor(x / this.G) + 1000) * 10000 + Math.floor(z / this.G) + 1000; }
   inst(i, im, c) {
@@ -394,14 +397,17 @@ class VegTrees {
     bark.frustumCulled = leaves.frustumCulled = false; bark.count = leaves.count = 0;
     bark.layers.enable(28); leaves.layers.enable(28);
     this.group.add(bark, leaves);
-    h = { bark, leaves, cap }; this.hi.set(key, h); return h;
+    // Obal kmeňa aj koruny vrátane rezervy na vietor.
+    const sphere = g.bark.boundingSphere.clone().union(g.leaves.boundingSphere);
+    sphere.radius += 2;
+    h = { bark, leaves, cap, sphere, visibleIds:new Int32Array(cap) }; this.hi.set(key, h); return h;
   }
   update() {
     const cp = game.camera.position; VEG_UNI.uCam.value.copy(cp);
     const ax = game.world.absX(cp.x), az = game.world.absZ(cp.z);
     const R = this.R;
     // vysoko nad mestom (lietadlo) len impostory
-    if (cp.y > Math.max(70, R * 0.7)) { if(this.floor) this.floor.shade.count=this.floor.stone.count=this.floor.litter.count=0; VEG_UNI.uHiR.value = 0; for (const [, h] of this.hi) h.bark.count = h.leaves.count = 0; this.last.set(1e9, 1e9); return; }
+    if (cp.y > Math.max(70, R * 0.7)) { if(this.floor) this.floor.shade.count=this.floor.stone.count=this.floor.litter.count=0; VEG_UNI.uHiR.value = 0; for (const h of this.hi.values()) { h.ids=null; h.bark.count = h.leaves.count = 0; } this.last.set(1e9, 1e9); return; }
     VEG_UNI.uHiR.value = R;
     if (Math.hypot(ax - this.last.x, az - this.last.y) < 15) return;
     this.last.set(ax, az);
@@ -416,13 +422,45 @@ class VegTrees {
       }
     }
     groveFloor(this,want,ax,az);
-    for (const [key, h] of this.hi) if (!want.has(key)) h.bark.count = h.leaves.count = 0;
+    for (const [key, h] of this.hi) if (!want.has(key)) { h.ids=null; h.bark.count = h.leaves.count = 0; }
     for (const [key, l] of want) {
       const sp = key.slice(0, -1), v = +key.slice(-1), h = this.hiMesh(sp, v, l.length);
-      l.forEach((i, c) => this.inst(i, h.bark, c));
-      h.bark.count = h.leaves.count = l.length;
-      h.bark.instanceMatrix.needsUpdate = true; if (h.bark.instanceColor) h.bark.instanceColor.needsUpdate = true;
-      if (h.leaves.instanceColor !== h.bark.instanceColor) { h.leaves.instanceColor = h.bark.instanceColor; }
+      h.ids = l;
+    }
+  }
+  // Hi a impostor majú rovnaký transform. Do spoločnej dávky kmeňov
+  // a listov kopírujeme iba viditeľné stromy, ak sa zmenil ich výber.
+  cullDetail(camera) {
+    if (!this.loIdx) return;
+    camera.updateMatrixWorld();
+    this.frustum.setFromProjectionMatrix(this.projView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    const offset=this.group.position, R2=this.R*this.R;
+    for (const h of this.hi.values()) {
+      if (!h.ids) continue;
+      let count=0, dirty=false;
+      for (const i of h.ids) {
+        const ref=this.loIdx.get(i);
+        if (!ref || this.broken.has(i)) continue;
+        const [tile,index]=ref;
+        tile.getMatrixAt(index,_vegM4);
+        const e=_vegM4.elements;
+        if ((e[12]+offset.x-camera.position.x)**2+(e[14]+offset.z-camera.position.z)**2 > R2) continue;
+        this.bounds.copy(h.sphere).applyMatrix4(_vegM4).translate(offset);
+        if (!this.frustum.intersectsSphere(this.bounds)) continue;
+        if (count>=h.bark.count || h.visibleIds[count]!==i) {
+          h.visibleIds[count]=i;
+          h.bark.setMatrixAt(count,_vegM4);
+          tile.getColorAt(index,_vegCol);
+          h.bark.setColorAt(count,_vegCol);
+          dirty=true;
+        }
+        count++;
+      }
+      h.bark.count=h.leaves.count=count;
+      if (dirty) {
+        h.leaves.instanceColor=h.bark.instanceColor;
+        h.bark.instanceColor.needsUpdate=h.bark.instanceMatrix.needsUpdate=true;
+      }
     }
   }
 }

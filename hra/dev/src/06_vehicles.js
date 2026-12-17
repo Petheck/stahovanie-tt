@@ -280,6 +280,7 @@ class Car extends Vehicle {
     this.vehicle = veh;
   }
   fixedUpdate(dt) {
+    if (this.parked && !this.driver && this.body.sleepState === CANNON.Body.SLEEPING) return;
     const c = this.ctrl, veh = this.vehicle;
     if (this.destroyed) { for (let i = 0; i < 4; i++) { veh.applyEngineForce(0, i); veh.setBrake(30, i); } return; }
     const b = this.body;
@@ -350,11 +351,15 @@ class Car extends Vehicle {
   }
   update(dt, alpha) {
     this.interpolate(alpha);
-    this.updateWheels();
+    // Po uspatí dokonči poslednú polohu. Náraz aj vodič telo prebudia.
+    const resting = this.parked && !this.driver && this.body.sleepState === CANNON.Body.SLEEPING;
+    if (!resting || !this.wheelsResting) this.updateWheels();
+    this.wheelsResting = resting;
     this.commonUpdate(dt);
     if (this.destroyed) return;
     // guľomet – mieri kamerou (civilné auto guľomet nemá)
     const c = this.ctrl;
+    if (!this.gun && !this.driver && !this.engineVoice && !this.engineRunning) return;
     if (!this.gun) { this.updateEngineSound(clamp((this.rpm - 800) / 5600, 0, 1), this.load || 0); return; }
     if (this.driver && c.hasAim) {
       const inv = _q1.copy(this.renderQuat).invert();

@@ -66,6 +66,7 @@ Game.prototype.perfCull = function () {
   const _r = Game.prototype.render;
   Game.prototype.render = function () {
     this.perfCull();
+    this.plots.veg.cullDetail(this.camera);
     return _r.call(this);
   };
 }

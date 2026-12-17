@@ -116,6 +116,7 @@ class CameraRig {
     if (Math.abs(cam.fov - this.fov) > 0.01 || cam.userData.near !== cam.near) { cam.fov = this.fov; cam.userData.near = cam.near; cam.updateProjectionMatrix(); g.effects.setScale(g.renderer.domElement.height, cam.fov); }
     cam.updateMatrixWorld();
     // bod mierenia (stred obrazovky) pre zbrane vozidiel
+    if (v?.spec && !v.gun) return; // civilné auto nemá zbraň ani využitie pre 1,5 km lúč
     const fwd = cam.getWorldDirection(_v1);
     const from = cam.position;
     const to = _v2.copy(from).addScaledVector(fwd, 1500);
@@ -743,6 +744,10 @@ class Game {
     });
     // debug
     const dbg = $('debug');
+    if (!CITY_AI) {
+      $('dbgNoWanted').closest('label').hidden=true;
+      dbg.querySelector('[data-wanted]').parentElement.hidden=true;
+    }
     dbg.querySelectorAll('[data-spawn]').forEach((b) => b.onclick = () => this.debugSpawn(b.dataset.spawn));
     dbg.querySelectorAll('[data-wanted]').forEach((b) => b.onclick = () => { this.wanted.disabled = false; $('dbgNoWanted').checked = false; this.wanted.setLevel(parseInt(b.dataset.wanted, 10)); if (b.dataset.wanted === '0') this.wanted.reset(); });
     dbg.querySelectorAll('[data-tp]').forEach((b) => b.onclick = () => this.debugTeleport(b.dataset.tp));

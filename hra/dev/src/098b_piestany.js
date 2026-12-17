@@ -549,11 +549,28 @@ class ParkedManager {
     this.fill(game.world.absX(p.x),game.world.absZ(p.z),1);
   }
   fill(x,z,limit){
-    const choices=[];
-    for(const slot of game.city.bays){
-      if(!slot.taken||slot.used||slot.blocked)continue;
-      const d=(slot.x-x)**2+(slot.z-z)**2;
-      if(d<155**2&&d>7**2)choices.push({slot,d});
+    // Po dokončení námestia a Prioru sú súradnice miest nemenné.
+    // Index obsahuje odkazy, takže obsadenosť ostáva aktuálna.
+    const size=160;
+    if(!this.sectors){
+      this.sectors=new Map();
+      for(const slot of game.city.bays){
+        const key=Math.floor(slot.x/size)*100003+Math.floor(slot.z/size);
+        if(!this.sectors.has(key))this.sectors.set(key,[]);
+        this.sectors.get(key).push(slot);
+      }
+    }
+    const choices=this.choices ||= [];
+    choices.length=0;
+    const sx=Math.floor(x/size), sz=Math.floor(z/size);
+    for(let i=sx-1;i<=sx+1;i++)for(let j=sz-1;j<=sz+1;j++){
+      const slots=this.sectors.get(i*100003+j);
+      if(!slots)continue;
+      for(const slot of slots){
+        if(!slot.taken||slot.used||slot.blocked)continue;
+        const d=(slot.x-x)**2+(slot.z-z)**2;
+        if(d<155**2&&d>7**2)choices.push({slot,d});
+      }
     }
     choices.sort((a,b)=>a.d-b.d);
     for(const {slot} of choices){
