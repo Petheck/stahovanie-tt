@@ -104,7 +104,7 @@ a `node --check`.
 | `098r_multiplayer.js` | multiplayer cez `claude.use('room')` (presence) |
 | `098s_roads.js` | **cesty**: križovatky so zaoblenými rohmi, súvislé pásy, chodníky s obrubníkmi, vodorovné značenie, prispôsobenie terénu |
 | `098t_street.js` | fyzické obrubníky (12 cm), dopravné značky (zvaliteľné) |
-| `098u_bus.js` | autobus MHD, linka cez zastávky, únos |
+| `098u_bus.js` | MHD: model midibusu, 11 reálnych liniek, cestovný poriadok ≤ 240 s, stanica so stojiskami, nástup/výstup, únos |
 | `098v_bridges.js` | 3D mosty (doska, piliere, zábradlie, lampy, fyzika mostovky) |
 | `098w_colliders.js` | **hitboxy** všetkých objektov (lampy, mobiliár, zvodidlá) – zásobník telies okolo hráča |
 | `098x_shadows.js` | kontaktné tiene áut a ľudí, mesačné tiene, počet tieňových svetiel |
@@ -234,3 +234,27 @@ a `node --check`.
    a urob snímky (`test/cams.js`) – pozri sa na ne.
 3. Commit (správa po slovensky, s atribúciou podľa pokynov prostredia), push na vývojovú vetvu.
 4. Republikuj artefakt (len `index.html`, ostatné súbory ostávajú).
+
+## MHD (098u_bus.js)
+- **Linky** podľa mapy liniek MHD Piešťany (imhd.sk, platí od 14.12.2025): 1, 2, 3, 4, 8, 11, 12, 13, 14, 18, 20.
+  Zoznam zastávok je v `MHD_LINES`. Linka ide tam a späť (18 je okružná) a cez stojisko na stanici.
+  Trasy sú **približné**: poradie je odčítané z mapy, vetvy sú zjednodušené. Úseky na Kúpeľnom ostrove, v Kocuriciach
+  a v okolitých obciach sú mimo hrateľnej oblasti, preto sa vynechávajú.
+- **Zastávky** sú skutočné prístrešky z dát (`game.infra.busStops`). Ak v opačnom smere nie je prístrešok,
+  pribudne označník na druhej strane cesty (`mhd.extra`). Na každej zastávke je tabuľa s číslami liniek.
+- **Trasy** po uliciach: Dijkstra cez stavy „čiara + smer“, bez otočiek a ostrých obratov, uprednostňuje hlavné cesty.
+- **Cestovný poriadok**: perióda P = 480 s a intervaly H ∈ {240, 480} s. Linky s H = 240 s pokryjú všetky zastávky
+  (greedy set cover), takže každá zastávka má autobus najviac každých 240 s.
+  - Počet autobusov je N = ceil(okruh / H). Rezerva ide polovicou do jazdy a polovicou do státia na stojisku.
+  - Posuny φ sú zvolené tak, aby linky na spoločných úsekoch nechodili naraz.
+  - Tabuľka poriadku sa pri štarte vypíše do konzoly.
+- **Stanica** pri Žel. stanici: stojiská s číslom linky (žltý obdĺžnik a tabuľa). Autobus tam zaparkuje,
+  všetci vystúpia, nastúpia noví a odchádza podľa poriadku.
+- **Výkon**: všetky autobusy jazdia virtuálne (`vstate`). Do 250 m od hráča sa z nich stane 3D autobus
+  zo zásobníka (5 + 1, pripravené vopred), za 330 m sa vrátia do virtuálneho režimu. Zaseknutý autobus mimo pohľadu sa vráti tiež.
+- **Cestujúci**: pred príchodom čaká na zastávke aspoň 1 NPC (zjaví sa mimo pohľadu). Pri zastavení aspoň 1 vystúpi
+  a ide po chodníku preč a aspoň 1 nastúpi predné dvere. Dvere sa zatvoria až po nástupe.
+- **Model**: mestský midibus 9,6 m podľa fotiek (`hra/predmety/autobus_mhd/`), bez log prevádzkovateľa.
+- **Test**: `hra/dev/test/mhd.js` overuje poriadok (simulácia 30 min, medzera ≤ 240 s), 3D autobusy pri Auparku
+  a Prednádraží (nástup/výstup, zaseknutie, mimo trasy) a parkovanie na správnom stojisku. Robí aj fotky.
+

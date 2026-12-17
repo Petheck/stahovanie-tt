@@ -15,6 +15,6 @@ const OUT = require('path').join(__dirname, '../out') + '/';
     }, off);
     await page.screenshot({ path: OUT + name + '.jpg', type: 'jpeg', quality: 88 });
   }
-  console.log('ERR', errors.filter((e) => e.includes('pageerror')).join('\n').slice(0, 800));
+  console.log('MHD', await page.evaluate(() => { const M = window.__game.mhd; return M.lines.length + ' liniek, ' + M.vbuses.length + ' autobusov, max medzera ' + Math.round(M.worstGap) + ' s'; })); console.log('ERR', errors.filter((e) => e.includes('pageerror')).join('\n').slice(0, 800));
   await browser.close();
 })();
