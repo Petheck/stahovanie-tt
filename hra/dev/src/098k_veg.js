@@ -6,13 +6,17 @@ const VEG_UNI = { uCam: { value: new THREE.Vector3() }, uHiR: { value: 120 } };
 const VEGT = {};
 async function loadVegTextures() {
   const load = (url) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = url; });
-  const [f, g, b, p] = await Promise.all([load(VEG_TEX.foliage), load(VEG_TEX.grass), load(VEG_TEX.bark), load(VEG_PLANTS.tex)]);
+  const [f, g, b, p, atlas] = await Promise.all([load(VEG_TEX.foliage), load(VEG_TEX.grass), load(VEG_TEX.bark), load(VEG_PLANTS.tex),window.bakeTrees?null:load(TREE_ATLAS.src)]);
   const mk = (im, wrap) => {
     let t;
     if (im) t = new THREE.Texture(im);
     else { const cv = document.createElement('canvas'); cv.width = cv.height = 8; const c = cv.getContext('2d'); c.fillStyle = '#4d6b35'; c.fillRect(0, 0, 8, 8); t = new THREE.CanvasTexture(cv); }
     t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (wrap) t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t;
   };
+  if(atlas){
+    VEGT.atlas=mk(atlas);
+    VEGT.atlas.flipY=false; // pixely z WebGL sú už uložené zdola nahor
+  }
   VEGT.foliage = mk(f); VEGT.grass = mk(g); VEGT.bark = mk(b, true); VEGT.plants = mk(p);
 }
 // atlas listov (flipY): koruna A, koruna B, ihličnatá vetva 1, vetva 2
@@ -332,15 +336,22 @@ class VegTrees {
   constructor(group, items) {
     this.group = group; this.items = items; this.tiles = []; this.hi = new Map(); this.last = new THREE.Vector2(1e9, 1e9);
     const M = vegMaterials();
-    // Dve siluety každého druhu, z prvej sa pripraví aj vzdialený pohľad.
-    this.geos = {};
-    for (const nm in VEG_SPECIES) { const s = VEG_SPECIES[nm], nv = 2; this.geos[nm] = []; for (let v = 0; v < nv; v++) this.geos[nm].push(s.f(s.o, 1000 + v * 77 + nm.length * 13)); }
-    // Jeden pôvodný variant a jeden z FBX. Spoločná mierka podľa druhu.
-    for(const [nm,i] of Object.entries({round:1,lime:2,maple:0,chestnut:2,oak:0,fruit:1})){
-      this.geos[nm][0]=groveTree(VEG_SPECIES[nm].o,i,145+i);
+    // Detailnú geometriu vytvárame až pri prvom výskyte v okolí hráča.
+    // Rovnaké varianty sa používajú aj pri poškodení stromu.
+    this.geos={};
+    const imported={round:1,lime:2,maple:0,chestnut:2,oak:0,fruit:1};
+    for(const [nm,species] of Object.entries(VEG_SPECIES)){
+      const variants=this.geos[nm]=new Array(2);
+      for(let v=0;v<2;v++)Object.defineProperty(variants,v,{configurable:true,get(){
+        const i=imported[nm];
+        const geo=v===0&&i!==undefined?groveTree(species.o,i,145+i):
+          species.f(species.o,1000+v*77+nm.length*13);
+        Object.defineProperty(variants,v,{value:geo});
+        return geo;
+      }});
     }
-    const first = {}; for (const nm in this.geos) first[nm] = this.geos[nm][0];
-    const imp = vegBakeImpostors(game.renderer, first);
+    const imp=VEGT.atlas?{tex:VEGT.atlas,info:TREE_ATLAS.info}:
+      vegBakeImpostors(game.renderer,Object.fromEntries(Object.entries(this.geos).map(([k,v])=>[k,v[0]])));
     this.imp = imp;
     const loMat = (mode) => { const m = new THREE.MeshLambertMaterial({ map: imp.tex, vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide }); m.userData.glow = 0.076; return m; };
     this.loMat = loMat(2); this.loMatFar = loMat(3);

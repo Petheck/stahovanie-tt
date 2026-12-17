@@ -222,13 +222,11 @@ Game.prototype.warmup = async function (prog) {
     if (this.infra) { this.infra.visT = 0; this.infra.update(0); }
     this.lifeT = 0; this.lifeTick(0.3);
   } catch (e) { console.warn('warmup', e); }
-  try { if (this.renderer.compileAsync) await this.renderer.compileAsync(this.scene, this.camera); else this.renderer.compile(this.scene, this.camera); } catch (e) { this.renderer.compile(this.scene, this.camera); }
-  if (this.initPerf) this.initPerf();
-  await prog(93, 'Príprava grafiky celého mesta');
-  if (this.prewarm) this.prewarm();
-  if (this.prebuildCivilians) this.prebuildCivilians(30);
-  await prog(96, 'Prvý obraz');
-  this.render(); await prog(98, 'Prvý obraz'); this.render();
+  // Three pripraví programy pri prvom použití viditeľných materiálov.
+  // Ponecháme aktívne dlaždice, orezanie kamerou aj bežný rozsah tieňov.
+  this.initPerf();
+  await prog(96, 'Prvý pohľad na mesto');
+  this.render();
   this.ready = true;
   await prog(100, 'Pripravené');
 };

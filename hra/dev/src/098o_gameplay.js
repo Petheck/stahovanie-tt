@@ -16,7 +16,7 @@ Game.prototype.initGameplay = function () {
   this.vodka={sips:0};this.drunk=0;this.itemAnim=null;
   this.fpView = true;
   this.wheel = { open: false, sel: -1, vx: 0, vy: 0 };
-  window.addEventListener('keydown', (e) => { if (e.code === 'Tab') e.preventDefault(); });
+  window.addEventListener('keydown', (e) => { if (this.started && e.code === 'Tab') e.preventDefault(); });
   this.buildViewmodels();
   // záblesk z hlavne osvetlí okolie (svetlo existuje stále – bez prekompilovania shaderov)
   this.muzzleL = new THREE.PointLight(0xffc27a, 0, 14, 1.8); this.scene.add(this.muzzleL);

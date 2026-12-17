@@ -207,30 +207,6 @@ for (const M of [CivilianManager, TrafficManager, ParkedManager]) {
   const _s = M.prototype.spawn;
   M.prototype.spawn = function () { if (game._spawnT === game.time) return; game._spawnT = game.time; return _s.call(this); };
 }
-// ---------------------------------------------------------------- predpríprava pri načítaní: všetky shadery, geometria a textúry naraz
-Game.prototype.prewarm = function () {
-  const R = this.renderer, scene = this.scene, saved = [], fc = [];
-  const extra = new THREE.Group(); scene.add(extra);
-  try {
-    // materiály, ktoré vznikajú až počas hry (škrabance, praskliny, padajúce stromy, brány)
-    const T = crashTex(), pl = new THREE.PlaneGeometry(1, 1);
-    for (const m of [T.scratchMat, T.crackMat]) { const x = new THREE.Mesh(pl, m); x.position.copy(this.camera.position); extra.add(x); }
-    const V = this.plots && this.plots.veg;
-    if (V) { const fb = V.fallBark || (V.fallBark = new THREE.MeshLambertMaterial({ map: VEGT.bark, vertexColors: true })); const fl = V.fallLeaf || (V.fallLeaf = new THREE.MeshLambertMaterial({ map: VEGT.foliage, vertexColors: true, alphaTest: 0.45, side: THREE.DoubleSide })); for (const m of [fb, fl]) { const x = new THREE.Mesh(pl, m); x.castShadow = true; extra.add(x); } }
-    let gate = null; if (this.plots && this.plots.gates) { gate = this.plots.gates.find((g) => !g.live && !g.broken); if (gate) this.plots.loadGate(gate); }
-    scene.traverse((o) => { if (!o.visible) { saved.push(o); o.visible = true; } if ((o.isMesh || o.isPoints || o.isLine) && o.frustumCulled) { fc.push(o); o.frustumCulled = false; } });
-    // tieň mesiaca dočasne cez celé mesto → pripravia sa aj tieňové shadery všetkých druhov objektov
-    const sun = this.world.sun, sc = sun && sun.castShadow ? sun.shadow.camera : null, ext = sc ? [sc.left, sc.right, sc.top, sc.bottom, sc.far] : null;
-    if (sc) { sc.left = sc.bottom = -7000; sc.right = sc.top = 7000; sc.far = Math.max(sc.far, 9000); sc.updateProjectionMatrix(); }
-    const rt = new THREE.WebGLRenderTarget(64, 64);
-    R.setRenderTarget(rt); R.render(scene, this.camera); R.setRenderTarget(null); rt.dispose();
-    if (sc) { [sc.left, sc.right, sc.top, sc.bottom, sc.far] = ext; sc.updateProjectionMatrix(); }
-    if (gate) this.plots.unloadGate(gate);
-  } catch (e) { console.warn('prewarm', e); }
-  for (const o of saved) o.visible = false; for (const o of fc) o.frustumCulled = true;
-  scene.remove(extra);
-  scene.traverse((o) => { if (o.isLight && o.shadow) o.shadow.needsUpdate = true; });
-};
 // ---------------------------------------------------------------- dynamické rozlíšenie: drží ~60 FPS (pri poklese zníži rozlíšenie, pri rezerve zvýši)
 Game.prototype.applyResolution = function () {
   const pr = Math.min(window.devicePixelRatio || 1, 1.5) * this.settings.res * (this.drs || 1);

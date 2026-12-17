@@ -138,6 +138,7 @@ class Input {
     this.enabled = true;
     const gameKeys = new Set(['Space', 'Tab', 'F1', 'F9', 'Digit3', 'Digit4', 'Backquote', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'AltLeft']);
     window.addEventListener('keydown', (e) => {
+      if (!game.started) return;
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       if (gameKeys.has(e.code) || (e.ctrlKey && this.locked)) e.preventDefault();
       if (!this.keys.has(e.code)) this.hits.add(e.code);
@@ -465,4 +466,12 @@ class AudioManager {
       for (const n of [v.out, v.lp, v.pan, ...Object.values(v.params)]) { if (n) try { n.disconnect(); } catch (e) { /* */ } }
     }, 300);
   }
+}
+
+// Natívny dekodér v novších prehliadačoch, bez dočasného poľa čísel v starších.
+function decodeBytes(encoded){
+  if(Uint8Array.fromBase64)return Uint8Array.fromBase64(encoded);
+  const raw=atob(encoded), result=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)result[i]=raw.charCodeAt(i);
+  return result;
 }

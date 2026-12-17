@@ -2,48 +2,28 @@
 //  ŠTART
 // =====================================================================
 window.__booting = true;
-// načítavacia obrazovka: každé percento sa zobrazí samostatne (po jednom za snímku), čiara pod ním sa posúva s ním
-const LOADUI = { target: 0, shown: 0, labels: [], lbl: '' };
-const __el = (id) => document.getElementById(id);
-const __showPct = (v) => { const b = __el('loadbar'), t = __el('loadpct'); if (b) b.style.width = v + '%'; if (t) t.textContent = v + ' %'; };
-__showPct(0);
-// popis fázy sa mení spolu so zobrazeným číslom (nepredbieha ho)
-const __showLbl = () => { let t = ''; for (const [p, l] of LOADUI.labels) if (p <= LOADUI.shown) t = l; if (t && t !== LOADUI.lbl) { LOADUI.lbl = t; const el = __el('loadlbl'); if (el) el.textContent = t; } };
-(function tick() {
-  if (LOADUI.shown < Math.floor(LOADUI.target)) { LOADUI.shown++; __showPct(LOADUI.shown); __showLbl(); }
-  if (LOADUI.shown < 100) requestAnimationFrame(tick);
-})();
-const __prog = async (p, label) => {
-  LOADUI.target = Math.max(LOADUI.target, Math.min(100, p));
-  if (label && (!LOADUI.labels.length || LOADUI.labels[LOADUI.labels.length - 1][1] !== label)) LOADUI.labels.push([Math.floor(LOADUI.target), label]);
-  __showLbl();
-  // nechať prehliadač vykresliť snímku (ďalšie percento) – aj keď je karta na pozadí
-  await new Promise((r) => { let done = false; const f = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(f); setTimeout(f, 40); });
-};
-// počkať, kým počítadlo dôjde postupne až na 100 %
-const __waitPct = () => new Promise((r) => { const w = () => { if (document.hidden) { LOADUI.shown = 100; __showPct(100); __showLbl(); } if (LOADUI.shown >= 100) r(); else setTimeout(w, 30); }; w(); });
-// hra je načítaná: správa, prezývka a tlačidlo na vstup
-const __showReady = (g) => {
-  mountPeople();
-  const st = __el('start'); if (st) st.classList.add('loaded');
-  const l = __el('loadlbl'); if (l) l.textContent = 'Načítanie dokončené';
-  const b = __el('startbtn'); if (b) { b.textContent = 'VSTÚPIŤ DO HRY'; b.classList.add('ready'); }
-  const n = __el('nick'); if (n) { try { n.focus({ preventScroll: true }); } catch (e) { n.focus(); } }
-  if (g) g.loadedUI = true;
+const __el=id=>document.getElementById(id);
+let progress=0;
+const __prog=async (p,label)=>{
+  progress=Math.max(progress,Math.min(100,Math.floor(p)));
+  __el('loadbar').style.width=progress+'%';
+  __el('loadpct').textContent=progress+' %';
+  __el('loadlbl').textContent=label;
+  await new Promise(resolve=>setTimeout(resolve,0));
 };
 try {
-  await __prog(1, 'Mapové dáta');
-  await unpackPDATA();
-  await __prog(6, 'Textúry vegetácie a rúk');
-  await Promise.all([loadVegTextures(),loadPeople(),HANDS.load({night:true})]);
+  await __prog(1,'Pripravujem postavy a mapu');
+  await Promise.all([unpackPDATA(),loadVegTextures(),loadPeople().then(mountPeople),HANDS.load({night:true})]);
   await __prog(9, 'Grafika');
   const __g = new Game();
   await __g.boot(__prog);
   await __g.warmup(__prog);
   window.__game = __g;
   window.__dbg = { physRay, CG, PDATA, THREE, Missile, Car, TrafficDriver, VEG_UNI, VEGT, TERR, ROAD_CLS, RaycastResult: CANNON.RaycastResult };
-  await __waitPct();
-  __showReady(__g);
+  __el('start').classList.add('loaded');
+  __g.loadedUI=true;
+  window.dispatchEvent(new Event('city-ready'));
+  setTimeout(()=>__g.loadPBR(),0);
 } catch (e) {
   console.error(e);
   const lt = document.getElementById('loadtxt');

@@ -9,7 +9,7 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
   await page.evaluate(()=>{window.g=__game;g.testMode=true;});
   await page.fill('#nick','Miro');
   await page.click('#casting button:last-child');
-  assert.equal(await page.textContent('#casting strong'),'Avon Hertz');
+  assert.equal(await page.textContent('#casting strong'),'Rišo Balič');
   await page.waitForTimeout(600);
   if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/postavy.png'});
   await page.click('#startbtn');

@@ -1332,7 +1332,9 @@ class City {
     if (this.visT <= 0) {
       this.visT = 0.5;
       const air = game.cameraRig.mode === 'air' || game.cameraRig.mode === 'cockpit' || game.camera.position.y > 60;
-      const vs = game.viewScale || 1;
+      // Začneme najbližšími dlaždicami. Po vstupe rozšírime dohľad
+      // pri pravidelných aktualizáciách, v lietadle ihneď.
+      const vs = (game.viewScale || 1) * (air ? 1 : .36+.64*clamp((game.time||0)/5,0,1));
       const lim = ((air ? clamp(game.scene.fog.far, 3200, 6500) : 1700) * vs) ** 2, limT = ((air ? 2500 : 1100) * vs) ** 2, limS = ((air ? 900 : 500) * vs) ** 2;
       const cx = game.camera.position.x, cz = game.camera.position.z, gx0 = this.base.group.position.x, gz0 = this.base.group.position.z;
       const vis = (im, L) => { const s = im.isInstancedMesh ? im.boundingSphere : im.geometry.boundingSphere; if (!s) return; const gx = s.center.x + gx0, gz = s.center.z + gz0; im.visible = (gx - cx) ** 2 + (gz - cz) ** 2 < L + s.radius * s.radius * 4; };

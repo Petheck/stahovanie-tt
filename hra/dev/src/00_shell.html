@@ -13,70 +13,7 @@
   .hidden { display: none !important; }
   .shadowtxt { text-shadow: 0 1px 2px #000, 0 0 6px rgba(0,0,0,.6); }
 
-  /* ---------- štart ---------- */
-  #start { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 50; background: #05070c; overflow: hidden; }
-  #start .bgimg { position: absolute; inset: -3%; background-image: url(/*__STARTBG__*/); background-size: cover; background-position: center; filter: saturate(1.1); animation: kenburns 40s ease-in-out infinite alternate; }
-  #start .shade { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(5,7,12,.35), rgba(5,7,12,.0) 45%, rgba(5,7,12,.55) 90%), linear-gradient(180deg, rgba(5,7,12,.25), rgba(5,7,12,0) 35%, rgba(5,7,12,.7)); }
-  #start .inner { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 20px; }
-  #start h1 { font-size: clamp(48px, 10vw, 132px); letter-spacing: .14em; margin: 0; font-weight: 900; color: #f2f2f2; text-shadow: 0 0 40px rgba(255,90,60,.35), 0 6px 30px rgba(0,0,0,.9); font-family: Impact, 'Arial Black', sans-serif; }
-  #start .sub { margin-top: 10px; letter-spacing: .12em; font-size: clamp(13px, 1.6vw, 19px); color: #e8c9a0; text-transform: uppercase; text-shadow: 0 2px 10px #000; }
-  #start .bar { margin-top: 46px; width: min(520px, 80vw); height: 6px; background: rgba(255,255,255,.12); border-radius: 3px; overflow: hidden; }
-  #start .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff5a3c, #ffb347); box-shadow: 0 0 12px #ff7a45; transition: width .25s; }
-  #start .pct { margin-top: 10px; font-size: 14px; color: #c9cdd6; letter-spacing: .05em; }
-  #start .pct #loadpct { font-weight: 800; color: #fff; }
-  #start .click { margin-top: 30px; font-size: 22px; font-weight: 800; padding: 13px 46px; border: 2px solid rgba(255,255,255,.25); color: #8b919c; border-radius: 30px; letter-spacing: .2em; }
-  #start .click.ready { border-color: #ff6a45; color: #fff; background: rgba(255,90,60,.18); animation: pulse 1.6s infinite; }
-  #start .tips { margin-top: 30px; max-width: 760px; color: #aeb4bf; font-size: 13px; line-height: 1.8; }
-  #start .tips b { color: #ffd2a8; }
-  #start .load { margin-top: 14px; font-size: 13px; color: #8a9480; }
-  #start .nickbox { margin-top: 30px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-  #nick { width: min(320px, 70vw); padding: 12px 16px; font-size: 18px; font-weight: 700; text-align: center; letter-spacing: .06em; color: #fff; background: rgba(10,11,14,.7); border: 1px solid rgba(255,255,255,.22); border-radius: 26px; outline: none; }
-  #nick:focus { border-color: #ff6a45; box-shadow: 0 0 0 3px rgba(255,106,69,.25); }
-  #mpstat { font-size: 12px; color: #9aa3ad; letter-spacing: .03em; }
-  #mplist { position: absolute; right: 22px; top: 190px; min-width: 150px; font-size: 13px; line-height: 1.6; text-align: right; background: linear-gradient(270deg, rgba(0,0,0,.5), rgba(0,0,0,0)); padding: 6px 12px; border-radius: 4px; }
-  #mplist .h { font-size: 11px; letter-spacing: .2em; color: #7fe3ff; font-weight: 800; }
-  #mplist .me { color: #ffd2a8; font-weight: 700; }
-  #start .click { margin-top: 18px; }
-  /* načítanie: číslo percent nad čiarou, čiara sa posúva s každým percentom */
-  #start { cursor: default; }
-  #start .pct { margin-top: 40px; }
-  #start .pct #loadpct { font-size: 30px; font-weight: 900; letter-spacing: .04em; font-variant-numeric: tabular-nums; text-shadow: 0 0 18px rgba(255,120,70,.45); }
-  #start .bar { margin-top: 10px; }
-  #start .bar i { transition: none; }
-  #start .lbl { margin-top: 10px; font-size: 13px; color: #b9bfca; letter-spacing: .05em; min-height: 1.2em; }
-  #start .readybox, #start .nickbox { display: none; }
-  #start.loaded .readybox { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 24px; animation: fadeUp .5s ease-out; }
-  #start.loaded .nickbox { display: flex; margin-top: 14px; animation: fadeUp .7s ease-out; }
-  #start .readybox .ok { font-size: 21px; font-weight: 800; color: #8ff08a; letter-spacing: .06em; text-shadow: 0 0 14px rgba(120,255,120,.35), 0 2px 8px #000; }
-  #start .readybox .hint { font-size: 15px; color: #e8e2d6; text-shadow: 0 2px 8px #000; }
-  #start .click { cursor: default; opacity: .55; }
-  #start .click.ready { cursor: pointer; opacity: 1; }
-  #start.loaded :is(.tips,.sub,.readybox,.bar,.pct,.lbl) { display:none }
-  #start.loaded h1 { font-size:clamp(34px,6vw,84px);margin-bottom:16px }
-  #start.loaded { gap:4vw }
-  #casting { position:relative;width:min(34vw,340px);background:radial-gradient(ellipse at 50% 40%,#526370db,#0d121ae8 73%);border:1px solid #ffffff36;border-radius:20px;box-shadow:0 12px 50px #0007;padding:14px;color:#fff }
-  #casting header,#casting footer { display:flex;align-items:center;justify-content:space-between }
-  #casting header { font-size:12px;letter-spacing:.14em;font-weight:700;color:#ffc093;padding:4px }
-  #casting span { color:white;font-variant-numeric:tabular-nums }
-  #casting canvas { display:block;height:min(62vh,380px,39vw);margin:auto }
-  #casting button { width:42px;height:42px;border:1px solid #ffffff50;border-radius:50%;background:#ffffff0b;color:white;cursor:pointer;font:30px/1 sans-serif }
-  #casting button:is(:hover,:focus-visible) { background:#db532d }
-  #casting strong { text-align:center;font-size:clamp(14px,1.7vw,18px) }
-  @media(max-width:740px) and (orientation:portrait){
-    #start.loaded { flex-direction:column-reverse;gap:12px;overflow:auto;justify-content:safe center }
-    #start.loaded h1 { display:none }
-    #start.loaded .inner { padding:0 0 12px }
-    #casting { width:min(88vw,320px) }
-    #casting canvas { height:min(43vh,335px) }
-  }
-  @media(max-height:460px) and (orientation:landscape){
-    #start.loaded h1 { font-size:28px;margin:0 }
-    #start.loaded .inner { padding:0;width:48vw }
-    #start.loaded #nick { width:42vw }
-    #start.loaded .click { padding:10px;font-size:17px }
-    #casting { width:40vw;padding:8px }
-    #casting canvas { height:56vh }
-  }
+/*__INTRO__*/
   @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @keyframes kenburns { from { transform: scale(1.02) translate(0,0); } to { transform: scale(1.1) translate(-1.5%, -1%); } }
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .55; } }
@@ -208,25 +145,7 @@
   <div id="fps" class="hidden"></div>
 </div>
 
-<div id="start">
-  <div class="bgimg"></div><div class="shade"></div>
-  <div class="inner">
-    <h1>PIEŠČANY</h1>
-    <div class="sub">Zaži na vlastnej koži preslávené mesto, kde sa zrodili mnohé legendy</div>
-    <div class="pct"><span id="loadpct">0 %</span></div>
-    <div class="bar"><i id="loadbar"></i></div>
-    <div class="lbl" id="loadlbl">Spúšťam…</div>
-    <div class="readybox" id="readybox"><div class="ok">✔ Hra je úspešne načítaná</div><div class="hint">Zadaj svoju prezývku a vstúp do hry</div></div>
-    <div class="click" id="startbtn">Načítavam…</div>
-    <div class="tips">
-      <b>WASD</b> pohyb · <b>myš</b> rozhliadanie · <b>ľavé tlačidlo</b> streľba · <b>pravé</b> mierenie · <b>Tab</b> (podržať) výber predmetu · <b>F</b> nastúpiť/vystúpiť<br>
-      <b>H</b> kompletné ovládanie · <b>Esc</b> pauza a nastavenia · <b>M</b> mapa
-    </div>
-    <div class="load" id="loadtxt"></div>
-  </div>
-</div>
-</div>
-
+<!--__LOBBY__-->
 <div id="bigmap" class="hidden">
   <canvas id="bigmapCv"></canvas>
   <div class="bar"><b>MAPA – PIEŠŤANY</b>

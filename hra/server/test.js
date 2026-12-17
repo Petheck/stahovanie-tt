@@ -62,3 +62,29 @@ test('Účty, postup, izolácia hosťa a dvaja hráči', {timeout:14000},async t
   a.close();await once(a,'close');
   do{players=JSON.parse((await once(b,'message'))[0]).players;}while(players.length);
 });
+
+test('Úvod, účet, postava a návrat do hry', {timeout:15000},async t=>{
+  const origin='http://127.0.0.1:18119';
+  const child=spawn(process.execPath,['server.js'],{cwd:import.meta.dirname,env:{...process.env,PORT:'18119',ORIGIN:origin,DB_FILE:':memory:'}});
+  t.after(()=>child.kill());
+  await once(child.stdout,'data');
+  const post=(path,body,cookie='')=>fetch(origin+path,{method:'POST',headers:{origin,cookie},body});
+  const form=new URLSearchParams({name:'PrIoR_42',pass:'test-play-2026'});
+  const html=await (await fetch(origin)).text();
+  const url=html.match(/src="(\/city-[0-9a-f]+\.js)"/)[1];
+  assert.ok(html.length<500000);
+  const js=await fetch(origin+url);
+  assert.match(js.headers.get('cache-control'),/immutable/);
+  assert.match(await js.text(),/class CityPhone/);
+  const first=await post('/enter',form);
+  assert.deepEqual(await first.json(),{created:true,user:'prior_42',save:null});
+  const cookie=first.headers.get('set-cookie').split(';')[0];
+  const save={wallet:55,done:1,step:0,look:13,place:[200,150,-.2]};
+  assert.equal((await post('/save',JSON.stringify({...save,look:14}),cookie)).status,400);
+  assert.equal((await post('/save',JSON.stringify({...save,owner:'other'}),cookie)).status,409);
+  assert.equal((await post('/save',JSON.stringify(save),cookie)).status,204);
+  await post('/logout','',cookie);
+  assert.equal((await post('/save',JSON.stringify(save),cookie)).status,401);
+  assert.equal((await post('/enter',new URLSearchParams({name:'prior_42',pass:'test-wrong-123'}))).status,401);
+  assert.deepEqual(await (await post('/enter',form)).json(),{created:false,user:'prior_42',save});
+});

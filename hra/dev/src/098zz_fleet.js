@@ -46,7 +46,7 @@ const fleetGeometry=new Map();
 function fleetParts(id,lod){
   const key=id*2+lod;
   if(fleetGeometry.has(key)) return fleetGeometry.get(key);
-  const bytes=Uint8Array.from(atob(FLEET_DATA[id][2+lod]),c=>c.charCodeAt(0));
+  const bytes=decodeBytes(FLEET_DATA[id][2+lod]);
   const view=new DataView(bytes.buffer), groups=new Map();
   const colors=[0xffffff,0x19191b,0x999fa6,0x243344,0xb50c13,0xe2edff,0x222326].map(c=>new THREE.Color(c));
   for(let off=0;off<bytes.length;){

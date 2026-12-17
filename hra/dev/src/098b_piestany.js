@@ -426,12 +426,16 @@ Game.prototype.initTown = async function (prog) {
   await prog(78, 'Pouličné vybavenie');
   this.initInfra();
   this.initTerrain();
+  await prog(79,'Mosty a ulice');
   this.initBridges();
   this.initStreet();
+  await prog(80,'Mestská doprava');
   this.initBus();
   this.terrainDrop();
   this.initColliders();
+  await prog(81,'Námestie SNP');
   buildSquare(this);
+  await prog(82,'Obchodný dom Prior');
   buildPrior(this);
   checkParking(this);
   this.city.walkRoutes.push(...this.prior.walks, ...this.prior.walksIn); // trasy pri a v OD Prior (obrys budovy by ich odfiltroval)
@@ -440,11 +444,7 @@ Game.prototype.initTown = async function (prog) {
   this.initShadows();
   if (this.initCrash) this.initCrash();
   this.initGameplay();
-  this.initMultiplayer();
-  this.phone = new CityPhone(this);
-  await prog(82, 'Textúry');
-  this.loadPBR();
-  for (let i = 0; this.pbrState === 'loading' && i < 600; i++) await prog(82 + Math.min(8, i * 0.08), 'Textúry');
+  await prog(84, 'Okolie hráča');
 };
 Game.prototype.enforceBorder = function (dt) {
   const v = this.player.inVehicle, b = v ? v.body : this.player.body;

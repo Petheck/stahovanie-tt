@@ -568,6 +568,18 @@ class Game {
   async boot(prog) {
     game = this;
     this.settings = new Settings();
+    // Prvá návšteva na slabších zariadeniach. Uložený profil má prednosť.
+    const s=this.settings;
+    if(!s.profile && s.autoQ){
+      const cores=navigator.hardwareConcurrency||8, memory=navigator.deviceMemory||8;
+      if(cores<=2 || memory<=2)s.profile='low';
+      else if(cores<=4 || memory<=4)s.profile='medium';
+    }
+    if(s.profile && PROFILES[s.profile]){
+      const preset=PROFILES[s.profile];
+      if(s.profile==='low')s.msaa=false;
+      s.res=Math.min(s.res,preset.res);
+    }
     this.canvas = document.getElementById('game');
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !!this.settings.msaa, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -670,7 +682,11 @@ class Game {
     const start = $('start');
     start.addEventListener('click', (e) => {
       // do hry sa vstupuje až po načítaní, tlačidlom „VSTÚPIŤ DO HRY“ (alebo Enter v prezývke)
-      if (!this.ready || !this.loadedUI || !(e.target && e.target.closest && e.target.closest('#startbtn'))) return;
+      if (this.started || !this.ready || !this.loadedUI || (CITY_HOST && !CITY_HOST.user) || !(e.target && e.target.closest && e.target.closest('#startbtn'))) return;
+      this.initMultiplayer();
+      this.phone = new CityPhone(this);
+      this.phone.resume();
+      window.dispatchEvent(new Event('city-enter'));
       this.audio.init(s.volume);
       this.audio.setVolume(s.volume);
       this.input.lock();
