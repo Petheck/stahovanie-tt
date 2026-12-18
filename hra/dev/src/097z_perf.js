@@ -227,3 +227,26 @@ class NearbyBodies {
   }
   static compare(a,b) { return a[0]-b[0]; }
 }
+
+// Cannon 0.20: iba integrácia, gravitácia, tlmenie, čistenie síl a spánok
+// potrebujú zoznam pohyblivých telies. Mriežka, kontakty aj verejný svet
+// naďalej vidia všetky telesá. Nezamieňame world.bodies ani počas udalostí.
+function installMovingStep(world) {
+  const view=Object.create(world), moving=view.bodies=[];
+  const step=world.internalStep;
+  for(const key of ['dt','stepnumber','hasActiveBodies']){
+    Object.defineProperty(view,key,{get:()=>world[key],set:v=>{world[key]=v;}});
+  }
+  for(const method of ['collisionMatrixTick','emitContactEvents','dispatchEvent'])
+    view[method]=world[method].bind(world);
+  world.internalStep=function(dt){
+    const bodies=this.bodies;
+    let n=0;
+    for(let i=0;i<bodies.length;i++){
+      const body=bodies[i];
+      if(body.type!==CANNON.Body.STATIC)moving[n++]=body;
+    }
+    moving.length=n;
+    step.call(view,dt);
+  };
+}

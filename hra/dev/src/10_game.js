@@ -601,6 +601,7 @@ class Game {
     // fyzika
     const w = new CANNON.World({ solver: new ContactSolver(), gravity: new CANNON.Vec3(0, -GRAVITY, 0) });
     w.broadphase = new HashBroadphase(w); // mriežka 8 m (097z_perf.js) namiesto SAP – páry aj lúče len v okolí
+    installMovingStep(w);
     w.collisionMatrix = new FastCollisionMatrix(); w.collisionMatrixPrevious = new FastCollisionMatrix();
     w.allowSleep = true;
     w.solver.iterations = 8;
