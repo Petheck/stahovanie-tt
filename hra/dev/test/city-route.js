@@ -27,6 +27,7 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
         length+=d;
       }
       window.routeTest={car,path,length};
+      g.renderer.info.autoReset=false;
       return {x,z,end:points.slice(-2),length,car:car.name};
     });
     console.log(setup);
@@ -35,6 +36,7 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
       const result=await page.evaluate(reverse=>{
         const {car,path,length}=window.routeTest,g=window.__game,b=car.body;
         const speed=45,N=Math.ceil(length*60/speed);
+        const draws=[];
         let index=reverse?path.length-1:0,peakTrees=0,peakBodies=0;
         for(let i=0;i<N;i++){
           const dist=reverse?length-i*speed/60:i*speed/60;
@@ -51,9 +53,14 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
           peakBodies=Math.max(peakBodies,g.physics.bodies.length);
           const trees=g.plots.veg.bodies.reduce((n,b)=>n+(b.userData.treeIdx>=0),0);
           if(trees>peakTrees)peakTrees=trees;
-          if(i===0||i===Math.floor(N/2)||i===N-1)g.render();
+          if(i===0||i===Math.floor(N/2)||i===N-1){
+            g.renderer.info.reset();
+            g.render();
+            const {calls,triangles}=g.renderer.info.render;
+            draws.push({calls,triangles});
+          }
         }
-        return {steps:N,peakTrees,peakBodies,driving:g.player.inVehicle===car,
+        return {steps:N,draws,peakTrees,peakBodies,driving:g.player.inVehicle===car,
           ai:g.civilians.length+g.soldiers.length+g.ais.length+g.wanted.units.length,
           vehicles:g.vehicles.length,gl:g.renderer.getContext().getError(),...g.renderer.info.memory};
       },leg%2);

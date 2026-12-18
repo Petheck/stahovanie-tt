@@ -7,7 +7,7 @@ Opis chodcov, dopravy, MHD, polície, vojakov a ich testov nižšie platí pre z
 Navigácia hráča, semafory, zastávky, parkovanie, letisko a sieťoví hráči zostávajú aktívni.
 
 Meranie spúšťaj z `dev` pri bežiacom HTTP serveri v priečinku hra. Nastav GAME_URL na koreň servera.
-- `SAMPLES=100 node test/city-cost.js` zmeria chôdzu, nástup, jazdu a výstup v profile low. Pre porovnanie s pôvodnou verziou nastav aj BASELINE=1. Bez SAMPLES sa kreslí len snímka pešo a v aute. Počítadlá zahŕňajú všetky priechody. Čítanie pixela čaká na dokončenie grafických príkazov a ovplyvňuje čas.
+- `SAMPLES=100 node test/city-cost.js` zmeria chôdzu, nástup, jazdu a výstup v profile Balanced. Pre porovnanie s pôvodnou verziou nastav aj BASELINE=1. Bez SAMPLES sa kreslí len snímka pešo a v aute. Počítadlá zahŕňajú všetky priechody. Čítanie pixela čaká na dokončenie grafických príkazov a ovplyvňuje čas.
 - `node test/city-route.js` opakuje presun podľa GPS k letisku a späť. Vzorkuje kreslenie na troch miestach každého úseku a pamäť JS po vynútenom GC.
 - `node test/fleet.js` overí deväť áut na izolovanej trati, parkovanie a príchod a odchod sieťového modelu.
 
@@ -127,7 +127,7 @@ a `node --check`.
 | `098f_fps.js`, `098o_gameplay.js` | 1. osoba, predmety, koleso (Tab), vodka/opitosť, HUD rýchlomera |
 | `098g_pbr.js`, `098k_*` | PBR textúry, vegetácia: stromy (karty listov, impostory), **3D tráva** (blízka + vzdialený prstenec), rastliny |
 | `098h_infra.js` | mobiliár zo skutočných polôh (lavičky, zastávky, koše, stĺpy VN, …), tabule podnikov |
-| `098i_weather.js`, `098j_profiles.js` | počasie, grafické profily LOW/MEDIUM/HIGH/ULTRA |
+| `098i_weather.js`, `098j_profiles.js` | počasie, jednotný profil Balanced |
 | `098m_night.js` | vždy noc, svetlá lámp, svetlá áut |
 | `098p_facade.js` | **3D stavebnica fasád** v okolí kamery (prompt `BUDOVY_HYPERREALIZMUS.md`): okná s ostením, šambránou, rámom a sklom s izbou za oknom (interior mapping, záclony, odraz), balkóny so zábradliami a obsahom, vchody (portál, strieška, dvere, číslo, zvončeky), výklady s markízami, mriežky, klimatizácie, satelity, káble, skrinky, bleskozvody, rímsy, sokel, zvody; typológia budov `facStyle` (A–G), pravidlo balkónov `facBalMask`, hash `facHash` (JS = GLSL), svetlo ďalších 16 lámp na fasádach `FAC_U`, svetelná hmla `FacHalos` |
 | `098q_damage.js` | poškodenie áut (dym → výbuch), preliačiny, lámanie stromov, zabitie vodiča |
@@ -169,7 +169,7 @@ a `node --check`.
   Prerušovaná čiara cestičky sa nekreslí pri uliciach.
 - **Zem**: rovina 24 km je mriežka 128×128 s posunom hĺbky dozadu – jeden obrovský trojuholník mal pri nízkom
   pohľade nepresnú hĺbku a zem „prerazila“ asfalt (cesta vyzerala ako trávnik s čiarami).
-- **Tiene** sú kontaktné a statické. Svetlá ostávajú aktívne bez tieňových máp vo všetkých profiloch.
+- **Tiene** sú kontaktné a statické. Svetlá ostávajú aktívne bez tieňových máp.
   Inštancie v `098x_shadows.js` zahŕňajú aj hráčov a autá zo siete.
 - **Výkon – pravidlá (cieľ 60 FPS, žiadne sekanie pri presune mestom)**:
   - Fyzika: `HashBroadphase` namiesto SAP (páry aj lúče len v okolí, statické telesá pod y < −60 sa ignorujú →
@@ -184,8 +184,8 @@ a `node --check`.
     cez `node test/bake-trees.js` so statickým GAME_URL a znova spusti `bash build.sh`.
     Server posiela herný modul oddelene s kompresiou gzip a adresou odvodenou z obsahu.
     Používateľské údaje sú len v necachovanej vstupnej stránke a odpovediach API.
-  - Rozlíšenie riadi hráč. Automatika upravuje iba dohľad detailov.
-    Vstup do auta a čas simulácie preverí node test/drive-cost.js (PROFILE=low alebo high).
+  - Balanced používa natívne rozlíšenie, FXAA a menší buffer pre bloom. Dosah detailov je nezávislý od FPS.
+    Vstup do auta a čas simulácie preverí node test/drive-cost.js (PROFILE simuluje staré uložené nastavenie).
   - Meranie: `test/prof.js` (rozpis snímky po systémoch + špičky pri jazde mestom), `test/cpuprof.js` (CPU profil),
     `test/callbreak.js` (volania kreslenia podľa systému), `test/rendstat.js`, `test/spawncost.js`.
   - **Optimalizácia (december 2026, `098z_perf.js`)** – merania `test/bench.js` (štart, chôdza, nástup do 3 áut, jazda,
@@ -199,7 +199,7 @@ a `node --check`.
   pamäť geometrie sa po nahratí do GPU uvoľní (`freeAfterUpload`). **Nikdy neukladaj closure z `buildRoads`**
   (podrží celý rozsah s poliami geometrie – stovky MB).
 - **Shader patche** cez `onBeforeCompile` (budovy, tráva, voda, zem); výškový terén v shaderi cez `TERR.GLSL`.
-- **Noc**: výška času fixná, `NIGHT_LIGHTS[profil]` = [bodové svetlá, reflektory bez tieňov]; bloom so
+- **Noc**: čas je pevný. `BALANCED` určuje počet bodových svetiel a reflektorov bez tieňov. Bloom so
   sanitizáciou NaN/extrémov (inak vznikajú štvorcové „žiary“).
 
 ## 5. Dáta a ich pôvod
@@ -228,7 +228,7 @@ a `node --check`.
 - Skutočná mapa celého mesta (21 700 budov, 7 000 úsekov ciest) s reálnymi polohami mobiliáru a zastávok.
 - Čisté cesty: zaoblené križovatky, obrubníky, značenie, značky; most a brehy Váhu v 3D; kopce Banky.
 - Hrateľná slučka: chôdza/jazda, zbrane, polícia a hviezdy, poškodenie, autobus, multiplayer.
-- Noc s osvetlením, kontaktnými tieňmi, bloomom; 4 grafické profily.
+- Noc s osvetlením, kontaktnými tieňmi, bloomom a profilom Balanced.
 
 ### Slabiny (úprimne)
 1. **Budovy** sú procedurálne kvádre s generovaným vzorom okien; strechy často jednotne sivé, fasády
@@ -236,7 +236,7 @@ a `node --check`.
    Napoleonské kúpele, kostoly) – modelované len typovo.
 2. **Postavy** sú z jednoduchých tvarov bez kostrovej animácie; chodci majú jednoduché AI (chodia po čiare, utekajú).
 3. **Autá**: sedan a kombi v 20 farbách + džíp, autobus, tank; doprava bez radenia do pruhov
-   a bez reálnych semaforov na väčšine križovatiek; cieľ 6 až 16 áut podľa profilu.
+   a bez reálnych semaforov na väčšine križovatiek; iba pri zapnutej simulácii.
 4. **Obsah**: tri krátke zákazky, obchod, garáž a ukladanie. Chýba dlhšia príbehová kampaň.
 5. **Svetlo**: reálnych svetiel je málo (7–9 + 2–6 reflektorov), ostatné lampy sú falošné svetelné škvrny.
    Tieňové mapy sú vypnuté aj pre mesiac.

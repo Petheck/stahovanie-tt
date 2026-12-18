@@ -94,4 +94,3 @@ class ContactShadows {
 }
 Game.prototype.initShadows = function () { this.contactShadows = new ContactShadows(this.scene); };
 Game.prototype.shadowTick = function () { if (this.contactShadows) this.contactShadows.update(); };
-{ const _r = Game.prototype.render; Game.prototype.render = function () { this.shadowTick(); return _r.call(this); }; }

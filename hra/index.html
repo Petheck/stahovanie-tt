@@ -18539,7 +18539,6 @@ class ContactShadows {
 }
 Game.prototype.initShadows = function () { this.contactShadows = new ContactShadows(this.scene); };
 Game.prototype.shadowTick = function () { if (this.contactShadows) this.contactShadows.update(); };
-{ const _r = Game.prototype.render; Game.prototype.render = function () { this.shadowTick(); return _r.call(this); }; }
 
 // =====================================================================
 //  NÁRAZY: deformácia auta v mieste nárazu podľa rýchlosti (škrabance → preliačiny → pokrčená
@@ -18889,16 +18888,28 @@ Game.prototype.perfCull = function () {
   // InstancedMesh s počtom 0 (prázdne dlaždice, nepoužité skupiny) by aj tak stál prípravu kreslenia → dočasne skryť
   const scanInst = (P, root, deep) => { const f = (o) => { if (o.isInstancedMesh && !P.instSet.has(o)) { P.instSet.add(o); P.inst.push(o); } }; if (deep) root.traverse(f); else for (const o of root.children) f(o); };
   Game.prototype.render = function () {
+    // Výber inštancií sa musí dokončiť pred skrytím prázdnych dávok.
+    this.perfCull();
+    this.plots.veg.cullDetail(this.camera);
+    this.shadowTick();
     const P = this._perf;
     if (P) {
       if (!P.inst) { P.inst = []; P.instSet = new Set(); scanInst(P, this.scene, true); P.instT = 0; }
-      else if (++P.instT > 600) { P.instT = 0; scanInst(P, this.scene, false); if (this.base) scanInst(P, this.base.group, false); }
+      else if (++P.instT > 600) {
+        P.instT = 0;
+        // Pri zväčšení dávok stromov sa staré meshe odpoja a uvoľnia.
+        P.inst = P.inst.filter(m => {
+          if (m.parent) return true;
+          P.instSet.delete(m);
+          return false;
+        });
+        scanInst(P, this.scene, false);
+        if (this.base) scanInst(P, this.base.group, false);
+      }
       hid.length = 0;
       for (let i = 0; i < P.inst.length; i++) { const m = P.inst[i]; if (m.count === 0 && m.visible) { m.visible = false; hid.push(m); } }
     }
     try {
-      this.perfCull();
-      this.plots.veg.cullDetail(this.camera);
       return _r.call(this);
     } finally { for (let i = 0; i < hid.length; i++) hid[i].visible = true; }
   };
