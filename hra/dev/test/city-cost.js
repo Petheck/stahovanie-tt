@@ -17,11 +17,28 @@ process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
     console.log({load});
     await page.click('#startbtn');
     if(process.env.OUTJSON)await page.evaluate(require('./frame-cost'));
-    const result=await page.evaluate(({samples,capture})=>{
+    const result=await page.evaluate(({samples,capture,breakdown})=>{
       const g=window.__game,r=g.renderer,gl=r.getContext(),pixel=new Uint8Array(4);
       if ('station' in g && !g.station) throw Error("Stanica sa nenačítala");
       r.info.autoReset=false;
+      const tags=new Map();
+      const totals={};
+      if(breakdown){
+        for(const [name,group] of Object.entries({build:g.city.tiles,roads:g.city.roadTiles,infra:g.infra.tiles,lamps:g.city.lampTiles,trees:g.plots.veg.tiles})){
+          for(const m of group||[])tags.set(m,name);
+        }
+        g.facade.mesh.traverse(o=>tags.set(o,'facade'));
+        const render=r.renderBufferDirect;
+        r.renderBufferDirect=function(camera,scene,geometry,mat,o,group){
+          const n=r.info.render.triangles;
+          render.apply(this,arguments);
+          const key=tags.get(o)||[mat.type,mat.id,o.isInstancedMesh?'inst':'mesh',o.name,o.parent?.name].join('-');
+          const stat=totals[key]||=[0,0];
+          stat[0]++;stat[1]+=r.info.render.triangles-n;
+        };
+      }
       function draw(name){
+        for(const k in totals)delete totals[k];
         r.info.reset();
         const t=performance.now();
         g.render();
@@ -29,7 +46,7 @@ process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
         const {calls,triangles}=r.info.render;
         const ms=performance.now()-t;
         if(capture&&name)window[name]=r.domElement.toDataURL();
-        return {calls,triangles,ms};
+        return {calls,triangles,ms,...(breakdown?{groups:{...totals}}:{})};
       }
       function step(){g.frame(1/60);g.input.endFrame();}
       // Rovnaké auto v rovnakom boxe aj pri inom poradí náhodných volaní AI.
@@ -86,7 +103,7 @@ process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
         npcs:g.civilians.length+g.soldiers.length+g.ais.length,
         traffic:g.vehicles.filter(v=>v.traffic||v.isBus).length,
         shadows:r.shadowMap.enabled,width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,postWidth:g.composer?.renderTarget1.width,postHeight:g.composer?.renderTarget1.height,gl:gl.getError()};
-    },{samples:Number(process.env.SAMPLES||0),capture:!!process.env.SHOTS});
+    },{samples:Number(process.env.SAMPLES||0),capture:!!process.env.SHOTS,breakdown:!!process.env.BREAKDOWN});
     if(process.env.OUTJSON)require('node:fs').writeFileSync(process.env.OUTJSON,JSON.stringify(await page.evaluate(()=>window.traceSteps)));
     if(process.env.SHOTS){
       const fs=require('node:fs');

@@ -81,7 +81,20 @@ function squareShrubs(root){
       mesh.setColorAt(i,new THREE.Color(.68+rng()*.49,.81+rng()*.24,.73+rng()*.33));
       shadows.push([x,z,y>.0?.175:.027,r*(conifer?1.18:1.55)]);
     });
+    // Stabilné poradie, spoločný výber vetiev aj listov. Pôvodný obal
+    // musí zostať platný aj po otočení kamery a zmene počtu inštancií.
+    const transforms=mesh.instanceMatrix.array.slice(), colors=mesh.instanceColor.array.slice();
+    const ids=new Uint16Array(items.length), bounds=[];
+    trunks.computeBoundingBox(); leaves.computeBoundingBox();
+    const box=trunks.boundingBox.clone().union(leaves.boundingBox);
+    for(let i=0;i<items.length;i++){
+      ids[i]=i;
+      bounds.push(box.clone().applyMatrix4(matrix.fromArray(transforms,i*16)).expandByScalar(.65));
+    }
+    stems.instanceMatrix=mesh.instanceMatrix;
+    (root.userData.shrubBatches ||= []).push({mesh,stems,transforms,colors,bounds,ids});
     for(const obj of [mesh,stems]){
+      obj.computeBoundingSphere();
       obj.castShadow=obj.receiveShadow=true;
       obj.layers.enable(28);
       root.add(obj);
@@ -99,4 +112,22 @@ function squareShrubs(root){
   const shadow=new THREE.InstancedMesh(new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2),AO,shadows.length);
   shadows.forEach(([x,z,y,r],i)=>shadow.setMatrixAt(i,new THREE.Matrix4().makeScale(r,1,r*.94).setPosition(x,y,z)));
   root.add(shadow);
+}
+
+function cullSquareShrubs(root,frustum){
+  for(const {mesh,stems,transforms,colors,bounds,ids} of root.userData.shrubBatches){
+    let n=0,dirty=false;
+    for(let i=0;i<bounds.length;i++){
+      if(!frustum.intersectsBox(bounds[i]))continue;
+      if(ids[n]!==i){
+        ids[n]=i;
+        for(let j=0;j<16;j++)mesh.instanceMatrix.array[n*16+j]=transforms[i*16+j];
+        for(let j=0;j<3;j++)mesh.instanceColor.array[n*3+j]=colors[i*3+j];
+        dirty=true;
+      }
+      n++;
+    }
+    mesh.count=stems.count=n;
+    if(dirty)mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;
+  }
 }

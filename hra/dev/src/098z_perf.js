@@ -89,6 +89,26 @@ Game.prototype.perfCull = function () {
         if (this.base) scanInst(P, this.base.group, false);
       }
       hid.length = 0;
+      // Frustum v súradniciach mapy. Ponechaj rezervu pre DEM vo vertex shaderi.
+      const frustum=P.frustum ||= new THREE.Frustum(), pv=P.pv ||= new THREE.Matrix4();
+      const clip=P.clip ||= new THREE.Matrix4(), box=P.box ||= new THREE.Box3();
+      this.camera.updateMatrixWorld();
+      pv.multiplyMatrices(this.camera.projectionMatrix,this.camera.matrixWorldInverse);
+      this.base.group.updateWorldMatrix(true,false);
+      frustum.setFromProjectionMatrix(clip.multiplyMatrices(pv,this.base.group.matrixWorld));
+      const reject=m=>{
+        if(!m.visible || m.parent!==this.base.group || !m.geometry.boundingBox)return;
+        box.copy(m.geometry.boundingBox).expandByScalar(2);
+        if(!m.userData.rk){box.min.y-=80; box.max.y+=600;}
+        if(!frustum.intersectsBox(box)){ m.visible=false; hid.push(m); }
+      };
+      for(const m of this.city.roadTiles)reject(m);
+      for(const m of this.city.tiles)reject(m);
+      if(this.square?.visible){
+        this.square.updateWorldMatrix(false,false);
+        frustum.setFromProjectionMatrix(clip.multiplyMatrices(pv,this.square.matrixWorld));
+        cullSquareShrubs(this.square,frustum);
+      }
       for (let i = 0; i < P.inst.length; i++) { const m = P.inst[i]; if (m.count === 0 && m.visible) { m.visible = false; hid.push(m); } }
     }
     try {
