@@ -4,6 +4,7 @@
 // =====================================================================
 Game.prototype.initPerf = function () {
   if (this._perf) return; const P = this._perf = { n: 0, cullT: 0 };
+  P.batches=batchStreetTiles(this);
   const heavy = P.heavy = [], seen = new Set();
   const add = (arr) => { for (const o of arr || []) if (o && o.isObject3D && !seen.has(o)) { seen.add(o); heavy.push(o); } };
   const C = this.city, PL = this.plots;
@@ -12,6 +13,7 @@ Game.prototype.initPerf = function () {
   if (PL) { for (const k of Object.keys(PL)) { const v = PL[k]; if (Array.isArray(v) && v.length && v[0] && v[0].isObject3D) add(v); } if (PL.veg) add(PL.veg.tiles); }
   if (this.terrain) add(this.terrain.tiles);
   // statické objekty mimo spravovaných zoznamov (letisko, mosty…) – skryť za hmlou
+  for(const {batch} of P.batches)heavy.push(batch);
   const managed = new Set(heavy); for (const t of this.nightTiles || []) { if (t.pools) managed.add(t.pools); if (t.glow) managed.add(t.glow); }
   if (this.playBorder && this.playBorder.mesh) managed.add(this.playBorder.mesh);
   if (this.facade && this.facade.mesh) managed.add(this.facade.mesh); // detaily fasád sa menia podľa polohy hráča
@@ -97,13 +99,26 @@ Game.prototype.perfCull = function () {
       this.base.group.updateWorldMatrix(true,false);
       frustum.setFromProjectionMatrix(clip.multiplyMatrices(pv,this.base.group.matrixWorld));
       const reject=m=>{
-        if(!m.visible || m.parent!==this.base.group || !m.geometry.boundingBox)return;
+        if(!m.visible || (!m.userData.batched && m.parent!==this.base.group) || !m.geometry.boundingBox)return;
         box.copy(m.geometry.boundingBox).expandByScalar(2);
         if(!m.userData.rk){box.min.y-=80; box.max.y+=600;}
         if(!frustum.intersectsBox(box)){ m.visible=false; hid.push(m); }
       };
       for(const m of this.city.roadTiles)reject(m);
       for(const m of this.city.tiles)reject(m);
+      for(const {batch,tiles} of P.batches){
+        let any=false;
+        for(let i=0;i<tiles.length;i++){
+          const show=tiles[i].visible;
+          const part=tiles[i].userData.batched;
+          if(part.visible!==show){
+            for(let j=part.start;j<part.end;j++)batch.setVisibleAt(j,show);
+            part.visible=show;
+          }
+          any ||= show;
+        }
+        batch.visible=any;
+      }
       if(this.square?.visible){
         this.square.updateWorldMatrix(false,false);
         frustum.setFromProjectionMatrix(clip.multiplyMatrices(pv,this.square.matrixWorld));
@@ -287,4 +302,54 @@ function setOrionDetail(car,near){
   if(car.farModel)car.farModel.visible=!near;
   car.chassisGroup.visible=near;
   for(const w of car.wheelMeshes)w.visible=near;
+}
+
+// Statické nepriehľadné dlaždice bez lokálnej transformácie. Pôvodný
+// výber podľa vzdialenosti ostáva na dlaždici, GPU dostane jednu dávku
+// na sektor a materiál. Bez WEBGL_multi_draw ostanú samostatné meshe.
+function batchStreetTiles(game){
+  const batches=[];
+  if(!game.renderer.extensions.has('WEBGL_multi_draw'))return batches;
+  const group=game.base.group, groups=new Map();
+  for(const tile of [...game.city.roadTiles,...game.plots.tiles]){
+    const g=tile.geometry,mat=tile.material;
+    if(tile.parent!==group||tile.isInstancedMesh||g.index||mat.transparent||g.groups.length||
+       !g.attributes.position.array||!g.boundingSphere||tile.position.lengthSq()||
+       tile.rotation.x||tile.rotation.y||tile.rotation.z)continue;
+    const c=g.boundingSphere.center;
+    const key=[mat.id,tile.layers.mask,tile.renderOrder,tile.castShadow,tile.receiveShadow,
+      Math.floor(c.x/2048),Math.floor(c.z/2048),...Object.keys(g.attributes)].join('/');
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(tile);
+  }
+  for(const tiles of groups.values()){
+    if(tiles.length<3)continue;
+    const first=tiles[0], size=tiles.reduce((sum,t)=>sum+t.geometry.attributes.position.count,0);
+    // Zachovaj pôvodné vzdialenosti aj hranice sektorov. Jemnejšie
+    // delenie slúži iba frustumu Three.js vo vnútri jednej dávky.
+    const parts=[];
+    for(const tile of tiles){
+      const geo=tile.geometry;
+      if(!geo.boundingBox)geo.computeBoundingBox();
+      const start=parts.length;
+      if(geo.attributes.position.count>1800 && geo.boundingSphere.radius>100){
+        for(const sub of splitGeoTiles(geo,128))parts.push(sub);
+      }else parts.push(geo);
+      tile.userData.batched={start,end:parts.length,visible:true};
+    }
+    const batch=new THREE.BatchedMesh(parts.length,size,0,first.material);
+    batch.castShadow=first.castShadow;batch.receiveShadow=first.receiveShadow;
+    batch.layers.mask=first.layers.mask;batch.renderOrder=first.renderOrder;
+    batch.sortObjects=false;
+    for(const geo of parts)batch.addGeometry(geo);
+    for(const tile of tiles){
+      group.remove(tile);
+      for(const attr of Object.values(tile.geometry.attributes))attr.array=null;
+    }
+    batch.computeBoundingSphere();
+    freeAfterUpload(batch.geometry);
+    group.add(batch);
+    batches.push({batch,tiles});
+  }
+  return batches;
 }
