@@ -1,5 +1,59 @@
 # Meranie jazdy v Pieščanoch
 
+## Jazda bez deformácií pri 1920 × 1080
+
+Porovnanie c8a0eb5 a 20775b1, pred poslednou úpravou dopadu značiek a ukladania rýchlosti nárazu. Jeden beh na verziu, CPU 0–3, Chromium so SwiftShaderom, seed 12345. Meria sa čas aktualizácie hry vrátane HUD bez vykreslenia 3D scény. Na 60 FPS má celá snímka 16,67 ms vrátane renderovania. Pod tento limit sa musí zmestiť aj práca mimo simulácie.
+
+| Porsche Cayman GT4 pri gymnáziu | Pred | Po |
+|---|---:|---:|
+| Načítanie po pripravené rozhranie | 37,82 s | 40,86 s |
+| Nastúpenie s prvým krokom | 20,2 ms | 13,4 ms |
+| Prvý náraz, krok 89 | 32,5 ms | 6,1 ms |
+| Rozjazd, priemer 600 krokov | 2,50 ms | 1,88 ms |
+| P99 | 13,1 ms | 6,3 ms |
+| Maximum | 50,8 ms | 16,9 ms |
+| Kroky nad 16,67 ms | 4 | 1 |
+
+V kroku 89 sa pôvodne strávilo 13,1 ms výpočtom normál, 1,4 ms prepočtom obalovej gule a 0,8 ms klonovaním geometrie. V novom behu sa tieto volania pri náraze nevyskytli. V oboch behoch malo auto plné detaily a záber po nastúpení 294 volaní a 870 048 trojuholníkov. Uložené PNG pešo aj po nastúpení sa zhodovali po bajtoch. Meranie načítania zahŕňa štart aplikácie a jeho variabilitu nemožno z jedného behu oddeliť.
+
+| Audi A7, riadený presun po GPS pri 45 m/s, 6 000 krokov | Pred | Po |
+|---|---:|---:|
+| Priemer | 2,19 ms | 1,82 ms |
+| P95 | 4,3 ms | 3,8 ms |
+| P99 | 7,5 ms | 6,6 ms |
+| Maximum | 103,9 ms | 40,8 ms |
+| Kroky nad 16,67 ms | 9 | 6 |
+| Priemer riešiča | 0,472 ms | 0,102 ms |
+| Priemer zvyšku physics.step po odčítaní obsiahnutých časovačov | 0,408 ms | 0,558 ms |
+| Priemer HUD bez minimapy | 0,227 ms | 0,076 ms |
+| Priemer minimapy | 0,053 ms | 0,017 ms |
+
+V najdlhšom kroku nového behu (194) sa 39,3 ms zaznamenalo v rámci physics.step mimo vnorených časovačov. Môže zahŕňať aj prerušenie vlákna alebo zber pamäte. Maximá sa medzi behmi menia. Na meranie FPS, 1 % low a času GPU je potrebný test s hardvérovou akceleráciou.
+
+Príkazy z hra/dev pri spustenom lokálnom serveri s koreňom hra a nastavených GAME_URL a CHROMIUM
+
+```sh
+VW=1920 VH=1080 CHECK_ASSETS=1 SHOTS=out/after OUTJSON=/tmp/hit.json taskset -c 0-3 node test/city-cost.js
+VW=1920 VH=1080 SPEED=45 FRAMES=6000 RENDER_EVERY=0 OUTJSON=/tmp/route.json taskset -c 0-3 node test/prof.js
+node test/contact-solver.js
+SHOTS=out/final node test/crash.js
+```
+
+Premenná `TRACE=/tmp/trace.json` zapne v prof.js samostatný záznam časovej osi Chromium so značkami začiatku a konca každého kroku. Záznam má dodatočnú réžiu.
+
+
+Pri samostatnom zázname so súbežným testom bolo v celej skupine procesov 188 intervalov obmedzenia CPU. V kroku 4551 uplynulo medzi značkami 71,59 ms a hlavné vlákno využilo 25,74 ms CPU. Pri kroku 5124 využilo 72,43 z 72,46 ms a časovač physics.step mimo vnorených volaní nameral 59,1 ms. V tomto kroku sa nezačal žiadny záznam GC dlhší než 2 ms na hlavnom vlákne. Záznam slúži na diagnostiku, do tabuľky sa nezapočítava.
+
+### Kontrola zostavy 0cc4538
+
+Test city-route.js prešiel s Audi RS Q8 štyrikrát trasu 3,55 km medzi gymnáziom a letiskom, striedavo oboma smermi. Spolu 18 952 riadených krokov a 12 vykreslených vzoriek, 101 až 320 volaní, 173 106 až 787 984 trojuholníkov, žiadna chyba WebGL. Po každom prejazde a vynútenom zbere pamäte bolo obsadených približne 148 MB JS haldy. Počet geometrií evidovaných rendererom bol 671, 804, 807 a 810, počet textúr 179, 179, 180 a 180. Tento krátky test nevylučuje dlhodobý rast pamäte GPU.
+
+### Kontrola pádu lampy a značky
+
+Test crash.js zachytil štyri kontakty s lampou. Overuje vodorovnú polohu lampy a značky, zhasnutie lampy, uvoľnenie kolízie, nezmenené vrcholy karosérie, zdravie auta a reset. Pre záber po teste sa auto aj kamera premiestnia vedľa zhodenej lampy.
+
+![Auto a zhasnutá lampa ležiaca na chodníku pri priechode](merania/lampa-1080p.jpg)
+
 ## Balanced pri 1920 × 1080
 
 Chromium s CPU rendererom SwiftShader, lokálny HTTP server, pevný seed 12345, Porsche Cayman GT4 pri gymnáziu. Obe verzie boli overené s rozmermi 1920 × 1080 pre WebGL aj postproces. Stĺpec Balanced zachytáva dva samostatné rozjazdy s podrobnými časovačmi a uložením dvoch PNG mimo meraných úsekov. Pôvodný build nemal novú stanicu. Pri porovnávaní časov počítaj s réžiou merania, premenlivou záťažou CPU a s tým, že každý z dvoch záberov sa meral iba raz na beh.
