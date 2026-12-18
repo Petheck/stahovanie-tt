@@ -381,7 +381,8 @@ const CITYBUS = (() => {
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
     };
     const doorMats = DOORS.map((d) => [true, false].map((rearLeaf) => new THREE.MeshStandardMaterial({ map: leafTex((d.z1 - d.z0) / 2, d.y1 - d.y0, !!d.front, rearLeaf), transparent: true, roughness: 0.08, metalness: 0.3, depthWrite: false })));
-    const doorGeos = DOORS.map((d) => { const g = new THREE.BoxGeometry(0.03, d.y1 - d.y0, (d.z1 - d.z0) / 2 - 0.006); g.userData.shared = true; return g; });
+    // krídlo dverí: vonkajšia stena s textúrou + ostatných 5 stien čiernych v jednej skupine (2 kreslenia namiesto 6)
+    const doorGeos = DOORS.map((d) => { const g = new THREE.BoxGeometry(0.03, d.y1 - d.y0, (d.z1 - d.z0) / 2 - 0.006); g.clearGroups(); g.addGroup(0, 6, 0); g.addGroup(6, 30, 1); g.userData.shared = true; return g; });
     // ---------------------------------------------------------------- koleso: pneumatika + oceľový disk s otvormi, náboj, matice
     const wheel = (() => {
       const r = WR, w = 0.3, tire = [], rim = [], dark = [];
@@ -423,7 +424,7 @@ const CITYBUS = (() => {
       [-1, 1].forEach((k, li) => {
         const zc = (d.z0 + d.z1) / 2 + k * hw / 2, piv = new THREE.Group(); piv.position.set(HW - 0.005, (d.y0 + d.y1) / 2, zc); grp.add(piv);
         // k = −1 predné krídlo (smerom k čelu), +1 zadné
-        const m = new THREE.Mesh(S.doorGeos[di], [S.doorMats[di][k > 0 ? 0 : 1], S.M.black, S.M.black, S.M.black, S.M.black, S.M.black]); m.castShadow = true; piv.add(m);
+        const m = new THREE.Mesh(S.doorGeos[di], [S.doorMats[di][k > 0 ? 0 : 1], S.M.black]); m.castShadow = true; piv.add(m);
         m.userData.dyn = true; piv.userData.dyn = true; piv.userData.base = piv.position.clone(); piv.userData.k = k; piv.userData.w = hw;
         doors.push(piv);
       });

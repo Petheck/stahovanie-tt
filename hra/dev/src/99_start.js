@@ -13,7 +13,10 @@ const __showLbl = () => { let t = ''; for (const [p, l] of LOADUI.labels) if (p 
   if (LOADUI.shown < Math.floor(LOADUI.target)) { LOADUI.shown++; __showPct(LOADUI.shown); __showLbl(); }
   if (LOADUI.shown < 100) requestAnimationFrame(tick);
 })();
+// časové značky fáz načítania (pre testy výkonu: window.__loadMarks)
+const __mark = (n) => (window.__loadMarks || (window.__loadMarks = [])).push([Math.round(performance.now()), n]);
 const __prog = async (p, label) => {
+  __mark(p + ' ' + (label || ''));
   LOADUI.target = Math.max(LOADUI.target, Math.min(100, p));
   if (label && (!LOADUI.labels.length || LOADUI.labels[LOADUI.labels.length - 1][1] !== label)) LOADUI.labels.push([Math.floor(LOADUI.target), label]);
   __showLbl();

@@ -221,11 +221,31 @@ Game.prototype.warmup = async function (prog) {
     if (this.cityGrass) this.cityGrass.update();
     if (this.infra) { this.infra.visT = 0; this.infra.update(0); }
     this.lifeT = 0; this.lifeTick(0.3);
+    // obrubníky, štrk pri nich, kolízie, značky a autobusy MHD vzniknú už pri načítaní (inak až v 1. snímke po štarte → sekanie)
+    if (this.streetTick) this.streetTick(1 / 60);
   } catch (e) { console.warn('warmup', e); }
-  try { if (this.renderer.compileAsync) await this.renderer.compileAsync(this.scene, this.camera); else this.renderer.compile(this.scene, this.camera); } catch (e) { this.renderer.compile(this.scene, this.camera); }
+  const mk = (n) => (window.__loadMarks || (window.__loadMarks = [])).push([Math.round(performance.now()), n + ' (programy ' + this.renderer.info.programs.length + ')']);
+  mk('compileAsync začiatok');
+  // shadery sa pripravia v tom variante, v ktorom sa naozaj kreslí: s efektmi (post) do textúry (lineárne farby, bez
+  // tónovania), bez efektov priamo na obrazovku. Predtým sa prekladal len variant pre obrazovku (pri efektoch nepoužitý)
+  // a správny vznikal až v prewarm() jeden po druhom.
+  {
+    const R = this.renderer, post = !!(this.composer && this.settings.post), rt = post ? new THREE.WebGLRenderTarget(4, 4) : null;
+    let p = null;
+    try { R.setRenderTarget(rt); p = R.compileAsync ? R.compileAsync(this.scene, this.camera) : (R.compile(this.scene, this.camera), null); }
+    catch (e) { console.warn('compile', e); } finally { R.setRenderTarget(null); }
+    try { if (p) await p; } catch (e) { console.warn('compileAsync', e); }
+    if (rt) rt.dispose();
+  }
+  mk('compileAsync koniec');
   if (this.initPerf) this.initPerf();
+  // zlúčené tiene vozidiel (raz na model) – pripraviť pred štartom
+  if (this.vehShadowOn) { try { for (const px of this.vehShadowOn()) px.visible = false; } catch (e) { console.warn('vehShadow', e); } }
   await prog(93, 'Príprava grafiky celého mesta');
   if (this.prewarm) this.prewarm();
+  mk('prewarm koniec');
+  // odraz v mlákach sa kreslí až po štarte – prvý raz už teraz (príprava kreslenia pre tento pohľad)
+  if (this.puddleView) { const st = this.started; this.started = true; try { this.puddleView(); } catch (e) { console.warn('puddle', e); } finally { this.started = st; } }
   if (this.prebuildCivilians) this.prebuildCivilians(30);
   await prog(96, 'Prvý obraz');
   this.render(); await prog(98, 'Prvý obraz'); this.render();

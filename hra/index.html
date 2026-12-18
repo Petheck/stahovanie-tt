@@ -9065,9 +9065,12 @@ class City {
   }
   // vzdialenosť bodu (abs) od pôdorysu budovy (orientovaný obdĺžnik)
   dist2D(i, ax, az) {
-    const dx = ax - this.bx[i], dz = az - this.bz[i], c = Math.cos(this.ba[i]), s = Math.sin(this.ba[i]);
+    // kosínus a sínus natočenia budov sa predpočítajú raz (funkcia sa volá státisíckrát pri stavbe pozemkov a fasád)
+    let C = this._cosA; if (!C || C.length !== this.ba.length) { const n = this.ba.length; C = this._cosA = new Float64Array(n); const S = this._sinA = new Float64Array(n); for (let k = 0; k < n; k++) { C[k] = Math.cos(this.ba[k]); S[k] = Math.sin(this.ba[k]); } }
+    const dx = ax - this.bx[i], dz = az - this.bz[i], c = C[i], s = this._sinA[i];
     const lx = Math.abs(dx * c + dz * s) - this.bw[i] / 2, lz = Math.abs(-dx * s + dz * c) - this.bd[i] / 2;
-    return Math.hypot(Math.max(lx, 0), Math.max(lz, 0));
+    const mx = lx > 0 ? lx : 0, mz = lz > 0 ? lz : 0;
+    return Math.sqrt(mx * mx + mz * mz);
   }
   occupied(ax, az, r) { let hit = false; this.near(ax, az, r + 30, (i) => { if (!hit && this.state[i] !== 2 && this.dist2D(i, ax, az) < r) hit = true; }); return hit; }
   // úsečka (lokálne súradnice) proti budovám – vráti najbližší zásah
@@ -9840,7 +9843,20 @@ Game.prototype.autoQuality = function () {
   this.aqLow = 0;
   const $ = (id) => document.getElementById(id);
   let what = '';
-  if (s.post) { s.post = false; $('setPost').checked = false; what = 'efekty vypnuté'; }
+  if (s.post) {
+    // bez efektov sa kreslí priamo na obrazovku = iný variant shaderov → najprv ich pripraviť na pozadí, prepnúť až potom
+    if (this._aqPost !== 'ok') {
+      if (!this._aqPost && this.renderer.compileAsync) {
+        this._aqPost = 'run'; const R = this.renderer, rt0 = R.getRenderTarget(); let p = null;
+        try { R.setRenderTarget(null); p = R.compileAsync(this.scene, this.camera); } catch (e) { p = null; } finally { R.setRenderTarget(rt0); }
+        const done = () => { this._aqPost = 'ok'; this.aqLow = 6; };
+        if (p) p.then(done, done); else done();
+        return;
+      }
+      if (this._aqPost === 'run') return;
+    }
+    s.post = false; $('setPost').checked = false; what = 'efekty vypnuté';
+  }
   else if ((this.viewScale || 1) > 0.7) { this.viewScale = 0.7; this.city.visT = 0; what = 'kratšia dohľadnosť mesta'; }
   else if (s.shadows > 1) { s.shadows = 1; what = 'tiene znížené'; }
   else if (s.res > 0.6) { s.res = s.res > 0.75 ? 0.75 : 0.6; what = 'rozlíšenie ' + Math.round(s.res * 100) + ' %'; }
@@ -12921,11 +12937,31 @@ Game.prototype.warmup = async function (prog) {
     if (this.cityGrass) this.cityGrass.update();
     if (this.infra) { this.infra.visT = 0; this.infra.update(0); }
     this.lifeT = 0; this.lifeTick(0.3);
+    // obrubníky, štrk pri nich, kolízie, značky a autobusy MHD vzniknú už pri načítaní (inak až v 1. snímke po štarte → sekanie)
+    if (this.streetTick) this.streetTick(1 / 60);
   } catch (e) { console.warn('warmup', e); }
-  try { if (this.renderer.compileAsync) await this.renderer.compileAsync(this.scene, this.camera); else this.renderer.compile(this.scene, this.camera); } catch (e) { this.renderer.compile(this.scene, this.camera); }
+  const mk = (n) => (window.__loadMarks || (window.__loadMarks = [])).push([Math.round(performance.now()), n + ' (programy ' + this.renderer.info.programs.length + ')']);
+  mk('compileAsync začiatok');
+  // shadery sa pripravia v tom variante, v ktorom sa naozaj kreslí: s efektmi (post) do textúry (lineárne farby, bez
+  // tónovania), bez efektov priamo na obrazovku. Predtým sa prekladal len variant pre obrazovku (pri efektoch nepoužitý)
+  // a správny vznikal až v prewarm() jeden po druhom.
+  {
+    const R = this.renderer, post = !!(this.composer && this.settings.post), rt = post ? new THREE.WebGLRenderTarget(4, 4) : null;
+    let p = null;
+    try { R.setRenderTarget(rt); p = R.compileAsync ? R.compileAsync(this.scene, this.camera) : (R.compile(this.scene, this.camera), null); }
+    catch (e) { console.warn('compile', e); } finally { R.setRenderTarget(null); }
+    try { if (p) await p; } catch (e) { console.warn('compileAsync', e); }
+    if (rt) rt.dispose();
+  }
+  mk('compileAsync koniec');
   if (this.initPerf) this.initPerf();
+  // zlúčené tiene vozidiel (raz na model) – pripraviť pred štartom
+  if (this.vehShadowOn) { try { for (const px of this.vehShadowOn()) px.visible = false; } catch (e) { console.warn('vehShadow', e); } }
   await prog(93, 'Príprava grafiky celého mesta');
   if (this.prewarm) this.prewarm();
+  mk('prewarm koniec');
+  // odraz v mlákach sa kreslí až po štarte – prvý raz už teraz (príprava kreslenia pre tento pohľad)
+  if (this.puddleView) { const st = this.started; this.started = true; try { this.puddleView(); } catch (e) { console.warn('puddle', e); } finally { this.started = st; } }
   if (this.prebuildCivilians) this.prebuildCivilians(30);
   await prog(96, 'Prvý obraz');
   this.render(); await prog(98, 'Prvý obraz'); this.render();
@@ -15069,6 +15105,9 @@ class FacHalos {
   }
 }
 // ---------------------------------------------------------------- stavebnica fasád
+const FAC_REFL = new Set(['glass', 'bulb', 'lampGlow', 'wlampGlow']);
+// jemné ozdobné oblúky zábradlí (tenké tyčky, ~100 trojuholníkov na kus) – ďalej ako 50 m sú menšie ako pixel
+const FAC_FINE = new Set(['arc', 'arcD']), FAC_FINE_R = 50;
 class FacadeDetail {
   constructor(city, group) {
     this.city = city; this.R = 100; this.capWin = 7000; this.last = new THREE.Vector2(1e9, 1e9);
@@ -15114,7 +15153,8 @@ class FacadeDetail {
         const noCol = new Set(['glass', 'reveal', 'bulb', 'gpanel', 'lampGlow', 'plate', 'lamp', 'bell', 'vent', 'ac', 'dish', 'gasbox', 'elbox', 'bwin', 'wlamp', 'wlampGlow', 'planter', 'chair', 'rack']);
         if (!noCol.has(k)) { m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); }
         if (k === 'reveal') m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
-        m.visible = false; m.layers.enable(28); this.mesh.add(m); S[k] = { m, n: 0, cap }; // vrstva 28 = odrazy v mlákach
+        // vrstva 28 = odrazy v mlákach: len okná a svetlá (rámy, parapety a zábradlia v rozmazanom odraze nevidno, stáli ~0,7 mil. trojuholníkov)
+        m.visible = false; if (FAC_REFL.has(k)) m.layers.enable(28); this.mesh.add(m); S[k] = { m, n: 0, cap };
       }
       return S;
     });
@@ -15124,6 +15164,7 @@ class FacadeDetail {
   // pridanie inštancie dielu do skladanej sady
   put(k, x, y, z, ang, sx, sy, sz, col) {
     const e = this.B[k]; if (e.n >= e.cap) return -1;
+    if (this.curD > FAC_FINE_R && FAC_FINE.has(k)) return -1;
     this.m4.compose(this.p.set(x, y, z), this.q.setFromAxisAngle(this.axis, ang), this.s.set(sx, sy, sz));
     this.m4.toArray(e.m.instanceMatrix.array, e.n * 16); e.m.geometry.attributes.aBid.array[e.n] = this.curB;
     if (e.m.instanceColor && col !== undefined) { this.c.setHex(col); e.m.instanceColor.array[e.n * 3] = this.c.r; e.m.instanceColor.array[e.n * 3 + 1] = this.c.g; e.m.instanceColor.array[e.n * 3 + 2] = this.c.b; }
@@ -15336,8 +15377,9 @@ class FacadeDetail {
     const list = []; this.city.near(ax, az, this.R, (i) => { const d = this.city.dist2D(i, ax, az); if (d < this.R) list.push([d, i]); });
     list.sort((a, b) => a[0] - b[0]);
     const done = new Set(); let t0 = performance.now();
-    for (const [, i] of list) {
+    for (const [d, i] of list) {
       if (this.B.glass.n > this.capWin) break;
+      this.curD = d;
       if (this.building(i)) done.add(i);
       if (performance.now() - t0 > 2.5) { yield; t0 = performance.now(); }
     }
@@ -17195,7 +17237,8 @@ const CITYBUS = (() => {
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
     };
     const doorMats = DOORS.map((d) => [true, false].map((rearLeaf) => new THREE.MeshStandardMaterial({ map: leafTex((d.z1 - d.z0) / 2, d.y1 - d.y0, !!d.front, rearLeaf), transparent: true, roughness: 0.08, metalness: 0.3, depthWrite: false })));
-    const doorGeos = DOORS.map((d) => { const g = new THREE.BoxGeometry(0.03, d.y1 - d.y0, (d.z1 - d.z0) / 2 - 0.006); g.userData.shared = true; return g; });
+    // krídlo dverí: vonkajšia stena s textúrou + ostatných 5 stien čiernych v jednej skupine (2 kreslenia namiesto 6)
+    const doorGeos = DOORS.map((d) => { const g = new THREE.BoxGeometry(0.03, d.y1 - d.y0, (d.z1 - d.z0) / 2 - 0.006); g.clearGroups(); g.addGroup(0, 6, 0); g.addGroup(6, 30, 1); g.userData.shared = true; return g; });
     // ---------------------------------------------------------------- koleso: pneumatika + oceľový disk s otvormi, náboj, matice
     const wheel = (() => {
       const r = WR, w = 0.3, tire = [], rim = [], dark = [];
@@ -17237,7 +17280,7 @@ const CITYBUS = (() => {
       [-1, 1].forEach((k, li) => {
         const zc = (d.z0 + d.z1) / 2 + k * hw / 2, piv = new THREE.Group(); piv.position.set(HW - 0.005, (d.y0 + d.y1) / 2, zc); grp.add(piv);
         // k = −1 predné krídlo (smerom k čelu), +1 zadné
-        const m = new THREE.Mesh(S.doorGeos[di], [S.doorMats[di][k > 0 ? 0 : 1], S.M.black, S.M.black, S.M.black, S.M.black, S.M.black]); m.castShadow = true; piv.add(m);
+        const m = new THREE.Mesh(S.doorGeos[di], [S.doorMats[di][k > 0 ? 0 : 1], S.M.black]); m.castShadow = true; piv.add(m);
         m.userData.dyn = true; piv.userData.dyn = true; piv.userData.base = piv.position.clone(); piv.userData.k = k; piv.userData.w = hw;
         doors.push(piv);
       });
@@ -18575,21 +18618,31 @@ Game.prototype.initPerf = function () {
   if (this.infra) add(this.infra.tiles);
   if (PL) { for (const k of Object.keys(PL)) { const v = PL[k]; if (Array.isArray(v) && v.length && v[0] && v[0].isObject3D) add(v); } if (PL.veg) add(PL.veg.tiles); }
   if (this.terrain) add(this.terrain.tiles);
+  // Námestie SNP: statické lavičky, pamätník a stromy vrhajú tieň od mesiaca, do reflektorov lámp nie (ako ostatné mesto)
+  this.scene.traverse((o) => { if (o.name === 'Námestie SNP') o.traverse((m) => { if (m.isMesh && m.castShadow) heavy.push(m); }); });
   P.heavyOn = heavy.map((o) => o.castShadow);
+  P.pxOn = [];
   sm.render = (lights, scene, camera) => {
     P.n++;
     const dir = [], spot = [];
     for (const l of lights) (l.isDirectionalLight ? dir : spot).push(l);
-    if (dir.length) _r(dir, scene, camera);
-    if (!spot.length) return;
-    // striedanie: každá lampa sa prepočíta každú 2. snímku (hneď, ak sa presunula)
-    for (let k = 0; k < spot.length; k++) {
-      const l = spot[k], sh = l.shadow; sh.autoUpdate = false;
-      const p = l.getWorldPosition(_v1), lp = sh._lp || (sh._lp = new THREE.Vector3(1e9, 0, 0));
-      if (lp.distanceToSquared(p) > 0.04 || ((k + P.n) & 1) === 0) { sh.needsUpdate = true; lp.copy(p); }
-    }
-    for (let i = 0; i < heavy.length; i++) { const o = heavy[i]; P.heavyOn[i] = o.castShadow; o.castShadow = false; }
-    try { _r(spot, scene, camera); } finally { for (let i = 0; i < heavy.length; i++) heavy[i].castShadow = P.heavyOn[i]; }
+    const px = this.vehShadowOn(); // vozidlá vrhajú tieň jedným zlúčeným tvarom
+    try {
+      if (dir.length) _r(dir, scene, camera);
+      if (!spot.length) return;
+      // striedanie: každá lampa sa prepočíta každú 2. snímku (hneď, ak sa presunula); zhasnuté svetlo (reflektory mimo auta) vôbec
+      let any = false;
+      for (let k = 0; k < spot.length; k++) {
+        const l = spot[k], sh = l.shadow; sh.autoUpdate = false;
+        if (!(l.intensity > 0)) { sh.needsUpdate = false; sh._off = true; continue; }
+        const p = l.getWorldPosition(_v1), lp = sh._lp || (sh._lp = new THREE.Vector3(1e9, 0, 0));
+        if (sh._off || lp.distanceToSquared(p) > 0.04 || ((k + P.n) & 1) === 0) { sh.needsUpdate = true; sh._off = false; lp.copy(p); }
+        if (sh.needsUpdate) any = true;
+      }
+      if (!any) return;
+      for (let i = 0; i < heavy.length; i++) { const o = heavy[i]; P.heavyOn[i] = o.castShadow; o.castShadow = false; }
+      try { _r(spot, scene, camera); } finally { for (let i = 0; i < heavy.length; i++) heavy[i].castShadow = P.heavyOn[i]; }
+    } finally { for (let i = 0; i < px.length; i++) px[i].visible = false; }
   };
   // statické objekty mimo spravovaných zoznamov (letisko, mosty…) – skryť za hmlou
   const managed = new Set(heavy); for (const t of this.nightTiles || []) { if (t.pools) managed.add(t.pools); if (t.glow) managed.add(t.glow); }
@@ -18617,6 +18670,66 @@ Game.prototype.initPerf = function () {
     P.far.push({ o, c: s.center, r: s.radius, hid: false });
   }
 };
+// ---------------------------------------------------------------- tieň vozidla jedným ťahom
+// Auto alebo autobus má desiatky dielov a každý sa do tieňa kreslil zvlášť (mesiac + lampy = stovky kreslení za snímku).
+// Diely, ktoré vrhajú tieň, sa raz zlúčia do jedného tvaru (rovnaká geometria → rovnaký tieň) a ten sa ukáže len počas kreslenia tieňov.
+const VEH_SHADOW = new Map(), VEH_SHADOW_MAT = new THREE.MeshBasicMaterial({ colorWrite: false });
+function vehShadowProxy(v) {
+  const root = v.root; if (!root) return null;
+  // matica dielu voči koreňu vozidla – z lokálnych matíc (skryté objekty si svetovú maticu neprepočítavajú)
+  const rel = (o, M) => { M.identity(); for (let a = o; a && a !== root; a = a.parent) { if (a.matrixAutoUpdate) a.updateMatrix(); M.premultiply(a.matrix); } return M; };
+  const all = [], shown = [];
+  root.traverse((o) => {
+    if (!o.isMesh || !o.castShadow || o.isSkinnedMesh || o.isInstancedMesh || o.userData.shProxy || !o.geometry || !o.geometry.attributes.position) return;
+    let vis = true;
+    for (let a = o; a && a !== root; a = a.parent) { if (a.isBone || (a !== o && a.isSkinnedMesh)) return; if (!a.visible) vis = false; } // postavy a ich doplnky nie
+    if (o.morphTargetInfluences && o.morphTargetInfluences.length) return;
+    all.push(o); if (vis) shown.push(o);
+  });
+  // len diely, ktoré sú teraz zobrazené (skryté varianty – napr. vzdialený model – tieň nevrhali); keď je skryté celé auto (ďaleko), všetky
+  const parts = shown.length ? shown : all;
+  if (parts.length < 2) return null;
+  const key = parts.map((o) => o.geometry.uuid).join('|');
+  let geo = VEH_SHADOW.get(key);
+  if (!geo) {
+    const M = new THREE.Matrix4(), V = new THREE.Vector3();
+    let nv = 0, ni = 0;
+    for (const o of parts) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+    const pos = new Float32Array(nv * 3), idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    let vo = 0, io = 0;
+    for (const o of parts) {
+      const g = o.geometry, A = g.attributes.position, n = A.count; rel(o, M);
+      for (let i = 0; i < n; i++) { V.fromBufferAttribute(A, i).applyMatrix4(M); pos[(vo + i) * 3] = V.x; pos[(vo + i) * 3 + 1] = V.y; pos[(vo + i) * 3 + 2] = V.z; }
+      if (g.index) { const I = g.index.array, c = g.index.count; for (let i = 0; i < c; i++) idx[io + i] = I[i] + vo; io += c; }
+      else { for (let i = 0; i < n; i++) idx[io + i] = vo + i; io += n; }
+      vo += n;
+    }
+    geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    geo.computeBoundingSphere(); geo.userData.shared = true; VEH_SHADOW.set(key, geo);
+  }
+  // nezmyselne veľký tvar (diel mimo vozidla) → radšej pôvodné tiene
+  if (!(geo.boundingSphere.radius < 30)) return null;
+  const px = new THREE.Mesh(geo, VEH_SHADOW_MAT); px.castShadow = true; px.receiveShadow = false; px.visible = false; px.userData.shProxy = true; px.name = 'tieň vozidla';
+  px.matrixAutoUpdate = false; root.add(px);
+  // referenčný diel (najväčší) – podľa jeho viditeľnosti sa zapína tieň (vzdialený model áut tieň nevrhá, ako doteraz)
+  let ref = parts[0]; for (const o of parts) if (o.geometry.attributes.position.count > ref.geometry.attributes.position.count) ref = o;
+  for (const o of parts) o.castShadow = false;
+  return { px, ref, root, parts };
+}
+Game.prototype.vehShadowOn = function () {
+  const on = this._perf.pxOn; on.length = 0;
+  for (const v of this.vehicles) {
+    const root = v.root; if (!root || !root.visible || !root.parent) continue;
+    let s = v._shp;
+    if (s === undefined || (s && s.root !== root)) s = v._shp = vehShadowProxy(v);
+    if (!s) continue;
+    // referenčný diel zmizol (poškodenie, výmena modelu) → pôvodné tiene dielov späť a zlúčiť nanovo
+    if (!s.ref.parent) { root.remove(s.px); for (const o of s.parts) if (o.parent) o.castShadow = true; v._shp = undefined; continue; }
+    let vis = true; for (let o = s.ref; o && o !== root; o = o.parent) if (!o.visible) { vis = false; break; }
+    if (vis && s.ref.parent) { s.px.visible = true; s.px.matrixWorld.copy(root.matrixWorld); on.push(s.px); } // skrytý objekt si maticu sám neprepočíta
+  }
+  return on;
+};
 Game.prototype.perfCull = function () {
   const P = this._perf; if (!P) return;
   P.cullT = (P.cullT || 0) - 1; if (P.cullT > 0) return; P.cullT = 15;
@@ -18637,11 +18750,22 @@ Game.prototype.perfCull = function () {
   }
 };
 {
-  const _r = Game.prototype.render;
+  const _r = Game.prototype.render, hid = [];
+  // inštančné siete s nulovým počtom kusov (úlomky, iskry, prázdne sady) – inak každá stojí kreslenie v každom prechode (hlavný, mesiac, lampy)
+  const scanInst = (P, root, deep) => { const f = (o) => { if (o.isInstancedMesh && !P.instSet.has(o)) { P.instSet.add(o); P.inst.push(o); } }; if (deep) root.traverse(f); else for (const o of root.children) f(o); };
   Game.prototype.render = function () {
-    this.perfCull();
-    this.puddleView();
-    return _r.call(this);
+    const P = this._perf;
+    if (P) {
+      if (!P.inst) { P.inst = []; P.instSet = new Set(); scanInst(P, this.scene, true); P.instT = 0; }
+      else if (++P.instT > 600) { P.instT = 0; scanInst(P, this.scene, false); if (this.base) scanInst(P, this.base.group, false); }
+      hid.length = 0;
+      for (let i = 0; i < P.inst.length; i++) { const m = P.inst[i]; if (m.count === 0 && m.visible) { m.visible = false; hid.push(m); } }
+    }
+    try {
+      this.perfCull();
+      this.puddleView();
+      return _r.call(this);
+    } finally { for (let i = 0; i < hid.length; i++) hid[i].visible = true; }
   };
 }
 // ---------------------------------------------------------------- maska trávy: kreslenie po krokoch (≤ ~1 ms na snímku)
@@ -18784,8 +18908,10 @@ Game.prototype.prewarm = function () {
     // tieň mesiaca dočasne cez celé mesto → pripravia sa aj tieňové shadery všetkých druhov objektov
     const sun = this.world.sun, sc = sun && sun.castShadow ? sun.shadow.camera : null, ext = sc ? [sc.left, sc.right, sc.top, sc.bottom, sc.far] : null;
     if (sc) { sc.left = sc.bottom = -7000; sc.right = sc.top = 7000; sc.far = Math.max(sc.far, 9000); sc.updateProjectionMatrix(); }
-    const rt = new THREE.WebGLRenderTarget(64, 64);
-    R.setRenderTarget(rt); R.render(scene, this.camera); R.setRenderTarget(null); rt.dispose();
+    // rovnaký cieľ ako hra: s efektmi do textúry, bez nich na obrazovku (malý výrez) → rovnaké varianty shaderov
+    const post = !!(this.composer && this.settings.post), rt = post ? new THREE.WebGLRenderTarget(64, 64) : null, vp = R.getViewport(new THREE.Vector4());
+    R.setRenderTarget(rt); if (!rt) R.setViewport(0, 0, 64, 64);
+    try { R.render(scene, this.camera); } finally { R.setRenderTarget(null); if (!rt) R.setViewport(vp.x, vp.y, vp.z, vp.w); if (rt) rt.dispose(); }
     if (sc) { [sc.left, sc.right, sc.top, sc.bottom, sc.far] = ext; sc.updateProjectionMatrix(); }
     if (gate) this.plots.unloadGate(gate);
   } catch (e) { console.warn('prewarm', e); }
@@ -19376,7 +19502,7 @@ Game.prototype.puddleView = function(){
   }
   const v=this.waterView, {c,rt,dir}=v;
   const moved=Math.hypot(c.position.x-cam.position.x,c.position.z-cam.position.z);
-  if(u.uStreetReflection.value && --v.wait>0 && moved<.38 && !this.testMode) return;
+  if(u.uStreetReflection.value && --v.wait>0 && moved<3 && !this.testMode) return;
   v.wait=profile==='ultra'?1:profile==='medium'?4:2;
   for(const light of this.scene.children) if(light.isLight) light.layers.enable(layer);
   c.position.copy(cam.position); c.position.y=.084-cam.position.y;
@@ -24317,7 +24443,10 @@ const __showLbl = () => { let t = ''; for (const [p, l] of LOADUI.labels) if (p 
   if (LOADUI.shown < Math.floor(LOADUI.target)) { LOADUI.shown++; __showPct(LOADUI.shown); __showLbl(); }
   if (LOADUI.shown < 100) requestAnimationFrame(tick);
 })();
+// časové značky fáz načítania (pre testy výkonu: window.__loadMarks)
+const __mark = (n) => (window.__loadMarks || (window.__loadMarks = [])).push([Math.round(performance.now()), n]);
 const __prog = async (p, label) => {
+  __mark(p + ' ' + (label || ''));
   LOADUI.target = Math.max(LOADUI.target, Math.min(100, p));
   if (label && (!LOADUI.labels.length || LOADUI.labels[LOADUI.labels.length - 1][1] !== label)) LOADUI.labels.push([Math.floor(LOADUI.target), label]);
   __showLbl();

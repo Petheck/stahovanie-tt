@@ -1183,9 +1183,12 @@ class City {
   }
   // vzdialenosť bodu (abs) od pôdorysu budovy (orientovaný obdĺžnik)
   dist2D(i, ax, az) {
-    const dx = ax - this.bx[i], dz = az - this.bz[i], c = Math.cos(this.ba[i]), s = Math.sin(this.ba[i]);
+    // kosínus a sínus natočenia budov sa predpočítajú raz (funkcia sa volá státisíckrát pri stavbe pozemkov a fasád)
+    let C = this._cosA; if (!C || C.length !== this.ba.length) { const n = this.ba.length; C = this._cosA = new Float64Array(n); const S = this._sinA = new Float64Array(n); for (let k = 0; k < n; k++) { C[k] = Math.cos(this.ba[k]); S[k] = Math.sin(this.ba[k]); } }
+    const dx = ax - this.bx[i], dz = az - this.bz[i], c = C[i], s = this._sinA[i];
     const lx = Math.abs(dx * c + dz * s) - this.bw[i] / 2, lz = Math.abs(-dx * s + dz * c) - this.bd[i] / 2;
-    return Math.hypot(Math.max(lx, 0), Math.max(lz, 0));
+    const mx = lx > 0 ? lx : 0, mz = lz > 0 ? lz : 0;
+    return Math.sqrt(mx * mx + mz * mz);
   }
   occupied(ax, az, r) { let hit = false; this.near(ax, az, r + 30, (i) => { if (!hit && this.state[i] !== 2 && this.dist2D(i, ax, az) < r) hit = true; }); return hit; }
   // úsečka (lokálne súradnice) proti budovám – vráti najbližší zásah

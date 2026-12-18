@@ -527,7 +527,20 @@ Game.prototype.autoQuality = function () {
   this.aqLow = 0;
   const $ = (id) => document.getElementById(id);
   let what = '';
-  if (s.post) { s.post = false; $('setPost').checked = false; what = 'efekty vypnuté'; }
+  if (s.post) {
+    // bez efektov sa kreslí priamo na obrazovku = iný variant shaderov → najprv ich pripraviť na pozadí, prepnúť až potom
+    if (this._aqPost !== 'ok') {
+      if (!this._aqPost && this.renderer.compileAsync) {
+        this._aqPost = 'run'; const R = this.renderer, rt0 = R.getRenderTarget(); let p = null;
+        try { R.setRenderTarget(null); p = R.compileAsync(this.scene, this.camera); } catch (e) { p = null; } finally { R.setRenderTarget(rt0); }
+        const done = () => { this._aqPost = 'ok'; this.aqLow = 6; };
+        if (p) p.then(done, done); else done();
+        return;
+      }
+      if (this._aqPost === 'run') return;
+    }
+    s.post = false; $('setPost').checked = false; what = 'efekty vypnuté';
+  }
   else if ((this.viewScale || 1) > 0.7) { this.viewScale = 0.7; this.city.visT = 0; what = 'kratšia dohľadnosť mesta'; }
   else if (s.shadows > 1) { s.shadows = 1; what = 'tiene znížené'; }
   else if (s.res > 0.6) { s.res = s.res > 0.75 ? 0.75 : 0.6; what = 'rozlíšenie ' + Math.round(s.res * 100) + ' %'; }

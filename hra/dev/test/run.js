@@ -19,6 +19,7 @@ async function open(opts = {}) {
   });
   await page.addInitScript(() => { window.__allowFileTex = true; });
   if (process.env.INIT) await page.addInitScript(process.env.INIT);
+  if (opts.before) await opts.before(page);
   await page.goto(process.env.GAME_URL || 'file://' + HTML);
   await page.waitForFunction(() => window.__game || document.getElementById('loadtxt').textContent, null, { timeout: 480000 });
   // počkať na koniec načítavacej obrazovky (percentá dobehnú na 100 %, objaví sa VSTÚPIŤ DO HRY) – okrem testu samotnej obrazovky

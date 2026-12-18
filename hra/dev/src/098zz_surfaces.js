@@ -285,7 +285,7 @@ Game.prototype.puddleView = function(){
   }
   const v=this.waterView, {c,rt,dir}=v;
   const moved=Math.hypot(c.position.x-cam.position.x,c.position.z-cam.position.z);
-  if(u.uStreetReflection.value && --v.wait>0 && moved<.38 && !this.testMode) return;
+  if(u.uStreetReflection.value && --v.wait>0 && moved<3 && !this.testMode) return;
   v.wait=profile==='ultra'?1:profile==='medium'?4:2;
   for(const light of this.scene.children) if(light.isLight) light.layers.enable(layer);
   c.position.copy(cam.position); c.position.y=.084-cam.position.y;

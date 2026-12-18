@@ -150,7 +150,8 @@ a `node --check`.
     Zásobníky (obrubníky, objekty, budovy) menia tvar len novým telesám; posun počiatku mriežku neprestavuje.
   - Kreslenie: veľké statické siete sa delia `splitGeoTiles` (cesty 512/1024 m, trávniky a voda 1024 m) s dohľadom
     podľa druhu; terén a statické objekty za hmlou sa nekreslia; vozidlá ďalej ako 750 m sa skryjú;
-    tiene lámp (reflektory) kreslia len autá, ľudí a blízke stromy a prepočítavajú sa striedavo (každá 2. snímka).
+    tiene lámp (reflektory) kreslia len autá, ľudí a blízke stromy a prepočítavajú sa striedavo (každá 2. snímka);
+    vozidlá vrhajú tieň jedným zlúčeným tvarom (pozri Optimalizácia nižšie).
   - Bez sekania: všetko, čo by sa vytváralo počas jazdy, je pripravené vopred alebo rozložené – `prewarm()`
     pri načítaní (všetky shadery vrátane tieňových, geometria a textúry naraz), šablóny áut (zdieľaná geometria),
     zásobník modelov chodcov, najviac 1 nový chodec/auto za snímku, maska trávy sa kreslí po krokoch ≤ 1 ms,
@@ -159,6 +160,23 @@ a `node --check`.
     vypne efekty/zníži dohľad/tiene.
   - Meranie: `test/prof.js` (rozpis snímky po systémoch + špičky pri jazde mestom), `test/cpuprof.js` (CPU profil),
     `test/callbreak.js` (volania kreslenia podľa systému), `test/rendstat.js`, `test/spawncost.js`.
+  - **Optimalizácia (december 2026, `098z_perf.js`)** – merania `test/bench.js` (štart, chôdza, nástup do 3 áut, jazda,
+    pevné pohľady; `LABEL=… node test/bench.js` → `out/bench_<LABEL>.json`), `test/shadowprobe.js` (kreslenia po svetlách
+    a druhoch objektov), `test/startprof.js` (CPU profil štartu a nástupu), `test/loadprof.js` (fázy načítania podľa
+    `window.__loadMarks`), `test/cmpshots.js` (porovnávacie snímky pred/po, `HTML=` iná zostava):
+    - **Tieň vozidla jedným ťahom**: diely auta/autobusu, ktoré vrhajú tieň, sa raz na model zlúčia (`vehShadowProxy`,
+      kľúč = geometrie dielov) do jednej siete; tá je skrytá a zapína sa len počas kreslenia tieňov (`vehShadowOn`
+      v obale `shadowMap.render`). Diely majú `castShadow = false`. **Pozor**: skryté objekty si nepočítajú svetovú
+      maticu (`097z_perf.js`), preto sa matica zástupcu kopíruje z koreňa vozidla a pri stavbe sa skladá z lokálnych
+      matíc. Nový diel s tieňom pridaný neskôr kreslí tieň sám (nič sa nepokazí); zmiznutý referenčný diel → zlúčenie nanovo.
+    - Reflektor so `intensity = 0` (svetlá auta, keď hráč nesedí v aute) tieň neprepočítava; po zapnutí hneď áno.
+      Námestie SNP (siete s tieňom) je v zozname `heavy` → do tieňov lámp nekreslí, do mesačného áno.
+    - Inštančné siete s `count = 0` sa počas `Game.render` dočasne skryjú (inak stoja kreslenie v každom prechode).
+    - Fasády: do odrazov (vrstva 28) len sklo a svetlá (`FAC_REFL`), ozdobné oblúky zábradlí len do 50 m (`FAC_FINE`).
+    - Odraz v mlákach sa aj pri rýchlej jazde kreslí každú 2. snímku (matica `uStreetVP` sa ukladá s obrazom → odraz sedí),
+      hneď len po skoku kamery > 3 m. Krídla dverí autobusu: 2 skupiny materiálu namiesto 6.
+    - `warmup()` pred štartom spustí `streetTick` (obrubníky, štrk, autobusy MHD), zlúči tiene vozidiel a raz nakreslí
+      odraz → prvá snímka po kliknutí VSTÚPIŤ nič nestavia ani neprekladá. `City.dist2D` má predpočítaný sin/cos.
 - **Výkon**: statická geometria je zlúčená/instancovaná po dlaždiciach s vypínaním podľa vzdialenosti;
   pamäť geometrie sa po nahratí do GPU uvoľní (`freeAfterUpload`). **Nikdy neukladaj closure z `buildRoads`**
   (podrží celý rozsah s poliami geometrie – stovky MB).
@@ -177,7 +195,7 @@ a `node --check`.
 - `cd hra/dev && npm install` (three, cannon-es); Playwright + Chromium sú v prostredí predinštalované.
 - `node test/run.js` – štart hry; `test/*.js` – špecializované testy (fyzika `phys`, doprava `traffic`,
   polícia `police`, poškodenie `damage`, hranica `border`, 1. osoba `fps`, obrubníky+značky `street`,
-  breh `bank`, most `bridgedrive`, autobus `bus`, kolízie `colliders`, nárazy `crash`, výkon `perf`/`prof`, chodníky `walkshot`,
+  breh `bank`, most `bridgedrive`, autobus `bus`, kolízie `colliders`, nárazy `crash`, výkon `perf`/`prof`/`bench`, chodníky `walkshot`,
   načítavacia obrazovka `loadui`, OD Prior `prior`, snímky `cams.js`
   (`CAMS='[["meno",px,py,pz,tx,ty,tz]]' DAY=1 node test/cams.js`)).
 - Headless beží na SwiftShader (pomalé). **Kontajner má ~6–8 GB limit**: dlhé synchrónne simulácie
