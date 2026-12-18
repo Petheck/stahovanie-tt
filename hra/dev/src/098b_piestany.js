@@ -472,6 +472,7 @@ Game.prototype.resetMap = function () {
   this.city.reset();
   if (this.plots) this.plots.reset();
   if (this.signs) this.signs.reset();
+  this.crash?.reset();
   for (const v of this.vehicles.slice()) { if (v.respawnable) { if (v.carriedBy && v.carriedBy.release) v.carriedBy.release(); v.respawn(); } else v.remove(); }
   if (CITY_AI) this.trafficMgr.list.length = 0;
   for (const c of this.civilians) c.removeFromWorld();

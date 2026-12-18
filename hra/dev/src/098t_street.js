@@ -200,7 +200,7 @@ class StreetSigns {
     this.falling.push(s);
     const lp = new THREE.Vector3(game.world.localX(s.x), 1, game.world.localZ(s.z));
     game.audio.impact(lp, true);
-    if (game.effects) for (let k = 0; k < 3; k++) game.effects.addDebris(lp, 0.05);
+
     this.knocked = (this.knocked || 0) + 1;
   }
   update(dt) {
@@ -217,7 +217,7 @@ class StreetSigns {
       for (let gx = Math.floor((ax - 8) / G); gx <= Math.floor((ax + 8) / G); gx++) for (let gz = Math.floor((az - 8) / G); gz <= Math.floor((az + 8) / G); gz++) {
         const a = this.grid.get(gx * 100003 + gz); if (!a) continue;
         for (const s of a) {
-          if (s.st) continue;
+          if (s.st || Math.abs(v.body.position.y-(s.y0||0)) > 3.5) continue;
           const dx = s.x - ax, dz = s.z - az, lz = dx * hx + dz * hz, lx = -dx * hz + dz * hx;
           if (Math.abs(lz) < hl + 0.1 && Math.abs(lx) < hw + 0.1) { this.knock(s, bv.x, bv.z, sp); bv.x *= 0.97; bv.z *= 0.97; }
         }
@@ -228,7 +228,7 @@ class StreetSigns {
       const s = this.falling[k]; s.t += dt;
       s.w += dt * 9 * Math.cos(s.a); s.a += s.w * dt;
       if (s.a >= Math.PI / 2 - 0.06) { s.a = Math.PI / 2 - 0.06; s.w = -s.w * 0.25; if (Math.abs(s.w) < 0.3) { s.st = 2; this.falling.splice(k, 1); } }
-      s.y0 = 0.02;
+      s.y0 = TERR.hObj(s.x,s.z) + 0.04;
       this.setMat(s, _sq2.setFromAxisAngle(s.axis, s.a));
     }
     this.visT = (this.visT || 0) - dt; if (this.visT > 0) return; this.visT = 0.5;
@@ -244,7 +244,7 @@ class StreetSigns {
     }
   }
   reset() {
-    for (const s of this.list) if (s.st) { s.st = 0; s.y0 = 0; this.setMat(s, null); }
+    for (const s of this.list) if (s.st) { s.st = 0; s.y0 = TERR.hObj(s.x,s.z); this.setMat(s, null); }
     this.falling.length = 0;
   }
 }
@@ -262,6 +262,7 @@ Game.prototype.initStreet = function () {
   }
 };
 Game.prototype.streetTick = function (dt) {
+  this.crash?.update();
   if (this.kerbs) this.kerbs.update();
   if (this.kerbs && this.kerbs.asg) {
     if (!this.gutterDetail) this.gutterDetail = new GutterDetail(this.base.group);

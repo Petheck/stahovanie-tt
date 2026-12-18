@@ -462,7 +462,7 @@ class VegTrees {
       let count=0, dirty=false;
       for (const i of h.ids) {
         const ref=this.loIdx.get(i);
-        if (!ref || this.broken.has(i)) continue;
+        if (!ref) continue;
         const [tile,index]=ref;
         tile.getMatrixAt(index,_vegM4);
         const e=_vegM4.elements;

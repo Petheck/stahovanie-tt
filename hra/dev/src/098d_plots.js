@@ -84,11 +84,10 @@ class Plots {
     this.buildMeshes();
     this.buildVeg();
     // fyzika – len úseky okolo hráča
-    this.pool = []; this.assigned = new Map(); this.lastPos = new THREE.Vector2(1e9, 1e9); this.broken = [];
+    this.pool = []; this.assigned = new Map(); this.lastPos = new THREE.Vector2(1e9, 1e9);
     for (let i = 0; i < 220; i++) {
       const b = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, material: game.pmat.static, collisionFilterGroup: CG.STATIC, collisionFilterMask: MASK_ALL });
       b.addShape(new CANNON.Box(new CANNON.Vec3(1, 1, 0.1))); b.position.set(0, -600, 0); b.userData = { kind: 'fence', fid: -1 };
-      b.addEventListener('collide', (e) => { const o = e.body, ent = o && o.userData && o.userData.entity; if (ent && ent.isVehicle && ent.speed > 5 && b.userData.fid >= 0) this.broken.push(b.userData.fid); });
       game.physics.addBody(b); this.pool.push(b);
     }
     this.live = new Map(); // brány s animáciou v okolí hráča
@@ -314,8 +313,6 @@ class Plots {
     return best;
   }
   update(dt) {
-    // rozbité nárazom vozidla (fronta z kolíznych udalostí)
-    if (this.broken.length) { for (const i of this.broken) if (this.S_t(i) !== F_WALL) this.breakSec(i, 'crash'); this.broken.length = 0; }
     if (this.stDirty) { this.stTex.needsUpdate = true; this.stDirty = false; }
     const fp = game.focusPos, ax = game.world.absX(fp.x), az = game.world.absZ(fp.z);
     if (Math.hypot(ax - this.lastPos.x, az - this.lastPos.y) > 6) { this.lastPos.set(ax, az); this.refresh(ax, az); }
@@ -386,7 +383,6 @@ class Plots {
       pivot.add(m); game.scene.add(pivot);
       const body = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, material: game.pmat.static, collisionFilterGroup: CG.STATIC, collisionFilterMask: MASK_ALL });
       body.addShape(new CANNON.Box(new CANNON.Vec3(lw / 2, h / 2, 0.06))); body.userData = { kind: 'gate', fid: g.id0 + k, gate: g };
-      body.addEventListener('collide', (e) => { const o = e.body, ent = o && o.userData && o.userData.entity; if (ent && ent.isVehicle && ent.speed > 5) this.broken.push(g.id0 + k); });
       game.physics.addBody(body);
       leaves.push({ pivot, mesh: m, body, mat });
     }

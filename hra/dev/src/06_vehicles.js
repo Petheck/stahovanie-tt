@@ -45,8 +45,10 @@ class Vehicle {
   }
   // volá sa počas kroku fyziky – poškodenie sa len zaznamená a uplatní po kroku
   _onCollide(e) {
-    if (this.destroyed || this.collideCooldown > 0) return;
+    if (this.destroyed) return;
     const v = Math.abs(e.contact.getImpactVelocityAlongNormal());
+    if (this.type === 'car' && game.crash?.hit(e.body?.userData?.ci, this, v)) return;
+    if (this.collideCooldown > 0) return;
     if (v > this.crashThreshold) {
       const other = e.body;
       const dmg = Math.pow(v - this.crashThreshold, 1.5) * this.crashFactor;
@@ -128,7 +130,7 @@ class Vehicle {
     if (this.pendingCrash) {
       const pc = this.pendingCrash; this.pendingCrash = null;
       if (!this.destroyed) {
-        this.damage(pc.dmg, pc.src, 'neutral');
+        if (this.type !== 'car') this.damage(pc.dmg, pc.src, 'neutral');
         game.audio.impact(this.renderPos, true);
         if (pc.v > this.crashThreshold * 2) game.effects.shakeAt(this.renderPos, 0.3);
       }
@@ -182,6 +184,7 @@ class Vehicle {
     const n = hit.normal;
     const vn = v.x * n.x + v.y * n.y + v.z * n.z;
     if (vn < 0 && hit.dist < sp * dt * 1.3 + extent * 0.6) {
+      if (this.type === 'car' && game.crash?.hit(hit.body?.userData?.ci,this,-vn)) return;
       v.x -= n.x * vn * 1.2; v.y -= n.y * vn * 1.2; v.z -= n.z * vn * 1.2;
       if (-vn > this.crashThreshold) this.pendingCrash = { dmg: Math.pow(-vn - this.crashThreshold, 1.5) * this.crashFactor, src: null, v: -vn };
     }
