@@ -264,6 +264,10 @@ Game.prototype.prepareDrive=async function(prog){
   samples.scale.setScalar(.012);
   const reference=this.vehicles.find(v=>v.spec);
   if(reference){
+    // Prvá sadzba číslic a kreslenie stupnice prebehnú pod úvodom.
+    const {ctx,overlay}=this.hud;
+    drawSpeedo(ctx,reference,overlay.width,overlay.height);
+    ctx.clearRect(0,0,overlay.width,overlay.height);
     for(const spec of FLEET){
       for(const lod of [0,1]){
         for(const {type,geo} of fleetParts(spec.id,lod)){

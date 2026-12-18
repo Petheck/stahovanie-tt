@@ -2,6 +2,13 @@
 const {open}=require('./run');
 const assert=require('node:assert/strict');
 process.env.INIT='let seed=12345;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);';
+if(process.env.DESYNC)process.env.INIT+=`
+  const base=HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext=function(name,options){
+    if(this.id==='game'&&name==='webgl2')return base.call(this,name,{...options,desynchronized:true});
+    return base.apply(this,arguments);
+  };
+`;
 (async()=>{
   const {browser,page,errors}=await open({w:1920,h:1080});
   try{

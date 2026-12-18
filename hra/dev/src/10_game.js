@@ -143,6 +143,7 @@ class HUD {
     this.el = { hud: $('hud'), cross: $('crosshair'), stars: $('stars'), hp: $('hpbar').firstElementChild, ar: $('arbar').firstElementChild,
       wname: document.querySelector('#weapon .name'), wammo: document.querySelector('#weapon .ammo'), weapon: $('weapon'), prompt: $('prompt'), msg: $('msg'),
       zone: $('zone'), veh: $('vehpanel'), vehhp: $('vehhp'), fps: $('fps'), dmg: $('damage') };
+    this.conditionBar=this.el.vehhp.querySelector('i');
     this.starSpans = [...this.el.stars.children];
     this.promptHtml = ''; this.msgT = 0; this.hitT = 0; this.lastHealth = 100;
     this.overlay = document.getElementById('overlay');
@@ -198,10 +199,6 @@ class HUD {
       }
       this.set('vehhpvis', this.el.vehhp, 'className', 'shadowtxt');
       const hp = v.health / v.maxHealth;
-      if (!this.conditionBar) {
-        this.el.vehhp.innerHTML = 'Stav vozidla<div class="bar"><i></i></div>';
-        this.conditionBar=this.el.vehhp.querySelector('i');
-      }
       if (this.condition !== hp) {
         this.condition=hp;
         this.conditionBar.style.width=hp*100+'%';

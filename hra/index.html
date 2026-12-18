@@ -181,7 +181,7 @@
   <div id="msg" class="shadowtxt"></div>
   <div id="prompt" class="shadowtxt hidden"></div>
   <canvas id="minimap" width="200" height="200"></canvas>
-  <div id="vehhp" class="shadowtxt hidden"></div>
+  <div id="vehhp" class="shadowtxt hidden">Stav vozidla<div class="bar"><i></i></div></div>
   <div id="bars">
     <div class="bar" id="hpbar"><i></i></div>
     <div class="bar" id="arbar"><i></i></div>
@@ -5399,6 +5399,7 @@ class HUD {
     this.el = { hud: $('hud'), cross: $('crosshair'), stars: $('stars'), hp: $('hpbar').firstElementChild, ar: $('arbar').firstElementChild,
       wname: document.querySelector('#weapon .name'), wammo: document.querySelector('#weapon .ammo'), weapon: $('weapon'), prompt: $('prompt'), msg: $('msg'),
       zone: $('zone'), veh: $('vehpanel'), vehhp: $('vehhp'), fps: $('fps'), dmg: $('damage') };
+    this.conditionBar=this.el.vehhp.querySelector('i');
     this.starSpans = [...this.el.stars.children];
     this.promptHtml = ''; this.msgT = 0; this.hitT = 0; this.lastHealth = 100;
     this.overlay = document.getElementById('overlay');
@@ -5454,10 +5455,6 @@ class HUD {
       }
       this.set('vehhpvis', this.el.vehhp, 'className', 'shadowtxt');
       const hp = v.health / v.maxHealth;
-      if (!this.conditionBar) {
-        this.el.vehhp.innerHTML = 'Stav vozidla<div class="bar"><i></i></div>';
-        this.conditionBar=this.el.vehhp.querySelector('i');
-      }
       if (this.condition !== hp) {
         this.condition=hp;
         this.conditionBar.style.width=hp*100+'%';
@@ -13310,6 +13307,10 @@ Game.prototype.prepareDrive=async function(prog){
   samples.scale.setScalar(.012);
   const reference=this.vehicles.find(v=>v.spec);
   if(reference){
+    // Prvá sadzba číslic a kreslenie stupnice prebehnú pod úvodom.
+    const {ctx,overlay}=this.hud;
+    drawSpeedo(ctx,reference,overlay.width,overlay.height);
+    ctx.clearRect(0,0,overlay.width,overlay.height);
     for(const spec of FLEET){
       for(const lod of [0,1]){
         for(const {type,geo} of fleetParts(spec.id,lod)){

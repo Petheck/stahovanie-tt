@@ -1,11 +1,12 @@
 // TRACE=out/trace.json node test/prof.js ; node test/trace-summary.js out/trace.json
 const events=JSON.parse(require('node:fs').readFileSync(process.argv[2])).traceEvents;
 const main=events.find(e=>e.name==='step-0');
+if(!main)throw Error('Chýbajú značky krokov z prof.js s TRACE');
 const frames=[],gc=[];
 for(const e of events){
   if(e.pid!==main.pid||e.tid!==main.tid)continue;
-  if(e.name.startsWith('step-'))frames[+e.name.slice(5)]=e;
-  if(e.name.startsWith('end-')){
+  if(/^step-\d+$/.test(e.name))frames[+e.name.slice(5)]=e;
+  if(/^end-\d+$/.test(e.name)){
     const f=frames[+e.name.slice(4)];
     f.wall=e.ts-f.ts;f.cpu=e.tts-f.tts;
   }
