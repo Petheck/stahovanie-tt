@@ -993,6 +993,9 @@ class Game {
   }
   // jedna snímka hernej logiky (bez vykreslenia) – používa ju aj testovací režim
   frame(dt) {
+    // Mäkký limit iba na vizuálne úlohy. Zvyšok času nechávame pre
+    // pevné kroky, aktualizáciu kamery a odoslanie snímky.
+    this.detailDeadline=performance.now()+2.5;
     this.time += dt;
     const inp = this.input;
     const p = this.player;

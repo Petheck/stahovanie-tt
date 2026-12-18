@@ -181,7 +181,10 @@ Game.prototype.perfCull = function () {
     this.last.set(ax, az); _upd.call(this); this.last.set(lx, lz); // pôvodné prekreslenie naraz sa nespustí
     if (this.enabled === false || cp.y > 60) return;
     if (lx > 1e8 || d > 150) { this.job = null; this.drawMask(ax, az); this.last.set(ax, az); return; } // štart, teleport
-    if (this.job) { const t0 = performance.now(); do { if (this.job.next().done) { this.job = null; break; } } while (performance.now() - t0 < 1.0); }
+    if (this.job) {
+      const t0=performance.now(), budget=clamp(game.detailDeadline-t0,.25,1);
+      do { if (this.job.next().done) { this.job=null; break; } } while (performance.now()-t0<budget);
+    }
     else if (d > 16) { this.last.set(ax, az); this.job = this.maskJob(ax, az); }
   };
 }

@@ -3654,9 +3654,13 @@ class Car extends Vehicle {
     this.antiTunnel(dt, 2.4);
   }
   update(dt, alpha) {
-    this.interpolate(alpha);
-    // Po uspatí dokonči poslednú polohu. Náraz aj vodič telo prebudia.
+    // Po uspatí dokonči poslednú polohu. Pri presune počiatku alebo
+    // zmene transformácie je nutné obnoviť aj spiaci model.
     const resting = this.parked && !this.driver && this.body.sleepState === CANNON.Body.SLEEPING;
+    if (!resting || !this.wheelsResting || !this.renderPos.equals(this.body.position) ||
+        this.renderQuat.x!==this.body.quaternion.x || this.renderQuat.y!==this.body.quaternion.y ||
+        this.renderQuat.z!==this.body.quaternion.z || this.renderQuat.w!==this.body.quaternion.w || !this.root.position.equals(this.renderPos) ||
+        !this.root.quaternion.equals(this.renderQuat)) this.interpolate(alpha);
     if (!resting || !this.wheelsResting) this.updateWheels();
     this.wheelsResting = resting;
     this.commonUpdate(dt);
@@ -6243,6 +6247,9 @@ class Game {
   }
   // jedna snímka hernej logiky (bez vykreslenia) – používa ju aj testovací režim
   frame(dt) {
+    // Mäkký limit iba na vizuálne úlohy. Zvyšok času nechávame pre
+    // pevné kroky, aktualizáciu kamery a odoslanie snímky.
+    this.detailDeadline=performance.now()+2.5;
     this.time += dt;
     const inp = this.input;
     const p = this.player;
@@ -15734,7 +15741,7 @@ class FacadeDetail {
       if (this.B.glass.n > this.capWin) break;
       this.curD = d;
       if (this.building(i,ax,az)) done.add(i);
-      if (performance.now() - t0 > 1.25) { yield; t0 = performance.now(); }
+      if (performance.now() - t0 > this.sliceMs) { yield; t0 = performance.now(); }
     }
     return done;
   }
@@ -15776,6 +15783,7 @@ class FacadeDetail {
     this.mesh.visible = true;
     const ax = game.world.absX(cp.x), az = game.world.absZ(cp.z);
     if (this.job) {
+      this.sliceMs=clamp(game.detailDeadline-performance.now(),.35,1.25);
       const r = this.job.next();
       if (r.done) { this.commit(r.value); this.job = null; }
       return;
@@ -15785,6 +15793,7 @@ class FacadeDetail {
     // skladá sa do neviditeľnej sady
     this.B = this.sets[1 - this.front];
     for (const e of Object.values(this.B)) e.n = 0;
+    this.sliceMs=1.25;
     this.job = this.build(ax, az);
     // prvé zostavenie (načítanie) naraz, aby sa shadery pripravili pri štarte
     if (!this.started) { this.started = true; let r; do { r = this.job.next(); } while (!r.done); this.commit(r.value); this.job = null; }
@@ -15897,16 +15906,30 @@ function cityConnect(g,status){
   let delay=1500;
   function connect(){
     const socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/room');
+    // Server drží posledný stav. Po zmene ho ešte raz zopakuj pre
+    // prípad, že prvá správa prišla v 45 ms ochrannom intervale.
+    let last='', repeated=false, sent=0;
+    const ids=new Set();
     const transport={async presence(s){
-      if(socket.readyState===1&&socket.bufferedAmount<16384)socket.send(JSON.stringify({n:s.n,look:s.look,w:s.w,punch:s.punch,p:s.p,y:s.y,s:s.s,dd:s.dd,hp:s.hp,v:s.v,o:s.o}));
+      if(socket.readyState!==1||socket.bufferedAmount>=16384)return;
+      const data=JSON.stringify({n:s.n,look:s.look,w:s.w,punch:s.punch,p:s.p,y:s.y,s:s.s,dd:s.dd,hp:s.hp,v:s.v,o:s.o});
+      const now=performance.now();
+      if(last===data&&repeated&&now-sent<1000)return;
+      socket.send(data);
+      repeated=last===data;
+      last=data;sent=now;
     }};
     socket.onmessage=({data})=>{
       const msg=JSON.parse(data);
       if(msg.id){MP.me=msg.id;MP.room=transport;delay=1500;status('online');return;}
       if(!g.started)return;
-      const peers=msg.players.filter(p=>p.peer!==MP.me);
-      const ids=new Set(peers.map(p=>p.peer));
-      const left=[...MP.peers.keys()].filter(id=>!ids.has(id)).map(peer=>({peer}));
+      const peers=[],left=[];
+      ids.clear();
+      for(const player of msg.players){
+        if(player.peer===MP.me)continue;
+        peers.push(player);ids.add(player.peer);
+      }
+      for(const peer of MP.peers.keys())if(!ids.has(peer))left.push({peer});
       g.mpPeers({peers,left});
     };
     socket.onclose=()=>{
@@ -18916,7 +18939,10 @@ Game.prototype.perfCull = function () {
     this.last.set(ax, az); _upd.call(this); this.last.set(lx, lz); // pôvodné prekreslenie naraz sa nespustí
     if (this.enabled === false || cp.y > 60) return;
     if (lx > 1e8 || d > 150) { this.job = null; this.drawMask(ax, az); this.last.set(ax, az); return; } // štart, teleport
-    if (this.job) { const t0 = performance.now(); do { if (this.job.next().done) { this.job = null; break; } } while (performance.now() - t0 < 1.0); }
+    if (this.job) {
+      const t0=performance.now(), budget=clamp(game.detailDeadline-t0,.25,1);
+      do { if (this.job.next().done) { this.job=null; break; } } while (performance.now()-t0<budget);
+    }
     else if (d > 16) { this.last.set(ax, az); this.job = this.maskJob(ax, az); }
   };
 }
@@ -19538,6 +19564,13 @@ class GutterDetail {
     const mesh=this.mesh=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),material,2400);
     mesh.frustumCulled=false; mesh.receiveShadow=true; mesh.count=0;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    // Jeden predchádzajúci výber. Úseky sú statické v súradniciach mapy.
+    this.previous=new Map(); this.next=new Map();
+    this.matrices=new Float32Array(mesh.instanceMatrix.array.length);
+    this.colors=new Float32Array(3*mesh.instanceMatrix.count);
+    this.grid=new Map(); this.near=[];
+    this.stones=[0x8c8275,0x645e51,0x504941,0x343130,0xac9f87,0x34373a];
+    this.grass=[0x6a713b,0x536129,0x434d21,0x868049];
     parent.add(mesh);
     this.matrix=new THREE.Matrix4(); this.q=new THREE.Quaternion(); this.angles=new THREE.Euler();
     this.p=new THREE.Vector3(); this.s=new THREE.Vector3(); this.color=new THREE.Color();
@@ -19554,9 +19587,24 @@ class GutterDetail {
     if(this.last===kerbs.last) return;
     this.last=kerbs.last;
     mesh.count=0;
-    const stones=[0x8c8275,0x645e51,0x504941,0x343130,0xac9f87,0x34373a];
-    const grass=[0x6a713b,0x536129,0x434d21,0x868049];
-    for(const hole of sites){
+    const {stones,grass,grid,near,previous,next,matrices,colors}=this;
+    if(this.siteCount!==sites.length || this.sites!==sites){
+      this.sites=sites; this.siteCount=sites.length; grid.clear();
+      for(let i=0;i<sites.length;i++){
+        const key=Math.floor(sites[i].x/64)*100003+Math.floor(sites[i].z/64);
+        if(!grid.has(key))grid.set(key,[]);
+        grid.get(key).push(i);
+      }
+    }
+    near.length=0;
+    for(let x=Math.floor((ax-30)/64);x<=Math.floor((ax+30)/64);x++)
+      for(let z=Math.floor((az-30)/64);z<=Math.floor((az+30)/64);z++){
+        const cell=grid.get(x*100003+z);
+        if(cell)for(const id of cell)near.push(id);
+      }
+    near.sort(GutterDetail.byId);
+    for(const id of near){
+      const hole=sites[id];
       if(Math.abs(hole.x-ax)>30 || Math.abs(hole.z-az)>30) continue;
       const r=pavementRandom(hole.x,hole.z);
       for(let j=0;j<23;j++){
@@ -19566,7 +19614,20 @@ class GutterDetail {
       }
     }
     const s=kerbs.segs;
+    next.clear();
+    const cap=mesh.instanceMatrix.count;
     for(const i of kerbs.asg.keys()){
+      const start=mesh.count;
+      if(start===cap)break;
+      const packed=previous.get(i);
+      if(packed!==undefined){
+        const src=packed>>>16, n=Math.min(cap-start,packed&65535);
+        for(let j=0;j<n*16;j++)mesh.instanceMatrix.array[start*16+j]=matrices[src*16+j];
+        for(let j=0;j<n*3;j++)mesh.instanceColor.array[start*3+j]=colors[src*3+j];
+        mesh.count+=n;
+        if(mesh.count<cap)next.set(i,(start<<16)|n);
+        continue;
+      }
       const x=s[i], z=s[i+1], y=s[i+8], dx=s[i+2]-x, dz=s[i+3]-z;
       if(Math.hypot(dx,dz)<1.4 || Math.abs(y-.12)>.009) continue;
       const r=pavementRandom(x,z), f=.17+.66*r(), nx=(s[i+6]-x)/2.6, nz=(s[i+7]-z)/2.6;
@@ -19586,9 +19647,22 @@ class GutterDetail {
         if(r()<.18) this.chip(gx,y-.074,gz,.024,.004,.054,.06,r()*6.28,r()<.5?0x886336:0x654222);
         else this.chip(gx,y-.08,gz,w,w*.53,w*.78,.21,r()*6.28,stones[Math.floor(r()*6)]);
       }
+      // Neuchovávaj poslednú potenciálne skrátenú sériu.
+      if(mesh.count<cap)next.set(i,(start<<16)|(mesh.count-start));
     }
-    mesh.instanceMatrix.needsUpdate=true;
-    if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true;
+    this.previous=next; this.next=previous;
+    if(mesh.count){
+      GutterDetail.save(mesh.instanceMatrix,matrices,mesh.count);
+      GutterDetail.save(mesh.instanceColor,colors,mesh.count);
+    }
+  }
+  static byId(a,b){return a-b;}
+  static save(attr,copy,count){
+    const len=count*attr.itemSize;
+    copy.set(attr.array.subarray(0,len));
+    attr.clearUpdateRanges();
+    attr.addUpdateRange(0,len);
+    attr.needsUpdate=true;
   }
 }
 

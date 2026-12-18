@@ -3,8 +3,9 @@
 const {open}=require('./run');
 const assert=require('node:assert/strict');
 process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.stringify({profile:'low',res:1,autoQ:false}))";
+process.env.INIT+=';let seed=12345;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);';
 (async()=>{
-  const {browser,page,errors}=await open({w:640,h:360});
+  const {browser,page,errors}=await open({w:+process.env.VW||640,h:+process.env.VH||360});
   try {
     page.setDefaultTimeout(240000);
     const cdp=await page.context().newCDPSession(page);

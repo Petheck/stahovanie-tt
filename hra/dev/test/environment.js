@@ -6,8 +6,9 @@ const fs=require('node:fs');
 const low=process.argv.includes('--low');
 process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.stringify({profile:'${low?'low':'high'}',autoQ:true,res:.6,msaa:true,post:false,volume:.32,sens:1.75}));`;
 if(process.env.NO_WORKERS)process.env.INIT+='window.Worker=undefined;';
+process.env.INIT+=';let seed=12345;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);';
 (async()=>{
-  const {browser,page,errors}=await open(process.env.GALLERY?{w:1280,h:720}:{w:800,h:450});
+  const {browser,page,errors}=await open(process.env.GALLERY?{w:1280,h:720}:{w:+process.env.VW||800,h:+process.env.VH||450});
   try{
     page.setDefaultTimeout(180000);
     await page.evaluate(()=>{window.g=window.__game;g.testMode=true;});

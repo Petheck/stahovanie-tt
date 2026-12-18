@@ -883,7 +883,7 @@ class FacadeDetail {
       if (this.B.glass.n > this.capWin) break;
       this.curD = d;
       if (this.building(i,ax,az)) done.add(i);
-      if (performance.now() - t0 > 1.25) { yield; t0 = performance.now(); }
+      if (performance.now() - t0 > this.sliceMs) { yield; t0 = performance.now(); }
     }
     return done;
   }
@@ -925,6 +925,7 @@ class FacadeDetail {
     this.mesh.visible = true;
     const ax = game.world.absX(cp.x), az = game.world.absZ(cp.z);
     if (this.job) {
+      this.sliceMs=clamp(game.detailDeadline-performance.now(),.35,1.25);
       const r = this.job.next();
       if (r.done) { this.commit(r.value); this.job = null; }
       return;
@@ -934,6 +935,7 @@ class FacadeDetail {
     // skladá sa do neviditeľnej sady
     this.B = this.sets[1 - this.front];
     for (const e of Object.values(this.B)) e.n = 0;
+    this.sliceMs=1.25;
     this.job = this.build(ax, az);
     // prvé zostavenie (načítanie) naraz, aby sa shadery pripravili pri štarte
     if (!this.started) { this.started = true; let r; do { r = this.job.next(); } while (!r.done); this.commit(r.value); this.job = null; }

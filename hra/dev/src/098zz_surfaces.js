@@ -260,6 +260,13 @@ class GutterDetail {
     const mesh=this.mesh=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),material,2400);
     mesh.frustumCulled=false; mesh.receiveShadow=true; mesh.count=0;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    // Jeden predchádzajúci výber. Úseky sú statické v súradniciach mapy.
+    this.previous=new Map(); this.next=new Map();
+    this.matrices=new Float32Array(mesh.instanceMatrix.array.length);
+    this.colors=new Float32Array(3*mesh.instanceMatrix.count);
+    this.grid=new Map(); this.near=[];
+    this.stones=[0x8c8275,0x645e51,0x504941,0x343130,0xac9f87,0x34373a];
+    this.grass=[0x6a713b,0x536129,0x434d21,0x868049];
     parent.add(mesh);
     this.matrix=new THREE.Matrix4(); this.q=new THREE.Quaternion(); this.angles=new THREE.Euler();
     this.p=new THREE.Vector3(); this.s=new THREE.Vector3(); this.color=new THREE.Color();
@@ -276,9 +283,24 @@ class GutterDetail {
     if(this.last===kerbs.last) return;
     this.last=kerbs.last;
     mesh.count=0;
-    const stones=[0x8c8275,0x645e51,0x504941,0x343130,0xac9f87,0x34373a];
-    const grass=[0x6a713b,0x536129,0x434d21,0x868049];
-    for(const hole of sites){
+    const {stones,grass,grid,near,previous,next,matrices,colors}=this;
+    if(this.siteCount!==sites.length || this.sites!==sites){
+      this.sites=sites; this.siteCount=sites.length; grid.clear();
+      for(let i=0;i<sites.length;i++){
+        const key=Math.floor(sites[i].x/64)*100003+Math.floor(sites[i].z/64);
+        if(!grid.has(key))grid.set(key,[]);
+        grid.get(key).push(i);
+      }
+    }
+    near.length=0;
+    for(let x=Math.floor((ax-30)/64);x<=Math.floor((ax+30)/64);x++)
+      for(let z=Math.floor((az-30)/64);z<=Math.floor((az+30)/64);z++){
+        const cell=grid.get(x*100003+z);
+        if(cell)for(const id of cell)near.push(id);
+      }
+    near.sort(GutterDetail.byId);
+    for(const id of near){
+      const hole=sites[id];
       if(Math.abs(hole.x-ax)>30 || Math.abs(hole.z-az)>30) continue;
       const r=pavementRandom(hole.x,hole.z);
       for(let j=0;j<23;j++){
@@ -288,7 +310,20 @@ class GutterDetail {
       }
     }
     const s=kerbs.segs;
+    next.clear();
+    const cap=mesh.instanceMatrix.count;
     for(const i of kerbs.asg.keys()){
+      const start=mesh.count;
+      if(start===cap)break;
+      const packed=previous.get(i);
+      if(packed!==undefined){
+        const src=packed>>>16, n=Math.min(cap-start,packed&65535);
+        for(let j=0;j<n*16;j++)mesh.instanceMatrix.array[start*16+j]=matrices[src*16+j];
+        for(let j=0;j<n*3;j++)mesh.instanceColor.array[start*3+j]=colors[src*3+j];
+        mesh.count+=n;
+        if(mesh.count<cap)next.set(i,(start<<16)|n);
+        continue;
+      }
       const x=s[i], z=s[i+1], y=s[i+8], dx=s[i+2]-x, dz=s[i+3]-z;
       if(Math.hypot(dx,dz)<1.4 || Math.abs(y-.12)>.009) continue;
       const r=pavementRandom(x,z), f=.17+.66*r(), nx=(s[i+6]-x)/2.6, nz=(s[i+7]-z)/2.6;
@@ -308,8 +343,21 @@ class GutterDetail {
         if(r()<.18) this.chip(gx,y-.074,gz,.024,.004,.054,.06,r()*6.28,r()<.5?0x886336:0x654222);
         else this.chip(gx,y-.08,gz,w,w*.53,w*.78,.21,r()*6.28,stones[Math.floor(r()*6)]);
       }
+      // Neuchovávaj poslednú potenciálne skrátenú sériu.
+      if(mesh.count<cap)next.set(i,(start<<16)|(mesh.count-start));
     }
-    mesh.instanceMatrix.needsUpdate=true;
-    if(mesh.instanceColor) mesh.instanceColor.needsUpdate=true;
+    this.previous=next; this.next=previous;
+    if(mesh.count){
+      GutterDetail.save(mesh.instanceMatrix,matrices,mesh.count);
+      GutterDetail.save(mesh.instanceColor,colors,mesh.count);
+    }
+  }
+  static byId(a,b){return a-b;}
+  static save(attr,copy,count){
+    const len=count*attr.itemSize;
+    copy.set(attr.array.subarray(0,len));
+    attr.clearUpdateRanges();
+    attr.addUpdateRange(0,len);
+    attr.needsUpdate=true;
   }
 }
