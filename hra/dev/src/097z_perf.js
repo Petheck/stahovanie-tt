@@ -168,7 +168,7 @@ function splitGeoTiles(geo, T = 512) {
       let w = 0; for (const t of tris) { const o = t * per; for (let k = 0; k < per; k++) dst[w++] = src[o + k]; }
       g.setAttribute(name, new THREE.BufferAttribute(dst, is, A.normalized));
     }
-    g.computeBoundingSphere(); out.push(g);
+    g.computeBoundingBox(); g.computeBoundingSphere(); out.push(g);
   }
   return out;
 }

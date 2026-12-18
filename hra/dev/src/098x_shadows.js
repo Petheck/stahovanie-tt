@@ -92,8 +92,6 @@ class ContactShadows {
   const _st = Game.prototype.setTime;
   Game.prototype.setTime = function (h, silent) { _st.call(this, h, silent); const w = this.world; w.hemi.intensity = 0.44; w.sun.intensity = 0.62; w.sun.color.set(0xb8c8ff); };
 }
-NIGHT_LIGHTS.medium = [5, 2]; NIGHT_LIGHTS.high = [7, 4]; NIGHT_LIGHTS.ultra = [9, 6];
-if (typeof PROFILES !== 'undefined' && PROFILES.ultra) PROFILES.ultra.ao = true;
 Game.prototype.initShadows = function () { this.contactShadows = new ContactShadows(this.scene); };
 Game.prototype.shadowTick = function () { if (this.contactShadows) this.contactShadows.update(); };
 { const _r = Game.prototype.render; Game.prototype.render = function () { this.shadowTick(); return _r.call(this); }; }

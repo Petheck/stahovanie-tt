@@ -360,14 +360,36 @@ class VegTrees {
     this.loDepthFar = vegPatchLo(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: imp.tex, alphaTest: 0.4 }), 3);
     this.R = 120;
     this.loGeo = {}; for (const nm in imp.info) this.loGeo[nm] = vegImpostorGeo(imp.info[nm]);
-    // dlaždice impostorov (200 m)
-    const tiles = new Map(), T = 400; // väčšie dlaždice = menej volaní kreslenia (impostory sú lacné)
-    for (let i = 0; i < items.length; i += 4) { const k = (Math.floor(items[i] / T) + 200) * 1000 + Math.floor(items[i + 1] / T) + 200 + '|' + items[i + 2]; let a = tiles.get(k); if (!a) tiles.set(k, a = []); a.push(i); }
-    for (const [k, idx] of tiles) {
-      const sp = k.split('|')[1]; if (!this.loGeo[sp]) continue;
-      const im = new THREE.InstancedMesh(this.loGeo[sp], this.loMat, idx.length);
-      idx.forEach((i, c) => { this.inst(i, im, c); }); im.userData.idx = idx;
-      im.computeBoundingSphere(); im.castShadow = true; im.customDepthMaterial = this.loDepth; group.add(im); this.tiles.push(im);
+    // Všetky druhy zdieľajú atlas. Jeden draw call na sektor,
+    // pôvodné matice a indexy ostávajú aj pre kolízie a detailné stromy.
+    const tiles = new Map(), T = 400;
+    const rect = [0,0,1,1];
+    const card = vegImpostorGeo({W:1,H:1,wt:1,cy:0,side:rect,top:rect});
+    for (let i=0; i<items.length; i+=4) {
+      if (!imp.info[items[i+2]]) continue;
+      const key = Math.floor(items[i]/T)*10000+Math.floor(items[i+1]/T);
+      if (!tiles.has(key)) tiles.set(key,[]);
+      tiles.get(key).push(i);
+    }
+    for (const idx of tiles.values()) {
+      const geo = card.clone(), n = idx.length;
+      const shape = new Float32Array(n*4), side = new Float32Array(n*4), top = new Float32Array(n*4);
+      const im = new THREE.InstancedMesh(geo,this.loMat,n);
+      let radius = 0;
+      idx.forEach((i,c)=>{
+        const d = imp.info[items[i+2]];
+        shape.set([d.W,d.H,d.wt,d.cy],4*c);
+        side.set(d.side,4*c); top.set(d.top,4*c);
+        radius = Math.max(radius,Math.hypot(d.W/2,d.H),Math.hypot(d.wt/Math.SQRT2,d.cy));
+        this.inst(i,im,c);
+      });
+      geo.setAttribute('aShape',new THREE.InstancedBufferAttribute(shape,4));
+      geo.setAttribute('aSide',new THREE.InstancedBufferAttribute(side,4));
+      geo.setAttribute('aCrown',new THREE.InstancedBufferAttribute(top,4));
+      geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(),radius);
+      im.userData.idx = idx;
+      im.computeBoundingSphere(); im.castShadow = true; im.customDepthMaterial = this.loDepth;
+      group.add(im); this.tiles.push(im);
     }
     // mriežka pre výber blízkych stromov
     this.grid = new Map(); this.G = 64;
@@ -482,6 +504,15 @@ function vegPatchLo(m, mode) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uHiR; varying float vVegD; varying float vTopF;')
       .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n float vegDth = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));\n' + (mode === 2 ? 'if (vegDth >= smoothstep(uHiR - 12.0, uHiR, vVegD)) discard;' : '') + ' if (fract(vegDth * 7.13 + 0.31) > vTopF) discard;');
     if (m.userData.glow && sh.fragmentShader.includes('#include <emissivemap_fragment>')) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * ' + m.userData.glow.toFixed(2) + ';');
+    if (mode === 2) {
+      sh.vertexShader = 'attribute vec4 aShape, aSide, aCrown;\n' + sh.vertexShader
+        .replace('#include <uv_vertex>', `#include <uv_vertex>
+          vec4 region = mix(aSide,aCrown,aTop);
+          vMapUv = mix(region.xy,region.zw,uv);`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          transformed.xz *= mix(aShape.x,aShape.z,aTop);
+          transformed.y = mix(position.y*aShape.y,aShape.w,aTop);`);
+    }
   };
   m.customProgramCacheKey = () => 'veglo' + mode + (m.isMeshDepthMaterial ? 'd' : '');
   return m;
@@ -544,7 +575,7 @@ class CityGrass {
     this.fmesh = new THREE.Mesh(new THREE.BufferGeometry(), this.fmat);
     for (const m of [this.mesh, this.pmesh, this.fmesh]) { m.frustumCulled = false; m.receiveShadow = true; game.scene.add(m); }
     this.blades = nearGrass(this);
-    this.setQuality(42, 0.45);
+    this.setQuality(BALANCED.grass, BALANCED.grassCell);
   }
   common(sh) {
     Object.assign(sh.uniforms, this.U); sh.uniforms.uTime = CITY_UNI.uTime; sh.uniforms.uWind = CITY_UNI.uWind; sh.uniforms.uCam = VEG_UNI.uCam;
@@ -706,7 +737,7 @@ class CityGrass {
   }
   update() {
     const cp = game.camera.position; VEG_UNI.uCam.value.copy(cp);
-    this.blades.visible=this.enabled!==false && cp.y<18 && game.settings.profile!=='low';
+    this.blades.visible=this.enabled!==false && cp.y<18;
     if (this.enabled === false || cp.y > 60) { this.mesh.visible = this.pmesh.visible = this.fmesh.visible = false; return; }
     this.mesh.visible = this.pmesh.visible = true; this.fmesh.visible = this.NF > 0;
     const o = game.world.origin; this.U.uOrigin.value.set(o.x, o.y);

@@ -29,7 +29,6 @@ async function surfaceMaps(renderer){
 // =====================================================================
 Game.prototype.loadPBR = function () {
   if (location.protocol === 'file:' && !window.__allowFileTex) { this.pbrState = 'file'; return; }
-  if (this.settings.profile === 'low') { this.pbrState = 'off'; return; }
   if (this.pbrState === 'loading' || this.pbrState === 'ok') return;
   const L = new THREE.TextureLoader(), maxAniso = this.renderer.capabilities.getMaxAnisotropy();
   const T = {}; let left = 0;

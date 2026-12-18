@@ -92,11 +92,12 @@ function nearGrass(grass){
   const model=groveModels(), batch=new VGB(), rand=mulberry32(821);
   for(const blades of model.grass) for(let j=0;j<blades.length;j+=6){
     const x=(rand()-.5)*.49,z=(rand()-.5)*.49, id=batch.vc, h=.8+.68*rand();
-    for(let i=0;i<6;i++){
+    // Dva vrcholy na koreni aj v ohybe, spoločná špička.
+    for(let i=0;i<5;i++){
       const p=blades[j+i], f=Math.floor(i/2)*.5;
       batch.vert(x+p.x*.72,p.y*h,z+p.z*.72,p.x*6,.83,p.z*6,rand(),f,[1,1,1]);
     }
-    for(const n of [id,id+2]) batch.idx.push(n,n+1,n+2,n+1,n+3,n+2);
+    batch.idx.push(id,id+1,id+2, id+1,id+3,id+2, id+2,id+3,id+4);
   }
   const mat=new THREE.MeshLambertMaterial({side:THREE.DoubleSide});
   mat.onBeforeCompile=sh=>{
@@ -105,14 +106,14 @@ function nearGrass(grass){
       attribute vec2 aG; varying vec3 vBlade;
       ${VEG_GLSL} ${TERR.GLSL}`)
     .replace('#include <begin_vertex>',`
-      vec2 cell=floor((uCam.xz+uOrigin)*2.)+aG-13.;
+      vec2 cell=floor((uCam.xz+uOrigin)*2.)+aG-7.;
       float phase=gh1(cell)*6.283185;
       vec2 p=cell*.5;
       mat2 rot=mat2(cos(phase),sin(phase),-sin(phase),cos(phase));
       vec2 origin=p+rot*position.xz;
       vec4 mask=vegMask(p);
       float green=smoothstep(.57,.94,mask.r);
-      float cutoff=1.-smoothstep(3.9,6.1,distance(p-uOrigin,uCam.xz));
+      float cutoff=1.-smoothstep(2.1,3.5,distance(p-uOrigin,uCam.xz));
       float humus=gn(p*.63);
       float tall=(.69+humus*.94)*(1.+mask.b*.82-.23*mask.g);
       float growth=tall*green*cutoff;
@@ -127,7 +128,7 @@ function nearGrass(grass){
       '#include <color_fragment>\n diffuseColor.rgb*=vBlade;').replace('#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\n totalEmissiveRadiance+=vBlade*.045;');
   };
-  const mesh=new THREE.Mesh(grass.inst(batch.geo(),27),mat);
+  const mesh=new THREE.Mesh(grass.inst(batch.geo(),15,7),mat);
   mesh.frustumCulled=false; mesh.receiveShadow=true; game.scene.add(mesh);
   return mesh;
 }
@@ -165,7 +166,6 @@ function groveFloor(veg,want,ax,az) {
   }
   const {stone,litter,shade}=veg.floor, items=veg.items;
   shade.count=stone.count=litter.count=0;
-  if(game.settings.profile==='low') return;
   for(const [key,list] of want) for(const i of list){
     const x=items[i], z=items[i+1], y=TERR.hObj(x,z);
     if(Math.hypot(ax-x,az-z)>38 || Math.abs(y)>.009) continue;

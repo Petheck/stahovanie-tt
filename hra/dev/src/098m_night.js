@@ -11,27 +11,24 @@ const NIGHT_H = 23.5;
     w.hemi.intensity = 0.9; w.hemi.color.setHex(0x627089); w.hemi.groundColor.setHex(0x413b32); w.sun.intensity = .32 * (1 - this.wx.cloud * .7);
     this.renderer.toneMappingExposure = 1.12;
     if (w.clouds) w.clouds.visible = false;
-    if (this.bloomPass) { this.bloomPass.strength = 0.62; this.bloomPass.radius = 0.55; this.bloomPass.threshold = 1.2; }
+    if (this.bloomPass) { this.bloomPass.strength = 0.42; this.bloomPass.radius = 0.55; this.bloomPass.threshold = 1.2; }
   };
   Game.prototype.setNight = function (on, silent) { this.setTime(NIGHT_H, true); this.night = true; };
   Game.prototype.setTimeRaw = function (h) { _setTime.call(this, h, true); }; // len pre testy (denné porovnávacie zábery)
   const _wt = Game.prototype.weatherTick;
   Game.prototype.weatherTick = function (dt) { this.timeFlow = false; return _wt.call(this, dt); };
 }
-// počet svetiel podľa grafického profilu (všetky svetlá sú v shaderi vždy – preto ich počet určuje profil)
-const NIGHT_LIGHTS = { low: [3, 0], medium: [5, 1], high: [7, 2], ultra: [9, 3] };
 Game.prototype.ensureLights = function () {
-  const prof = (this.settings && this.settings.profile) || 'high', want = NIGHT_LIGHTS[prof] || NIGHT_LIGHTS.high;
-  if (this.lampLights && this._lightProf === prof) return;
+  if (this._lightsReady) return;
   if (this.lampLights) { for (const l of this.lampLights) { this.scene.remove(l); if (l.target) this.scene.remove(l.target); if (l.shadow && l.shadow.map) l.shadow.map.dispose(); } }
-  this._lightProf = prof;
+  this._lightsReady = true;
   this.lampLights = [];
   // najbližšie lampy: reflektor nadol bez tieňovej mapy
-  for (let i = 0; i < want[1]; i++) {
+  for (let i = 0; i < BALANCED.spotLights; i++) {
     const l = new THREE.SpotLight(0xffb066, 0, 46, 1.05, 0.65, 1.25);
     l.userData.spot = true; this.scene.add(l); this.scene.add(l.target); this.lampLights.push(l);
   }
-  for (let i = 0; i < want[0]; i++) { const l = new THREE.PointLight(0xffb468, 0, 30, 1.3); this.scene.add(l); this.lampLights.push(l); }
+  for (let i = 0; i < BALANCED.pointLights; i++) { const l = new THREE.PointLight(0xffb468, 0, 30, 1.3); this.scene.add(l); this.lampLights.push(l); }
   if (!this.flash) { this.flash = new THREE.SpotLight(0xfff2dc, 0, 48, 0.42, 0.55, 1.1); this.scene.add(this.flash); this.scene.add(this.flash.target); }
   if (!this.headL) {
     this.headL = new THREE.SpotLight(0xfff0d0, 0, 80, 0.6, 0.5, 1.1);

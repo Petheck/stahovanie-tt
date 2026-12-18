@@ -569,17 +569,6 @@ class Game {
   async boot(prog) {
     game = this;
     this.settings = new Settings();
-    // Prvá návšteva na slabších zariadeniach. Uložený profil má prednosť.
-    const s=this.settings;
-    if(!s.profile && s.autoQ){
-      const cores=navigator.hardwareConcurrency||8, memory=navigator.deviceMemory||8;
-      if(cores<=2 || memory<=2)s.profile='low';
-      else if(cores<=4 || memory<=4)s.profile='medium';
-    }
-    if(s.profile && PROFILES[s.profile]){
-      if(s.profile==='low')s.msaa=false;
-
-    }
     this.canvas = document.getElementById('game');
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !!this.settings.msaa, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -665,15 +654,16 @@ class Game {
     for (const p of this.base.patrols) for (let i = 0; i < p.n; i++) this.soldiers.push(new Soldier(p, i));
   }
   applyResolution() {
-    const pr = Math.min(window.devicePixelRatio || 1, 1.5) * this.settings.res;
-    this.renderer.setPixelRatio(clamp(pr, 0.5, 2));
+    this.renderer.setPixelRatio(window.devicePixelRatio || 1);
   }
   onResize() {
+    this.applyResolution();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
     this.effects.setScale(this.renderer.domElement.height, this.camera.fov);
     if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(window.innerWidth, window.innerHeight); }
+    if (this.fxaa) this.fxaa.uniforms.resolution.value.set(1 / this.canvas.width, 1 / this.canvas.height);
     this.hud.resize();
   }
   // --------------------------------------------------------- UI a menu
@@ -697,23 +687,16 @@ class Game {
       this.hud.message('Vitaj v Pieščanoch · <b>P</b> Otvoriť mobil', 5);
     });
     // nastavenia
-    const pp = $('setPost'); pp.checked = s.post; pp.onchange = () => { s.post = pp.checked; s.save(); };
-    const sens = $('setSens'), inv = $('setInv'), vol = $('setVol'), sh = $('setShadow'), mf = $('setMouseFly'), res = $('setRes');
-    sens.value = s.sens; inv.checked = s.invertY; vol.value = s.volume; sh.value = String(s.shadows); mf.checked = s.mouseFlight; res.value = String(s.res);
+    const sens = $('setSens'), inv = $('setInv'), vol = $('setVol'), mf = $('setMouseFly');
+    sens.value = s.sens; inv.checked = s.invertY; vol.value = s.volume; mf.checked = s.mouseFlight;
     sens.oninput = () => { s.sens = parseFloat(sens.value); s.save(); };
     inv.onchange = () => { s.invertY = inv.checked; s.save(); };
     mf.onchange = () => { s.mouseFlight = mf.checked; s.save(); };
     vol.oninput = () => { s.volume = parseFloat(vol.value); s.save(); };
-    s.shadows = 0;
-    sh.value = '0';
-    sh.closest('.row').style.display = 'none';
-    res.onchange = () => { s.res = parseFloat(res.value); s.save(); this.applyResolution(); this.onResize(); };
-    const ms = $('setMsaa'); ms.checked = !!s.msaa; ms.onchange = () => { s.msaa = ms.checked; s.save(); this.hud.message('Vyhladzovanie sa prejaví po obnovení stránky', 2.5); };
     const nc = $('setNight'); nc.checked = !!s.night; nc.onchange = () => this.setNight(nc.checked);
     const st = $('setTime'); st.value = String(s.timeH ?? 13); st.oninput = () => this.setTime(parseFloat(st.value), true);
     const tf = $('setTimeFlow'); tf.checked = !!s.timeFlow; tf.onchange = () => { this.timeFlow = s.timeFlow = tf.checked; s.save(); };
     const sw = $('setWeather'); sw.value = s.weather || 'clear'; sw.onchange = () => this.setWeather(sw.value);
-    const aq = $('setAutoQ'); aq.checked = s.autoQ; aq.onchange = () => { s.autoQ = aq.checked; s.save(); };
     $('btnReset').onclick = () => { this.resetMap(); };
     $('dbgReset').onclick = () => { this.resetMap(); };
     $('btnResume').onclick = () => { this.input.lock(); };
@@ -978,7 +961,7 @@ class Game {
     if (!(dt > 0)) dt = 0.016;
     dt = Math.min(dt, 0.1);
     this.fpsT += dt; this.fpsN++;
-    if (this.fpsT > 0.5) { this.fps = this.fpsN / this.fpsT; this.fpsT = 0; this.fpsN = 0; if (this.autoQuality) this.autoQuality(); }
+    if (this.fpsT > 0.5) { this.fps = this.fpsN / this.fpsT; this.fpsT = 0; this.fpsN = 0; }
     // Úvod je nepriehľadný. Scénu pod ním už pripravila warmup().
     if (!this.started) return;
     if (this.testMode) return;

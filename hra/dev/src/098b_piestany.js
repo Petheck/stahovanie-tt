@@ -425,7 +425,7 @@ Game.prototype.initTown = async function (prog) {
   await prog(78, 'Pouličné vybavenie');
   this.initInfra();
   this.initTerrain();
-  this.initProfiles();
+  this.initBalanced();
   await prog(79,'Mosty a ulice');
   this.initBridges();
   this.initStreet();
@@ -517,30 +517,6 @@ Minimap.prototype.drawCity = function (g, ax, az, span, z) {
   g.strokeStyle = '#f2c24e'; g.lineWidth = lw(10, 2.5); for (const t of vis) g.stroke(t.major);
   g.strokeStyle = 'rgba(255,60,40,0.9)'; g.lineWidth = lw(8, 2); g.stroke(this.borderPath);
 };
-// automatická kvalita – pri dlhodobo nízkom FPS postupne vypína drahé veci
-// Rozlíšenie ostáva pod kontrolou hráča. Dlhšie zaťaženie zmení iba
-// dosah detailov a interval obnovy odrazov, bez prestavby shaderov.
-Game.prototype.autoQuality = function () {
-  if(!this.started || this.paused || this.overlay || this.testMode || document.hidden)return;
-  const level=this.detailPressure||0;
-  let next=level;
-  if(!this.settings.autoQ)next=0;
-  else if(this.fps<45){
-    this.goodSamples=0;
-    this.badSamples=(this.badSamples||0)+1;
-    if(this.badSamples>=5)next=Math.min(2,level+1);
-  }else{
-    this.badSamples=0;
-    this.goodSamples=this.fps>56?(this.goodSamples||0)+1:0;
-    if(this.goodSamples>=24)next=Math.max(0,level-1);
-  }
-  if(next!==level){
-    this.goodSamples=this.badSamples=0;
-    this.detailPressure=next;
-    this.setDetailRanges();
-  }
-};
-
 // ---------------------------------------------------------------- zaparkované autá (dajú sa ukradnúť)
 class ParkedManager {
   constructor() { this.list = []; this.t = 0; this.target = 32; }

@@ -88,7 +88,7 @@ function buildMaterials2() {
 }
 
 // =====================================================================
-//  POST-PROCESSING – bloom, MSAA, farebné ladenie a vinetácia
+//  POST-PROCESSING – bloom, FXAA, farebné ladenie a vinetácia
 // =====================================================================
 const GradeShader = {
   uniforms: { tDiffuse: { value: null }, uSat: { value: .93 }, uVig: { value: 0.28 } },
@@ -109,10 +109,13 @@ Game.prototype.setupPost = function () {
   const r = this.renderer;
   const w = window.innerWidth, h = window.innerHeight;
   try {
-    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
+    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 0 });
     this.composer = new EffectComposer(r, rt);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.18, 0.4, 2.4);
+    // Composer pri každom resize posiela plnú veľkosť aj do bloom passu.
+    const resizeBloom = this.bloomPass.setSize.bind(this.bloomPass);
+    this.bloomPass.setSize = (width, height) => resizeBloom(width / 2, height / 2);
     this.composer.addPass(this.bloomPass);
     // ochrana: NaN/nekonečné alebo extrémne jasné pixely by bloom roztiahol do štvorcov
     { const hp = this.bloomPass.materialHighPassFilter; if (hp && hp.fragmentShader.includes('texture2D( tDiffuse, vUv )')) { hp.fragmentShader = hp.fragmentShader.replace(/vec4 texel = texture2D\( tDiffuse, vUv \);/, 'vec4 texel = texture2D( tDiffuse, vUv ); if (any(isnan(texel)) || any(isinf(texel))) texel = vec4(0.0); texel.rgb = min(texel.rgb, vec3(2.5));'); hp.needsUpdate = true; } }
@@ -120,6 +123,8 @@ Game.prototype.setupPost = function () {
     // ACES a sRGB ako renderer. Netreba druhý multisamplovaný HDR buffer.
     const grade = new ShaderPass(GradeShader);
     grade.needsSwap = false;
+    this.fxaa = new ShaderPass(FXAAShader);
+    this.composer.addPass(this.fxaa);
     this.composer.addPass(grade);
   } catch (e) { console.warn('Post-processing nie je dostupný', e); this.composer = null; }
 };

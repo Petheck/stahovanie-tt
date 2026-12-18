@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
 // =====================================================================
@@ -114,8 +115,10 @@ function mergeChildrenByMaterial(group, castShadow = true) {
 // =====================================================================
 class Settings {
   constructor() {
-    this.sens = 1; this.invertY = false; this.volume = 0.7; this.shadows = 2; this.mouseFlight = true; this.res = 1; this.post = false; this.autoQ = true; this.shadows = 2; this.night = false; this.msaa = true;
+    this.sens = 1; this.invertY = false; this.volume = 0.7; this.mouseFlight = true; this.night = false;
     try { Object.assign(this, JSON.parse(localStorage.getItem('zakladna_kobalt_nastavenia4') || '{}')); } catch (e) { /* poškodené nastavenia ignoruj */ }
+    // Staré grafické voľby nesmú ovplyvniť ani prvú snímku.
+    Object.assign(this, {profile:'balanced', msaa:false, shadows:0, res:1, post:true, autoQ:false});
   }
   save() {
     try {

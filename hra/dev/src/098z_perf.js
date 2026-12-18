@@ -39,7 +39,10 @@ Game.prototype.initPerf = function () {
 };
 Game.prototype.perfCull = function () {
   const P = this._perf; if (!P) return;
-  P.cullT = (P.cullT || 0) - 1; if (P.cullT > 0) return; P.cullT = 6;
+  // Zmena vozidla presunie kameru aj medzi dvoma kontrolami.
+  if (--P.cullT > 0 && P.vehicle === this.player.inVehicle) return;
+  P.vehicle = this.player.inVehicle;
+  P.cullT = 6;
   const cam = this.camera.position, gx = this.base.group.position.x, gz = this.base.group.position.z;
   const fogFar = this.scene.fog ? this.scene.fog.far : 6000, air = cam.y > 60;
   // statické objekty za hmlou
@@ -55,8 +58,8 @@ Game.prototype.perfCull = function () {
     if (v.paint && !far){
       // Projekčná veľkosť auta v pixeloch, hysterézia pri hranici LOD.
       const scale=this.camera.projectionMatrix.elements[5]*this.renderer.domElement.height/1450;
-      const detailed=v.spec ? (this.settings.profile==='ultra'?52:36)*clamp(scale*v.spec.length/4.5,.85,1.8) : 72;
-      const limit=(v.farModel?.visible?detailed:detailed+8)/(1+.18*(this.detailPressure||0));
+      const detailed=v.spec ? BALANCED.vehicle*clamp(scale*v.spec.length/4.5,.85,1.8) : 72;
+      const limit=(v.farModel?.visible?detailed:detailed+8);
       setOrionDetail(v,v.destroyed || d2<limit*limit);
     }
     if (far && v.root.visible) { v.root.visible = false; v._fcHid = true; } else if (!far && v._fcHid) { v.root.visible = true; v._fcHid = false; }

@@ -269,7 +269,7 @@ class Plots {
       if (w.conifers) { w.conifers.geometry = v.loGeo.spruce; w.conifers.material = v.loMatFar; w.conifers.customDepthMaterial = v.loDepthFar; }
       if (w.decids) { w.decids.geometry = v.loGeo.round; w.decids.material = v.loMatFar; w.decids.customDepthMaterial = v.loDepthFar; } }
     const VM = vegMaterials();
-    plantInstances(this.group, this.bushes, VM.leafBush, this.bushTiles, 250, null, VM.dBush);
+    plantInstances(this.group, this.bushes, VM.leafBush, this.bushTiles, 144, null, VM.dBush);
     // Aj záhony pred rodinnými domami používajú atlas rastlín. Nechávame ich na pôvodných miestach.
     for(let i=0;i<this.flowers.length;i+=4){
       const slot=10+Math.floor(hash01(i,308)*4)%4;
@@ -334,7 +334,7 @@ class Plots {
       const vis = (im, L) => { const s = im.isInstancedMesh ? im.boundingSphere : im.geometry.boundingSphere; if (!s) return; const dx = s.center.x + gx0 - cx, dz = s.center.z + gz0 - cz; im.visible = dx * dx + dz * dz < (L * vs + s.radius) ** 2; };
       for (const m of this.tiles) vis(m, air ? 900 : 650);
       for (const m of this.treeTiles) vis(m, air ? 2000 : 650);
-      for (const m of this.bushTiles) vis(m, air ? 600 : 320);
+      for (const m of this.bushTiles) vis(m, air ? 600 : 235);
       for (const m of this.bedTiles || []) vis(m, air ? 260 : 190);
     }
   }

@@ -1369,17 +1369,20 @@ class City {
       // Najbližší bod sektora, nie jeho stred. Pri jazde priprav plný
       // detail v predstihu, pri vzďaľovaní ho drž o 15 % dlhšie.
       const focal=game.renderer.domElement.height*game.camera.projectionMatrix.elements[5]*.5;
-      const trimRange=clamp(focal*.23,130,320), balconyRange=clamp(focal*.48,275,620);
+      const trimRange=clamp(focal*.16,95,220), balconyRange=clamp(focal*.35,265,460);
+      const x=cx-gx0, z=cz-gz0;
+      const distanceToSectorSq = box => {
+        const dx=Math.max(0,box.min.x-x-Math.max(0,aheadX),x+Math.min(0,aheadX)-box.max.x);
+        const dz=Math.max(0,box.min.z-z-Math.max(0,aheadZ),z+Math.min(0,aheadZ)-box.max.z);
+        return dx*dx+dz*dz;
+      };
       for (const im of this.tiles) {
         vis(im,lim);
         const ao=im.userData.ao;
         if (ao) { vis(ao,limAO); ao.visible=ao.visible && im.visible; }
         if(!im.visible)continue;
         const geo=im.geometry, box=geo.boundingBox;
-        const x=cx-gx0, z=cz-gz0;
-        const dx=Math.max(0,box.min.x-x-Math.max(0,aheadX),x+Math.min(0,aheadX)-box.max.x);
-        const dz=Math.max(0,box.min.z-z-Math.max(0,aheadZ),z+Math.min(0,aheadZ)-box.max.z);
-        const d2=dx*dx+dz*dz, old=im.userData.lod;
+        const d2=distanceToSectorSq(box), old=im.userData.lod;
         const level=d2<(trimRange*(old===0?1.15:1))**2 ? 0 :
           d2<(balconyRange*(old===1?1.15:1))**2 ? 1 : 2;
         if(old!==level){
@@ -1390,7 +1393,13 @@ class City {
       for (const im of this.treeTiles) vis(im, limT);
       for (const im of this.lampTiles) vis(im, limS);
       // dlaždice ciest, chodníkov, obrubníkov, značenia, trávnikov a vody – dohľad podľa druhu
-      if (this.roadTiles) { const lM = ((air ? 1600 : 850) * vs) ** 2, lN = ((air ? 600 : 420) * vs) ** 2; for (const m of this.roadTiles) vis(m, m.userData.rk === 'far' ? lim : m.userData.rk === 'mid' ? lM : lN); }
+      if (this.roadTiles) {
+        const lM = ((air ? 1600 : 670) * vs) ** 2, lN = ((air ? 600 : 320) * vs) ** 2;
+        for (const m of this.roadTiles) {
+          const range=m.userData.rk==='far'?lim:m.userData.rk==='mid'?lM:lN;
+          m.visible=distanceToSectorSq(m.geometry.boundingBox)<Math.min(range,fog*fog);
+        }
+      }
     }
   }
   fitBody(b, i, r = this.rOff[i]) {

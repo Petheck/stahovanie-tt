@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const path=require('node:path');
 const fs=require('node:fs');
 const low=process.argv.includes('--low');
-process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.stringify({profile:'${low?'low':'high'}',autoQ:false}));`;
+process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.stringify({profile:'${low?'low':'high'}',autoQ:true,res:.6,msaa:true,post:false,volume:.32,sens:1.75}));`;
 if(process.env.NO_WORKERS)process.env.INIT+='window.Worker=undefined;';
 (async()=>{
   const {browser,page,errors}=await open(process.env.GALLERY?{w:1280,h:720}:{w:800,h:450});
@@ -33,15 +33,23 @@ if(process.env.NO_WORKERS)process.env.INIT+='window.Worker=undefined;';
     console.log(result);
     assert.ok(result.walked>1 && result.trees>0 && result.pits>0);
     assert.equal(result.gl,0);
-    assert.equal(result.profile,low?'low':'high');
-    assert.equal(result.grass,!low);
+    assert.equal(result.profile,'balanced');
+    const config=await page.evaluate(()=>{
+      g.settings.save();
+      const saved=JSON.parse(localStorage.getItem('zakladna_kobalt_nastavenia4'));
+      return [saved.volume,saved.sens,saved.profile,g.renderer.getPixelRatio()===devicePixelRatio,
+        g.composer.renderTarget1.samples,g.fxaa.uniforms.resolution.value.x*g.canvas.width,
+        g.plots.veg.R,g.cityGrass.U.uR.value,!!document.querySelector('#setProfile,#setRes,#setMsaa,#setPost,#setAutoQ')];
+    });
+    assert.deepEqual(config,[.32,1.75,'balanced',true,0,1,60,15,false]);
+    assert.equal(result.grass,true);
     assert.equal(result.mirror,false);
     assert(result.env);
     if(process.env.NO_WORKERS){
       assert.equal(result.worker,false);
-      if(!low)assert.equal(result.ktx,0);
+      assert.equal(result.ktx,0);
     }
-    if(process.env.GAME_URL)assert.equal(result.pbr,low?'off':'ok');
+    if(process.env.GAME_URL)assert.equal(result.pbr,'ok');
     if(process.env.SHOTS){
       fs.mkdirSync(process.env.SHOTS,{recursive:true});
       await page.screenshot({path:path.join(process.env.SHOTS,'prechadzka-'+result.profile+'.png')});

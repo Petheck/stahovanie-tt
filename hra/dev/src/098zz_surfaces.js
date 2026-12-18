@@ -273,8 +273,6 @@ class GutterDetail {
   }
   update(kerbs,ax,az,sites){
     const mesh=this.mesh;
-    mesh.visible=game.settings.profile!=='low';
-    if(!mesh.visible) return;
     if(this.last===kerbs.last) return;
     this.last=kerbs.last;
     mesh.count=0;
