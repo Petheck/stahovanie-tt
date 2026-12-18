@@ -268,25 +268,46 @@ class Base {
     for (const y of [0.2, 3.0]) { const [x, z] = P(21, 1.4); this.add(boxGeo(18, 0.12, 0.12), MAT.metal, x, y, z, 0, R, 0); }
     { const [x, z] = P(21, 1.4); this.collider(x, 1.6, z, 18, 3, 0.3, 0, R, 0); }
     for (let i = 0; i < 9; i++) { const [x, z] = P(12.5 + i * 2.1, 1.4); this.add(boxGeo(0.12, 3, 0.12), MAT.metal, x, 1.6, z); }
-    // strážna búdka
-    const [bx, bz] = P(16, -8);
-    this.box(MAT.wall, bx, 1.4, bz, 4, 2.8, 4, R);
-    this.add(boxGeo(4.2, 1.2, 4.2), MAT.glass, bx, 3.4, bz, 0, R, 0);
-    this.add(boxGeo(5, 0.3, 5), MAT.metalDark, bx, 4.15, bz, 0, R, 0);
-    this.collider(bx, 3.5, bz, 4.2, 1.6, 4.2, 0, R, 0);
-    // závora (animovaná)
-    this.barrier = new THREE.Group();
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(18, 0.25, 0.25), new THREE.MeshStandardMaterial({ map: canvasTex(64, (g, s) => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#f0f0ea' : '#c02a20'; g.fillRect(i * 8, 0, 8, s); } }), roughness: 0.6 }));
-    arm.position.x = -9; arm.castShadow = true;
-    const pivot = new THREE.Group(); pivot.add(arm); this.barrierPivot = pivot;
-    this.barrier.add(pivot);
-    { const [x, z] = P(9.5, -2); this.barrier.position.set(x, 1.1, z); this.barrier.rotation.y = R; this.add(boxGeo(0.6, 1.2, 0.6), MAT.yellow, x, 0.6, z); }
-    this.barrierCenter = P(0.5, -2);
+    // Vrátnica s pásovým oknom vedľa vozovky, pod spoločnou strechou.
+    const [bx,bz]=P(8,-.4);
+    this.box(MAT.wall,bx,.54,bz,4.6,1.08,3.2);
+    this.box(MAT.glassDark,bx,1.85,bz,4.54,1.54,3.14);
+    this.box(MAT.oliveDark,bx,2.86,bz,4.8,.48,3.44);
+    this.mapRect('building',bx,bz,4.6,3.2);
+    for(const sy of [1.06,2.62]) this.box(MAT.metal,bx,sy,bz,4.8,.085,3.4,0,false);
+    for(const sx of [-1,1]) for(const sz of [-1,0,1]){
+      this.box(MAT.metalDark,bx+sx*2.28,1.85,bz+sz*1.56,.09,1.57,.1,0,false);
+      this.box(MAT.metalDark,bx+sz*1.14,1.85,bz+sx*1.58,.075,1.57,.08,0,false);
+    }
+    for(const side of [-1,1]){
+      this.box(MAT.metalDark,bx+side*2.31,.53,bz, .06,.88,2.92,0,false);
+      this.box(MAT.metalDark,GATE_W.x,5.25,GATE_W.z+side*11,2.1,.5,2.1);
+    }
+    this.box(MAT.metalDark,GATE_W.x,5.64,GATE_W.z,8.4,.48,24);
+    this.box(MAT.oliveDark,GATE_W.x,6.27,GATE_W.z,8.24,.79,23.8,0,false);
+    // Dve kratšie ramená sa zdvíhajú až za hranou strechy.
+    this.barrier=new THREE.Group();
+    this.barrier.position.set(GATE_W.x+5.25,1.05,GATE_W.z);
+    const stripe=new THREE.MeshStandardMaterial({map:canvasTex(64,(g,s)=>{
+      for(let i=0;i<8;i++){g.fillStyle=i%2?'#f0f0ea':'#c02a20';g.fillRect(i*8,0,8,s);}
+    }),roughness:.6});
+    this.gateArms=[];
+    const beam=new THREE.BoxGeometry(5.83,.16,.13);
+    for(const side of [-1,1]){
+      const pivot=new THREE.Group(),arm=new THREE.Mesh(beam,stripe);
+      pivot.position.z=side*5.96;
+      pivot.rotation.y=R;
+      arm.position.x=-side*2.915;
+      pivot.add(arm);this.barrier.add(pivot);
+      const signal=new THREE.Mesh(boxGeo(.27,.18,.38),MAT.lightRed);
+      signal.position.set(0,.26,side*5.96);
+      this.barrier.add(signal);
+      this.gateArms.push({pivot,side,signal});
+      this.box(MAT.yellow,this.barrier.position.x,.57,GATE_W.z+side*5.96,.5,1.14,.46);
+    }
+    this.barrierCenter=P(0,-5.25);
     this.group.add(this.barrier);
-    this.barrierAngle = 0;
-    this.box(MAT.metalDark,GATE_W.x,6.1,GATE_W.z,24,2.4,1.8,R,false);
-    this.collider(GATE_W.x,6.1,GATE_W.z,24,2.4,1.8,0,R);
-    this.mapRect('building', bx, bz, 4, 4);
+    this.barrierAngle=0;
   }
   buildHangar(cx, cz) {
     const W = 56, D = 60, wallH = 3, R = W / 2, ky = 0.55;
@@ -631,8 +652,11 @@ class Base {
       const fp = game.focusPos;
       if (fp && Math.hypot(fp.x - bx, fp.z - bz) < 28) near = true;
       if (!near) for (const v of game.vehicles) { const p = v.body.position; if (Math.hypot(p.x - bx, p.z - bz) < 26) { near = true; break; } }
-      this.barrierAngle = approach(this.barrierAngle, near ? 1.35 : 0, dt * 0.9);
-      this.barrierPivot.rotation.z = -this.barrierAngle;
+      this.barrierAngle = approach(this.barrierAngle, near ? 1.35 : 0, dt * 1.65);
+      for(const {pivot,side,signal} of this.gateArms){
+        pivot.rotation.z=-side*this.barrierAngle;
+        signal.material=this.barrierAngle>1.17 ? MAT.lightGreen : MAT.lightRed;
+      }
     }
   }
   onShift(dx, dz) {

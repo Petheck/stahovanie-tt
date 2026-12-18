@@ -32,7 +32,7 @@ function airfieldAtlas() {
     'H1   /   BYVOL','H2   /   OSA','H3   /   BYVOL','01 – 19','TWR   •   118.70',
     'TECHNICKÁ SLUŽBA','VELITEĽSTVO','PALIVO   /   JET A–1','VÝDAJ NÁKLADU','HANGÁRE   ↑',
     '←   LETOVÁ PLOCHA','←   H1 – H3','KONTROLA   •   30','B1   /   B2','B3   /   B4',
-    'VÝJAZD   →','POZOR   •   ROTORY','SEKTOR   07','NO STEP','', '01   →', '←   19'];
+    'VÝJAZD   →','POZOR   •   ROTORY','SEKTOR   07','NO STEP','', '01   →', '←   19','PIEŠČANY    /    KOBALT','VSTUP   01','VÝJAZD','VRÁTNICA'];
   const map = canvasTex(2048,(g,w,h)=>{
     let seed = 716;
     const rnd = () => (seed = Math.imul(1664525,seed)+1013904223 >>> 0) / 4294967296;
@@ -142,14 +142,20 @@ Base.prototype.buildAirfield = function () {
   const gate=GATE_W;
   for (const side of [-1,1]) {
     const angle=side*PI/2;
-    plate(0,gate.x+side*.92,6.54,gate.z,18,1.35,angle);
-    plate(1,gate.x+side*.92,5.42,gate.z,18,.78,angle);
-    detail(M.lightWhite,gate.x+side,5,gate.z, .14,.075,17);
-    for(const s of [-1,1]) {
-      detail(M.metalDark,gate.x+side*1.1,4.5,gate.z+s*11,.38,.38,.85);
-      detail(M.glassDark,gate.x+side*1.31,4.5,gate.z+s*11,.04,.27,.68);
+    const edge=gate.x+side*4.22;
+    plate(side<0?28:0,edge,6.14,gate.z,13.2,.98,angle);
+    detail(M.metal,edge,6.72,gate.z,.13,.12,24.15);
+    plate(31,gate.x+.4+side*2.36,.63,gate.z+8,2.65,.58,angle);
+    for(const s of [-1,1]){
+      const z=gate.z+s*3;
+      detail(M.metalDark,edge,4.98,z,.15,.74,4.36);
+      plate(s<0?30:29,edge+side*.09,4.98,z,4.24,.62,angle);
+      detail(M.lightWhite,gate.x+side*2.2,5.36,z,.35,.07,3.9);
+      detail(M.lightWhite,edge+side*.08,6.22,gate.z+s*9.52,.08,.08,3.9);
       plate(25,gate.x+side*1.02,1.2,gate.z+s*11,1.92,.49,angle);
     }
+    mark(gate.x+12,gate.z+side*5.58,23,.15,M.paintLine);
+    mark(gate.x+side*3,gate.z-side*2.86,.42,5.2,M.paintLine);
     for (let k=0;k<5;k++) {
       const x=gate.x+6+k*4, z=gate.z+side*6.6;
       this.box(M.concrete,x,.39,z,3.8,.78,.85);
@@ -158,6 +164,7 @@ Base.prototype.buildAirfield = function () {
       detail(M.lightRed,x,1.14,z,.16,.09,.18);
     }
   }
+  plate(1,gate.x-2,2.86,gate.z+8,3.3,.44,-PI/2);
   board(18,-760,322,-PI/2); board(15,-689,269,0);
   board(16,-524,69,-PI/2); board(17,158,69,-PI/2); board(21,-696,319,0);
   for (let i=0;i<8;i++) mark(-765+i,330,.42,11,M.paintLine);
@@ -233,6 +240,20 @@ Base.prototype.buildAirfield = function () {
       curve.rotateX(-PI/2);
       this.add(curve,M.paintYellowLine,x+s*18,.079,-232);
     }
+  }
+  // Stojiská pred hangármi. Označenia sú v jednej dávke s existujúcou farbou.
+  for(const [x] of FLIGHT_LINE.slice(0,3)){
+    for(const side of [-1,1]){
+      mark(x+side*14,-100,.16,39,M.paintLine);
+      mark(x+side*8,-119.5,12,.16,M.paintLine);
+      mark(x+side*8,-80.5,12,.16,M.paintLine);
+      for(let j=0;j<7;j++)mark(x+side*16,-116+j*2.2,3.3,.23,M.paintYellowLine,.073,side*.67);
+      // Vodiace oblúky medzi stojiskom a rovnobežnou rolovačkou.
+      const bend=new THREE.RingGeometry(13.87,14.13,18,1,side<0?0:PI/2,PI/2);
+      bend.rotateX(-PI/2);
+      this.add(bend,M.paintYellowLine,x+side*14,.078,-146);
+    }
+    for(const z of [-96,-100,-104])mark(x,z,5,.25,M.paintYellowLine,.076);
   }
   this.approachLights = [];
   for(const s of [-1,1]) {

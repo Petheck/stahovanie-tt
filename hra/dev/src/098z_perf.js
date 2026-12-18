@@ -41,11 +41,14 @@ Game.prototype.initPerf = function () {
 };
 Game.prototype.perfCull = function () {
   const P = this._perf; if (!P) return;
-  // Zmena vozidla presunie kameru aj medzi dvoma kontrolami.
-  if (--P.cullT > 0 && P.vehicle === this.player.inVehicle) return;
+  // Po presune hráča medzi mestom a letiskom obnov viditeľnosť už v prvej snímke.
+  const cam = this.camera.position, gx = this.base.group.position.x, gz = this.base.group.position.z;
+  const x = cam.x - gx, z = cam.z - gz;
+  if (--P.cullT > 0 && P.vehicle === this.player.inVehicle &&
+      Math.abs(x-P.lastX)<40 && Math.abs(z-P.lastZ)<40) return;
+  P.lastX=x; P.lastZ=z;
   P.vehicle = this.player.inVehicle;
   P.cullT = 6;
-  const cam = this.camera.position, gx = this.base.group.position.x, gz = this.base.group.position.z;
   const fogFar = this.scene.fog ? this.scene.fog.far : 6000, air = cam.y > 60;
   // statické objekty za hmlou
   for (const f of P.far) {

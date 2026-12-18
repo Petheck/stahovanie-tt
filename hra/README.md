@@ -142,8 +142,11 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 - **Vojenská základňa** stojí na mieste piešťanského letiska (dráha v smere 014° ako skutočná,
   posunutá o 140 m, aby Žilinská cesta viedla mimo plotu). **Brána** je na mieste, kde do letiska
   v skutočnosti ústi prístupová cesta od Žilinskej cesty (juhozápadný roh areálu).
+  Nad oboma pruhmi je spoločná strecha s označením vstupu a výjazdu. Závory za
+  vrátnicou sa zdvihnú pri priblížení. Zelené svetlá signalizujú zdvihnuté ramená.
   Na základni Kobalt je 1 400 m dlhá dráha 01/19. V štyroch otvorených hangároch stoja stíhačky
-  Sokol. Na plochách H1 a H3 sú nákladné Byvoly, na H2 je ľahká Osa.
+  Sokol. Pred tromi hlavnými hangármi sú vyznačené stojiská s oblúkmi k rolovacej dráhe.
+  Na plochách H1 a H3 sú nákladné Byvoly, na H2 je ľahká Osa.
   Prvý vstup do areálu alebo prelet do výšky 120 m privolá hliadku a znamená najmenej jednu
   hviezdičku až do odchodu. Samotný pobyt ďalšie body nepridáva. Krádež vojenskej techniky,
   streľba, zranenia a škody zvyšujú hľadanosť. Rovnaké vozidlo sa pri opakovanom nasadnutí
