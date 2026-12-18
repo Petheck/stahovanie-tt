@@ -34,7 +34,7 @@ function run(compact){
   return trace;
 }
 for(let i=0;i<3;i++)assert.deepEqual(run(false),run(true));
-const refit=Function(code.slice(code.indexOf('function refitStaticBox'))+';return refitStaticBox')();
+const refit=Function('CANNON',code.slice(code.indexOf('function refitStaticBox'))+';return refitStaticBox')(C);
 const box=new C.Box(new C.Vec3(1,.2,1));
 for(let i=1;i<=200;i++){
   const half=new C.Vec3(.1+i*.012,.4,.01+i*.1);

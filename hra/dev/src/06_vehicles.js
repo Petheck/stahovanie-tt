@@ -275,6 +275,8 @@ class Car extends Vehicle {
     this.defaultAngDamp = 0.05;
     this.initBody(body);
     const veh = new CANNON.RaycastVehicle({ chassisBody: body, indexRightAxis: 0, indexUpAxis: 1, indexForwardAxis: 2 });
+    veh.updateWheelTransform=wheelTransform;
+    body.getVelocityAtWorldPoint=velocityAtPoint;
     const wo = { radius: this.wheelR, directionLocal: new CANNON.Vec3(0, -1, 0), suspensionStiffness: 34, suspensionRestLength: 0.42,
       frictionSlip: 2.6, dampingRelaxation: 2.4, dampingCompression: 4.4, maxSuspensionForce: 200000, rollInfluence: 0.45,
       axleLocal: new CANNON.Vec3(-1, 0, 0), chassisConnectionPointLocal: new CANNON.Vec3(), maxSuspensionTravel: 0.32,

@@ -60,7 +60,8 @@ Game.prototype.lifeTick = function (dt) {
   this.lifeT = (this.lifeT || 0) - dt;
   if (this.lifeT > 0) return;
   this.lifeT = 0.3; this.lifeVis = true;
-  const N = this.lampLights.length, M = N + 16, best = [];
+  const N = this.lampLights.length, M = N + 16, best = this.nearLamps ||= [];
+  best.length=0;
   const ax = cam.x - gx0, az = cam.z - gz0;
   for (const t of this.nightTiles) {
     const bs = t.pools && t.pools.boundingSphere;
@@ -73,27 +74,42 @@ Game.prototype.lifeTick = function (dt) {
     for (let i = 0; i < h.length; i += 2) {
       const dx = h[i] - ax, dz = h[i + 1] - az, d2 = dx * dx + dz * dz;
       if (d2 > 160 * 160) continue;
-      if (best.length < M) { best.push([d2, h[i], h[i + 1], t.y]); best.sort((a, b) => a[0] - b[0]); }
-      else if (d2 < best[M - 1][0]) { best[M - 1] = [d2, h[i], h[i + 1], t.y]; best.sort((a, b) => a[0] - b[0]); }
+      if (best.length===M && d2>=best[M-1].distance) continue;
+      // Úroveň terénu, farba aj intenzita patria konkrétnej lampe.
+      // Pred výberom vždy čítame živé heads vrátane zhodených lámp.
+      const cache=t.lampData ||= [];
+      const x=h[i],z=h[i+1],slot=i/2;
+      let lamp=cache[slot];
+      if(!lamp || lamp.x!==x || lamp.z!==z || lamp.height!==t.y){
+        const zone=Math.sin(Math.floor(x/81)*73.15+Math.floor(z/88)*21.6);
+        const ground=TERR.hObj(x,z), tall=t.y>10;
+        lamp=cache[slot]={x,z,height:t.y,ground,tall,distance:0,
+          power:.87+.2*Math.sin(x*.62+z*1.3),
+          color:zone>.5?0xd8eaff:zone<.05?0xffa04e:0xffd2a0,
+          halo:[x,t.y-.25+ground,z,zone>.5?0xbcd6ff:zone<.05?0xff9a3e:0xffc98a,tall?7:4.2]};
+      }
+      lamp.distance=d2;
+      let at=Math.min(best.length,M-1);
+      while(at>0 && best[at-1].distance>d2){best[at]=best[at-1];at--;}
+      best[at]=lamp;
     }
   }
-  this.lampLights.forEach((l, i) => {
-    const b = best[i];
-    if (!b) { l.intensity = 0; return; }
-    const tall = b[3] > 10;
-    const zone = Math.sin(Math.floor(b[1]/81)*73.15+Math.floor(b[2]/88)*21.6);
-    l.color.setHex(zone > .5 ? 0xd8eaff : zone < 0.05 ? 0xffa04e : 0xffd2a0);
-    const th = typeof TERR !== 'undefined' ? TERR.hObj(b[1], b[2]) : 0;
-    l.position.set(b[1] + gx0, b[3] - 0.3 + th, b[2] + gz0);
-    if (l.userData.spot) { l.intensity = tall ? 420 : 140; l.distance = tall ? 70 : 40; l.target.position.set(l.position.x, th, l.position.z); }
-    else { l.intensity = tall ? 260 : 80; l.distance = tall ? 55 : 30; }
-    l.intensity *= .87+.2*Math.sin(b[1]*.62+b[2]*1.3);
-  });
-  // svetelná hmla okolo hláv lámp (najbližšie skutočné aj ďalšie)
-  if (this.facade && this.facade.halos) {
-    const H = [];
-    for (const b of best.slice(0, 32)) { const tall = b[3] > 10, zone = Math.sin(Math.floor(b[1]/81)*73.15+Math.floor(b[2]/88)*21.6), th = typeof TERR !== 'undefined' ? TERR.hObj(b[1], b[2]) : 0; H.push([b[1], b[3] - 0.25 + th, b[2], zone > .5 ? 0xbcd6ff : zone < 0.05 ? 0xff9a3e : 0xffc98a, tall ? 7 : 4.2]); }
-    this.facade.halos.set(H);
+  for(let i=0;i<N;i++){
+    const l=this.lampLights[i], b=best[i];
+    if(!b){l.intensity=0;continue;}
+    l.color.setHex(b.color);
+    l.position.set(b.x+gx0,b.height-.3+b.ground,b.z+gz0);
+    if(l.userData.spot){
+      l.intensity=b.tall?420:140; l.distance=b.tall?70:40;
+      l.target.position.set(l.position.x,b.ground,l.position.z);
+    }else{l.intensity=b.tall?260:80; l.distance=b.tall?55:30;}
+    l.intensity*=b.power;
+  }
+  if(this.facade?.halos){
+    const halos=this.nearHalos ||= [];
+    halos.length=Math.min(32,best.length);
+    for(let i=0;i<halos.length;i++)halos[i]=best[i].halo;
+    this.facade.halos.set(halos);
   }
   // ďalšie lampy svietia na fasády v shaderi (098p_facade.js: FAC_U), bez tieňov
   if (typeof FAC_U !== 'undefined') {
@@ -101,10 +117,8 @@ Game.prototype.lifeTick = function (dt) {
     for (let k = 0; k < 16; k++) {
       const b = best[N + k];
       if (!b) { P[k].set(0, -999, 0, 0); continue; }
-      const tall = b[3] > 10, zone = Math.sin(Math.floor(b[1]/81)*73.15+Math.floor(b[2]/88)*21.6);
-      const th = typeof TERR !== 'undefined' ? TERR.hObj(b[1], b[2]) : 0;
-      Cc[k].setHex(zone > .5 ? 0xd8eaff : zone < 0.05 ? 0xffa04e : 0xffd2a0);
-      P[k].set(b[1], b[3] - 0.3 + th, b[2], (tall ? 330 : 115) * (.87+.2*Math.sin(b[1]*.62+b[2]*1.3)));
+      Cc[k].setHex(b.color);
+      P[k].set(b.x,b.height-.3+b.ground,b.z,(b.tall?330:115)*b.power);
     }
   }
 };

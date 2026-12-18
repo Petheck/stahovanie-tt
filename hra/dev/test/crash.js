@@ -37,7 +37,12 @@ process.env.INIT='let seed=12345; Math.random=()=>((seed=Math.imul(seed,1664525)
       b.angularVelocity.setZero(); b.aabbNeedsUpdate=true;
       let contacts=0;
       b.addEventListener('collide',e=>{if(e.body===target)contacts++;});
-      for(let i=0;i<6;i++)step();
+      const times=[];
+      for(let i=0;i<6;i++){
+        const start=performance.now(),before=contacts;
+        step();
+        times.push({ms:performance.now()-start,hits:contacts-before});
+      }
       const f=g.crash.fallen.find(o=>o.ci===ci);
       if(!f)throw Error(JSON.stringify({contacts,ci,active:C.asg.has(ci),pos:b.position,lamp:target.position,speed:b.velocity,dead:C.dead[ci],car:car.name}));
       const matrix=new THREE.Matrix4();
@@ -72,7 +77,7 @@ process.env.INIT='let seed=12345; Math.random=()=>((seed=Math.imul(seed,1664525)
       g.crash.reset(); g.signs.reset();
       f.t.tile.getMatrixAt(f.i,matrix);
       const restored=matrix.equals(f.original) && !C.dead[ci] && !sign.st && f.t.heads[f.i*2]===f.hx;
-      return {contacts,fallen,dark,unblocked,signDown,restored,unchanged,
+      return {times,contacts,fallen,dark,unblocked,signDown,restored,unchanged,
         hp:hp===car.health,clean:!car.dents&&!car.scratches&&!car.crashQ&&!car.dentQ,
         gl:g.renderer.getContext().getError()};
     });
@@ -82,7 +87,7 @@ process.env.INIT='let seed=12345; Math.random=()=>((seed=Math.imul(seed,1664525)
       const data=await page.evaluate(()=>window.shot);
       fs.writeFileSync(path.join(process.env.SHOTS,'lamp.jpg'),Buffer.from(data.split(',')[1],'base64'));
     }
-    const {contacts,gl,...checks}=result;
+    const {contacts,gl,times,...checks}=result;
     assert(contacts>0&&!gl&&Object.values(checks).every(Boolean));
     assert.deepEqual(errors.filter(e=>/pageerror|shader error|INVALID_OPERATION/i.test(e)),[]);
   }finally{await browser.close();}

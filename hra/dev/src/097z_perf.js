@@ -263,3 +263,30 @@ function refitStaticBox(box) {
   box.updateBoundingSphereRadius();
   hull.boundingSphereRadius=box.boundingSphereRadius;
 }
+
+// Rovnaké poradie rotácií ako RaycastVehicle v cannon-es 0.20.
+// Medzivýsledky sú lokálne pre vlákno, medzi výpočtami nie sú callbacky.
+const wheelUp=new CANNON.Vec3(),wheelAxis=new CANNON.Vec3();
+const wheelSteer=new CANNON.Quaternion(),wheelSpin=new CANNON.Quaternion();
+function wheelTransform(index){
+  const wheel=this.wheelInfos[index];
+  this.updateWheelTransformWorld(wheel);
+  wheel.directionLocal.scale(-1,wheelUp);
+  wheelAxis.copy(wheel.axleLocal);
+  wheelAxis.normalize();
+  wheelSteer.setFromAxisAngle(wheelUp,wheel.steering);
+  wheelSpin.setFromAxisAngle(wheelAxis,wheel.rotation);
+  const {position,quaternion}=wheel.worldTransform;
+  this.chassisBody.quaternion.mult(wheelSteer,quaternion);
+  quaternion.mult(wheelSpin,quaternion);
+  quaternion.normalize();
+  wheel.directionWorld.scale(wheel.suspensionLength,position);
+  position.vadd(wheel.chassisConnectionPointWorld,position);
+}
+const leverArm=new CANNON.Vec3();
+function velocityAtPoint(point,out){
+  point.vsub(this.position,leverArm);
+  this.angularVelocity.cross(leverArm,out);
+  this.velocity.vadd(out,out);
+  return out;
+}

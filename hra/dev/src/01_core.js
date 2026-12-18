@@ -179,7 +179,7 @@ class Input {
   get shift() { return this.down('ShiftLeft') || this.down('ShiftRight'); }
   get ctrl() { return this.down('ControlLeft') || this.down('ControlRight') || this.down('KeyC'); }
   axis(neg, pos) { return (this.down(pos) ? 1 : 0) - (this.down(neg) ? 1 : 0); }
-  endFrame() { this.hits.clear(); this.mouseHits = [false, false, false]; this.dx = 0; this.dy = 0; }
+  endFrame() { this.hits.clear(); this.mouseHits.fill(false); this.dx = 0; this.dy = 0; }
 }
 
 // =====================================================================

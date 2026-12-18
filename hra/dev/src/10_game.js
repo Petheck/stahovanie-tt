@@ -654,7 +654,8 @@ class Game {
     for (const v of this.vehicles) { v.syncPrev(); v.interpolate(1); if (v.updateWheels) v.updateWheels(); }
     for (const c of this.characters) c.syncPrev();
     for (const pr of this.props) { pr.syncPrev(); pr.sync(1); }
-    requestAnimationFrame((t) => this.loop(t));
+    this.nextFrame=this.loop.bind(this);
+    requestAnimationFrame(this.nextFrame);
   }
   makeVehicle(type, ax, az, rot, respawnable) {
     if (type === 'car') return new Car(ax, az, rot, respawnable);
@@ -977,7 +978,7 @@ class Game {
   }
   // --------------------------------------------------------- hlavná slučka
   loop(now) {
-    requestAnimationFrame((t) => this.loop(t));
+    requestAnimationFrame(this.nextFrame);
     let dt = (now - this.last) / 1000; this.last = now;
     if (!(dt > 0)) dt = 0.016;
     dt = Math.min(dt, 0.1);
