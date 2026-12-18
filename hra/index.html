@@ -9129,9 +9129,12 @@ class City {
   }
   // vzdialenosť bodu (abs) od pôdorysu budovy (orientovaný obdĺžnik)
   dist2D(i, ax, az) {
-    const dx = ax - this.bx[i], dz = az - this.bz[i], c = Math.cos(this.ba[i]), s = Math.sin(this.ba[i]);
+    // kosínus a sínus natočenia budov sa predpočítajú raz (funkcia sa volá státisíckrát pri stavbe pozemkov a fasád)
+    let C = this._cosA; if (!C || C.length !== this.ba.length) { const n = this.ba.length; C = this._cosA = new Float64Array(n); const S = this._sinA = new Float64Array(n); for (let k = 0; k < n; k++) { C[k] = Math.cos(this.ba[k]); S[k] = Math.sin(this.ba[k]); } }
+    const dx = ax - this.bx[i], dz = az - this.bz[i], c = C[i], s = this._sinA[i];
     const lx = Math.abs(dx * c + dz * s) - this.bw[i] / 2, lz = Math.abs(-dx * s + dz * c) - this.bd[i] / 2;
-    return Math.hypot(Math.max(lx, 0), Math.max(lz, 0));
+    const mx = lx > 0 ? lx : 0, mz = lz > 0 ? lz : 0;
+    return Math.sqrt(mx * mx + mz * mz);
   }
   occupied(ax, az, r) { let hit = false; this.near(ax, az, r + 30, (i) => { if (!hit && this.state[i] !== 2 && this.dist2D(i, ax, az) < r) hit = true; }); return hit; }
   // úsečka (lokálne súradnice) proti budovám – vráti najbližší zásah
@@ -13132,6 +13135,8 @@ Game.prototype.warmup = async function (prog) {
     if (this.cityGrass) this.cityGrass.update();
     if (this.infra) { this.infra.visT = 0; this.infra.update(0); }
     this.lifeT = 0; this.lifeTick(0.3);
+    // obrubníky, štrk pri nich, kolízie, značky a autobusy MHD vzniknú už pri načítaní (inak až v 1. snímke po štarte → sekanie)
+    if (this.streetTick) this.streetTick(1 / 60);
   } catch (e) { console.warn('warmup', e); }
   this.initPerf();
   await prog(93,'Vozidlá, svetlá a postavy');
@@ -15333,6 +15338,8 @@ class FacHalos {
   }
 }
 // ---------------------------------------------------------------- stavebnica fasád
+// jemné ozdobné oblúky zábradlí (tenké tyčky, ~100 trojuholníkov na kus) – ďalej ako 50 m sú menšie ako pixel
+const FAC_FINE = new Set(['arc', 'arcD']), FAC_FINE_R = 50;
 class FacadeDetail {
   constructor(city, group) {
     this.city = city; this.R = 100; this.capWin = 7000; this.last = new THREE.Vector2(1e9, 1e9);
@@ -15391,6 +15398,7 @@ class FacadeDetail {
   // pridanie inštancie dielu do skladanej sady
   put(k, x, y, z, ang, sx, sy, sz, col) {
     const e = this.B[k]; if (e.n >= e.cap) return -1;
+    if (this.curD > FAC_FINE_R && FAC_FINE.has(k)) return -1;
     this.m4.compose(this.p.set(x, y, z), this.q.setFromAxisAngle(this.axis, ang), this.s.set(sx, sy, sz));
     this.m4.toArray(e.m.instanceMatrix.array, e.n * 16); e.m.geometry.attributes.aBid.array[e.n] = this.curB;
     if (e.m.instanceColor && col !== undefined) { this.c.setHex(col); e.m.instanceColor.array[e.n * 3] = this.c.r; e.m.instanceColor.array[e.n * 3 + 1] = this.c.g; e.m.instanceColor.array[e.n * 3 + 2] = this.c.b; }
@@ -15607,8 +15615,9 @@ class FacadeDetail {
     const list = []; this.city.near(ax, az, this.R, (i) => { const d = this.city.dist2D(i, ax, az); if (d < this.R) list.push([d, i]); });
     list.sort((a, b) => a[0] - b[0]);
     const done = new Set(); let t0 = performance.now();
-    for (const [, i] of list) {
+    for (const [d, i] of list) {
       if (this.B.glass.n > this.capWin) break;
+      this.curD = d;
       if (this.building(i,ax,az)) done.add(i);
       if (performance.now() - t0 > 1.25) { yield; t0 = performance.now(); }
     }
@@ -17455,7 +17464,8 @@ const CITYBUS = (() => {
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
     };
     const doorMats = DOORS.map((d) => [true, false].map((rearLeaf) => new THREE.MeshStandardMaterial({ map: leafTex((d.z1 - d.z0) / 2, d.y1 - d.y0, !!d.front, rearLeaf), transparent: true, roughness: 0.08, metalness: 0.3, depthWrite: false })));
-    const doorGeos = DOORS.map((d) => { const g = new THREE.BoxGeometry(0.03, d.y1 - d.y0, (d.z1 - d.z0) / 2 - 0.006); g.userData.shared = true; return g; });
+    // krídlo dverí: vonkajšia stena s textúrou + ostatných 5 stien čiernych v jednej skupine (2 kreslenia namiesto 6)
+    const doorGeos = DOORS.map((d) => { const g = new THREE.BoxGeometry(0.03, d.y1 - d.y0, (d.z1 - d.z0) / 2 - 0.006); g.clearGroups(); g.addGroup(0, 6, 0); g.addGroup(6, 30, 1); g.userData.shared = true; return g; });
     // ---------------------------------------------------------------- koleso: pneumatika + oceľový disk s otvormi, náboj, matice
     const wheel = (() => {
       const r = WR, w = 0.3, tire = [], rim = [], dark = [];
@@ -17497,7 +17507,7 @@ const CITYBUS = (() => {
       [-1, 1].forEach((k, li) => {
         const zc = (d.z0 + d.z1) / 2 + k * hw / 2, piv = new THREE.Group(); piv.position.set(HW - 0.005, (d.y0 + d.y1) / 2, zc); grp.add(piv);
         // k = −1 predné krídlo (smerom k čelu), +1 zadné
-        const m = new THREE.Mesh(S.doorGeos[di], [S.doorMats[di][k > 0 ? 0 : 1], S.M.black, S.M.black, S.M.black, S.M.black, S.M.black]); m.castShadow = true; piv.add(m);
+        const m = new THREE.Mesh(S.doorGeos[di], [S.doorMats[di][k > 0 ? 0 : 1], S.M.black]); m.castShadow = true; piv.add(m);
         m.userData.dyn = true; piv.userData.dyn = true; piv.userData.base = piv.position.clone(); piv.userData.k = k; piv.userData.w = hw;
         doors.push(piv);
       });
@@ -18909,11 +18919,22 @@ Game.prototype.perfCull = function () {
   }
 };
 {
-  const _r = Game.prototype.render;
+  const _r = Game.prototype.render, hid = [];
+  // InstancedMesh s počtom 0 (prázdne dlaždice, nepoužité skupiny) by aj tak stál prípravu kreslenia → dočasne skryť
+  const scanInst = (P, root, deep) => { const f = (o) => { if (o.isInstancedMesh && !P.instSet.has(o)) { P.instSet.add(o); P.inst.push(o); } }; if (deep) root.traverse(f); else for (const o of root.children) f(o); };
   Game.prototype.render = function () {
-    this.perfCull();
-    this.plots.veg.cullDetail(this.camera);
-    return _r.call(this);
+    const P = this._perf;
+    if (P) {
+      if (!P.inst) { P.inst = []; P.instSet = new Set(); scanInst(P, this.scene, true); P.instT = 0; }
+      else if (++P.instT > 600) { P.instT = 0; scanInst(P, this.scene, false); if (this.base) scanInst(P, this.base.group, false); }
+      hid.length = 0;
+      for (let i = 0; i < P.inst.length; i++) { const m = P.inst[i]; if (m.count === 0 && m.visible) { m.visible = false; hid.push(m); } }
+    }
+    try {
+      this.perfCull();
+      this.plots.veg.cullDetail(this.camera);
+      return _r.call(this);
+    } finally { for (let i = 0; i < hid.length; i++) hid[i].visible = true; }
   };
 }
 // ---------------------------------------------------------------- maska trávy: kreslenie po krokoch (≤ ~1 ms na snímku)

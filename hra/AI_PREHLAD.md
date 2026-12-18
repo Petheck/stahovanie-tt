@@ -188,6 +188,13 @@ a `node --check`.
     Vstup do auta a čas simulácie preverí node test/drive-cost.js (PROFILE=low alebo high).
   - Meranie: `test/prof.js` (rozpis snímky po systémoch + špičky pri jazde mestom), `test/cpuprof.js` (CPU profil),
     `test/callbreak.js` (volania kreslenia podľa systému), `test/rendstat.js`, `test/spawncost.js`.
+  - **Optimalizácia (december 2026, `098z_perf.js`)** – merania `test/bench.js` (štart, chôdza, nástup do 3 áut, jazda,
+    pevné pohľady; `LABEL=… node test/bench.js` → `out/bench_<LABEL>.json`, porovnanie `node test/benchcmp.js A B`),
+    `test/startprof.js` (CPU profil štartu a nástupu), `test/loadprof.js` (fázy načítania), `test/cmpshots.js` (snímky pred/po):
+    - Inštančné siete s `count = 0` sa počas `Game.render` dočasne skryjú (inak stoja prípravu kreslenia v každom prechode).
+    - Fasády: ozdobné oblúky zábradlí (`FAC_FINE`) sa stavajú len do 50 m od hráča.
+    - Krídla dverí autobusu: 2 skupiny materiálu namiesto 6. `City.dist2D` má predpočítaný sin/cos.
+    - `warmup()` pred štartom spustí `streetTick` (obrubníky, štrk, autobusy MHD) → prvá snímka po štarte nič nestavia.
 - **Výkon**: statická geometria je zlúčená/instancovaná po dlaždiciach s vypínaním podľa vzdialenosti;
   pamäť geometrie sa po nahratí do GPU uvoľní (`freeAfterUpload`). **Nikdy neukladaj closure z `buildRoads`**
   (podrží celý rozsah s poliami geometrie – stovky MB).
@@ -206,7 +213,7 @@ a `node --check`.
 - `cd hra/dev && npm install` (three, cannon-es); Playwright + Chromium sú v prostredí predinštalované.
 - `node test/run.js` – štart hry; `test/*.js` – špecializované testy (fyzika `phys`, doprava `traffic`,
   polícia `police`, poškodenie `damage`, hranica `border`, 1. osoba `fps`, obrubníky+značky `street`,
-  breh `bank`, most `bridgedrive`, autobus `bus`, kolízie `colliders`, nárazy `crash`, výkon `perf`/`prof`, chodníky `walkshot`,
+  breh `bank`, most `bridgedrive`, autobus `bus`, kolízie `colliders`, nárazy `crash`, výkon `perf`/`prof`/`bench`, chodníky `walkshot`,
   načítavacia obrazovka `loadui`, OD Prior `prior`, snímky `cams.js`
   (`CAMS='[["meno",px,py,pz,tx,ty,tz]]' DAY=1 node test/cams.js`)).
 - Headless beží na SwiftShader (pomalé). **Kontajner má ~6–8 GB limit**: dlhé synchrónne simulácie

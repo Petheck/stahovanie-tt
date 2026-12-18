@@ -602,6 +602,8 @@ class FacHalos {
   }
 }
 // ---------------------------------------------------------------- stavebnica fasád
+// jemné ozdobné oblúky zábradlí (tenké tyčky, ~100 trojuholníkov na kus) – ďalej ako 50 m sú menšie ako pixel
+const FAC_FINE = new Set(['arc', 'arcD']), FAC_FINE_R = 50;
 class FacadeDetail {
   constructor(city, group) {
     this.city = city; this.R = 100; this.capWin = 7000; this.last = new THREE.Vector2(1e9, 1e9);
@@ -660,6 +662,7 @@ class FacadeDetail {
   // pridanie inštancie dielu do skladanej sady
   put(k, x, y, z, ang, sx, sy, sz, col) {
     const e = this.B[k]; if (e.n >= e.cap) return -1;
+    if (this.curD > FAC_FINE_R && FAC_FINE.has(k)) return -1;
     this.m4.compose(this.p.set(x, y, z), this.q.setFromAxisAngle(this.axis, ang), this.s.set(sx, sy, sz));
     this.m4.toArray(e.m.instanceMatrix.array, e.n * 16); e.m.geometry.attributes.aBid.array[e.n] = this.curB;
     if (e.m.instanceColor && col !== undefined) { this.c.setHex(col); e.m.instanceColor.array[e.n * 3] = this.c.r; e.m.instanceColor.array[e.n * 3 + 1] = this.c.g; e.m.instanceColor.array[e.n * 3 + 2] = this.c.b; }
@@ -876,8 +879,9 @@ class FacadeDetail {
     const list = []; this.city.near(ax, az, this.R, (i) => { const d = this.city.dist2D(i, ax, az); if (d < this.R) list.push([d, i]); });
     list.sort((a, b) => a[0] - b[0]);
     const done = new Set(); let t0 = performance.now();
-    for (const [, i] of list) {
+    for (const [d, i] of list) {
       if (this.B.glass.n > this.capWin) break;
+      this.curD = d;
       if (this.building(i,ax,az)) done.add(i);
       if (performance.now() - t0 > 1.25) { yield; t0 = performance.now(); }
     }

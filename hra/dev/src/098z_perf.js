@@ -63,11 +63,22 @@ Game.prototype.perfCull = function () {
   }
 };
 {
-  const _r = Game.prototype.render;
+  const _r = Game.prototype.render, hid = [];
+  // InstancedMesh s počtom 0 (prázdne dlaždice, nepoužité skupiny) by aj tak stál prípravu kreslenia → dočasne skryť
+  const scanInst = (P, root, deep) => { const f = (o) => { if (o.isInstancedMesh && !P.instSet.has(o)) { P.instSet.add(o); P.inst.push(o); } }; if (deep) root.traverse(f); else for (const o of root.children) f(o); };
   Game.prototype.render = function () {
-    this.perfCull();
-    this.plots.veg.cullDetail(this.camera);
-    return _r.call(this);
+    const P = this._perf;
+    if (P) {
+      if (!P.inst) { P.inst = []; P.instSet = new Set(); scanInst(P, this.scene, true); P.instT = 0; }
+      else if (++P.instT > 600) { P.instT = 0; scanInst(P, this.scene, false); if (this.base) scanInst(P, this.base.group, false); }
+      hid.length = 0;
+      for (let i = 0; i < P.inst.length; i++) { const m = P.inst[i]; if (m.count === 0 && m.visible) { m.visible = false; hid.push(m); } }
+    }
+    try {
+      this.perfCull();
+      this.plots.veg.cullDetail(this.camera);
+      return _r.call(this);
+    } finally { for (let i = 0; i < hid.length; i++) hid[i].visible = true; }
   };
 }
 // ---------------------------------------------------------------- maska trávy: kreslenie po krokoch (≤ ~1 ms na snímku)

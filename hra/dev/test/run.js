@@ -19,6 +19,7 @@ async function open(opts = {}) {
   });
   await page.addInitScript(() => { window.__allowFileTex = true; });
   if (process.env.INIT) await page.addInitScript(process.env.INIT);
+  if (opts.before) await opts.before(page);
   await page.goto(process.env.GAME_URL || 'file://' + HTML,{waitUntil:opts.noWait?'commit':'load',timeout:240000});
   if(opts.noWait)await page.waitForSelector('#nick',{state:'attached',timeout:120000});
   else await page.waitForFunction(()=>window.__game?.loadedUI||document.getElementById('loadtxt').textContent,null,{timeout:480000});
