@@ -4,12 +4,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 // =====================================================================
 //  KONŠTANTY A POMOCNÉ FUNKCIE
 // =====================================================================
+// Jediný prepínač simulácie obyvateľov, MHD a zásahov. GPS a semafory ostávajú.
+const CITY_AI = false;
 const FIXED_DT = 1 / 60;
 const MAX_SUBSTEPS = 5;
 const ORIGIN_SHIFT_DIST = 2000;
@@ -113,8 +115,10 @@ function mergeChildrenByMaterial(group, castShadow = true) {
 // =====================================================================
 class Settings {
   constructor() {
-    this.sens = 1; this.invertY = false; this.volume = 0.7; this.shadows = 2; this.mouseFlight = true; this.res = 1; this.post = false; this.autoQ = true; this.shadows = 2; this.night = false; this.msaa = true;
+    this.sens = 1; this.invertY = false; this.volume = 0.7; this.mouseFlight = true; this.night = false;
     try { Object.assign(this, JSON.parse(localStorage.getItem('zakladna_kobalt_nastavenia4') || '{}')); } catch (e) { /* poškodené nastavenia ignoruj */ }
+    // Staré grafické voľby nesmú ovplyvniť ani prvú snímku.
+    Object.assign(this, {profile:'balanced', msaa:false, shadows:0, res:1, post:true, autoQ:false});
   }
   save() {
     try {
@@ -175,7 +179,7 @@ class Input {
   get shift() { return this.down('ShiftLeft') || this.down('ShiftRight'); }
   get ctrl() { return this.down('ControlLeft') || this.down('ControlRight') || this.down('KeyC'); }
   axis(neg, pos) { return (this.down(pos) ? 1 : 0) - (this.down(neg) ? 1 : 0); }
-  endFrame() { this.hits.clear(); this.mouseHits = [false, false, false]; this.dx = 0; this.dy = 0; }
+  endFrame() { this.hits.clear(); this.mouseHits.fill(false); this.dx = 0; this.dy = 0; }
 }
 
 // =====================================================================

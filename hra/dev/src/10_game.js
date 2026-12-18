@@ -116,6 +116,7 @@ class CameraRig {
     if (Math.abs(cam.fov - this.fov) > 0.01 || cam.userData.near !== cam.near) { cam.fov = this.fov; cam.userData.near = cam.near; cam.updateProjectionMatrix(); g.effects.setScale(g.renderer.domElement.height, cam.fov); }
     cam.updateMatrixWorld();
     // bod mierenia (stred obrazovky) pre zbrane vozidiel
+    if (v?.spec && !v.gun) return; // civilné auto nemá zbraň ani využitie pre 1,5 km lúč
     const fwd = cam.getWorldDirection(_v1);
     const from = cam.position;
     const to = _v2.copy(from).addScaledVector(fwd, 1500);
@@ -142,6 +143,7 @@ class HUD {
     this.el = { hud: $('hud'), cross: $('crosshair'), stars: $('stars'), hp: $('hpbar').firstElementChild, ar: $('arbar').firstElementChild,
       wname: document.querySelector('#weapon .name'), wammo: document.querySelector('#weapon .ammo'), weapon: $('weapon'), prompt: $('prompt'), msg: $('msg'),
       zone: $('zone'), veh: $('vehpanel'), vehhp: $('vehhp'), fps: $('fps'), dmg: $('damage') };
+    this.conditionBar=this.el.vehhp.querySelector('i');
     this.starSpans = [...this.el.stars.children];
     this.promptHtml = ''; this.msgT = 0; this.hitT = 0; this.lastHealth = 100;
     this.overlay = document.getElementById('overlay');
@@ -180,17 +182,28 @@ class HUD {
       this.set('wvis', this.el.weapon.style, 'display', 'block');
       const wp = p.weapon;
       this.set('wname', this.el.wname, 'textContent', wp.name + (wp.reloading > 0 ? ' – NABÍJAM' : ''));
-      this.set('wammo', this.el.wammo, 'innerHTML', wp.melee ? '' : `${wp.ammo} <small>/ ${wp.reserve}</small>`);
+      if (!wp.item && !wp.melee) this.set('wammo', this.el.wammo, 'innerHTML', `${wp.ammo} <small>/ ${wp.reserve}</small>`);
       this.set('vehvis', this.el.veh, 'className', 'shadowtxt hidden');
       this.set('vehhpvis', this.el.vehhp, 'className', 'shadowtxt hidden');
     } else {
       this.set('wvis', this.el.weapon.style, 'display', 'none');
-      this.set('vehvis', this.el.veh, 'className', 'shadowtxt');
-      this.vehT = (this.vehT || 0) - dt;
-      if (this.vehT <= 0) { this.vehT = 0.1; this.el.veh.innerHTML = v.hudInfo(); }
+      const dial = v.type === 'car' || v.type === 'tank';
+      this.set('vehvis', this.el.veh, 'className', dial ? 'shadowtxt hidden' : 'shadowtxt');
+      if (!dial) {
+        this.vehT = (this.vehT || 0) - dt;
+        if (this.vehT <= 0 || this.infoVehicle !== v) {
+          this.infoVehicle=v;
+          this.vehT=.1;
+          this.set('vehInfo', this.el.veh, 'innerHTML', v.hudInfo());
+        }
+      }
       this.set('vehhpvis', this.el.vehhp, 'className', 'shadowtxt');
       const hp = v.health / v.maxHealth;
-      this.set('vehhp', this.el.vehhp, 'innerHTML', `Stav vozidla<div class="bar"><i style="width:${hp * 100}%;background:${hp > 0.5 ? '#6fdc5c' : hp > 0.2 ? '#f5c542' : '#ff4a3a'}"></i></div>`);
+      if (this.condition !== hp) {
+        this.condition=hp;
+        this.conditionBar.style.width=hp*100+'%';
+        this.conditionBar.style.background=hp>.5?'#6fdc5c':hp>.2?'#f5c542':'#ff4a3a';
+      }
     }
     this.drawOverlay(dt);
   }
@@ -452,7 +465,7 @@ class Minimap {
     this.drawCity && this.drawCity(g, ax, az, span, z);
     this.drawRoute && this.drawRoute(g, z);
     for (const s of this.outer) {
-      if (Math.abs(s.x - ax) > span + s.sx && Math.abs(s.z - az) > span + s.sz) continue;
+      if (Math.abs(s.x - ax) > span + s.sx + s.sz || Math.abs(s.z - az) > span + s.sx + s.sz) continue;
       g.save(); g.translate(s.x, s.z); g.rotate(-s.rot); g.fillStyle = this.colors[s.type] || '#888'; g.fillRect(-s.sx / 2, -s.sz / 2, s.sx, s.sz); g.restore();
     }
     g.drawImage(this.baseImg, this.ox, this.oz);
@@ -460,6 +473,7 @@ class Minimap {
     for (const veh of game.vehicles) {
       if (veh === v) continue;
       const vx = game.world.absX(veh.renderPos.x), vz = game.world.absZ(veh.renderPos.z);
+      if ((vx-ax)**2 + (vz-az)**2 > (110/z)**2) continue;
       const f = veh.forward(_v2);
       g.save(); g.translate(vx, vz); g.rotate(Math.atan2(f.x, -f.z));
       const sc = 1 / z;
@@ -568,23 +582,12 @@ class Game {
   async boot(prog) {
     game = this;
     this.settings = new Settings();
-    // Prvá návšteva na slabších zariadeniach. Uložený profil má prednosť.
-    const s=this.settings;
-    if(!s.profile && s.autoQ){
-      const cores=navigator.hardwareConcurrency||8, memory=navigator.deviceMemory||8;
-      if(cores<=2 || memory<=2)s.profile='low';
-      else if(cores<=4 || memory<=4)s.profile='medium';
-    }
-    if(s.profile && PROFILES[s.profile]){
-      if(s.profile==='low')s.msaa=false;
-
-    }
     this.canvas = document.getElementById('game');
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !!this.settings.msaa, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.88;
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = false;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.applyResolution();
     this.scene = new THREE.Scene();
@@ -593,8 +596,9 @@ class Game {
     this.time = 0; this.started = false; this.paused = false; this.overlay = null;
     this.god = false;
     // fyzika
-    const w = new CANNON.World({ gravity: new CANNON.Vec3(0, -GRAVITY, 0) });
+    const w = new CANNON.World({ solver: new ContactSolver(), gravity: new CANNON.Vec3(0, -GRAVITY, 0) });
     w.broadphase = new HashBroadphase(w); // mriežka 8 m (097z_perf.js) namiesto SAP – páry aj lúče len v okolí
+    installMovingStep(w);
     w.collisionMatrix = new FastCollisionMatrix(); w.collisionMatrixPrevious = new FastCollisionMatrix();
     w.allowSleep = true;
     w.solver.iterations = 8;
@@ -647,7 +651,8 @@ class Game {
     for (const v of this.vehicles) { v.syncPrev(); v.interpolate(1); if (v.updateWheels) v.updateWheels(); }
     for (const c of this.characters) c.syncPrev();
     for (const pr of this.props) { pr.syncPrev(); pr.sync(1); }
-    requestAnimationFrame((t) => this.loop(t));
+    this.nextFrame=this.loop.bind(this);
+    requestAnimationFrame(this.nextFrame);
   }
   makeVehicle(type, ax, az, rot, respawnable) {
     if (type === 'car') return new Car(ax, az, rot, respawnable);
@@ -658,20 +663,26 @@ class Game {
     return new Helicopter(ax, az, rot, respawnable, 'heli');
   }
   spawnSoldiers() {
+    if (!CITY_AI) return;
     for (const s of this.soldiers) s.removeFromWorld();
     this.soldiers.length = 0;
     for (const p of this.base.patrols) for (let i = 0; i < p.n; i++) this.soldiers.push(new Soldier(p, i));
   }
   applyResolution() {
-    const pr = Math.min(window.devicePixelRatio || 1, 1.5) * this.settings.res;
-    this.renderer.setPixelRatio(clamp(pr, 0.5, 2));
+    // Rozlíšenie scény je nezávislé od FPS a veľkosti prvkov HUD.
+    // Pri otočení displeja ostane na kratšej strane aspoň 1080 pixelov.
+    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+    const scale = Math.max(devicePixelRatio || 1, 1080 / Math.min(w,h));
+    const limit = this.renderer.capabilities.maxTextureSize;
+    this.renderer.setDrawingBufferSize(w, h, Math.min(limit / Math.max(w,h), scale + 1e-9));
   }
   onResize() {
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.applyResolution();
+    this.camera.aspect = this.canvas.width / this.canvas.height;
     this.camera.updateProjectionMatrix();
     this.effects.setScale(this.renderer.domElement.height, this.camera.fov);
-    if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(window.innerWidth, window.innerHeight); }
+    if (this.composer) this.composer.setSize(this.canvas.width, this.canvas.height);
+    if (this.fxaa) this.fxaa.uniforms.resolution.value.set(1 / this.canvas.width, 1 / this.canvas.height);
     this.hud.resize();
   }
   // --------------------------------------------------------- UI a menu
@@ -695,27 +706,16 @@ class Game {
       this.hud.message('Vitaj v Pieščanoch · <b>P</b> Otvoriť mobil', 5);
     });
     // nastavenia
-    const pp = $('setPost'); pp.checked = s.post; pp.onchange = () => { s.post = pp.checked; s.save(); };
-    const sens = $('setSens'), inv = $('setInv'), vol = $('setVol'), sh = $('setShadow'), mf = $('setMouseFly'), res = $('setRes');
-    sens.value = s.sens; inv.checked = s.invertY; vol.value = s.volume; sh.value = String(s.shadows); mf.checked = s.mouseFlight; res.value = String(s.res);
+    const sens = $('setSens'), inv = $('setInv'), vol = $('setVol'), mf = $('setMouseFly');
+    sens.value = s.sens; inv.checked = s.invertY; vol.value = s.volume; mf.checked = s.mouseFlight;
     sens.oninput = () => { s.sens = parseFloat(sens.value); s.save(); };
     inv.onchange = () => { s.invertY = inv.checked; s.save(); };
     mf.onchange = () => { s.mouseFlight = mf.checked; s.save(); };
     vol.oninput = () => { s.volume = parseFloat(vol.value); s.save(); };
-    sh.onchange = () => {
-      s.shadows = parseInt(sh.value, 10); s.save();
-      this.world.setShadowQuality(s.shadows);
-      this.renderer.shadowMap.enabled = s.shadows > 0;
-      this.scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { m.needsUpdate = true; }); } });
-    };
-    this.renderer.shadowMap.enabled = s.shadows > 0;
-    res.onchange = () => { s.res = parseFloat(res.value); s.save(); this.applyResolution(); this.onResize(); };
-    const ms = $('setMsaa'); ms.checked = !!s.msaa; ms.onchange = () => { s.msaa = ms.checked; s.save(); this.hud.message('Vyhladzovanie sa prejaví po obnovení stránky', 2.5); };
     const nc = $('setNight'); nc.checked = !!s.night; nc.onchange = () => this.setNight(nc.checked);
     const st = $('setTime'); st.value = String(s.timeH ?? 13); st.oninput = () => this.setTime(parseFloat(st.value), true);
     const tf = $('setTimeFlow'); tf.checked = !!s.timeFlow; tf.onchange = () => { this.timeFlow = s.timeFlow = tf.checked; s.save(); };
     const sw = $('setWeather'); sw.value = s.weather || 'clear'; sw.onchange = () => this.setWeather(sw.value);
-    const aq = $('setAutoQ'); aq.checked = s.autoQ; aq.onchange = () => { s.autoQ = aq.checked; s.save(); };
     $('btnReset').onclick = () => { this.resetMap(); };
     $('dbgReset').onclick = () => { this.resetMap(); };
     $('btnResume').onclick = () => { this.input.lock(); };
@@ -746,6 +746,10 @@ class Game {
     });
     // debug
     const dbg = $('debug');
+    if (!CITY_AI) {
+      $('dbgNoWanted').closest('label').hidden=true;
+      dbg.querySelector('[data-wanted]').parentElement.hidden=true;
+    }
     dbg.querySelectorAll('[data-spawn]').forEach((b) => b.onclick = () => this.debugSpawn(b.dataset.spawn));
     dbg.querySelectorAll('[data-wanted]').forEach((b) => b.onclick = () => { this.wanted.disabled = false; $('dbgNoWanted').checked = false; this.wanted.setLevel(parseInt(b.dataset.wanted, 10)); if (b.dataset.wanted === '0') this.wanted.reset(); });
     dbg.querySelectorAll('[data-tp]').forEach((b) => b.onclick = () => this.debugTeleport(b.dataset.tp));
@@ -838,7 +842,7 @@ class Game {
     v.ctrl.collective = null;
     if (v.type === 'jet' && v.airborne === false) v.throttle = 0;
     this.cameraRig.onEnterVehicle(v);
-    this.wanted.onVehicleEntered(v);
+    if (CITY_AI) this.wanted.onVehicleEntered(v);
     this.audio.ui(300, 0.08, 'square', 0.06);
     if (v.type === 'heli' || v.type === 'attack') { if (v.rpm < 0.5) this.hud.message('Motor sa roztáča…', 3); }
   }
@@ -971,12 +975,12 @@ class Game {
   }
   // --------------------------------------------------------- hlavná slučka
   loop(now) {
-    requestAnimationFrame((t) => this.loop(t));
+    requestAnimationFrame(this.nextFrame);
     let dt = (now - this.last) / 1000; this.last = now;
     if (!(dt > 0)) dt = 0.016;
     dt = Math.min(dt, 0.1);
     this.fpsT += dt; this.fpsN++;
-    if (this.fpsT > 0.5) { this.fps = this.fpsN / this.fpsT; this.fpsT = 0; this.fpsN = 0; if (this.autoQuality) this.autoQuality(); }
+    if (this.fpsT > 0.5) { this.fps = this.fpsN / this.fpsT; this.fpsT = 0; this.fpsN = 0; }
     // Úvod je nepriehľadný. Scénu pod ním už pripravila warmup().
     if (!this.started) return;
     if (this.testMode) return;
@@ -987,6 +991,9 @@ class Game {
   }
   // jedna snímka hernej logiky (bez vykreslenia) – používa ju aj testovací režim
   frame(dt) {
+    // Mäkký limit iba na vizuálne úlohy. Zvyšok času nechávame pre
+    // pevné kroky, aktualizáciu kamery a odoslanie snímky.
+    this.detailDeadline=performance.now()+2.5;
     this.time += dt;
     const inp = this.input;
     const p = this.player;
@@ -1023,8 +1030,7 @@ class Game {
     this.fillPlayerCtrl(dt);
     // --- AI rozhodovanie
     for (const s of this.soldiers) s.think(dt);
-    this.civMgr.update(dt);
-    this.trafficMgr.update(dt);
+    if (CITY_AI) { this.civMgr.update(dt); this.trafficMgr.update(dt); }
     this.parkedMgr.update(dt);
     this.navTick(dt);
     this.phone.tick(dt);
@@ -1090,7 +1096,7 @@ class Game {
     this.projectiles.update(dt);
     this.effects.endTracers();
     this.effects.update(dt);
-    this.wanted.update(dt);
+    if (CITY_AI) this.wanted.update(dt);
     // --- smrť a respawn
     if (p.dead) {
       this.deathT += dt;

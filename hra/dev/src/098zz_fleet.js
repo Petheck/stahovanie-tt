@@ -40,38 +40,96 @@ function fleetForce(s,speed,reverse){
     clamp((limit-speed)*2,0,1);
 }
 
-// Každý blok má dva bajty (časť, materiál), počty vrcholov a indexov
-// uint32 LE, XYZ int16 v 1/3000 m, potom trojuholníky uint16.
-const fleetGeometry=new Map();
-function fleetParts(id,lod){
-  const key=id*2+lod;
-  if(fleetGeometry.has(key)) return fleetGeometry.get(key);
-  const bytes=decodeBytes(FLEET_DATA[id][2+lod]);
-  const view=new DataView(bytes.buffer), groups=new Map();
-  const colors=[0xffffff,0x19191b,0x999fa6,0x243344,0xb50c13,0xe2edff,0x222326].map(c=>new THREE.Color(c));
-  for(let off=0;off<bytes.length;){
-    const part=bytes[off], role=bytes[off+1], n=view.getUint32(off+2,true), count=view.getUint32(off+6,true);
-    off+=10;
-    const type=role===0?'paint':role===3&&!lod?'glass':'trim';
-    const group=part+type;
-    if(!groups.has(group)) groups.set(group,{part,type,p:[],c:[],idx:[]});
-    const {p,c,idx}=groups.get(group), base=p.length/3, tint=colors[role];
-    for(let i=0;i<n;i++,off+=6){
-      p.push(view.getInt16(off,true)/3000,view.getInt16(off+2,true)/3000,view.getInt16(off+4,true)/3000);
-      if(type==='trim') c.push(tint.r,tint.g,tint.b);
-    }
-    for(let i=0;i<count;i++,off+=2)idx.push(base+view.getUint16(off,true));
+// Jediný dekóder pre všetky karosérie, kolesá a obidve úrovne detailu.
+// Worker pozná iba číselné dáta. Do hlavného vlákna odovzdá vlastníctvo polí.
+async function decodeFleet({models,colors}){
+  let codec;
+  try{
+    codec=fleetDecoder();
+    if(!codec.supported)throw Error('WebAssembly');
+    await codec.ready;
+  }catch{
+    codec=fleetFallback();
   }
-  const parts=Array.from(groups.values(),({part,type,p,c,idx})=>{
-    const geo=new THREE.BufferGeometry();
-    geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
-    if(c.length)geo.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
-    geo.setIndex(idx);geo.computeVertexNormals();geo.userData.shared=true;
-    return {part,type,geo};
+  return models.map((blocks,key)=>{
+    const groups=new Map();
+    for(const [part,role,n,count,vertices,indices] of blocks){
+      const type=role===0?'paint':role===3&&key%2===0?'glass':'trim';
+      const id=part+type;
+      if(!groups.has(id))groups.set(id,{part,type,blocks:[],size:0,count:0});
+      const g=groups.get(id);
+      g.blocks.push({role,n,count,vertices,indices});
+      g.size+=n;
+      g.count+=count;
+    }
+    return Array.from(groups.values(),g=>{
+      const position=new Float32Array(g.size*3);
+      const color=g.type==='trim'?new Float32Array(position.length):null;
+      const index=g.size>65535?new Uint32Array(g.count):new Uint16Array(g.count);
+      let base=0,offset=0;
+      for(const {role,n,count,vertices,indices} of g.blocks){
+        const xyz=new Int16Array(n*4),tri=new Uint16Array(count);
+        codec.decodeVertexBuffer(new Uint8Array(xyz.buffer),n,8,decodeBytes(vertices));
+        codec.decodeIndexBuffer(new Uint8Array(tri.buffer),count,2,decodeBytes(indices));
+        for(let i=0;i<n;i++){
+          const j=(base+i)*3;
+          for(let a=0;a<3;a++)position[j+a]=xyz[4*i+a]/3000;
+          if(color)color.set(colors[role],j);
+        }
+        for(const v of tri)index[offset++]=base+v;
+        base+=n;
+      }
+      return {part:g.part,type:g.type,position,color,index};
+    });
   });
-  fleetGeometry.set(key,parts);
-  return parts;
 }
+async function fleetWorker({data}){
+  const result=await decodeFleet(data),buffers=[];
+  for(const parts of result)for(const {position,color,index} of parts){
+    buffers.push(position.buffer,index.buffer);
+    if(color)buffers.push(color.buffer);
+  }
+  self.postMessage(result,buffers);
+}
+async function prepareFleet(){
+  const data={
+    models:FLEET_DATA.flatMap(row=>row.slice(2)),
+    colors:[0xffffff,0x19191b,0x999fa6,0x243344,0xb50c13,0xe2edff,0x222326].map(c=>new THREE.Color(c).toArray())
+  };
+  let result,worker,url,timer;
+  try{
+    const code=[fleetDecoder,fleetFallback,decodeBytes,decodeFleet,fleetWorker].map(fn=>fn.toString()).join('\n');
+    url=URL.createObjectURL(new Blob([code,'\nonmessage=e=>fleetWorker(e).catch(err=>postMessage({error:String(err)}));'],{type:'text/javascript'}));
+    worker=new Worker(url);
+    result=await new Promise((resolve,reject)=>{
+      timer=setTimeout(()=>reject(Error('Meshopt timeout')),15000);
+      worker.onerror=worker.onmessageerror=reject;
+      worker.onmessage=({data})=>data.error?reject(Error(data.error)):resolve(data);
+      worker.postMessage(data);
+    });
+  }catch(e){
+    console.warn('Meshopt bez workera',e);
+  }finally{
+    clearTimeout(timer);
+    worker?.terminate();
+    if(url)URL.revokeObjectURL(url);
+  }
+  prepareFleet.worker=!!result;
+  result ||= await decodeFleet(data);
+  for(const row of FLEET_DATA)row.length=2;
+  for(const parts of result)fleetGeometry.push(parts.map(({part,type,position,color,index})=>{
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.BufferAttribute(position,3));
+    if(color)geo.setAttribute('color',new THREE.BufferAttribute(color,3));
+    geo.setIndex(new THREE.BufferAttribute(index,1));
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    geo.userData.shared=true;
+    return {part,type,geo};
+  }));
+}
+const fleetGeometry=[];
+function fleetParts(id,lod){return fleetGeometry[id*2+lod];}
 let fleetTrim,fleetGlass;
 function buildFleetCar(car,s){
   car.name=s.name;car.wheelR=s.radius;car.hookY=s.height-s.base;

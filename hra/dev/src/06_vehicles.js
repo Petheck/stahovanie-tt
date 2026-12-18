@@ -27,6 +27,8 @@ class Vehicle {
     this.camMode = 'chase';
     this.flipTimer = 0;
     this.collideCooldown = 0;
+    this.impactSpeed = 0;
+    this.impactSource = null;
   }
   get team() { return this.driver === game.player ? 'player' : this.ai ? 'enemy' : 'neutral'; }
   // po vytvorení tela (podtrieda) – spoločné nastavenie
@@ -43,15 +45,18 @@ class Vehicle {
     // pôvodné materiály kvôli vraku
     this.root.traverse((o) => { if (o.isMesh) o.userData.origMat = o.material; });
   }
-  // volá sa počas kroku fyziky – poškodenie sa len zaznamená a uplatní po kroku
+  // volá sa počas kroku fyziky – odozvu na náraz spracujeme po kroku
   _onCollide(e) {
-    if (this.destroyed || this.collideCooldown > 0) return;
+    if (this.destroyed) return;
     const v = Math.abs(e.contact.getImpactVelocityAlongNormal());
+    if (this.type === 'car' && game.crash?.hit(e.body?.userData?.ci, this, v)) return;
+    if (this.collideCooldown > 0) return;
     if (v > this.crashThreshold) {
-      const other = e.body;
-      const dmg = Math.pow(v - this.crashThreshold, 1.5) * this.crashFactor;
       this.collideCooldown = 0.25;
-      if (!this.pendingCrash || dmg > this.pendingCrash.dmg) this.pendingCrash = { dmg, src: other && other.userData && other.userData.entity, v };
+      if (v > this.impactSpeed) {
+        this.impactSpeed = v;
+        if (this.type !== 'car') this.impactSource = e.body?.userData?.entity;
+      }
     }
   }
   getAimPos(out) { return out.set(this.body.position.x, this.body.position.y + (this.aimOffsetY || 0.5), this.body.position.z); }
@@ -125,12 +130,14 @@ class Vehicle {
   }
   commonUpdate(dt) {
     this.collideCooldown -= dt;
-    if (this.pendingCrash) {
-      const pc = this.pendingCrash; this.pendingCrash = null;
+    if (this.impactSpeed) {
+      const v = this.impactSpeed, src = this.impactSource;
+      this.impactSpeed = 0;
+      this.impactSource = null;
       if (!this.destroyed) {
-        this.damage(pc.dmg, pc.src, 'neutral');
+        if (this.type !== 'car') this.damage(Math.pow(v - this.crashThreshold, 1.5) * this.crashFactor, src, 'neutral');
         game.audio.impact(this.renderPos, true);
-        if (pc.v > this.crashThreshold * 2) game.effects.shakeAt(this.renderPos, 0.3);
+        if (v > this.crashThreshold * 2) game.effects.shakeAt(this.renderPos, 0.3);
       }
     }
     const p = this.renderPos;
@@ -182,8 +189,9 @@ class Vehicle {
     const n = hit.normal;
     const vn = v.x * n.x + v.y * n.y + v.z * n.z;
     if (vn < 0 && hit.dist < sp * dt * 1.3 + extent * 0.6) {
+      if (this.type === 'car' && game.crash?.hit(hit.body?.userData?.ci,this,-vn)) return;
       v.x -= n.x * vn * 1.2; v.y -= n.y * vn * 1.2; v.z -= n.z * vn * 1.2;
-      if (-vn > this.crashThreshold) this.pendingCrash = { dmg: Math.pow(-vn - this.crashThreshold, 1.5) * this.crashFactor, src: null, v: -vn };
+      if (-vn > this.crashThreshold) { this.impactSpeed = -vn; this.impactSource = null; }
     }
   }
   isFlipped() {
@@ -267,6 +275,8 @@ class Car extends Vehicle {
     this.defaultAngDamp = 0.05;
     this.initBody(body);
     const veh = new CANNON.RaycastVehicle({ chassisBody: body, indexRightAxis: 0, indexUpAxis: 1, indexForwardAxis: 2 });
+    veh.updateWheelTransform=wheelTransform;
+    body.getVelocityAtWorldPoint=velocityAtPoint;
     const wo = { radius: this.wheelR, directionLocal: new CANNON.Vec3(0, -1, 0), suspensionStiffness: 34, suspensionRestLength: 0.42,
       frictionSlip: 2.6, dampingRelaxation: 2.4, dampingCompression: 4.4, maxSuspensionForce: 200000, rollInfluence: 0.45,
       axleLocal: new CANNON.Vec3(-1, 0, 0), chassisConnectionPointLocal: new CANNON.Vec3(), maxSuspensionTravel: 0.32,
@@ -280,6 +290,7 @@ class Car extends Vehicle {
     this.vehicle = veh;
   }
   fixedUpdate(dt) {
+    if (this.parked && !this.driver && this.body.sleepState === CANNON.Body.SLEEPING) return;
     const c = this.ctrl, veh = this.vehicle;
     if (this.destroyed) { for (let i = 0; i < 4; i++) { veh.applyEngineForce(0, i); veh.setBrake(30, i); } return; }
     const b = this.body;
@@ -349,12 +360,20 @@ class Car extends Vehicle {
     this.antiTunnel(dt, 2.4);
   }
   update(dt, alpha) {
-    this.interpolate(alpha);
-    this.updateWheels();
+    // Po uspatí dokonči poslednú polohu. Pri presune počiatku alebo
+    // zmene transformácie je nutné obnoviť aj spiaci model.
+    const resting = this.parked && !this.driver && this.body.sleepState === CANNON.Body.SLEEPING;
+    if (!resting || !this.wheelsResting || !this.renderPos.equals(this.body.position) ||
+        this.renderQuat.x!==this.body.quaternion.x || this.renderQuat.y!==this.body.quaternion.y ||
+        this.renderQuat.z!==this.body.quaternion.z || this.renderQuat.w!==this.body.quaternion.w || !this.root.position.equals(this.renderPos) ||
+        !this.root.quaternion.equals(this.renderQuat)) this.interpolate(alpha);
+    if (!resting || !this.wheelsResting) this.updateWheels();
+    this.wheelsResting = resting;
     this.commonUpdate(dt);
     if (this.destroyed) return;
     // guľomet – mieri kamerou (civilné auto guľomet nemá)
     const c = this.ctrl;
+    if (!this.gun && !this.driver && !this.engineVoice && !this.engineRunning) return;
     if (!this.gun) { this.updateEngineSound(clamp((this.rpm - 800) / 5600, 0, 1), this.load || 0); return; }
     if (this.driver && c.hasAim) {
       const inv = _q1.copy(this.renderQuat).invert();

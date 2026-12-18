@@ -168,7 +168,7 @@ function splitGeoTiles(geo, T = 512) {
       let w = 0; for (const t of tris) { const o = t * per; for (let k = 0; k < per; k++) dst[w++] = src[o + k]; }
       g.setAttribute(name, new THREE.BufferAttribute(dst, is, A.normalized));
     }
-    g.computeBoundingSphere(); out.push(g);
+    g.computeBoundingBox(); g.computeBoundingSphere(); out.push(g);
   }
   return out;
 }
@@ -185,4 +185,108 @@ function splitGeoTiles(geo, T = 512) {
     const ch = this.children;
     for (let i = 0, l = ch.length; i < l; i++) { const c = ch[i]; if (c.matrixWorldAutoUpdate === true || force === true) c.updateMatrixWorld(force); }
   };
+}
+
+// GSSolver v cannon-es používa world.bodies na inicializáciu a zápis
+// rýchlostí. Iba telesá v rovniciach môžu dostať impulz. Poradie rovníc,
+// tolerancia, počet iterácií aj pevný krok ostávajú rovnaké.
+class ContactSolver extends CANNON.GSSolver {
+  constructor() {
+    super();
+    this.view = {bodies:[]};
+    this.stamp = Symbol('solverStep');
+    this.stepId = 0;
+  }
+  solve(dt) {
+    const list=this.view.bodies, tick=++this.stepId, key=this.stamp;
+    list.length=0;
+    for (let i=0; i<this.equations.length; i++) {
+      const {bi,bj}=this.equations[i];
+      if (bi[key]!==tick) { bi[key]=tick; list.push(bi); }
+      if (bj[key]!==tick) { bj[key]=tick; list.push(bj); }
+    }
+    return super.solve(dt,this.view);
+  }
+}
+
+// Opakovane použiteľné záznamy pre najbližšie kolízne telesá.
+class NearbyBodies {
+  constructor() { this.pool=[]; this.rows=[]; this.want=new Set(); }
+  clear() { this.rows.length=0; }
+  add(d,i) {
+    const n=this.rows.length;
+    const row=this.pool[n] ||= [0,0];
+    row[0]=d; row[1]=i;
+    this.rows.push(row);
+  }
+  select(limit) {
+    this.rows.sort(NearbyBodies.compare);
+    this.want.clear();
+    for(let i=0;i<Math.min(limit,this.rows.length);i++) this.want.add(this.rows[i][1]);
+    return this.want;
+  }
+  static compare(a,b) { return a[0]-b[0]; }
+}
+
+// Cannon 0.20: iba integrácia, gravitácia, tlmenie, čistenie síl a spánok
+// potrebujú zoznam pohyblivých telies. Mriežka, kontakty aj verejný svet
+// naďalej vidia všetky telesá. Nezamieňame world.bodies ani počas udalostí.
+function installMovingStep(world) {
+  const view=Object.create(world), moving=view.bodies=[];
+  const step=world.internalStep;
+  for(const key of ['dt','stepnumber','hasActiveBodies']){
+    Object.defineProperty(view,key,{get:()=>world[key],set:v=>{world[key]=v;}});
+  }
+  for(const method of ['collisionMatrixTick','emitContactEvents','dispatchEvent'])
+    view[method]=world[method].bind(world);
+  world.internalStep=function(dt){
+    const bodies=this.bodies;
+    let n=0;
+    for(let i=0;i<bodies.length;i++){
+      const body=bodies[i];
+      if(body.type!==CANNON.Body.STATIC)moving[n++]=body;
+    }
+    moving.length=n;
+    step.call(view,dt);
+  };
+}
+
+// Zásobníky statických boxov, poradie vrcholov podľa cannon-es 0.20.
+// Pri zmene rozmerov zostanú osi, normály aj jednotkové hrany rovnaké.
+function refitStaticBox(box) {
+  const {x,y,z}=box.halfExtents, hull=box.convexPolyhedronRepresentation;
+  const v=hull.vertices;
+  v[0].set(-x,-y,-z); v[1].set(x,-y,-z); v[2].set(x,y,-z); v[3].set(-x,y,-z);
+  v[4].set(-x,-y,z); v[5].set(x,-y,z); v[6].set(x,y,z); v[7].set(-x,y,z);
+  hull.material=box.material;
+  hull.worldVerticesNeedsUpdate=hull.worldFaceNormalsNeedsUpdate=true;
+  box.updateBoundingSphereRadius();
+  hull.boundingSphereRadius=box.boundingSphereRadius;
+}
+
+// Rovnaké poradie rotácií ako RaycastVehicle v cannon-es 0.20.
+// Medzivýsledky sú lokálne pre vlákno, medzi výpočtami nie sú callbacky.
+const wheelUp=new CANNON.Vec3(),wheelAxis=new CANNON.Vec3();
+const wheelSteer=new CANNON.Quaternion(),wheelSpin=new CANNON.Quaternion();
+function wheelTransform(index){
+  const wheel=this.wheelInfos[index];
+  this.updateWheelTransformWorld(wheel);
+  wheel.directionLocal.scale(-1,wheelUp);
+  wheelAxis.copy(wheel.axleLocal);
+  wheelAxis.normalize();
+  wheelSteer.setFromAxisAngle(wheelUp,wheel.steering);
+  wheelSpin.setFromAxisAngle(wheelAxis,wheel.rotation);
+  const {position,quaternion}=wheel.worldTransform;
+  this.chassisBody.quaternion.mult(wheelSteer,quaternion);
+  quaternion.mult(wheelSpin,quaternion);
+  quaternion.normalize();
+  wheel.directionWorld.scale(wheel.suspensionLength,position);
+  position.vadd(wheel.chassisConnectionPointWorld,position);
+}
+const leverArm=new CANNON.Vec3();
+function velocityAtPoint(point,out){
+  point.vsub(this.position,leverArm);
+  this.angularVelocity.cross(leverArm,out);
+  this.velocity.vadd(out,out);
+  return out;
 }

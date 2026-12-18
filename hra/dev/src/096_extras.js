@@ -88,33 +88,47 @@ function buildMaterials2() {
 }
 
 // =====================================================================
-//  POST-PROCESSING – bloom, MSAA, farebné ladenie a vinetácia
+//  POST-PROCESSING – bloom, FXAA, farebné ladenie a vinetácia
 // =====================================================================
 const GradeShader = {
   uniforms: { tDiffuse: { value: null }, uSat: { value: .93 }, uVig: { value: 0.28 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uSat; uniform float uVig; varying vec2 vUv;
+    #include <tonemapping_pars_fragment>
     void main(){ vec4 c = texture2D(tDiffuse, vUv); if (any(isnan(c)) || any(isinf(c))) c = vec4(0.0, 0.0, 0.0, 1.0);
       float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
       c.rgb = mix(vec3(l), c.rgb, uSat);
       c.rgb *= vec3(1.02, 1.0, 0.97);
       vec2 d = (vUv - 0.5) * vec2(1.0, 0.8);
       c.rgb *= 1.0 - uVig * smoothstep(0.25, 0.85, length(d));
-      gl_FragColor = c; }`,
+      gl_FragColor = sRGBTransferOETF(vec4(ACESFilmicToneMapping(c.rgb), 1.0));
+    }`,
 };
 Game.prototype.setupPost = function () {
   const r = this.renderer;
   const w = window.innerWidth, h = window.innerHeight;
   try {
-    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
+    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 0 });
     this.composer = new EffectComposer(r, rt);
+    // onResize odovzdáva priamo fyzické rozmery oboch HDR bufferov.
+    this.composer.setPixelRatio(1);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w / 2, h / 2), 0.18, 0.4, 2.4);
+    // Composer pri každom resize posiela plnú veľkosť aj do bloom passu.
+    const resizeBloom = this.bloomPass.setSize.bind(this.bloomPass);
+    this.bloomPass.setSize = (width, height) => resizeBloom(width / 2, height / 2);
     this.composer.addPass(this.bloomPass);
     // ochrana: NaN/nekonečné alebo extrémne jasné pixely by bloom roztiahol do štvorcov
     { const hp = this.bloomPass.materialHighPassFilter; if (hp && hp.fragmentShader.includes('texture2D( tDiffuse, vUv )')) { hp.fragmentShader = hp.fragmentShader.replace(/vec4 texel = texture2D\( tDiffuse, vUv \);/, 'vec4 texel = texture2D( tDiffuse, vUv ); if (any(isnan(texel)) || any(isinf(texel))) texel = vec4(0.0); texel.rgb = min(texel.rgb, vec3(2.5));'); hp.needsUpdate = true; } }
-    this.composer.addPass(new ShaderPass(GradeShader));
-    this.composer.addPass(new OutputPass());
+    // FXAA potrebuje kontrast po prevode na sRGB. V lineárnom HDR by
+    // vynechával najmä hrany tmavých áut, okien a konárov v noci.
+    const grade = new ShaderPass(GradeShader);
+    grade.material.toneMapped = false;
+    this.composer.addPass(grade);
+    this.fxaa = new ShaderPass(FXAAShader);
+    this.fxaa.material.toneMapped = false;
+    this.fxaa.needsSwap = false;
+    this.composer.addPass(this.fxaa);
   } catch (e) { console.warn('Post-processing nie je dostupný', e); this.composer = null; }
 };
 Game.prototype.render = function () {

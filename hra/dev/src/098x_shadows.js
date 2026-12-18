@@ -1,7 +1,6 @@
 // =====================================================================
 //  TIENE: kontaktné tiene pod autami, autobusmi, tankami, lietadlami a ľuďmi
-//  (vždy – aj mimo dosahu tieňových svetiel), silnejší mesačný svit s tieňmi,
-//  viac lámp s tieňmi podľa profilu
+//  spoločné dávky aj pre vzdialených hráčov bez lokálnej fyziky
 // =====================================================================
 class ContactShadows {
   constructor(scene) {
@@ -48,6 +47,21 @@ class ContactShadows {
       this.m4.compose(this.v.set(rp.x, gy + 0.05, rp.z), this.q, this.s.set(w * grow, 1, l * grow));
       V.setMatrixAt(n, this.m4); op[n] = (v.type === 'jet' || v.type === 'heli' || v.type === 'attack' ? 0.6 : 0.95) * fade; n++;
     }
+    // Sieťové modely nie sú medzi fyzikálnymi vozidlami a postavami.
+    for (const peer of MP.peers.values()) {
+      if (n>=160 || peer.veh?.t!=='car' || !peer.vehicle?.visible) continue;
+      const p=peer.vehicle.position;
+      if ((p.x-cam.x)**2+(p.z-cam.z)**2>R2) continue;
+      const spec=FLEET[peer.veh.m];
+      const ground=TERR.hObj(peer.pos.x,peer.pos.z);
+      const height=p.y-(spec?.base ?? .7)-ground;
+      if(height>8)continue;
+      this.e.setFromQuaternion(peer.vehicle.quaternion,'YXZ');
+      this.m4.compose(this.v.set(p.x,ground+.05,p.z),this.q.setFromAxisAngle(UP,this.e.y),
+        this.s.set((spec?.width||2)*1.45,1,(spec?.length||4.6)*1.22));
+      V.setMatrixAt(n,this.m4);
+      op[n++]=.95*clamp(1-height/8,0,1);
+    }
     V.count = n; V.instanceMatrix.needsUpdate = true; V.userData.op.needsUpdate = true;
     let m = 0; const C = this.chr, opc = C.userData.op.array;
     const pl = game.player;
@@ -60,6 +74,16 @@ class ContactShadows {
       this.m4.compose(this.v.set(p.x, gy + 0.045, p.z), this.q.identity(), this.s.set(1.0, 1, 1.0));
       C.setMatrixAt(m, this.m4); opc[m] = 0.7 * clamp(1 - hgt / 6, 0, 1); m++;
     }
+    for (const peer of MP.peers.values()) {
+      if (m>=220 || peer.dead || peer.veh) continue;
+      const p=peer.model.root.position;
+      if ((p.x-cam.x)**2+(p.z-cam.z)**2>90*90) continue;
+      const ground=TERR.hObj(peer.pos.x,peer.pos.z);
+      if (p.y-ground>6) continue;
+      this.m4.compose(this.v.set(p.x,ground+.045,p.z),this.q.identity(),this.s.set(1,1,1));
+      C.setMatrixAt(m,this.m4);
+      opc[m++]=.7*clamp(1-(p.y-ground)/6,0,1);
+    }
     C.count = m; C.instanceMatrix.needsUpdate = true; C.userData.op.needsUpdate = true;
   }
 }
@@ -68,8 +92,5 @@ class ContactShadows {
   const _st = Game.prototype.setTime;
   Game.prototype.setTime = function (h, silent) { _st.call(this, h, silent); const w = this.world; w.hemi.intensity = 0.44; w.sun.intensity = 0.62; w.sun.color.set(0xb8c8ff); };
 }
-NIGHT_LIGHTS.medium = [5, 2]; NIGHT_LIGHTS.high = [7, 4]; NIGHT_LIGHTS.ultra = [9, 6];
-if (typeof PROFILES !== 'undefined' && PROFILES.ultra) PROFILES.ultra.ao = true;
 Game.prototype.initShadows = function () { this.contactShadows = new ContactShadows(this.scene); };
 Game.prototype.shadowTick = function () { if (this.contactShadows) this.contactShadows.update(); };
-{ const _r = Game.prototype.render; Game.prototype.render = function () { this.shadowTick(); return _r.call(this); }; }

@@ -26,7 +26,7 @@ process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
     return {foot,car,times,model:v.name,widths:[initial,r.domElement.width],entered:g.player.inVehicle===v,gl:r.getContext().getError()};
   });
   console.log(JSON.stringify(result,null,0));
-  assert(result.entered&&result.gl===0&&result.widths[0]===640&&result.widths[1]===640);
+  assert(result.entered&&result.gl===0&&result.widths[0]===1920&&result.widths[1]===1920);
   assert(!errors.some(x=>x.startsWith('pageerror')));
  }finally{console.log(errors.slice(0,4).map(x=>x.slice(0,180)));await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

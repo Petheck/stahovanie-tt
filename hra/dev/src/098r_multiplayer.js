@@ -4,16 +4,30 @@ function cityConnect(g,status){
   let delay=1500;
   function connect(){
     const socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/room');
+    // Server drží posledný stav. Po zmene ho ešte raz zopakuj pre
+    // prípad, že prvá správa prišla v 45 ms ochrannom intervale.
+    let last='', repeated=false, sent=0;
+    const ids=new Set();
     const transport={async presence(s){
-      if(socket.readyState===1&&socket.bufferedAmount<16384)socket.send(JSON.stringify({n:s.n,look:s.look,w:s.w,punch:s.punch,p:s.p,y:s.y,s:s.s,dd:s.dd,hp:s.hp,v:s.v,o:s.o}));
+      if(socket.readyState!==1||socket.bufferedAmount>=16384)return;
+      const data=JSON.stringify({n:s.n,look:s.look,w:s.w,punch:s.punch,p:s.p,y:s.y,s:s.s,dd:s.dd,hp:s.hp,v:s.v,o:s.o});
+      const now=performance.now();
+      if(last===data&&repeated&&now-sent<1000)return;
+      socket.send(data);
+      repeated=last===data;
+      last=data;sent=now;
     }};
     socket.onmessage=({data})=>{
       const msg=JSON.parse(data);
       if(msg.id){MP.me=msg.id;MP.room=transport;delay=1500;status('online');return;}
       if(!g.started)return;
-      const peers=msg.players.filter(p=>p.peer!==MP.me);
-      const ids=new Set(peers.map(p=>p.peer));
-      const left=[...MP.peers.keys()].filter(id=>!ids.has(id)).map(peer=>({peer}));
+      const peers=[],left=[];
+      ids.clear();
+      for(const player of msg.players){
+        if(player.peer===MP.me)continue;
+        peers.push(player);ids.add(player.peer);
+      }
+      for(const peer of MP.peers.keys())if(!ids.has(peer))left.push({peer});
       g.mpPeers({peers,left});
     };
     socket.onclose=()=>{
@@ -177,7 +191,10 @@ class RemotePlayer {
     if (this.vehicle) game.scene.remove(this.vehicle);
     this.vehicle = null; this.vehicleKey = null;
   }
-  dispose() { this.model.skin?.skeleton.dispose(); game.scene.remove(this.model.root); game.scene.remove(this.label); this.disposeVehicle(); }
+  dispose() { this.model.skin?.skeleton.dispose(); game.scene.remove(this.model.root); game.scene.remove(this.label);
+    this.label.material.map.dispose();
+    this.label.material.dispose();
+    this.disposeVehicle(); }
   // zásah lúčom (kapsula postavy / guľa auta) – vráti vzdialenosť a či do hlavy
   rayHit(o, d, maxD) {
     if (this.dead) return null;

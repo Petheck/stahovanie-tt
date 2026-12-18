@@ -19,6 +19,21 @@ async function open(opts = {}) {
   });
   await page.addInitScript(() => { window.__allowFileTex = true; });
   if (process.env.INIT) await page.addInitScript(process.env.INIT);
+  // Identické zaparkované autá aj keď sa pri načítaní zmení počet
+  // náhodných UUID objektov Three.js. Používa sa v oboch verziách.
+  if(process.env.FIXED_PARKING)await page.addInitScript(()=>{
+    window.addEventListener('city-ready',()=>{
+      const manager=window.__game.parkedMgr,fill=manager.fill;
+      let seed=12345;
+      const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+      manager.fill=function(){
+        const saved=Math.random;
+        Math.random=random;
+        try{return fill.apply(this,arguments);}finally{Math.random=saved;}
+      };
+    },{once:true});
+  });
+  if (opts.before) await opts.before(page);
   await page.goto(process.env.GAME_URL || 'file://' + HTML,{waitUntil:opts.noWait?'commit':'load',timeout:240000});
   if(opts.noWait)await page.waitForSelector('#nick',{state:'attached',timeout:120000});
   else await page.waitForFunction(()=>window.__game?.loadedUI||document.getElementById('loadtxt').textContent,null,{timeout:480000});

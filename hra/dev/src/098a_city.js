@@ -111,7 +111,7 @@ function freeAfterUpload(geo) { for (const k in geo.attributes) geo.attributes[k
 const _rp0 = [0, 0, 0], _rp1 = [0, 0, 0], _rlo = [0, 0, 0], _rhi = [0, 0, 0];
 // zbierač geometrie budov jednej dlaždice
 class BGeo {
-  constructor() { this.bl = []; this.bm = 0; this.p = []; this.n = []; this.c = []; this.d = []; this.idx = []; this.vc = 0; this.acc = 0; this.wl = 0; this.wh = 0; this.dr = []; this.d0 = -1; this.ds = 0; this.ao = []; }
+  constructor() { this.bl = []; this.bm = 0; this.p = []; this.n = []; this.c = []; this.d = []; this.idx = []; this.trim = []; this.balconies = []; this.vc = 0; this.acc = 0; this.wl = 0; this.wh = 0; this.dr = []; this.d0 = -1; this.ds = 0; this.ao = []; }
   v(x, y, z, nx, ny, nz, col, kind, bid, u) {
     this.p.push(x, y, z); this.n.push(Math.round(nx * 127), Math.round(ny * 127), Math.round(nz * 127));
     this.c.push((col >> 16) & 255, (col >> 8) & 255, col & 255, kind * 40 + (kind === 0 || kind === 6 ? this.acc : 0)); this.d.push(bid, u, this.wl, this.wh); this.dr.push(this.d0, this.ds); this.bl.push(this.bm);
@@ -128,7 +128,12 @@ class BGeo {
     if (nx * want[0] + ny * want[1] + nz * want[2] < 0) { nx = -nx; ny = -ny; nz = -nz; flip = true; }
     const base = this.vc;
     for (const q of pts) this.v(q[0], q[1], q[2], nx, ny, nz, col, kind, bid, q[3] || 0);
-    for (let k = 1; k < pts.length - 1; k++) { if (flip) this.idx.push(base, base + k + 1, base + k); else this.idx.push(base, base + k, base + k + 1); }
+    // Jeden indexový buffer pre tri úrovne. Pôdorys, strecha a veže sú vždy vpredu.
+    const dest = this.fine ? this.trim : kind === 6 ? this.balconies : this.idx;
+    for (let k = 1; k < pts.length - 1; k++) {
+      if (flip) dest.push(base, base + k + 1, base + k);
+      else dest.push(base, base + k, base + k + 1);
+    }
   }
   box(x, z, sx, sy, sz, y0, c, s, col, bid, kS = K_PLAIN, kT = K_ROOF) {
     const hx = sx / 2, hz = sz / 2, y1 = y0 + sy;
@@ -149,7 +154,15 @@ class BGeo {
     g.setAttribute('bdat', new THREE.Float32BufferAttribute(this.d, 4));
     g.setAttribute('bdoor', new THREE.Float32BufferAttribute(this.dr, 2));
     g.setAttribute('bbal', new THREE.Float32BufferAttribute(this.bl, 1));
-    g.setIndex(this.vc > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
+    const far=this.idx.length, mid=far+this.balconies.length;
+    const Index=this.vc>65535 ? Uint32Array : Uint16Array;
+    const indices=new Index(mid+this.trim.length);
+    indices.set(this.idx);
+    indices.set(this.balconies,far);
+    indices.set(this.trim,mid);
+    g.setIndex(new THREE.BufferAttribute(indices,1));
+    g.userData.lodCounts=[indices.length,mid,far];
+    g.computeBoundingBox();
     g.computeBoundingSphere();
     freeAfterUpload(g);
     const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; m.customDepthMaterial = depthMat;
@@ -171,6 +184,8 @@ class City {
     yield [0.02, 'Mesto – cesty'];
     yield* this.buildRoadsGen(g);
     yield [0.36, 'Mesto – parky a voda'];
+    this.pools = centrePools(this,g);
+    auparkIsland(this,g);
     this.buildPolys(g);
     yield [0.40, 'Mesto – budovy'];
     yield* this.buildBuildingsGen(g);
@@ -397,7 +412,7 @@ class City {
         for (let h = 1; h < rings.length; h++) sh.holes.push(new THREE.Path(toV(rings[h])));
         const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2);
         const pos = g.attributes.position, uv = g.attributes.uv;
-        const yy = mat === this.mats.water ? y + TERR.waterLevel(rings[0]) : y;
+        const yy = this.pools.basins.has(rings) ? .34 : mat === this.mats.water ? y + TERR.waterLevel(rings[0]) : y;
         for (let i = 0; i < pos.count; i++) { pos.setY(i, yy); uv.setXY(i, pos.getX(i) / 24, pos.getZ(i) / 24); }
         geos.push(g.index ? g.toNonIndexed() : g);
       }
@@ -437,6 +452,21 @@ class City {
     const head = new THREE.BoxGeometry(0.32, 0.14, 0.6).translate(0, 6.33, 1.45);
     const geo = mergeGeometries([colorize(pole.toNonIndexed(), 0x55595e), colorize(arm.toNonIndexed(), 0x55595e), colorize(head.toNonIndexed(), 0x3c3f42)]);
     const tiles = new Map();
+    const mapped=[];
+    const lamp=(x,z,rot)=>{
+      const key=this.key(x,z,this.tile);
+      if(!tiles.has(key))tiles.set(key,[]);
+      tiles.get(key).push(x,z,rot);
+    };
+    // Skutočné stĺpy pri uliciach majú prednosť pred dopočítanou alejou.
+    const ip=PDATA.ip;
+    for(let k=0;k<ip.length;k+=4) {
+      if(ip[k]!==INF.LAMP)continue;
+      const x=ip[k+1]/2,z=ip[k+2]/2,rd=this.nearestRoad(x,z,8,1,13);
+      if (!rd || !centreStreet(this.lines[rd.li]) || rd.d<ROAD_CLS[this.lines[rd.li].cls].w/2+.1)continue;
+      lamp(x,z,Math.atan2(rd.x-x,rd.z-z));
+      mapped.push([x,z]);
+    }
     for (const L of this.lines) {
       if (!((L.cls >= 2 && L.cls <= 6) || L.cls === 8) || (L.flags & 4)) continue;
       const p = L.pts, hw = ROAD_CLS[L.cls].w / 2, gap = L.cls === 8 ? 24 : (L.flags & 1) ? 32 : 40;
@@ -450,7 +480,8 @@ class City {
           const x = x1 + ux * t + nx * (hw + 1.5), z = z1 + uz * t + nz * (hw + 1.5);
           // rameno (lokálne +z) smeruje k ceste, teda proti normále
           const rr = this.nearestRoad(x, z, 12, 1, 30), onRd = rr && rr.li !== LI && rr.d < ROAD_CLS[this.lines[rr.li].cls].w / 2 + 0.35; // nie na inej vozovke (križovatky)
-          if (!onRd && !this.occupied(x, z, 0.8)) { const k2 = this.key(x, z, this.tile); let a = tiles.get(k2); if (!a) tiles.set(k2, a = []); a.push(x, z, Math.atan2(-nx, -nz)); }
+          if (!onRd && !this.occupied(x,z,.8) && !mapped.some(([X,Z])=>Math.hypot(X-x,Z-z)<9))
+            lamp(x,z,Math.atan2(-nx,-nz));
           next += gap; side = -side;
         }
         acc += len;
@@ -489,13 +520,16 @@ class City {
       this.ringOff[i] = o; this.ringN[i] = nr;
       for (let r = 0; r < nr; r++) { const m = d[o]; o += 1 + m * 2; }
       if(i===4541||i===6339){this.bh[i]=i===4541?14:12.5;this.roof[i]=0;}
+      // Pod nízkym priečelím kina je v dátach jediný spoločný pôdorys.
+      // Výškové členenie sály modelujeme samostatne vo fontanaDetail.
+      if(i===CENTRE.cinema)this.bh[i]=4.8;
       const roof = this.roof[i], mn = Math.min(this.bw[i], this.bd[i]);
       this.rh[i] = roof >= 1 && roof <= 4 ? Math.min(6.5, mn * (roof === 1 ? 0.42 : 0.36)) : 0;
       this.colH[i] = this.bh[i] + this.rh[i] * 0.5;
       this.maxHp[i] = this.hp[i] = clamp(Math.sqrt(this.bw[i] * this.bd[i] * this.colH[i]) * 9, 120, 1600);
       this.curH[i] = this.colH[i];
       fcA[i] = fc ? c565(fc) : 0; rcA[i] = rc ? c565(rc) : 0;
-      const k = this.key(this.bx[i], this.bz[i], this.tile);
+      const k = this.key(this.bx[i], this.bz[i], 256);
       let a = tiles.get(k); if (!a) tiles.set(k, a = []); a.push(i);
     }
     this._fc = fcA; this._rc = rcA;
@@ -708,7 +742,9 @@ class City {
             col = mix(col, vec3(0.95, 0.9, 0.75), lamp); nightGlow += vec3(1.2, 0.85, 0.45) * lamp * uNight * 2.0;
           }
           if (kind < 4.5) col *= 0.84 + 0.16 * smoothstep(0.0, 2.2, y);
-          gWallK = kind < 4.5 ? 1.0 - gGlass : 0.0;
+          // Na vodorovnej ploche je vektor nahor rovnobežný s normálou.
+          // Ich vektorový súčin nedáva smer pre normálovú mapu steny.
+          gWallK = kind < 4.5 && abs(vXZ.z) < .99 ? 1.0 - gGlass : 0.0;
           if (kind > 5.5) {
             // balkón (ďaleko; nablízku ho kreslí 3D stavebnica): doska a zábradlie
             if (vKit > 0.5) discard;
@@ -757,6 +793,7 @@ class City {
     this.buildRects();
     this.rCnt[PRIOR.id] = 0; // OD Prior má vlastný model aj kolízie (098zz_prior.js)
     this.computeDoors();
+    this.centre = planCentre(this);
     this.tiles = [];
     let tN = 0; const tAll = tiles.size;
     yield [0.5, 'Mesto – budovy'];
@@ -875,18 +912,20 @@ class City {
   buildBody(G, i) {
     const cls = this.cls[i], roof = this.roof[i], h = this.bh[i], rh = this.rh[i];
     const facadeList = B_FACADE[cls] || B_FACADE[0];
-    const fcol = this._fc[i] ? soften(this._fc[i]) : facadeList[Math.floor(hash01(i, 1) * facadeList.length)];
-    const rcol = this._rc[i] ? soften(this._rc[i], 0.25) : (roof ? B_ROOF_P[Math.floor(hash01(i, 2) * B_ROOF_P.length)] : B_ROOF_F[Math.floor(hash01(i, 2) * B_ROOF_F.length)]);
-    const kind = B_KIND[cls] ?? 0;
+    const fronts = this.centre.fronts.get(i);
+    const fcol = this._fc[i] ? soften(this._fc[i]) : centreColour(i, fronts, facadeList[Math.floor(hash01(i, 1) * facadeList.length)]);
+    const rcol = CENTRE.roofs[i] ?? (this._rc[i] ? soften(this._rc[i], 0.25) : (roof ? B_ROOF_P[Math.floor(hash01(i, 2) * B_ROOF_P.length)] : B_ROOF_F[Math.floor(hash01(i, 2) * B_ROOF_F.length)]));
+    const kind = i===CENTRE.cinema || i===CENTRE.mall ? K_PLAIN : B_KIND[cls] ?? 0;
     if (this.fcolA) this.fcolA[i] = fcol;
     G.acc = cls === 1 && this.bh[i] > 9 && hash01(i, 11) < 0.7 ? 1 + Math.floor(hash01(i, 12) * 7) : 0;
     if (cls === 0 && hash01(i, 13) < 0.35) G.acc = 8 + Math.floor(hash01(i, 14) * 6);
+    if (fronts) G.acc = 0;
     const doors = this.doorOf.get(i), extras = [];
     const rings = this.rings(i);
     if (!rings.length || rings[0].length < 6) return;
     const area = this.bw[i] * this.bd[i];
     const pitched = roof >= 1 && roof <= 4 && rh > 0;
-    const parapet = !pitched && (cls === 1 || cls === 2 || cls === 3 || cls === 6) && area > 120 ? 0.7 : 0;
+    const parapet = i!==CENTRE.cinema && !pitched && (cls === 1 || cls === 2 || cls === 3 || cls === 6) && area > 120 ? 0.7 : 0;
     const top = h + parapet;
     // steny (vonkajší obvod aj dvory)
     let u = 0;
@@ -912,6 +951,8 @@ class City {
         u += len;
       }
     });
+    if (fronts) for (const w of fronts.values()) centreDetail(G,w,h);
+    if (i===CENTRE.villa50 || i===CENTRE.villa83) teplickaVilla(G,i,h,rings[0]);
     // vchody (strieška, schodík) a balkóny
     const BAL = [0xd5d3cd, 0xe39a4f, 0xe8c75a, 0x9cbf6b, 0x709cc7, 0xc9755a, 0xa9adb0, 0x5fa3a0];
     for (const [x1, z1, x2, z2, len, nx, nz, door, bm] of extras) {
@@ -969,8 +1010,11 @@ class City {
         const ny = (B.y - A.y) * (C.x - A.x) - (B.x - A.x) * (C.y - A.y);
         if (ny >= 0) G.idx.push(base + t[0], base + t[1], base + t[2]); else G.idx.push(base + t[0], base + t[2], base + t[1]);
       }
+      if(i===CENTRE.cinema || i===CENTRE.mall)return;
+      G.fine=true;
       // oplechovanie atiky (plechová krycia lišta po obvode)
       if (parapet) for (const [x1, z1, x2, z2, len] of extras) { const ux = (x2 - x1) / len, uz = (z2 - z1) / len; G.box((x1 + x2) / 2, (z1 + z2) / 2, len + 0.06, 0.06, 0.34, top, ux, uz, 0x8d9195, i); }
+      G.fine=false;
       // strojovne výťahov / výstupy schodísk nad každým vchodom bytového domu
       let housings = 0;
       if (cls === 1 && h >= 11) {
@@ -1021,12 +1065,14 @@ class City {
         G.face([Q(sg * hw, -hd, h - 0.15), Q(sg * hw, hd, h - 0.15), Q(sg * rl, 0, top2)], [0, 1, 0], rcol, K_ROOF, i);
       }
     }
+    G.fine=true;
     // žľaby pod odkvapom (pozdĺžne strany; pri valbovej streche aj čelá)
     { const gc = hash01(i, 70) < 0.6 ? 0x8f9396 : 0x5b4031;
       for (const sg of [-1, 1]) {
         const q = Q(0, sg * (hd + 0.05), 0); G.box(q[0], q[2], along ? 2 * hw : 0.13, 0.11, along ? 0.13 : 2 * hw, h - 0.3, c, s, gc, i);
         if (roof !== 1) { const q2 = Q(sg * (hw + 0.05), 0, 0); G.box(q2[0], q2[2], along ? 0.13 : 2 * hd, 0.11, along ? 2 * hd : 0.13, h - 0.3, c, s, gc, i); }
       } }
+    G.fine=false;
     // rad komínov pri hrebeni bytovky (tehla, betónová krycia doska)
     if ((cls === 1 || cls === 6) && W > 5) {
       const nC = Math.max(1, Math.floor((2 * W - 4) / 8));
@@ -1052,7 +1098,7 @@ class City {
     for (let i = 0; i < n; i++) {
       if (!(this.roof[i] >= 1 && this.roof[i] <= 4)) continue;
       const w = this.bw[i], d = this.bd[i], c = Math.cos(this.ba[i]), s = Math.sin(this.ba[i]);
-      if (this.polyArea(this.rings(i)) / (w * d) < 0.84) { this.setFlat(i); continue; }
+      if (i!==CENTRE.villa50 && i!==CENTRE.villa83 && this.polyArea(this.rings(i)) / (w * d) < 0.84) { this.setFlat(i); continue; }
       let att = 0;
       const others = []; this.near(this.bx[i], this.bz[i], Math.hypot(w, d) / 2 + 3, (j) => { if (j !== i && !(this.grp[i] >= 0 && this.grp[j] === this.grp[i] && this.bh[j] < this.bh[i] + 0.5)) others.push(j); });
       for (let k = 0; k < 4; k++) {
@@ -1183,9 +1229,12 @@ class City {
   }
   // vzdialenosť bodu (abs) od pôdorysu budovy (orientovaný obdĺžnik)
   dist2D(i, ax, az) {
-    const dx = ax - this.bx[i], dz = az - this.bz[i], c = Math.cos(this.ba[i]), s = Math.sin(this.ba[i]);
+    // kosínus a sínus natočenia budov sa predpočítajú raz (funkcia sa volá státisíckrát pri stavbe pozemkov a fasád)
+    let C = this._cosA; if (!C || C.length !== this.ba.length) { const n = this.ba.length; C = this._cosA = new Float64Array(n); const S = this._sinA = new Float64Array(n); for (let k = 0; k < n; k++) { C[k] = Math.cos(this.ba[k]); S[k] = Math.sin(this.ba[k]); } }
+    const dx = ax - this.bx[i], dz = az - this.bz[i], c = C[i], s = this._sinA[i];
     const lx = Math.abs(dx * c + dz * s) - this.bw[i] / 2, lz = Math.abs(-dx * s + dz * c) - this.bd[i] / 2;
-    return Math.hypot(Math.max(lx, 0), Math.max(lz, 0));
+    const mx = lx > 0 ? lx : 0, mz = lz > 0 ? lz : 0;
+    return Math.sqrt(mx * mx + mz * mz);
   }
   occupied(ax, az, r) { let hit = false; this.near(ax, az, r + 30, (i) => { if (!hit && this.state[i] !== 2 && this.dist2D(i, ax, az) < r) hit = true; }); return hit; }
   // úsečka (lokálne súradnice) proti budovám – vráti najbližší zásah
@@ -1335,13 +1384,51 @@ class City {
       const vs = game.viewScale || 1;
       const lim = ((air ? clamp(game.scene.fog.far, 3200, 6500) : 1700) * vs) ** 2, limT = ((air ? 2500 : 1100) * vs) ** 2, limS = ((air ? 900 : 500) * vs) ** 2;
       const cx = game.camera.position.x, cz = game.camera.position.z, gx0 = this.base.group.position.x, gz0 = this.base.group.position.z;
-      const vis = (im, L) => { const s = im.isInstancedMesh ? im.boundingSphere : im.geometry.boundingSphere; if (!s) return; const gx = s.center.x + gx0, gz = s.center.z + gz0; im.visible = (gx - cx) ** 2 + (gz - cz) ** 2 < L + s.radius * s.radius * 4; };
+      // Polsekundový predstih v smere jazdy. Aktuálny záber ostáva celý,
+      // aj keď sa hráč pozerá dozadu. Objekty úplne za hmlou sa nekreslia.
+      const speed = game.player.inVehicle?.body.velocity;
+      const aheadX = speed ? speed.x * .55 : 0, aheadZ = speed ? speed.z * .55 : 0;
+      const fog = game.scene.fog.far + 90;
+      const vis = (im, L) => { const s = im.isInstancedMesh ? im.boundingSphere : im.geometry.boundingSphere; if (!s) return; const gx = s.center.x + gx0, gz = s.center.z + gz0;
+        const dx = gx - cx, dz = gz - cz;
+        const d2 = Math.min(dx*dx + dz*dz, (dx-aheadX)**2 + (dz-aheadZ)**2);
+        im.visible = d2 < Math.min(L + 4*s.radius*s.radius, (fog + s.radius)**2);
+      };
       const limAO = ((air ? 900 : 600) * vs) ** 2; // tieňovanie pri zemi (AO) ďaleko nevidno
-      for (const im of this.tiles) { vis(im, lim); const ao = im.userData.ao; if (ao) { vis(ao, limAO); ao.visible = ao.visible && im.visible; } }
+      // Najbližší bod sektora, nie jeho stred. Pri jazde priprav plný
+      // detail v predstihu, pri vzďaľovaní ho drž o 15 % dlhšie.
+      const focal=game.renderer.domElement.height*game.camera.projectionMatrix.elements[5]*.5;
+      const trimRange=clamp(focal*.16,95,220), balconyRange=clamp(focal*.35,265,460);
+      const x=cx-gx0, z=cz-gz0;
+      const distanceToSectorSq = box => {
+        const dx=Math.max(0,box.min.x-x-Math.max(0,aheadX),x+Math.min(0,aheadX)-box.max.x);
+        const dz=Math.max(0,box.min.z-z-Math.max(0,aheadZ),z+Math.min(0,aheadZ)-box.max.z);
+        return dx*dx+dz*dz;
+      };
+      for (const im of this.tiles) {
+        vis(im,lim);
+        const ao=im.userData.ao;
+        if (ao) { vis(ao,limAO); ao.visible=ao.visible && im.visible; }
+        if(!im.visible)continue;
+        const geo=im.geometry, box=geo.boundingBox;
+        const d2=distanceToSectorSq(box), old=im.userData.lod;
+        const level=d2<(trimRange*(old===0?1.15:1))**2 ? 0 :
+          d2<(balconyRange*(old===1?1.15:1))**2 ? 1 : 2;
+        if(old!==level){
+          im.userData.lod=level;
+          geo.setDrawRange(0,geo.userData.lodCounts[level]);
+        }
+      }
       for (const im of this.treeTiles) vis(im, limT);
       for (const im of this.lampTiles) vis(im, limS);
       // dlaždice ciest, chodníkov, obrubníkov, značenia, trávnikov a vody – dohľad podľa druhu
-      if (this.roadTiles) { const lM = ((air ? 1600 : 850) * vs) ** 2, lN = ((air ? 600 : 420) * vs) ** 2; for (const m of this.roadTiles) vis(m, m.userData.rk === 'far' ? lim : m.userData.rk === 'mid' ? lM : lN); }
+      if (this.roadTiles) {
+        const lM = ((air ? 1600 : 670) * vs) ** 2, lN = ((air ? 600 : 320) * vs) ** 2;
+        for (const m of this.roadTiles) {
+          const range=m.userData.rk==='far'?lim:m.userData.rk==='mid'?lM:lN;
+          m.visible=distanceToSectorSq(m.geometry.boundingBox)<Math.min(range,fog*fog);
+        }
+      }
     }
   }
   fitBody(b, i, r = this.rOff[i]) {
@@ -1349,7 +1436,7 @@ class City {
     const lx = R4[r * 4], lz = R4[r * 4 + 1];
     const H = Math.max(0.3, this.curH[i] * this.rH[r]);
     sh.halfExtents.set(R4[r * 4 + 2], H / 2, R4[r * 4 + 3]);
-    sh.updateConvexPolyhedronRepresentation(); sh.updateBoundingSphereRadius(); b.updateBoundingRadius();
+    refitStaticBox(sh); b.updateBoundingRadius();
     b.position.set(game.world.localX(this.bx[i] + lx * c - lz * s), H / 2 + this.baseY[i], game.world.localZ(this.bz[i] + lx * s + lz * c));
     b.quaternion.setFromEuler(0, -this.ba[i], 0);
     b.aabbNeedsUpdate = true; b.userData.bidx = i;

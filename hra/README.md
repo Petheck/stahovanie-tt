@@ -35,7 +35,7 @@ Po načítaní klikni na **VSTÚPIŤ DO HRY**. Klávesom **P** otvoríš mobil. 
 
 - **Zákazky** ponúkajú dve kuriérske trasy a jazdu taxíkom. V cieli zastav na 1,2 sekundy do 19 m od bodu. Taxi vyžaduje auto pri oboch zastaveniach. Nástup cestujúcej znázorňuje text.
 - **Navigácia** ponúka päť miest a otvorenie veľkej mapy. Aktuálnu trasu zákazky obnovíš cez položku Pokračovať.
-- **Obchod a servis** umožňujú doplniť zdravie a odolnosť alebo zmeniť lak odstaveného Orionu. Servis vyrovná hodnotu odolnosti, preliačiny zostávajú.
+- **Obchod a servis** umožňujú doplniť zdravie a odolnosť alebo zmeniť lak odstaveného Orionu. Servis obnoví odolnosť po zásahoch.
 - **Garáž** má jedno miesto. Orion GT stojí 60 €, Tour 75 €. Po kúpe vystúp a pri bežnej ulici vyber Pristaviť auto. Keď už je v meste, môžeš ho nájsť na mape. Kúpené vozidlo a jeho lak zostávajú v uloženom postupe.
 - **Autorádio** prepína medzi dvoma krátkymi pôvodnými syntetickými slučkami. Počuť ho počas jazdy.
 - **F** slúži na nastúpenie a vystúpenie. **V** v Orione zapne alebo vypne kameru vodiča. **H** otvorí pomoc, **Esc** nastavenia, **M** mapu a **L** baterku.
@@ -78,8 +78,7 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 - [Modely a animácie pre jednotlivé postavy](predmety%20in%20hands/README.md)
 - **Streľba**: rozptyl podľa pohybu, spätný ráz, záblesk osvetlí okolie; mierenie pravým tlačidlom.
 - **Autá**: ~10 s na 100 km/h, max ~180 km/h, brzdná dráha zo 100 km/h ~42 m, drift ručnou brzdou (medzerník);
-  svetlá stále, brzdové a cúvacie svetlá; rýchlomer. Po strelách auto dymí, horí a až potom vybuchne;
-  pri náraze sa pokriví karoséria; zasiahnutý vodič zastaví alebo „zasekne plyn“. Pri rýchlom náraze sa strom zlomí.
+  svetlá stále, brzdové a cúvacie svetlá; rýchlomer. Po strelách auto môže dymiť, horieť a vybuchnúť.
 - **Polícia a hviezdičky**: zabitie civilistu, zničenie auta alebo zasiahnutý vodič = 1 hviezda; streľba
   zvyšuje hľadanosť; od 3 hviezd vojenský vrtuľník.
 - Načítanie s percentami (vrátane prípravy shaderov), viac chodcov a zaparkovaných áut, ľudia v reálnej veľkosti,
@@ -126,8 +125,7 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
   cesty (najbližšie lampy sú skutočné svetlá), autá majú svetlomety, na oblohe sú hviezdy.
   Cez deň budovy a stromy vrhajú tiene (predvolene stredná kvalita tieňov, dosah ~150 m).
 - **Pozemky**: rodinné domy majú oplotené pozemky (pletivo, drevený plot, kovový plot, múr, živý
-  plot) s vrátami a bránkou – **E** ich otvorí/zatvorí. Do domov sa nevchádza. Auto pri náraze plot
-  prerazí.
+  plot) s vrátami a bránkou – **E** ich otvorí/zatvorí. Do domov sa nevchádza. Plot pri náraze zostáva pevný.
 - **Zeleň**: osem druhov stromov (smrek, borovica, guľatý listnáč, lipa, breza, topoľ, javor,
   ovocné stromy), kríky (guľaté, zastrihnuté, kvitnúce), kvetinové záhony pri domoch, trsy trávy
   v meste okolo hráča, nová textúra trávnika (odtiene, suchšie miesta, ďatelina, kvietky).
@@ -184,29 +182,23 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 - **Tiene**: kontaktné tiene pod každým autom, autobusom, lietadlom a postavou (veľkosť podľa skutočného tvaru,
   slabnú s výškou), mesačné svetlo, viac lámp s tieňmi na vyšších kvalitách a ambientné zatienenie (GTAO) na ULTRA.
 
-## Nárazy a deformácie
-- **Auto sa deformuje v mieste nárazu** podľa rýchlosti: ľahký dotyk = škrabanec (odretý lak), od ~15 km/h preliačina,
-  pri vysokej rýchlosti pokrčená predná/zadná časť (až ~0,5 m). Pri zrážke dvoch áut sa deformujú obe.
-- **Lampy a stĺpy sa lámu**: pri náraze nad ~18 km/h sa lampa zlomí, zhasne a spadne v smere nárazu (auto stratí len
-  časť rýchlosti); informačné tabule a nabíjačky podobne, stožiare vedenia až pri vyššej rýchlosti.
-- **Mobiliár odletí**: koše, lavičky, stojany na bicykle, schránky, automaty a kontajnery (podľa hmotnosti),
-  zrazený hydrant strieka vodu. Stĺpiky, fontány, trafostanice a zvodidlá sú pevné (iskry pri šúchaní).
-- **Budovy**: tvrdý náraz zanechá na fasáde prasklinu a odletia úlomky omietky.
+## Nárazy
+
+- Autá pri náraze reagujú fyzikálne a počuť úder. Karoséria, lak aj zdravie auta zostanú nezmenené. Zbrane a výbuchy majú svoj pôvodný účinok.
+- Pri náraze do pouličnej lampy od 5 m/s lampa spadne a zhasne. Dopravné značky sa pri prejazde autom zvalia na zem. Obnovenie mapy vráti lampy a značky na miesto.
+- Stromy, ploty, fasády a ostatné vybavenie ulíc zostávajú pri náraze celé. Ručné otváranie brán aj používanie nástrojov zostáva funkčné.
 
 ## Cesty a chodníky
 - Na plochých úsekoch majú niektoré výtlky vlastnú 3D hranu, dno a štrk. Ide o vizuálny detail. Podklad pre kolesá a pohyb postavy sa nezmenil.
 - V noci zostávajú v priehlbinách mláky aj pri jasnej oblohe. V daždi sa mokré plochy rozšíria.
-  Od stredného profilu sa v nich odráža výber okolitých budov, stromov a lámp. Výpočet používa spoločnú rovinu pri úrovni mesta.
-  Na svahoch sú odrazy iba približné. Na nízkom profile sa zrkadlový pohľad vypne.
+  Odlesky využívajú mapu prostredia a osvetlenie bez opakovaného kreslenia mesta.
 - Za vodiacou čiarou je pár centimetrov asfaltu, obrubník a zvýšený chodník; ulice, pri ktorých je chodník v mape
   zakreslený ako samostatná cestička, ho dostali tiež. Prerušovaná čiara cestičky sa pri uliciach nekreslí.
 - Oprava: pri pohľade nízko nad zemou (z auta, pešo) sa trávnik niekedy kreslil cez asfalt – cesta vyzerala zelená.
 
 ## Vegetácia
-- Pri chôdzi sú do približne šiestich metrov viditeľné jednotlivé ohnuté steblá. Pri stromoch sú aj opadané listy a kamene. Tieto detaily sa na nízkom profile vypnú.
+- Pri chôdzi vidno ohnuté steblá do 3,5 m a trsy trávy do 15 m. Pod stromami zostávajú opadané listy a kamene.
 - Časť listnatých stromov používa zjednodušené kmene a rozloženie lístia zo súboru `realistic_trees1.fbx`. Tráva vychádza z troch trsov v `Grass.fbx` a kameň zo súboru `SM_LittleRock_01.fbx`. Tieto modely poskytol autor projektu. Samostatnú licenciu na ich ďalšiu distribúciu nemáme doloženú.
-- **Tráva bez holých plôch**: za hustou trávou okolo hráča pokračuje vzdialený prstenec väčších, redších trsov,
-  takže tráva nekončí ostrou hranou do prázdnej plochy.
 - **3D tráva po celej mape**: fotografické trsy trávy (GPU inštancie okolo kamery), plynulý prechod do plochej trávy
   (ďaleko riedka a nízka, pri obrubníkoch a múroch nižšia), farba zladená s plochým trávnikom vrátane škvŕn sucha.
   V parkoch udržiavaný nízky trávnik, na lúkach vysoká tráva a divé kvety, pri okrajoch burina.
@@ -216,26 +208,12 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 - **Výsadba**: parky (háje, aleje pozdĺž chodníkov, skupiny kríkov, záhony, živé ploty), voľné trávniky pri bytovkách,
   pásy kríkov a kvetov pod oknami, tuje na cintorínoch. Poloha skutočných stromov z mapy sa nemení.
 
-## Výkon (cieľ: stabilných 60 FPS bez sekania)
-- **Fyzika ~6× rýchlejšia**: vlastné rozdelenie priestoru (mriežka), rýchla kolízna matica, zaparkované autá „spia“.
-  Logika jednej snímky klesla z ~15 ms na ~3,5 ms (merané pri jazde 90 km/h naprieč mestom).
-- **Kreslenie**: cesty, chodníky, trávniky a voda sú rozdelené na dlaždice (kreslí sa len okolie v zábere),
-  objekty za hmlou a vzdialené autá sa nekreslia, tiene lámp len od áut, ľudí a stromov (striedavo) –
-  volaní kreslenia ~2× menej, trojuholníkov ~2,5× menej.
-- **Bez sekania pri presune**: všetky shadery, geometria a textúry sa pripravia už pri načítaní; autá sa skladajú
-  zo šablóny, chodci z pripraveného zásobníka, maska trávy sa kreslí po malých krokoch, posun súradníc je lacný.
-- **Dynamické rozlíšenie**: pri poklese pod ~55 FPS sa jemne zníži rozlíšenie (až na 60 %), pri rezerve sa vráti.
-- **Načítanie**: percentá idú postupne po jednom (0 → 100 %), čiara pod nimi sa posúva s nimi, popis ukazuje
-  práve pripravovanú časť (cesty, budovy x / 197, stromy…). Po načítaní sa zobrazí 3D výber postavy,
-  pole na prezývku a tlačidlo **VSTÚPIŤ DO HRY** (alebo Enter v prezývke).
+## Výkon
 
-## Výkon (slabé počítače)
-- Mapové dáta sú v stránke komprimované (gzip, ~1 MB) a rozbalí ich prehliadač.
-- Predvolene: bez post-processingu, stredné mäkké tiene, vyhladzovanie hrán (MSAA, dá sa vypnúť), rozlíšenie max. 1,5× (HiDPI),
-  menej častíc, oblakov a dekorácií, statická geometria sa po nahratí do GPU uvoľní z RAM, minimapa 15× za sekundu, budovy po dlaždiciach s orezaním
-  podľa vzdialenosti, kolízne telesá len pre budovy v okolí hráča.
-- **Automatická kvalita** (zapnutá v pauze): pri FPS pod 28 postupne vypne efekty, skráti dohľadnosť mesta, zníži tiene
-  a rozlíšenie (až na 50 %).
+- Zaparkované vozidlá po ustálení spia. Fyzika a kolízie používajú priestorovú mriežku.
+- Mesto sa vykresľuje po sektoroch. Hra pri jazde pripraví detaily v smere pohybu, vzdialené budovy používajú menej geometrie.
+- Pred vstupom do hry sa pripraví okolie, vozidlá, postavy a shadery. Priebeh ukazuje aktuálnu činnosť.
+- Merania a ich obmedzenia sú v [dev/MERANIA.md](dev/MERANIA.md).
 
 ## Lietanie na základni Kobalt
 
@@ -263,23 +241,77 @@ strojov, manipuláciu s autom a modely vzdialených pilotov v prehliadači.
   (v režime celej obrazovky z menu pauzy hra Ctrl+W zachytí).
 - Stíhačka: myš ovláda knipel (dá sa vypnúť v nastaveniach), stredné tlačidlo = rozhliadanie.
 
-## Grafické profily (pauza → Grafický profil)
-| Profil | Rozlíšenie | Tiene | Vyhladzovanie | Dohľadnosť | Ostatné |
-|---|---|---|---|---|---|
-| Nízky | 60 % | vypnuté | nie | 60 % | bez trsov trávy, procedurálne textúry |
-| Stredný | 85 % | nízke | MSAA | 80 % | PBR textúry |
-| Vysoký (predvolený) | 100 % | stredné (dosah ~150 m) | MSAA | 100 % | PBR textúry, tráva |
-| Ultra | 125 % (HiDPI) | vysoké (dosah ~240 m) | MSAA | 125 % | jemný bloom, farebné ladenie |
+## Pieščany City – Balanced
 
-Automatická kvalita pri dlhodobo nízkom FPS postupne znižuje efekty, dohľadnosť, tiene a rozlíšenie.
+Hra používa jeden grafický profil. Pri pomere 16 ∶ 9 sa scéna kreslí minimálne v 1920 × 1080. Pri inom pomere strán má kratšia strana aspoň 1080 pixelov v rámci limitu grafiky. Na väčšom displeji sa používa natívne rozlíšenie.
+Pri poklese FPS sa obraz nezmenšuje. V menšom okne prehliadač prispôsobí hotový obraz dostupnému miestu.
+Nastavenia citlivosti, ovládania a zvuku zostávajú v pauze. Staršie voľby grafiky sa ignorujú.
 
-## Čas dňa a počasie (pauza)
-- Slnko sa pohybuje po dráhe nad Piešťanmi (východ ~5:30, západ ~20:30), pri západe sa obloha
-  zafarbí, v noci svieti mesiac, okná a lampy. **Plynúci čas**: 1 herná hodina = 2 minúty.
+- FXAA vyhladzuje hrany po prevode na sRGB, aby zachytil aj kontrast nočných scén. Jemná žiara svetiel sa počíta v menšom rozlíšení.
+- Povrchy používajú PBR textúry. Osvetlenie dopĺňajú kontaktné a statické tiene.
+- Ovládané auto ostáva v plnom detaile. Stromy do 60 m prechádzajú z detailného modelu na zjednodušené zobrazenie z atlasu.
+
+## Nočné prostredie a počasie
 - Počasie: jasno, polooblačno, zamračené, dážď, hmla. Za dažďa cesty postupne zmoknú (tmavší asfalt,
   kaluže s odrazmi oblohy a svetiel), fasády stmavnú, padajú kvapky, je počuť dážď; po daždi cesty
   pomaly schnú. Vietor hýbe stromami a kríkmi.
 - Hmla: viditeľnosť ~200 m, obloha zošedne a splynie s hmlou.
+
+## Teplická, Aupark a Winterova
+
+Teplická má 39 a Winterova 64 pomenovaných úsekov vrátane odbočiek a pešej zóny.
+Dlažba, výklady, prístrešky a označenie ulíc sa generujú v `dev/src/098zz_centre.js`.
+Individuálne modely a grafika výkladov sú v `dev/src/098zz_landmarks.js`.
+Na prehliadku otvor **P → Navigácia**. Ciele **Winterova · kolonáda**, **Kino Fontána**
+a **Teplická · obchody** ukážu konkrétne miesta na minimape.
+
+- Pri pohľade od pešej zóny smerom ku Kalinčiakovej je vľavo rad obchodov pod kolonádou
+  (približne 160 m). Vpravo za parčíkom pri Beethovenovej je vstup do Kina Fontána.
+  Nízke priečelie a vyššia sála v modeli nahrádzajú pôvodný odhad 28 m pre celý objekt.
+- Na Teplickej majú individuálne spracované strechy domy č. 50 a 83. Prízemia prevádzok
+  pozdĺž ulice používajú rôzne typy výkladov podľa názvov a kategórií.
+- Os ulíc, pôdorysy, názvy prevádzok, mapované body mobiliára a obrysy nádrží
+  pochádzajú z existujúcich dát hry. Podkladové súbory PDATA, PLAY_BORDER a TDATA ostávajú
+  nezmenené. Rozmery modelov, priradenie výkladov ku konkrétnym stenám, farby, záhradky,
+  časť mobiliára a vzhľad ostatných domov sú odhady. Zhoda so Street View nebola overená.
+
+Ako vizuálne podklady poslúžili [mestská fotogaléria KSC Fontána](https://www.msks-piestany.sk/ksc-fontana/fotogaleria)
+a fotografie na Wikimedia Commons pre [kino](https://commons.wikimedia.org/wiki/File:Piešťany_-_kino_Fontána.jpg),
+[kolonádu](https://commons.wikimedia.org/wiki/Category:Colonnade_in_Piešťany),
+[pešiu zónu](https://commons.wikimedia.org/wiki/Category:Winterova_(Piešťany)),
+[Teplickú 50](https://commons.wikimedia.org/wiki/File:PN_Teplicka_50.JPG)
+a [Teplickú 83](https://commons.wikimedia.org/wiki/File:PN_Teplicka_83.JPG).
+V hre sú vlastné modely aj kreslené textúry. Pri spustení hry sa fotografie nesťahujú.
+
+Test v `hra/dev` spusti príkazom `GAME_URL=http://127.0.0.1:3001/ SHOTS=out/centrum node test/centre.js`
+pri spustenom HTTP serveri v priečinku `hra` na porte 3001. Bez `SHOTS` sa vykoná kratšia
+kontrola troch miest. Hra používa jednotný profil `balanced`.
+
+### Aupark a priľahlé ulice
+
+V `dev/src/098zz_aupark.js` sú hrany vonkajšieho prstenca budovy 5119
+číslované od nuly. Hrany 32 a 33 tvoria presklené nárožie, 34 je vstup
+od Teplickej a 28 je druhý portál smerom k Nitrianskej. Pri aktualizácii
+mapových dát skontroluj číslovanie hrán aj polohy vstupov. Geometria používa
+dávky budov mesta a presklenia zdieľajú atlas 2048 × 2048 s ostatnými výkladmi.
+Svetlá pri výkladoch využívajú súčasný limit aktívnych svetiel.
+
+Podkladom pre obklad, striešky, pásové okná a značky na nároží boli
+[denný a nočný pohľad NEPI Rockcastle](https://nepirockcastle.com/portfolio/aupark-shopping-center-piestany/)
+a [fotografia z roku 2010](https://commons.wikimedia.org/wiki/Category:Aupark_Piešťany).
+Ide o vizuálnu rekonštrukciu. Značky na nároží vychádzajú zo starších záberov.
+Ich aktuálne poradie ani nájomcovia nie sú overení. Zadná zásobovacia fasáda,
+presné rozmery, umiestnenie stojanov a výsadba sú odhadnuté. Pasáž za sklom
+je kreslený motív bez priechodného interiéru.
+
+Na Teplickej sa upravuje 39 úsekov, 92 budov a 46 mapových prevádzok.
+V okolí Auparku sa dlažba a fasády rozširujú na 17 úsekov Nitrianskej,
+9 Hviezdoslavovej, 15 Námestia slobody a 3 Rázusovej. Ide o priľahlé časti ulíc.
+Fotografickú kontrolu desiatich pohľadov spustíš v `hra/dev` pri rovnakom HTTP serveri.
+
+```sh
+VW=1920 VH=1080 GAME_URL=http://127.0.0.1:3001/ MALL=1 SHOTS=out/aupark node test/centre.js
+```
 
 ## Geografické dáta a presnosť
 - Zdroj: **Overture Maps** (release 2026-11-18; obsahuje dáta © prispievatelia OpenStreetMap, ODbL)

@@ -9,6 +9,17 @@ test('Účty, postup, izolácia hosťa a dvaja hráči', {timeout:14000},async t
   const child=spawn(process.execPath,['server.js'],{cwd:import.meta.dirname,env:{...process.env,PORT:'18118',ORIGIN:origin,DB_FILE:':memory:'}});
   t.after(()=>child.kill());
   await once(child.stdout,'data');
+  for(const [name,type] of [
+    ['cracked_concrete.ktx2','image/ktx2'],['cracked_concrete_02.ktx2','image/ktx2'],
+    ['rough_plaster_broken.ktx2','image/ktx2'],['damaged_plaster.ktx2','image/ktx2'],
+    ['basis_transcoder.js','text/javascript'],['basis_transcoder.wasm','application/wasm']
+  ]){
+    const res=await fetch(origin+'/tex/'+name);
+    assert.equal(res.status,200);
+    assert.equal(res.headers.get('content-type'),type);
+    assert.ok((await res.arrayBuffer()).byteLength>1024);
+  }
+  assert.equal((await fetch(origin+'/tex/other.js')).status,404);
   const post=(route,body,cookie='',site=origin)=>fetch(origin+route,{method:'POST',redirect:'manual',headers:{origin:site,cookie},body});
   const form=new URLSearchParams({name:'host_test',pass:'test-play-2026'});
   assert.equal((await post('/register',form,'','https://invalid.example')).status,403);

@@ -3,13 +3,54 @@
 //  dopravné značky pri každej križovatke / priechode (dajú sa zraziť – spadnú na zem)
 // =====================================================================
 // ---------------------------------------------------------------- obrubníky: statické kvádre okolo hráča
+// Geometria obrubníkov sa nemení. Priprav stredy, polovičné rozmery
+// a uhly raz počas načítania. Pôvodný zoznam zostáva aj pre detaily okraja.
+function kerbBoxes(S) {
+  const boxes = new Float64Array(S.length / 9 * 5);
+  for (let i=0,k=0; i<S.length; i+=9,k+=5) {
+    const dx=(S[i+2]+S[i+4])/2-(S[i]+S[i+6])/2;
+    const dz=(S[i+3]+S[i+5])/2-(S[i+1]+S[i+7])/2;
+    const wx=(S[i+4]+S[i+6])/2-(S[i]+S[i+2])/2;
+    const wz=(S[i+5]+S[i+7])/2-(S[i+1]+S[i+3])/2;
+    boxes[k]=(S[i]+S[i+2]+S[i+4]+S[i+6])/4;
+    boxes[k+1]=(S[i+1]+S[i+3]+S[i+5]+S[i+7])/4;
+    boxes[k+2]=(Math.hypot(wx,wz)||2.6)/2;
+    boxes[k+3]=(Math.hypot(dx,dz)||.1)/2+.03;
+    boxes[k+4]=Math.atan2(dx,dz);
+  }
+  return boxes;
+}
+async function prepareKerbs(segs) {
+  let worker,url,timer;
+  try {
+    if (typeof Worker === 'undefined') return kerbBoxes(segs);
+    const code=kerbBoxes.toString()+'\nonmessage=e=>{const a=kerbBoxes(e.data);postMessage(a,[a.buffer])}';
+    url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+    worker=new Worker(url);
+    return await new Promise((resolve,reject)=>{
+      timer=setTimeout(()=>reject(Error('Timeout')),15000);
+      worker.onmessage=e=>resolve(e.data);
+      worker.onerror=worker.onmessageerror=reject;
+      worker.postMessage(segs);
+    });
+  } catch {
+    return kerbBoxes(segs);
+  } finally {
+    clearTimeout(timer);
+    worker?.terminate();
+    if (url) URL.revokeObjectURL(url);
+  }
+}
 class KerbPhysics {
-  constructor(city) {
+  constructor(city,boxes) {
     this.segs = city.walkSegs || []; this.G = 16; this.grid = new Map();
-    const S = this.segs;
-    for (let i = 0; i < S.length; i += 9) {
-      const cx = (S[i] + S[i + 2] + S[i + 4] + S[i + 6]) / 4, cz = (S[i + 1] + S[i + 3] + S[i + 5] + S[i + 7]) / 4;
-      const k = Math.floor(cx / this.G) * 100003 + Math.floor(cz / this.G); let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(i);
+    this.boxes=boxes;
+    this.nearby=new NearbyBodies();
+    for (let i=0,j=0; i<this.segs.length; i+=9,j+=5) {
+      const k=Math.floor(boxes[j]/this.G)*100003+Math.floor(boxes[j+1]/this.G);
+      let a=this.grid.get(k);
+      if(!a)this.grid.set(k,a=[]);
+      a.push(i);
     }
     this.pool = [];
     for (let k = 0; k < 340; k++) {
@@ -24,29 +65,24 @@ class KerbPhysics {
     const ax = game.world.absX(src.x), az = game.world.absZ(src.z);
     if (Math.hypot(ax - this.last[0], az - this.last[1]) < 6) return;
     this.last = [ax, az];
-    const S = this.segs, G = this.G, R = 34, cand = [];
+    this.nearby.clear();
+    const S = this.segs, G = this.G, R = 34;
     for (let gx = Math.floor((ax - R) / G); gx <= Math.floor((ax + R) / G); gx++) for (let gz = Math.floor((az - R) / G); gz <= Math.floor((az + R) / G); gz++) {
       const a = this.grid.get(gx * 100003 + gz); if (!a) continue;
-      for (const i of a) { const cx = (S[i] + S[i + 4]) / 2, cz = (S[i + 1] + S[i + 5]) / 2, d = (cx - ax) ** 2 + (cz - az) ** 2; if (d < R * R) cand.push(d, i); }
+      for (const i of a) { const cx = (S[i] + S[i + 4]) / 2, cz = (S[i + 1] + S[i + 5]) / 2, d = (cx - ax) ** 2 + (cz - az) ** 2; if (d < R * R) this.nearby.add(d,i); }
     }
-    const idx = []; for (let k = 0; k < cand.length; k += 2) idx.push(k); idx.sort((a, b) => cand[a] - cand[b]);
     // prírastkovo: telesá ostávajú vo svete (nepotrebné odparkované pod mapou), tvar sa počíta len pre nové úseky
     if (!this.asg) { this.asg = new Map(); this.free = []; for (const b of this.pool) { if (!b.userData.on) { game.physics.addBody(b); b.userData.on = true; } this.free.push(b); } }
-    const want = new Set(); for (let k = 0; k < Math.min(idx.length, this.pool.length); k++) want.add(cand[idx[k] + 1]);
+    const want = this.nearby.select(this.pool.length);
     for (const [i, b] of this.asg) if (!want.has(i)) { b.position.set(0, -600, 0); b.aabbNeedsUpdate = true; this.asg.delete(i); this.free.push(b); }
     for (const i of want) {
       if (this.asg.has(i)) continue;
       const b = this.free.pop(); if (!b) break;
-      // štvoruholník i0,i1,o1,o0 → kváder (os z pozdĺž chodníka)
-      const mi0x = (S[i] + S[i + 6]) / 2, mi0z = (S[i + 1] + S[i + 7]) / 2, mi1x = (S[i + 2] + S[i + 4]) / 2, mi1z = (S[i + 3] + S[i + 5]) / 2;
-      let dx = mi1x - mi0x, dz = mi1z - mi0z; const len = Math.hypot(dx, dz) || 0.1;
-      const wx = (S[i + 4] + S[i + 6]) / 2 - (S[i] + S[i + 2]) / 2, wz = (S[i + 5] + S[i + 7]) / 2 - (S[i + 1] + S[i + 3]) / 2, wid = Math.hypot(wx, wz) || 2.6;
-      const wy = S[i + 8], h = 0.45;
-      const sh = b.shapes[0]; sh.halfExtents.set(wid / 2, h / 2, len / 2 + 0.03);
-      sh.updateConvexPolyhedronRepresentation(); sh.updateBoundingSphereRadius(); b.updateBoundingRadius();
-      const cx = (S[i] + S[i + 2] + S[i + 4] + S[i + 6]) / 4, cz = (S[i + 1] + S[i + 3] + S[i + 5] + S[i + 7]) / 4;
-      b.position.set(game.world.localX(cx), wy - h / 2, game.world.localZ(cz));
-      b.quaternion.setFromAxisAngle(_kerbUp.set(0, 1, 0), Math.atan2(dx, dz));
+      const k=i/9*5, boxes=this.boxes, sh=b.shapes[0];
+      sh.halfExtents.set(boxes[k+2], .225, boxes[k+3]);
+      refitStaticBox(sh); b.updateBoundingRadius();
+      b.position.set(game.world.localX(boxes[k]), S[i+8]-.225, game.world.localZ(boxes[k+1]));
+      b.quaternion.setFromAxisAngle(_kerbUp.set(0,1,0),boxes[k+4]);
       b.aabbNeedsUpdate = true; this.asg.set(i, b);
     }
     this.count = this.asg.size;
@@ -131,7 +167,8 @@ class StreetSigns {
       for (const [j, jj] of [[0, 1], [n - 1, n - 2]]) {
         let ux = p[j * 2] - p[jj * 2], uz = p[j * 2 + 1] - p[jj * 2 + 1]; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l;
         const x = p[j * 2] + ux * 0.9 - uz * 0.6, z = p[j * 2 + 1] + uz * 0.9 + ux * 0.6, rot = Math.atan2(-uz, ux);
-        add(x, z, rot, [['zebra', 0], ['zebra', Math.PI]]);
+        const site = centreSign(city,x,z,ux,uz);
+        if (site) add(...site, rot, [['zebra', 0], ['zebra', Math.PI]]);
       }
     }
     // pešie zóny: vjazd z vozovky na dlažbu
@@ -200,7 +237,7 @@ class StreetSigns {
     this.falling.push(s);
     const lp = new THREE.Vector3(game.world.localX(s.x), 1, game.world.localZ(s.z));
     game.audio.impact(lp, true);
-    if (game.effects) for (let k = 0; k < 3; k++) game.effects.addDebris(lp, 0.05);
+
     this.knocked = (this.knocked || 0) + 1;
   }
   update(dt) {
@@ -217,18 +254,18 @@ class StreetSigns {
       for (let gx = Math.floor((ax - 8) / G); gx <= Math.floor((ax + 8) / G); gx++) for (let gz = Math.floor((az - 8) / G); gz <= Math.floor((az + 8) / G); gz++) {
         const a = this.grid.get(gx * 100003 + gz); if (!a) continue;
         for (const s of a) {
-          if (s.st) continue;
+          if (s.st || Math.abs(v.body.position.y-(s.y0||0)) > 3.5) continue;
           const dx = s.x - ax, dz = s.z - az, lz = dx * hx + dz * hz, lx = -dx * hz + dz * hx;
           if (Math.abs(lz) < hl + 0.1 && Math.abs(lx) < hw + 0.1) { this.knock(s, bv.x, bv.z, sp); bv.x *= 0.97; bv.z *= 0.97; }
         }
       }
     }
-    // pád: zrýchľujúce otáčanie okolo päty, odraz pri dopade
+    // pád okolo päty bez odskoku
     for (let k = this.falling.length - 1; k >= 0; k--) {
       const s = this.falling[k]; s.t += dt;
       s.w += dt * 9 * Math.cos(s.a); s.a += s.w * dt;
-      if (s.a >= Math.PI / 2 - 0.06) { s.a = Math.PI / 2 - 0.06; s.w = -s.w * 0.25; if (Math.abs(s.w) < 0.3) { s.st = 2; this.falling.splice(k, 1); } }
-      s.y0 = 0.02;
+      if (s.a >= Math.PI / 2) { s.a = Math.PI / 2; s.st = 2; this.falling.splice(k, 1); }
+      s.y0 = TERR.hObj(s.x,s.z) + 0.04;
       this.setMat(s, _sq2.setFromAxisAngle(s.axis, s.a));
     }
     this.visT = (this.visT || 0) - dt; if (this.visT > 0) return; this.visT = 0.5;
@@ -244,15 +281,16 @@ class StreetSigns {
     }
   }
   reset() {
-    for (const s of this.list) if (s.st) { s.st = 0; s.y0 = 0; this.setMat(s, null); }
+    for (const s of this.list) if (s.st) { s.st = 0; s.y0 = TERR.hObj(s.x,s.z); this.setMat(s, null); }
     this.falling.length = 0;
   }
 }
 const _sm1 = new THREE.Matrix4(), _sm2 = new THREE.Matrix4(), _sm3 = new THREE.Matrix4(), _sv1 = new THREE.Vector3(), _sq1 = new THREE.Quaternion(), _sq2 = new THREE.Quaternion();
-Game.prototype.initStreet = function () {
+Game.prototype.initStreet = async function () {
   const t0 = performance.now();
-  this.kerbs = new KerbPhysics(this.city);
+  const pending = prepareKerbs(this.city.walkSegs || []);
   this.signs = new StreetSigns(this.city, this.base.group);
+  this.kerbs = new KerbPhysics(this.city, await pending);
   this.streetMs = Math.round(performance.now() - t0);
   // výbuchy zvalia značky
   if (!Effects.prototype._sigWrap) {
@@ -262,6 +300,7 @@ Game.prototype.initStreet = function () {
   }
 };
 Game.prototype.streetTick = function (dt) {
+  this.crash?.update();
   if (this.kerbs) this.kerbs.update();
   if (this.kerbs && this.kerbs.asg) {
     if (!this.gutterDetail) this.gutterDetail = new GutterDetail(this.base.group);

@@ -3,19 +3,28 @@
 // =====================================================================
 window.__booting = true;
 const __el=id=>document.getElementById(id);
-let progress=0;
+let progress=0, previousLoad=0;
+try { previousLoad=Number(localStorage.getItem('city-load-v2')); } catch {}
 const __prog=async (p,label)=>{
   progress=Math.max(progress,Math.min(100,Math.floor(p)));
   __el('loadbar').style.width=progress+'%';
   __el('loadpct').textContent=progress+' %';
   __el('loadlbl').textContent=label;
+  const elapsed=performance.now()/1000;
+  if(progress>=9 && progress<100){
+    const estimate=elapsed*(100-progress)/progress;
+    const left=previousLoad>0 && previousLoad<600 && previousLoad>elapsed
+      ? .7*(previousLoad-elapsed)+.3*estimate : estimate;
+    __el('loadEstimate').textContent='Odhad do štartu · približne '+Math.max(1,Math.round(left))+' s';
+  }
   await new Promise(resolve=>setTimeout(resolve,0));
 };
 try {
-  await __prog(1,'Pripravujem postavy a mapu');
-  await Promise.all([unpackPDATA(),loadVegTextures(),loadPeople().then(mountPeople),HANDS.load({night:true})]);
+  await __prog(1,'Pripravujem vozidlá, postavy a mapu');
+  await Promise.all([prepareFleet(),unpackPDATA(),loadVegTextures(),loadPeople().then(mountPeople),HANDS.load({night:true})]);
   await __prog(9, 'Grafika');
   const __g = new Game();
+  __g.fleetWorker=prepareFleet.worker;
   await __g.boot(__prog);
   await __prog(86,'Textúry ciest a budov');
   const until=performance.now()+30000;

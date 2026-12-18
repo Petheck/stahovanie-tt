@@ -360,19 +360,44 @@ class VegTrees {
     this.loDepthFar = vegPatchLo(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: imp.tex, alphaTest: 0.4 }), 3);
     this.R = 120;
     this.loGeo = {}; for (const nm in imp.info) this.loGeo[nm] = vegImpostorGeo(imp.info[nm]);
-    // dlaždice impostorov (200 m)
-    const tiles = new Map(), T = 400; // väčšie dlaždice = menej volaní kreslenia (impostory sú lacné)
-    for (let i = 0; i < items.length; i += 4) { const k = (Math.floor(items[i] / T) + 200) * 1000 + Math.floor(items[i + 1] / T) + 200 + '|' + items[i + 2]; let a = tiles.get(k); if (!a) tiles.set(k, a = []); a.push(i); }
-    for (const [k, idx] of tiles) {
-      const sp = k.split('|')[1]; if (!this.loGeo[sp]) continue;
-      const im = new THREE.InstancedMesh(this.loGeo[sp], this.loMat, idx.length);
-      idx.forEach((i, c) => { this.inst(i, im, c); }); im.userData.idx = idx;
-      im.computeBoundingSphere(); im.castShadow = true; im.customDepthMaterial = this.loDepth; group.add(im); this.tiles.push(im);
+    // Všetky druhy zdieľajú atlas. Jeden draw call na sektor,
+    // pôvodné matice a indexy ostávajú aj pre kolízie a detailné stromy.
+    const tiles = new Map(), T = 400;
+    const rect = [0,0,1,1];
+    const card = vegImpostorGeo({W:1,H:1,wt:1,cy:0,side:rect,top:rect});
+    for (let i=0; i<items.length; i+=4) {
+      if (!imp.info[items[i+2]]) continue;
+      const key = Math.floor(items[i]/T)*10000+Math.floor(items[i+1]/T);
+      if (!tiles.has(key)) tiles.set(key,[]);
+      tiles.get(key).push(i);
+    }
+    for (const idx of tiles.values()) {
+      const geo = card.clone(), n = idx.length;
+      const shape = new Float32Array(n*4), side = new Float32Array(n*4), top = new Float32Array(n*4);
+      const im = new THREE.InstancedMesh(geo,this.loMat,n);
+      let radius = 0;
+      idx.forEach((i,c)=>{
+        const d = imp.info[items[i+2]];
+        shape.set([d.W,d.H,d.wt,d.cy],4*c);
+        side.set(d.side,4*c); top.set(d.top,4*c);
+        radius = Math.max(radius,Math.hypot(d.W/2,d.H),Math.hypot(d.wt/Math.SQRT2,d.cy));
+        this.inst(i,im,c);
+      });
+      geo.setAttribute('aShape',new THREE.InstancedBufferAttribute(shape,4));
+      geo.setAttribute('aSide',new THREE.InstancedBufferAttribute(side,4));
+      geo.setAttribute('aCrown',new THREE.InstancedBufferAttribute(top,4));
+      geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(),radius);
+      im.userData.idx = idx;
+      im.computeBoundingSphere(); im.castShadow = true; im.customDepthMaterial = this.loDepth;
+      group.add(im); this.tiles.push(im);
     }
     // mriežka pre výber blízkych stromov
     this.grid = new Map(); this.G = 64;
     for (let i = 0; i < items.length; i += 4) { const k = this.key(items[i], items[i + 1]); let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(i); }
     this.M = M;
+    this.frustum = new THREE.Frustum();
+    this.projView = new THREE.Matrix4();
+    this.bounds = new THREE.Sphere();
   }
   key(x, z) { return (Math.floor(x / this.G) + 1000) * 10000 + Math.floor(z / this.G) + 1000; }
   inst(i, im, c) {
@@ -394,14 +419,17 @@ class VegTrees {
     bark.frustumCulled = leaves.frustumCulled = false; bark.count = leaves.count = 0;
     bark.layers.enable(28); leaves.layers.enable(28);
     this.group.add(bark, leaves);
-    h = { bark, leaves, cap }; this.hi.set(key, h); return h;
+    // Obal kmeňa aj koruny vrátane rezervy na vietor.
+    const sphere = g.bark.boundingSphere.clone().union(g.leaves.boundingSphere);
+    sphere.radius += 2;
+    h = { bark, leaves, cap, sphere, visibleIds:new Int32Array(cap) }; this.hi.set(key, h); return h;
   }
   update() {
     const cp = game.camera.position; VEG_UNI.uCam.value.copy(cp);
     const ax = game.world.absX(cp.x), az = game.world.absZ(cp.z);
     const R = this.R;
     // vysoko nad mestom (lietadlo) len impostory
-    if (cp.y > Math.max(70, R * 0.7)) { if(this.floor) this.floor.shade.count=this.floor.stone.count=this.floor.litter.count=0; VEG_UNI.uHiR.value = 0; for (const [, h] of this.hi) h.bark.count = h.leaves.count = 0; this.last.set(1e9, 1e9); return; }
+    if (cp.y > Math.max(70, R * 0.7)) { if(this.floor) this.floor.shade.count=this.floor.stone.count=this.floor.litter.count=0; VEG_UNI.uHiR.value = 0; for (const h of this.hi.values()) { h.ids=null; h.bark.count = h.leaves.count = 0; } this.last.set(1e9, 1e9); return; }
     VEG_UNI.uHiR.value = R;
     if (Math.hypot(ax - this.last.x, az - this.last.y) < 15) return;
     this.last.set(ax, az);
@@ -416,13 +444,45 @@ class VegTrees {
       }
     }
     groveFloor(this,want,ax,az);
-    for (const [key, h] of this.hi) if (!want.has(key)) h.bark.count = h.leaves.count = 0;
+    for (const [key, h] of this.hi) if (!want.has(key)) { h.ids=null; h.bark.count = h.leaves.count = 0; }
     for (const [key, l] of want) {
       const sp = key.slice(0, -1), v = +key.slice(-1), h = this.hiMesh(sp, v, l.length);
-      l.forEach((i, c) => this.inst(i, h.bark, c));
-      h.bark.count = h.leaves.count = l.length;
-      h.bark.instanceMatrix.needsUpdate = true; if (h.bark.instanceColor) h.bark.instanceColor.needsUpdate = true;
-      if (h.leaves.instanceColor !== h.bark.instanceColor) { h.leaves.instanceColor = h.bark.instanceColor; }
+      h.ids = l;
+    }
+  }
+  // Hi a impostor majú rovnaký transform. Do spoločnej dávky kmeňov
+  // a listov kopírujeme iba viditeľné stromy, ak sa zmenil ich výber.
+  cullDetail(camera) {
+    if (!this.loIdx) return;
+    camera.updateMatrixWorld();
+    this.frustum.setFromProjectionMatrix(this.projView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    const offset=this.group.position, R2=this.R*this.R;
+    for (const h of this.hi.values()) {
+      if (!h.ids) continue;
+      let count=0, dirty=false;
+      for (const i of h.ids) {
+        const ref=this.loIdx.get(i);
+        if (!ref) continue;
+        const [tile,index]=ref;
+        tile.getMatrixAt(index,_vegM4);
+        const e=_vegM4.elements;
+        if ((e[12]+offset.x-camera.position.x)**2+(e[14]+offset.z-camera.position.z)**2 > R2) continue;
+        this.bounds.copy(h.sphere).applyMatrix4(_vegM4).translate(offset);
+        if (!this.frustum.intersectsSphere(this.bounds)) continue;
+        if (count>=h.bark.count || h.visibleIds[count]!==i) {
+          h.visibleIds[count]=i;
+          h.bark.setMatrixAt(count,_vegM4);
+          tile.getColorAt(index,_vegCol);
+          h.bark.setColorAt(count,_vegCol);
+          dirty=true;
+        }
+        count++;
+      }
+      h.bark.count=h.leaves.count=count;
+      if (dirty) {
+        h.leaves.instanceColor=h.bark.instanceColor;
+        h.bark.instanceColor.needsUpdate=h.bark.instanceMatrix.needsUpdate=true;
+      }
     }
   }
 }
@@ -444,6 +504,15 @@ function vegPatchLo(m, mode) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uHiR; varying float vVegD; varying float vTopF;')
       .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n float vegDth = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));\n' + (mode === 2 ? 'if (vegDth >= smoothstep(uHiR - 12.0, uHiR, vVegD)) discard;' : '') + ' if (fract(vegDth * 7.13 + 0.31) > vTopF) discard;');
     if (m.userData.glow && sh.fragmentShader.includes('#include <emissivemap_fragment>')) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * ' + m.userData.glow.toFixed(2) + ';');
+    if (mode === 2) {
+      sh.vertexShader = 'attribute vec4 aShape, aSide, aCrown;\n' + sh.vertexShader
+        .replace('#include <uv_vertex>', `#include <uv_vertex>
+          vec4 region = mix(aSide,aCrown,aTop);
+          vMapUv = mix(region.xy,region.zw,uv);`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          transformed.xz *= mix(aShape.x,aShape.z,aTop);
+          transformed.y = mix(position.y*aShape.y,aShape.w,aTop);`);
+    }
   };
   m.customProgramCacheKey = () => 'veglo' + mode + (m.isMeshDepthMaterial ? 'd' : '');
   return m;
@@ -506,7 +575,7 @@ class CityGrass {
     this.fmesh = new THREE.Mesh(new THREE.BufferGeometry(), this.fmat);
     for (const m of [this.mesh, this.pmesh, this.fmesh]) { m.frustumCulled = false; m.receiveShadow = true; game.scene.add(m); }
     this.blades = nearGrass(this);
-    this.setQuality(42, 0.45);
+    this.setQuality(BALANCED.grass, BALANCED.grassCell);
   }
   common(sh) {
     Object.assign(sh.uniforms, this.U); sh.uniforms.uTime = CITY_UNI.uTime; sh.uniforms.uWind = CITY_UNI.uWind; sh.uniforms.uCam = VEG_UNI.uCam;
@@ -668,7 +737,7 @@ class CityGrass {
   }
   update() {
     const cp = game.camera.position; VEG_UNI.uCam.value.copy(cp);
-    this.blades.visible=this.enabled!==false && cp.y<18 && game.settings.profile!=='low';
+    this.blades.visible=this.enabled!==false && cp.y<18;
     if (this.enabled === false || cp.y > 60) { this.mesh.visible = this.pmesh.visible = this.fmesh.visible = false; return; }
     this.mesh.visible = this.pmesh.visible = true; this.fmesh.visible = this.NF > 0;
     const o = game.world.origin; this.U.uOrigin.value.set(o.x, o.y);

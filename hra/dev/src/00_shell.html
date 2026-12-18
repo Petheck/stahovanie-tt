@@ -135,7 +135,7 @@
   <div id="msg" class="shadowtxt"></div>
   <div id="prompt" class="shadowtxt hidden"></div>
   <canvas id="minimap" width="200" height="200"></canvas>
-  <div id="vehhp" class="shadowtxt hidden"></div>
+  <div id="vehhp" class="shadowtxt hidden">Stav vozidla<div class="bar"><i></i></div></div>
   <div id="bars">
     <div class="bar" id="hpbar"><i></i></div>
     <div class="bar" id="arbar"><i></i></div>
@@ -161,22 +161,15 @@
 <div id="pause" class="panel hidden">
   <div class="box">
     <h2>PAUZA</h2>
-    <div class="row"><span><b>Grafický profil</b></span><select id="setProfile"><option value="low">Nízky (slabé PC)</option><option value="medium">Stredný</option><option value="high">Vysoký</option><option value="ultra">Ultra</option></select></div>
+    <div class="row"><span>Pieščany City – Balanced</span></div>
     <div class="row"><span>Citlivosť myši</span><input type="range" id="setSens" min="0.2" max="3" step="0.05"></div>
     <div class="row"><span>Invertovať os Y (lietadlá)</span><input type="checkbox" id="setInv"></div>
     <div class="row"><span>Stíhačka: myš ovláda knipel</span><input type="checkbox" id="setMouseFly"></div>
     <div class="row"><span>Hlasitosť</span><input type="range" id="setVol" min="0" max="1" step="0.02"></div>
-    <div class="row"><span>Kvalita tieňov</span>
-      <select id="setShadow"><option value="0">Vypnuté</option><option value="1">Nízka</option><option value="2">Stredná</option><option value="3">Vysoká</option></select></div>
-    <div class="row"><span>Efekty (bloom, vyhladzovanie, farby)</span><input type="checkbox" id="setPost"></div>
-    <div class="row"><span>Vyhladzovanie hrán (MSAA, po obnovení stránky)</span><input type="checkbox" id="setMsaa"></div>
     <div class="row"><span>Noc (N) – lampy, osvetlené okná</span><input type="checkbox" id="setNight"></div>
     <div class="row"><span>Čas dňa <b id="timeLbl"></b></span><input type="range" id="setTime" min="0" max="24" step="0.25"></div>
     <div class="row"><span>Plynúci čas (1 h = 2 min)</span><input type="checkbox" id="setTimeFlow"></div>
     <div class="row"><span>Počasie</span><select id="setWeather"><option value="clear">Jasno</option><option value="partly">Polooblačno</option><option value="overcast">Zamračené</option><option value="rain">Dážď</option><option value="fog">Hmla</option></select></div>
-    <div class="row"><span>Automatický dosah detailov (pevné rozlíšenie)</span><input type="checkbox" id="setAutoQ"></div>
-    <div class="row"><span>Rozlíšenie vykresľovania</span>
-      <select id="setRes"><option value="0.5">50 %</option><option value="0.6">60 %</option><option value="0.75">75 %</option><option value="1">100 %</option><option value="1.5">150 %</option><option value="2">200 %</option></select></div>
     <div>
       <button class="btn" id="btnResume">Pokračovať</button>
       <button class="btn alt" id="btnHelp">Ovládanie (H)</button>

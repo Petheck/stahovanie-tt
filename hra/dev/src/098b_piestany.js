@@ -409,8 +409,8 @@ Game.prototype.initTown = async function (prog) {
   prog = prog || (async () => {});
   this.city = this.base.city;
   this.civilians = [];
-  this.civMgr = new CivilianManager();
-  this.trafficMgr = new TrafficManager();
+  this.civMgr = CITY_AI && new CivilianManager();
+  this.trafficMgr = CITY_AI && new TrafficManager();
   this.parkedMgr = new ParkedManager();
   await prog(54, 'Navigácia a mapa');
   this.nav = new Nav(this.city);
@@ -425,12 +425,11 @@ Game.prototype.initTown = async function (prog) {
   await prog(78, 'Pouličné vybavenie');
   this.initInfra();
   this.initTerrain();
-  this.initProfiles();
+  this.initBalanced();
   await prog(79,'Mosty a ulice');
   this.initBridges();
-  this.initStreet();
-  await prog(80,'Mestská doprava');
-  this.initBus();
+  await this.initStreet();
+  if (CITY_AI) { await prog(80,'Mestská doprava'); this.initBus(); }
   this.terrainDrop();
   this.initColliders();
   await prog(81,'Námestie SNP');
@@ -438,9 +437,9 @@ Game.prototype.initTown = async function (prog) {
   await prog(82,'Obchodný dom Prior');
   buildPrior(this);
   checkParking(this);
-  this.city.walkRoutes.push(...this.prior.walks, ...this.prior.walksIn); // trasy pri a v OD Prior (obrys budovy by ich odfiltroval)
+  if (CITY_AI) this.city.walkRoutes.push(...this.prior.walks, ...this.prior.walksIn); // trasy pri a v OD Prior (obrys budovy by ich odfiltroval)
   this.parkedMgr.fill(PDATA.spawn[0],PDATA.spawn[1],16);
-  for(const [route,t] of this.city.squareWalks) this.civMgr.walk(route,t);
+  if (CITY_AI) for(const [route,t] of this.city.squareWalks) this.civMgr.walk(route,t);
   this.initShadows();
   if (this.initCrash) this.initCrash();
   this.initGameplay();
@@ -473,8 +472,9 @@ Game.prototype.resetMap = function () {
   this.city.reset();
   if (this.plots) this.plots.reset();
   if (this.signs) this.signs.reset();
+  this.crash?.reset();
   for (const v of this.vehicles.slice()) { if (v.respawnable) { if (v.carriedBy && v.carriedBy.release) v.carriedBy.release(); v.respawn(); } else v.remove(); }
-  this.trafficMgr.list.length = 0;
+  if (CITY_AI) this.trafficMgr.list.length = 0;
   for (const c of this.civilians) c.removeFromWorld();
   this.civilians.length = 0;
   this.projectiles.clear();
@@ -499,11 +499,30 @@ Minimap.prototype.buildCity = function (city) {
     for (const R of city.rings(i)) { t.bld.moveTo(R[0], R[1]); for (let k = 2; k < R.length; k += 2) t.bld.lineTo(R[k], R[k + 1]); t.bld.closePath(); }
   }
   const poly = (list) => { const P = new Path2D(); for (const rings of list) for (const r of rings) { P.moveTo(r[0], r[1]); for (let i = 2; i < r.length; i += 2) P.lineTo(r[i], r[i + 1]); P.closePath(); } return P; };
-  this.cityTiles = [...tiles.values()]; this.tileSize = T;
+  this.mapDetail = -1; this.cityTiles = [...tiles.values()]; this.tileSize = T;
   this.waterPath = poly(PDATA.water); this.greenPath = poly(PDATA.green);
   const B = PLAY_BORDER; this.borderPath = new Path2D(); this.borderPath.moveTo(B[0][0], B[0][1]); for (let k = 1; k < B.length; k++) this.borderPath.lineTo(B[k][0], B[k][1]); this.borderPath.closePath();
 };
+// Statická vrstva s rezervou na posun. Šípky, hráči a navigácia zostávajú živé.
 Minimap.prototype.drawCity = function (g, ax, az, span, z) {
+  const size=320, layer=this.mapLayer ||= document.createElement('canvas');
+  const detail=z>.5?2:z>.3?1:0;
+  if (this.mapDetail!==detail || Math.abs(z/this.mapZoom-1)>.1 ||
+      Math.max(Math.abs(ax-this.mapX),Math.abs(az-this.mapZ))*this.mapZoom>42) {
+    if(layer.width!==size*2) layer.width=layer.height=size*2;
+    const ctx=layer.getContext('2d');
+    ctx.resetTransform();
+    ctx.clearRect(0,0,layer.width,layer.height);
+    ctx.translate(size,size);
+    ctx.scale(2*z,2*z);
+    ctx.translate(-ax,-az);
+    this.paintCity(ctx,ax,az,size/(2*z),z);
+    this.mapX=ax; this.mapZ=az; this.mapZoom=z; this.mapDetail=detail;
+  }
+  const side=size/this.mapZoom;
+  g.drawImage(layer,this.mapX-side/2,this.mapZ-side/2,side,side);
+};
+Minimap.prototype.paintCity = function (g, ax, az, span, z) {
   if (!this.cityTiles) return;
   g.fillStyle = '#41552f'; g.fill(this.greenPath, 'evenodd');
   g.fillStyle = '#4f86ad'; g.fill(this.waterPath, 'evenodd');
@@ -518,30 +537,6 @@ Minimap.prototype.drawCity = function (g, ax, az, span, z) {
   g.strokeStyle = '#f2c24e'; g.lineWidth = lw(10, 2.5); for (const t of vis) g.stroke(t.major);
   g.strokeStyle = 'rgba(255,60,40,0.9)'; g.lineWidth = lw(8, 2); g.stroke(this.borderPath);
 };
-// automatická kvalita – pri dlhodobo nízkom FPS postupne vypína drahé veci
-// Rozlíšenie ostáva pod kontrolou hráča. Dlhšie zaťaženie zmení iba
-// dosah detailov a interval obnovy odrazov, bez prestavby shaderov.
-Game.prototype.autoQuality = function () {
-  if(!this.started || this.paused || this.overlay || this.testMode || document.hidden)return;
-  const level=this.detailPressure||0;
-  let next=level;
-  if(!this.settings.autoQ)next=0;
-  else if(this.fps<45){
-    this.goodSamples=0;
-    this.badSamples=(this.badSamples||0)+1;
-    if(this.badSamples>=5)next=Math.min(2,level+1);
-  }else{
-    this.badSamples=0;
-    this.goodSamples=this.fps>56?(this.goodSamples||0)+1:0;
-    if(this.goodSamples>=24)next=Math.max(0,level-1);
-  }
-  if(next!==level){
-    this.goodSamples=this.badSamples=0;
-    this.detailPressure=next;
-    this.setDetailRanges();
-  }
-};
-
 // ---------------------------------------------------------------- zaparkované autá (dajú sa ukradnúť)
 class ParkedManager {
   constructor() { this.list = []; this.t = 0; this.target = 32; }
@@ -550,11 +545,28 @@ class ParkedManager {
     this.fill(game.world.absX(p.x),game.world.absZ(p.z),1);
   }
   fill(x,z,limit){
-    const choices=[];
-    for(const slot of game.city.bays){
-      if(!slot.taken||slot.used||slot.blocked)continue;
-      const d=(slot.x-x)**2+(slot.z-z)**2;
-      if(d<155**2&&d>7**2)choices.push({slot,d});
+    // Po dokončení námestia a Prioru sú súradnice miest nemenné.
+    // Index obsahuje odkazy, takže obsadenosť ostáva aktuálna.
+    const size=160;
+    if(!this.sectors){
+      this.sectors=new Map();
+      for(const slot of game.city.bays){
+        const key=Math.floor(slot.x/size)*100003+Math.floor(slot.z/size);
+        if(!this.sectors.has(key))this.sectors.set(key,[]);
+        this.sectors.get(key).push(slot);
+      }
+    }
+    const choices=this.choices ||= [];
+    choices.length=0;
+    const sx=Math.floor(x/size), sz=Math.floor(z/size);
+    for(let i=sx-1;i<=sx+1;i++)for(let j=sz-1;j<=sz+1;j++){
+      const slots=this.sectors.get(i*100003+j);
+      if(!slots)continue;
+      for(const slot of slots){
+        if(!slot.taken||slot.used||slot.blocked)continue;
+        const d=(slot.x-x)**2+(slot.z-z)**2;
+        if(d<155**2&&d>7**2)choices.push({slot,d});
+      }
     }
     choices.sort((a,b)=>a.d-b.d);
     for(const {slot} of choices){
@@ -734,9 +746,14 @@ Game.prototype.navTick = function (dt) {
 Minimap.prototype.drawRoute = function (g, z) {
   const r = game.route; if (!r || r.length < 4) return;
   g.lineJoin = 'round'; g.lineCap = 'round';
-  g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 7 / z;
-  g.beginPath(); g.moveTo(r[0], r[1]); for (let k = 2; k < r.length; k += 2) g.lineTo(r[k], r[k + 1]); g.stroke();
-  g.strokeStyle = '#c45cff'; g.lineWidth = 4.5 / z; g.stroke();
+  if (this.routeRef!==r || this.routeLength!==r.length) {
+    this.routeRef=r; this.routeLength=r.length;
+    this.routePath=new Path2D();
+    this.routePath.moveTo(r[0],r[1]);
+    for (let k=2;k<r.length;k+=2) this.routePath.lineTo(r[k],r[k+1]);
+  }
+  g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 7 / z; g.stroke(this.routePath);
+  g.strokeStyle = '#c45cff'; g.lineWidth = 4.5 / z; g.stroke(this.routePath);
 };
 
 // ---------------------------------------------------------------- veľká mapa (M) – výber cieľa

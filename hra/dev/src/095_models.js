@@ -195,7 +195,7 @@ function cityReflection() {
 }
 
 // Plynulé priečne rezy nad prednou a zadnou nápravou. Oblúky sú v sieti
-// karosérie, takže sa pri náraze deformujú spolu s blatníkom.
+// karosérie spolu s blatníkom.
 function orionShell(estate) {
   const pos=[], idx=[], cols=19;
   for(let i=0;i<=92;i++) {

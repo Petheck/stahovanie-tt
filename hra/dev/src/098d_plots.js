@@ -84,11 +84,10 @@ class Plots {
     this.buildMeshes();
     this.buildVeg();
     // fyzika – len úseky okolo hráča
-    this.pool = []; this.assigned = new Map(); this.lastPos = new THREE.Vector2(1e9, 1e9); this.broken = [];
+    this.pool = []; this.assigned = new Map(); this.lastPos = new THREE.Vector2(1e9, 1e9);
     for (let i = 0; i < 220; i++) {
       const b = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, material: game.pmat.static, collisionFilterGroup: CG.STATIC, collisionFilterMask: MASK_ALL });
       b.addShape(new CANNON.Box(new CANNON.Vec3(1, 1, 0.1))); b.position.set(0, -600, 0); b.userData = { kind: 'fence', fid: -1 };
-      b.addEventListener('collide', (e) => { const o = e.body, ent = o && o.userData && o.userData.entity; if (ent && ent.isVehicle && ent.speed > 5 && b.userData.fid >= 0) this.broken.push(b.userData.fid); });
       game.physics.addBody(b); this.pool.push(b);
     }
     this.live = new Map(); // brány s animáciou v okolí hráča
@@ -109,7 +108,7 @@ class Plots {
       for (let k = 0; k < pts.length - 2; k += 2) addRun(pts[k], pts[k + 1], pts[k + 2], pts[k + 3], ft); } }
     let plots = 0;
     for (let i = 0; i < city.n; i++) {
-      if (city.cls[i] !== 0) continue;
+      if (city.cls[i] !== 0 || city.centre.fronts.has(i)) continue;
       const w = city.bw[i], d = city.bd[i]; if (w * d > 450 || w * d < 40) continue;
       const cx = city.bx[i], cz = city.bz[i], c = Math.cos(city.ba[i]), s = Math.sin(city.ba[i]);
       const P = (lx, lz) => [cx + lx * c - lz * s, cz + lx * s + lz * c];
@@ -260,16 +259,44 @@ class Plots {
     { const t0 = performance.now(); this.plantStats = vegPlanting(city, trees, this.bushes, this.beds); this.plantStats.ms = Math.round(performance.now() - t0); }
     // inštancie: stromy (mesto + ulice + parky), kríky, kvety
     this.treeTiles = []; this.bushTiles = [];
+    // Pred kinom je otvorený trávnik s fontánou. Ponechaj mapované stromy.
+    for(const list of [trees,this.bushes,this.beds]){
+      let n=0;
+      for(let j=0;j<list.length;j+=4){
+        const x=list[j],z=list[j+1];
+        if(x>-3589 && x<-3542 && z>1286 && z<1333) {
+          const u=-(x+3547)*.654+(z-1315.25)*.756;
+          const d=-(x+3547)*.756-(z-1315.25)*.654;
+          if(u>-2 && u<20 && d>0 && d<29)continue;
+        }
+        for(let l=0;l<4;l++)list[n++]=list[j+l];
+      }
+      list.length=n;
+    }
     const allTrees = city.vegItems.concat(trees);
     // stromy: detailné 3D (kmeň, vetvy, karty listov) okolo kamery, ďalej impostory
     squarePlanting(allTrees,this.bushes,this.beds);
+    // Odstráň iba odvodenú nízku zeleň v dláždenej pešej zóne, ponechaj mapové stromy.
+    for(const list of [this.beds,this.bushes,this.flowers]) {
+      let write=0;
+      for(let j=0;j<list.length;j+=4) {
+        const x=list[j],z=list[j+1];
+        if (x>-3960 && x<-3660 && z>1280 && z<1560) {
+          const r=city.nearestRoad(x,z,8,8,11);
+          if (r && r.d<city.lines[r.li].apron) continue;
+        }
+        for(let k=0;k<4;k++) list[write++]=list[j+k];
+      }
+      list.length=write;
+    }
     priorPlanting(allTrees,this.bushes,this.beds);
+    for(const [x,z] of city.centre.saplings)allTrees.push(x,z,'maple',.64);
     this.veg = new VegTrees(this.group, allTrees); this.treeTiles = this.veg.tiles;
     { const w = game.world, v = this.veg;
       if (w.conifers) { w.conifers.geometry = v.loGeo.spruce; w.conifers.material = v.loMatFar; w.conifers.customDepthMaterial = v.loDepthFar; }
       if (w.decids) { w.decids.geometry = v.loGeo.round; w.decids.material = v.loMatFar; w.decids.customDepthMaterial = v.loDepthFar; } }
     const VM = vegMaterials();
-    plantInstances(this.group, this.bushes, VM.leafBush, this.bushTiles, 250, null, VM.dBush);
+    plantInstances(this.group, this.bushes, VM.leafBush, this.bushTiles, 144, null, VM.dBush);
     // Aj záhony pred rodinnými domami používajú atlas rastlín. Nechávame ich na pôvodných miestach.
     for(let i=0;i<this.flowers.length;i+=4){
       const slot=10+Math.floor(hash01(i,308)*4)%4;
@@ -314,8 +341,6 @@ class Plots {
     return best;
   }
   update(dt) {
-    // rozbité nárazom vozidla (fronta z kolíznych udalostí)
-    if (this.broken.length) { for (const i of this.broken) if (this.S_t(i) !== F_WALL) this.breakSec(i, 'crash'); this.broken.length = 0; }
     if (this.stDirty) { this.stTex.needsUpdate = true; this.stDirty = false; }
     const fp = game.focusPos, ax = game.world.absX(fp.x), az = game.world.absZ(fp.z);
     if (Math.hypot(ax - this.lastPos.x, az - this.lastPos.y) > 6) { this.lastPos.set(ax, az); this.refresh(ax, az); }
@@ -334,20 +359,24 @@ class Plots {
       const vis = (im, L) => { const s = im.isInstancedMesh ? im.boundingSphere : im.geometry.boundingSphere; if (!s) return; const dx = s.center.x + gx0 - cx, dz = s.center.z + gz0 - cz; im.visible = dx * dx + dz * dz < (L * vs + s.radius) ** 2; };
       for (const m of this.tiles) vis(m, air ? 900 : 650);
       for (const m of this.treeTiles) vis(m, air ? 2000 : 650);
-      for (const m of this.bushTiles) vis(m, air ? 600 : 320);
+      for (const m of this.bushTiles) vis(m, air ? 600 : 235);
       for (const m of this.bedTiles || []) vis(m, air ? 260 : 190);
     }
   }
   S_t(i) { return this.secs.t[i]; }
   refresh(ax, az) {
-    const S = this.secs, want = [];
+    const S = this.secs, want = this.nearSections ||= [];
+    want.length=0;
     for (let dx = -40; dx <= 40; dx += 20) for (let dz = -40; dz <= 40; dz += 20) {
       const arr = this.grid.get(this.city.key(ax + dx, az + dz, 20)); if (!arr) continue;
       for (const i of arr) if (this.secAlive(i) && Math.hypot((S.x1[i] + S.x2[i]) / 2 - ax, (S.z1[i] + S.z2[i]) / 2 - az) < 45) want.push(i);
     }
-    const wantSet = new Set(want.slice(0, this.pool.length));
+    const wantSet = this.desiredSections ||= new Set();
+    wantSet.clear();
+    for(let i=0;i<Math.min(want.length,this.pool.length);i++) wantSet.add(want[i]);
     for (const [i, b] of this.assigned) if (!wantSet.has(i)) { b.position.set(0, -600, 0); b.aabbNeedsUpdate = true; b.userData.fid = -1; this.assigned.delete(i); }
-    const free = this.pool.filter((b) => b.userData.fid === -1);
+    const free=this.availableSections ||= []; free.length=0;
+    for (const b of this.pool) if (b.userData.fid===-1) free.push(b);
     for (const i of wantSet) {
       if (this.assigned.has(i)) continue;
       if (this.gateOf(i)) continue; // krídla brán majú vlastné telesá
@@ -360,13 +389,13 @@ class Plots {
       const a = this.gateGrid.get(this.city.key(ax + dx, az + dz, 50)); if (!a) continue;
       for (const g of a) if (!g.broken && !g.live && Math.hypot(g.x - ax, g.z - az) < 60) { if (loads >= 3) { this.lastPos.set(1e9, 1e9); continue; } this.loadGate(g); loads++; }
     }
-    for (const g of [...this.live.keys()]) if (Math.hypot(g.x - ax, g.z - az) > 80) this.unloadGate(g);
+    for (const g of this.live.keys()) if (Math.hypot(g.x - ax, g.z - az) > 80) this.unloadGate(g);
   }
   gateOf(i) { const S = this.secs; return S.t[i] === F_GATE_BARS || S.t[i] === F_GATE_WOOD; }
   fit(b, i) {
     const S = this.secs, t = S.t[i], x1 = S.x1[i], z1 = S.z1[i], x2 = S.x2[i], z2 = S.z2[i], L = Math.hypot(x2 - x1, z2 - z1), h = F_H[t];
     const sh = b.shapes[0]; sh.halfExtents.set(L / 2, h / 2, t === F_HEDGE ? 0.4 : t === F_WALL ? 0.14 : 0.08);
-    sh.updateConvexPolyhedronRepresentation(); sh.updateBoundingSphereRadius(); b.updateBoundingRadius();
+    refitStaticBox(sh); b.updateBoundingRadius();
     b.position.set(game.world.localX((x1 + x2) / 2), h / 2, game.world.localZ((z1 + z2) / 2));
     b.quaternion.setFromEuler(0, -Math.atan2(z2 - z1, x2 - x1), 0);
     b.aabbNeedsUpdate = true; b.userData.fid = i;
@@ -386,7 +415,6 @@ class Plots {
       pivot.add(m); game.scene.add(pivot);
       const body = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, material: game.pmat.static, collisionFilterGroup: CG.STATIC, collisionFilterMask: MASK_ALL });
       body.addShape(new CANNON.Box(new CANNON.Vec3(lw / 2, h / 2, 0.06))); body.userData = { kind: 'gate', fid: g.id0 + k, gate: g };
-      body.addEventListener('collide', (e) => { const o = e.body, ent = o && o.userData && o.userData.entity; if (ent && ent.isVehicle && ent.speed > 5) this.broken.push(g.id0 + k); });
       game.physics.addBody(body);
       leaves.push({ pivot, mesh: m, body, mat });
     }

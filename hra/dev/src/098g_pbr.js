@@ -1,10 +1,34 @@
+// ETC1S len na farebné povrchy. Normálové a dátové mapy ostávajú
+// v pôvodnom formáte. Na zariadeniach bez podpory použijeme JPEG.
+async function surfaceMaps(renderer){
+  const names=['cracked_concrete_02','cracked_concrete','rough_plaster_broken','damaged_plaster'];
+  const jpeg=new THREE.TextureLoader();
+  const fallback=name=>jpeg.loadAsync('tex/'+name+'.jpg');
+  let loader,timer;
+  const compressed=async()=>{
+    const {KTX2Loader}=await import('three/addons/loaders/KTX2Loader.js');
+    loader=new KTX2Loader().setTranscoderPath('tex/').setWorkerLimit(2).detectSupport(renderer);
+    await loader.init();
+    return Promise.all(names.map(name=>loader.loadAsync('tex/'+name+'.ktx2').catch(()=>fallback(name))));
+  };
+  if(location.protocol!=='file:' && window.Worker && window.WebAssembly &&
+    ['WEBGL_compressed_texture_etc','WEBGL_compressed_texture_s3tc_srgb','EXT_texture_compression_bptc','WEBGL_compressed_texture_astc'].some(key=>renderer.extensions.has(key))){
+    try{
+      return await Promise.race([compressed(),new Promise((_,reject)=>{
+        timer=setTimeout(()=>reject(Error('KTX2 timeout')),15000);
+      })]);
+    }catch(e){console.warn('KTX2: používam JPG',e);}
+    finally{clearTimeout(timer);loader?.dispose();}
+  }
+  return Promise.all(names.map(fallback));
+}
+
 // =====================================================================
 //  PBR TEXTÚRY (ambientCG, CC0) – načítajú sa na pozadí po štarte hry;
 //  dovtedy (a pri otvorení súboru priamo z disku) zostávajú procedurálne textúry
 // =====================================================================
 Game.prototype.loadPBR = function () {
   if (location.protocol === 'file:' && !window.__allowFileTex) { this.pbrState = 'file'; return; }
-  if (this.settings.profile === 'low') { this.pbrState = 'off'; return; }
   if (this.pbrState === 'loading' || this.pbrState === 'ok') return;
   const L = new THREE.TextureLoader(), maxAniso = this.renderer.capabilities.getMaxAnisotropy();
   const T = {}; let left = 0;
@@ -17,9 +41,20 @@ Game.prototype.loadPBR = function () {
   const set = (k, rep, grayscaleOnly) => { T[k] = { c: get(k + '_c', true, rep), n: grayscaleOnly ? null : get(k + '_n', false, rep), r: grayscaleOnly ? null : get(k + '_orm', false, rep) }; };
   // opakovanie podľa skutočnej veľkosti povrchu (UV ciest: 8 m, chodníkov: 3 m, pešej zóny: 8 m, zeme: 24 m)
   set('road', 8 / 2.7); set('cobble', 3 / 1.6); set('grass', 24 / 2.4); set('concrete', 10 / 2.6);
-  T.fault = get('cracked_concrete_02',true); T.faultN = get('cracked_concrete_02_n',false);
-  T.stone = get('cracked_concrete',true); T.stoneN = get('cracked_concrete_n',false);
-  T.render = get('rough_plaster_broken',true); T.brick = get('damaged_plaster',true);
+  T.faultN = get('cracked_concrete_02_n',false);
+  T.stoneN = get('cracked_concrete_n',false);
+  left++;
+  surfaceMaps(this.renderer).then(maps=>{
+    [T.fault,T.stone,T.render,T.brick]=maps;
+    this.ktxMaps=maps.filter(t=>t.isCompressedTexture).length;
+    for(const t of maps){
+      t.wrapS=t.wrapT=THREE.RepeatWrapping;
+      t.anisotropy=Math.min(8,maxAniso);
+      t.colorSpace=THREE.SRGBColorSpace;
+      t.needsUpdate=true;
+    }
+    if(--left===0)this.applyPBR(T);
+  }).catch(e=>{this.pbrState='error';console.warn('Povrchy',e);});
   set('plaster', 1); set('roof', 1, true);
   this.pbrState = 'loading';
 };

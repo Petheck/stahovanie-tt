@@ -239,8 +239,6 @@ Game.prototype.fpsTick = function (dt) {
   HUD.prototype.update = function (dt) {
     _hu.call(this, dt);
     const g = game, p = g.player, v = p.inVehicle;
-    // pri aute a tanku rýchlomer namiesto textového panelu
-    if (v && (v.type === 'car' || v.type === 'tank')) this.set('vehvis', this.el.veh, 'className', 'shadowtxt hidden');
     if (!v) {
       const w = p.weapon;
       if (w.item || w.melee) {
@@ -255,20 +253,33 @@ Game.prototype.fpsTick = function (dt) {
 function drawSpeedo(ctx, v, W, H) {
   const R = Math.min(W, H) * 0.1, cx = W - R - 34, cy = H - R - 30, kmh = Math.abs(v.body.velocity.length()) * 3.6, max = v.type === 'tank' ? 80 : 240;
   const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25, ang = a0 + (a1 - a0) * clamp(kmh / max, 0, 1);
+  // Stupnica a pozadie sa menia iba pri zmene rozmerov alebo typu vozidla.
+  const pad=Math.ceil(R+12);
+  const hud=game.hud;
+  if (hud.dialRadius!==R || hud.dialMax!==max) {
+    hud.dialRadius=R; hud.dialMax=max;
+    const cv=hud.dial ||= document.createElement('canvas');
+    cv.width=cv.height=2*pad;
+    const ctx=cv.getContext('2d'), cx=pad, cy=pad;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, R + 8, 0, Math.PI * 2); ctx.fillStyle = 'rgba(8,9,12,0.72)'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, R * 0.74, a0, a1); ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.lineWidth = 5; ctx.stroke();
+    // stupnica
+    for (let s = 0; s <= max; s += max / 12) {
+      const a = a0 + (a1 - a0) * s / max, big = Math.round(s / (max / 12)) % 2 === 0;
+      ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); ctx.lineTo(cx + Math.cos(a) * (R - (big ? 11 : 6)), cy + Math.sin(a) * (R - (big ? 11 : 6)));
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = big ? 2 : 1; ctx.stroke();
+      if (big) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = `600 ${Math.round(R / 8.5)}px Segoe UI, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(Math.round(s)), cx + Math.cos(a) * (R - 22), cy + Math.sin(a) * (R - 22)); }
+    }
+    ctx.restore();
+  }
   ctx.save();
-  ctx.beginPath(); ctx.arc(cx, cy, R + 8, 0, Math.PI * 2); ctx.fillStyle = 'rgba(8,9,12,0.72)'; ctx.fill();
-  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.stroke();
+  ctx.drawImage(hud.dial,cx-pad,cy-pad);
+  ctx.lineWidth=5;
   // otáčky – vnútorný oblúk
   const rpm = clamp((v.rpm || 900) / 6500, 0, 1);
-  ctx.beginPath(); ctx.arc(cx, cy, R * 0.74, a0, a1); ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.lineWidth = 5; ctx.stroke();
   ctx.beginPath(); ctx.arc(cx, cy, R * 0.74, a0, a0 + (a1 - a0) * rpm); ctx.strokeStyle = rpm > 0.85 ? '#ff4a3a' : '#ff9a3c'; ctx.stroke();
-  // stupnica
-  for (let s = 0; s <= max; s += max / 12) {
-    const a = a0 + (a1 - a0) * s / max, big = Math.round(s / (max / 12)) % 2 === 0;
-    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); ctx.lineTo(cx + Math.cos(a) * (R - (big ? 11 : 6)), cy + Math.sin(a) * (R - (big ? 11 : 6)));
-    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = big ? 2 : 1; ctx.stroke();
-    if (big) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = `600 ${Math.round(R / 8.5)}px Segoe UI, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(Math.round(s)), cx + Math.cos(a) * (R - 22), cy + Math.sin(a) * (R - 22)); }
-  }
   // ručička
   ctx.beginPath(); ctx.moveTo(cx - Math.cos(ang) * 10, cy - Math.sin(ang) * 10); ctx.lineTo(cx + Math.cos(ang) * (R - 4), cy + Math.sin(ang) * (R - 4));
   ctx.strokeStyle = '#ff3b2f'; ctx.lineWidth = 3; ctx.shadowColor = '#ff3b2f'; ctx.shadowBlur = 8; ctx.stroke(); ctx.shadowBlur = 0;

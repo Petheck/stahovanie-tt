@@ -392,14 +392,14 @@ class AIDriver {
 const HEAT_LEVELS = [0, 1, 120, 260, 450, 700];
 class WantedSystem {
   constructor() {
-    this.heat = 0; this.stars = 0; this.lastSeen = -100; this.decayT = 0; this.disabled = false;
+    this.heat = 0; this.stars = 0; this.lastSeen = -100; this.decayT = 0; this.disabled = !CITY_AI;
     this.lastKnown = new THREE.Vector3();
     this.spawnT = 0; this.units = []; this.thefts = new WeakSet();
   }
   get seen() { return game.time - this.lastSeen < 1.2; }
   reportSeen() { this.lastSeen = game.time; this.lastKnown.copy(game.focusPos); }
   addHeat(h, minStars = 0) {
-    if (this.disabled || (game.player && game.player.dead)) return;
+    if (!CITY_AI || this.disabled || (game.player && game.player.dead)) return;
     const before = this.stars;
     this.heat = Math.max(this.heat + h, HEAT_LEVELS[minStars]);
     this.heat = Math.min(this.heat, 900);
@@ -407,7 +407,7 @@ class WantedSystem {
     if (this.stars > before) { this.reportSeen(); game.audio.ui(520, 0.12, 'square', 0.08); setTimeout(() => game.audio.ui(700, 0.12, 'square', 0.08), 130); }
   }
   updateStars() { let s = 0; for (let i = 1; i <= 5; i++) if (this.heat >= HEAT_LEVELS[i]) s = i; this.stars = s; }
-  setLevel(n) { this.heat = HEAT_LEVELS[n]; this.updateStars(); this.reportSeen(); }
+  setLevel(n) { if (!CITY_AI) return; this.heat = HEAT_LEVELS[n]; this.updateStars(); this.reportSeen(); }
   reset() { this.thefts = new WeakSet(); this.decayT = 0; this.heat = 0; this.stars = 0; this.lastSeen = -100; for (const u of this.units) if (!u.v.destroyed) u.v.remove(); this.units.length = 0; }
   inBase(pos) {
     const ax = game.world.absX(pos.x), az = game.world.absZ(pos.z);

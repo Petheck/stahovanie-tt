@@ -1,11 +1,32 @@
 # PIEŠČANY – prehľad projektu pre AI / vývojára
 
+[Optimalizácia fyziky a vykresľovania](dev/OPTIMALIZACIA.md) · [Merania](dev/MERANIA.md)
+
+## Režim bez NPC
+
+V `dev/src/01_core.js` je `CITY_AI = false`. Na obnovenie simulácie nastav true a spusti `bash dev/build.sh` z priečinka hra.
+Opis chodcov, dopravy, MHD, polície, vojakov a ich testov nižšie platí pre zapnutú simuláciu.
+Navigácia hráča, semafory, zastávky, parkovanie, letisko a sieťoví hráči zostávajú aktívni.
+
+Meranie spúšťaj z `dev` pri bežiacom HTTP serveri v priečinku hra. Nastav GAME_URL na koreň servera.
+- `SAMPLES=100 node test/city-cost.js` zmeria chôdzu, nástup, jazdu a výstup v profile Balanced pri 1920 × 1080. Pre porovnanie s pôvodnou verziou nastav aj BASELINE=1. Bez SAMPLES sa kreslí len snímka pešo a v aute. Počítadlá zahŕňajú všetky priechody. Čítanie pixela čaká na dokončenie grafických príkazov a ovplyvňuje čas.
+- `node test/city-route.js` opakuje presun podľa GPS k letisku a späť. Vzorkuje kreslenie na troch miestach každého úseku a pamäť JS po vynútenom GC.
+- `node test/fleet.js` overí deväť áut na izolovanej trati, parkovanie a príchod a odchod sieťového modelu.
+
 > Tento súbor je vstupný bod pre ďalšiu AI (alebo človeka), ktorá bude pokračovať vo vývoji.
 > Prečítaj ho celý pred akoukoľvek zmenou. Krátke pravidlá sú aj v `hra/CLAUDE.md`.
 
+## Optimalizované podklady
+
+- Bežný build naďalej spúšťa `bash dev/build.sh` v priečinku hra. Komprimované podklady sú v Gite.
+- Budovy v `098a_city.js` používajú sektory 256 m. Jeden indexový buffer obsahuje v poradí základné plochy vrátane veží, balkóny so vstupmi a drobné oplechovanie. Dohľad riadi `setDrawRange` podľa projekcie, najbližšieho bodu sektora a rýchlosti. Geometriu neprestavuj pri prechode hranice.
+- Zdroj vozidiel ostáva v `dev/src/098zz_fleet_data.js`. Pri zmene dát nainštaluj v dev `npm install --no-save --no-package-lock meshoptimizer@0.22.0`, spusti `node tools/pack-fleet.js`, `node test/fleet-decode.js` a `bash build.sh`. Hra vkladá iba `098zz_fleet_packed.js` s dekódermi pod licenciou MIT. Worker dekóduje všetkých 18 variantov a odovzdá polia prenosom vlastníctva. Pri nedostupnom workeri sa modely pripravia v hlavnom vlákne. Záložný dekóder funguje aj bez WebAssembly.
+- Štyri farebné mapy v `tex` majú verzie KTX2 aj JPEG. Na ich obnovu použi `BASISU=/cesta/k/basisu bash dev/tools/pack-textures.sh` s Basis Universal 1.15. Zachovaj zvislé prevrátenie kvôli orientácii UV. Prehliadač používa najviac dva workery na prevod do podporovaného formátu GPU.
+- Pri HTTP teste s podporou kompresie použi v dev `CHECK_ASSETS=1 PROFILE=high node test/city-cost.js`. Náhradné načítanie otestuje `NO_WORKERS=1 node test/environment.js`. Výsledky porovnania sú v `dev/MERANIA.md`.
+
 ## Aktuálne rozšírenia
 
-- Povrchy po daždi sú v `098zz_surfaces.js`. Geometriu generuje `098s_roads.js`, zrkadlový pohľad sa volá po výbere viditeľných objektov v `098z_perf.js`. Vrstva 28 je vyhradená pre odrazy. Materiály čítajúce zrkadlovú textúru na ňu nepatria.
+- Povrchy po daždi sú v `098zz_surfaces.js`. Geometriu generuje `098s_roads.js`. Mláky, autá a voda používajú spoločnú nočnú panorámu `cityReflection()`. Vrstva 28 sa už osobitne nekreslí.
 - `098k_grove.js` dopĺňa rastliny z `098k_veg.js`. Kompaktná geometria z používateľových príloh je v `098k_meshdata.js`. Na bežné zostavenie stačí build.sh. Pri zmene modelov použi `tools/vegetation.py` s pôvodnými FBX podľa komentára v skripte.
 - V `hra/dev` spusti `node test/erosion.js` a `node test/grove.js`. Kontrolu hry cez HTTP s Playwrightom spustíš cez `GAME_URL=http://127.0.0.1:8080/ node test/environment.js`, prípadne doplň `--low`.
 
@@ -38,7 +59,7 @@
   mosty, zastávky MHD, lampy, značky… z otvorených mapových dát.
 - Vždy **noc** (23:30), veľa svetiel, bloom, tiene. Celý text v hre je **po slovensky**.
 - Hráč chodí v **1. osobe**, vo vozidlách je kamera v 3. osobe. Zbrane, koleso predmetov (Tab), vodka, snack,
-  hviezdy hľadanosti, polícia, vojenský vrtuľník, poškodenie áut, padajúce stromy a značky, autobus MHD,
+  hviezdy hľadanosti, polícia, vojenský vrtuľník, poškodenie áut, padajúce lampy a značky, autobus MHD,
   **multiplayer** (prezývka, vidíte sa na mape, môžete po sebe strieľať).
 - Je to **jeden súbor `hra/index.html`** (~3,3 MB), knižnice three.js r160 a cannon-es 0.20 z CDN (importmap).
 - Publikované ako Claude artefakt: https://claude.ai/artifact/PYdqF2K5TYUw3gT5Mczdap
@@ -86,7 +107,7 @@ a `node --check`.
 |---|---|
 | `00_shell.html` | HTML, CSS, HUD, obrazovka načítania (%), importmap |
 | `01_core.js` | konštanty, kolízne skupiny `CG`, vstup, zvuk (WebAudio syntéza), pomocné funkcie |
-| `02_world.js` | scéna, svetlá (slnko/mesiac s tieňom), obloha, zem (nekonečná rovina), **plávajúci počiatok** |
+| `02_world.js` | scéna, svetlá (slnko/mesiac), obloha, zem (nekonečná rovina), **plávajúci počiatok** |
 | `03_base.js`, `03_airfield.js` | letecká základňa Kobalt, hangáre podľa `FLIGHT_LINE`, geometria, povrchy, svetlá a trasy v areáli |
 | `07_jet.js`, `08_heli.js` | letová fyzika, podvozok, regulácia kolektívu, magnet Byvola. Test cez `node test/airfield.js` |
 | `04_effects.js` | častice, výbuchy, stopovky, **`physRay`** (všetky lúče hry, budovy analyticky, terén analyticky) |
@@ -108,19 +129,19 @@ a `node --check`.
 | `098f_fps.js`, `098o_gameplay.js` | 1. osoba, predmety, koleso (Tab), vodka/opitosť, HUD rýchlomera |
 | `098g_pbr.js`, `098k_*` | PBR textúry, vegetácia: stromy (karty listov, impostory), **3D tráva** (blízka + vzdialený prstenec), rastliny |
 | `098h_infra.js` | mobiliár zo skutočných polôh (lavičky, zastávky, koše, stĺpy VN, …), tabule podnikov |
-| `098i_weather.js`, `098j_profiles.js` | počasie, grafické profily LOW/MEDIUM/HIGH/ULTRA |
-| `098m_night.js` | vždy noc, svetlá lámp (aj s tieňom), svetlá áut |
+| `098i_weather.js`, `098j_profiles.js` | počasie, jednotný profil Balanced |
+| `098m_night.js` | vždy noc, svetlá lámp, svetlá áut |
 | `098p_facade.js` | **3D stavebnica fasád** v okolí kamery (prompt `BUDOVY_HYPERREALIZMUS.md`): okná s ostením, šambránou, rámom a sklom s izbou za oknom (interior mapping, záclony, odraz), balkóny so zábradliami a obsahom, vchody (portál, strieška, dvere, číslo, zvončeky), výklady s markízami, mriežky, klimatizácie, satelity, káble, skrinky, bleskozvody, rímsy, sokel, zvody; typológia budov `facStyle` (A–G), pravidlo balkónov `facBalMask`, hash `facHash` (JS = GLSL), svetlo ďalších 16 lámp na fasádach `FAC_U`, svetelná hmla `FacHalos` |
-| `098q_damage.js` | poškodenie áut (dym → výbuch), preliačiny, lámanie stromov, zabitie vodiča |
+| `098q_damage.js` | zásahy vozidiel zbraňami, kolízne telesá stromov |
 | `098r_multiplayer.js` | multiplayer cez `claude.use('room')` (presence) |
 | `098s_roads.js` | **cesty**: križovatky so zaoblenými rohmi, súvislé pásy, chodníky s obrubníkmi, vodorovné značenie, prispôsobenie terénu |
 | `098t_street.js` | fyzické obrubníky (12 cm), dopravné značky (zvaliteľné) |
 | `098u_bus.js` | MHD: model midibusu, 11 reálnych liniek, cestovný poriadok ≤ 240 s, stanica so stojiskami, nástup/výstup, únos |
 | `098v_bridges.js` | 3D mosty (doska, piliere, zábradlie, lampy, fyzika mostovky) |
 | `098w_colliders.js` | **hitboxy** všetkých objektov (lampy, mobiliár, zvodidlá) – zásobník telies okolo hráča |
-| `098x_shadows.js` | kontaktné tiene áut a ľudí, mesačné tiene, počet tieňových svetiel |
-| `098y_crash.js` | **nárazy**: preliačiny a škrabance áut podľa rýchlosti v mieste nárazu, lámanie lámp/stĺpov, odhodenie mobiliáru, hydrant, praskliny budov |
-| `098z_perf.js` | **výkon vykresľovania a plynulosť**: tiene lámp, skrývanie za hmlou, maska trávy po krokoch, šablóny áut, zásobník postáv, dynamické rozlíšenie |
+| `098x_shadows.js` | kontaktné tiene áut a ľudí, mesačný svit, počet svetiel |
+| `098y_crash.js` | jednoduchý pád pouličnej lampy v pôvodnej inštancii, zhasnutie a reset |
+| `098z_perf.js` | **výkon vykresľovania a plynulosť**: výber LOD, skrývanie za hmlou, maska trávy po krokoch, šablóny áut, zásobník postáv, pevné rozlíšenie |
 | `098zz_station.js` | **stanica Pieščany podľa fotiek**: výpravná budova (krídla, štít, priechod s WC a rampou, vstupný prístrešok, schody, sokel, okná s mrežami), predstaničný priestor (dlažba, stĺpiky, stojany, bicykle, lampy, značky), nástupištia (dlažba, zámková dlažba, hmatové pásy, žlté čiary), prístrešky (betónový, oceľový s polykarbonátom), koľajisko (štrk, pražce, koľajnice), trakčné vedenie, vlak a cisterny, výťah a vstupy do podchodu, AS (prístrešky s nápisom, ostrovčeky s červenými obrubníkmi, stanovištia, lavičky, automat, biele zábradlia), pergola „AS PIEŠČANY“, kiosk s krytým stojanom bicyklov, park s lotosovou fontánou, červená veža |
 | `99_start.js` | štart, postup podľa skutočných fáz, prvý obraz a PBR na pozadí |
 | `intro.html`, `intro.css`, `access.js` | vstupná obrazovka, účet cez /enter, výber postavy a lokálny režim |
@@ -140,40 +161,45 @@ a `node --check`.
   Objekt, v ktorom práve stojí vozidlo (spawn/teleport), sa nezapne, aby sa auto nezaklinilo; už aktívny ostáva.
   Zábradlia/zvodidlá mostov berú `city.railSegs` – kúsky ≤ 4 m bez tých, ktoré by stáli na inej vozovke
   (súbežné pásy diaľnice). Lampy sa negenerujú na vozovke inej cesty (križovatky).
-- **Nárazy** (`098y_crash.js`): `Vehicle._onCollide` beží pred riešením kontaktu (rýchlosť je ešte pred nárazom).
-  Objekt z `COLL_SHAPES` má prah v `CRASH_PROPS` (`fall` = zlomí sa a padne, `knock` = odletí ako dynamické teleso,
-  inak pevný); zničené položky sa značia v `colliders.dead`, telesá sa menia až mimo kroku fyziky (`crash.update`).
-  Karoséria sa deformuje v mieste kontaktu (`carDent2`, hĺbka podľa rýchlosti, geometria sa pri prvom náraze
-  naklonuje), škrabance sú nálepky na `car.root`, praskliny na budovách nálepky v `base.group`.
+- **Nárazy** používajú pôvodnú kolíziu bez poškodenia auta. Pre pouličné lampy (zdroj 2) sa po fyzikálnom kroku vypne teleso, svetlo a žiara. Matica stĺpa sa otočí v pôvodnej dávke. Značky spravuje StreetSigns. F9 oboje obnoví.
+- **Riešič** ContactSolver pripraví zoznam účastníkov rovníc a deleguje výpočet na GSSolver z cannon-es. Pri aktualizácii knižnice over, že GSSolver stále číta zo sveta len bodies. Porovnanie spustí `node test/contact-solver.js`.
+- **Ulice a HUD** používajú predpočítané kvádre obrubníkov (Worker s lokálnou náhradou), opakovane používané zoznamy blízkych objektov, rozložené kontroly viditeľnosti sektorov a uloženú vrstvu minimapy a stupnice rýchlomera.
 - **Chodníky**: príznak `flags & 1` = ulica má zvýšený chodník s obrubníkom. `inferSidewalks` (098s) ho doplní uliciam,
   pri ktorých je chodník zakreslený ako samostatná cestička tesne pri okraji (poloha ulíc sa nemení).
   Prerušovaná čiara cestičky sa nekreslí pri uliciach.
 - **Zem**: rovina 24 km je mriežka 128×128 s posunom hĺbky dozadu – jeden obrovský trojuholník mal pri nízkom
   pohľade nepresnú hĺbku a zem „prerazila“ asfalt (cesta vyzerala ako trávnik s čiarami).
-- **Tiene**: tieňové mapy len od reflektorov/lámp (noc), preto pod autami a postavami sú navyše kontaktné tiene
-  (`098x_shadows.js`, instancované, veľkosť z fyzikálneho tvaru) a mesačné svetlo; profil ULTRA má GTAO.
+- **Tiene** sú kontaktné a statické. Svetlá ostávajú aktívne bez tieňových máp.
+  Inštancie v `098x_shadows.js` zahŕňajú aj hráčov a autá zo siete.
 - **Výkon – pravidlá (cieľ 60 FPS, žiadne sekanie pri presune mestom)**:
   - Fyzika: `HashBroadphase` namiesto SAP (páry aj lúče len v okolí, statické telesá pod y < −60 sa ignorujú →
     zásobníky telies telesá **neodoberajú**, len ich odparkujú pod mapu), `FastCollisionMatrix` (cannon-es inak
     nuluje N²/2 položiek každý krok). Autá bez vodiča po ustálení zaspia a nepočítajú lúče kolies.
     Zásobníky (obrubníky, objekty, budovy) menia tvar len novým telesám; posun počiatku mriežku neprestavuje.
-  - Kreslenie: veľké statické siete sa delia `splitGeoTiles` (cesty 512/1024 m, trávniky a voda 1024 m) s dohľadom
+  - Kreslenie: veľké statické siete sa delia `splitGeoTiles` (cesty 224/320/768 m, trávniky a voda 1024 m) s dohľadom
     podľa druhu; terén a statické objekty za hmlou sa nekreslia; vozidlá ďalej ako 750 m sa skryjú;
-    tiene lámp (reflektory) kreslia len autá, ľudí a blízke stromy a prepočítavajú sa striedavo (každá 2. snímka).
+    detailné stromy mimo záberu vynecháva `VegTrees.cullDetail` ešte pred nahraním matíc.
   - Pri štarte sa pripraví okolie, autá, postavy, materiály a odrazy pred vstupom.
     Varianty stromov sa pripravujú pri štarte. Po zmene modelov stromov obnov atlas vzdialených stromov
     cez `node test/bake-trees.js` so statickým GAME_URL a znova spusti `bash build.sh`.
     Server posiela herný modul oddelene s kompresiou gzip a adresou odvodenou z obsahu.
     Používateľské údaje sú len v necachovanej vstupnej stránke a odpovediach API.
-  - Rozlíšenie riadi hráč. Automatika upravuje dohľad detailov a frekvenciu odrazov.
-    Vstup do auta a čas simulácie preverí node test/drive-cost.js (PROFILE=low alebo high).
+  - Balanced používa aspoň 1080 px na kratšej strane, FXAA po prevode do sRGB a menší buffer pre bloom. Dosah detailov je nezávislý od FPS.
+    Vstup do auta a čas simulácie preverí node test/drive-cost.js (PROFILE simuluje staré uložené nastavenie).
   - Meranie: `test/prof.js` (rozpis snímky po systémoch + špičky pri jazde mestom), `test/cpuprof.js` (CPU profil),
     `test/callbreak.js` (volania kreslenia podľa systému), `test/rendstat.js`, `test/spawncost.js`.
+  - **Optimalizácia (december 2026, `098z_perf.js`)** – merania `test/bench.js` (štart, chôdza, nástup do 3 áut, jazda,
+    pevné pohľady; `LABEL=… node test/bench.js` → `out/bench_<LABEL>.json`, porovnanie `node test/benchcmp.js A B`),
+    `test/startprof.js` (CPU profil štartu a nástupu), `test/loadprof.js` (fázy načítania), `test/cmpshots.js` (snímky pred/po):
+    - Inštančné siete s `count = 0` sa počas `Game.render` dočasne skryjú (inak stoja prípravu kreslenia v každom prechode).
+    - Fasády: ozdobné oblúky zábradlí (`FAC_FINE`) sa stavajú len do 50 m od hráča.
+    - Krídla dverí autobusu: 2 skupiny materiálu namiesto 6. `City.dist2D` má predpočítaný sin/cos.
+    - `warmup()` pred štartom spustí `streetTick` (obrubníky, štrk, autobusy MHD) → prvá snímka po štarte nič nestavia.
 - **Výkon**: statická geometria je zlúčená/instancovaná po dlaždiciach s vypínaním podľa vzdialenosti;
   pamäť geometrie sa po nahratí do GPU uvoľní (`freeAfterUpload`). **Nikdy neukladaj closure z `buildRoads`**
   (podrží celý rozsah s poliami geometrie – stovky MB).
 - **Shader patche** cez `onBeforeCompile` (budovy, tráva, voda, zem); výškový terén v shaderi cez `TERR.GLSL`.
-- **Noc**: výška času fixná, `NIGHT_LIGHTS[profil]` = [bodové svetlá, reflektory s tieňom]; bloom so
+- **Noc**: čas je pevný. `BALANCED` určuje počet bodových svetiel a reflektorov bez tieňov. Bloom so
   sanitizáciou NaN/extrémov (inak vznikajú štvorcové „žiary“).
 
 ## 5. Dáta a ich pôvod
@@ -187,7 +213,7 @@ a `node --check`.
 - `cd hra/dev && npm install` (three, cannon-es); Playwright + Chromium sú v prostredí predinštalované.
 - `node test/run.js` – štart hry; `test/*.js` – špecializované testy (fyzika `phys`, doprava `traffic`,
   polícia `police`, poškodenie `damage`, hranica `border`, 1. osoba `fps`, obrubníky+značky `street`,
-  breh `bank`, most `bridgedrive`, autobus `bus`, kolízie `colliders`, nárazy `crash`, výkon `perf`/`prof`, chodníky `walkshot`,
+  breh `bank`, most `bridgedrive`, autobus `bus`, kolízie `colliders`, nárazy `crash`, výkon `perf`/`prof`/`bench`, chodníky `walkshot`,
   načítavacia obrazovka `loadui`, OD Prior `prior`, snímky `cams.js`
   (`CAMS='[["meno",px,py,pz,tx,ty,tz]]' DAY=1 node test/cams.js`)).
 - Headless beží na SwiftShader (pomalé). **Kontajner má ~6–8 GB limit**: dlhé synchrónne simulácie
@@ -202,7 +228,7 @@ a `node --check`.
 - Skutočná mapa celého mesta (21 700 budov, 7 000 úsekov ciest) s reálnymi polohami mobiliáru a zastávok.
 - Čisté cesty: zaoblené križovatky, obrubníky, značenie, značky; most a brehy Váhu v 3D; kopce Banky.
 - Hrateľná slučka: chôdza/jazda, zbrane, polícia a hviezdy, poškodenie, autobus, multiplayer.
-- Noc s osvetlením, tieňmi lámp a mesiaca, kontaktnými tieňmi, bloomom; 4 grafické profily.
+- Noc s osvetlením, kontaktnými tieňmi, bloomom a profilom Balanced.
 
 ### Slabiny (úprimne)
 1. **Budovy** sú procedurálne kvádre s generovaným vzorom okien; strechy často jednotne sivé, fasády
@@ -210,10 +236,10 @@ a `node --check`.
    Napoleonské kúpele, kostoly) – modelované len typovo.
 2. **Postavy** sú z jednoduchých tvarov bez kostrovej animácie; chodci majú jednoduché AI (chodia po čiare, utekajú).
 3. **Autá**: sedan a kombi v 20 farbách + džíp, autobus, tank; doprava bez radenia do pruhov
-   a bez reálnych semaforov na väčšine križovatiek; cieľ 6 až 16 áut podľa profilu.
+   a bez reálnych semaforov na väčšine križovatiek; iba pri zapnutej simulácii.
 4. **Obsah**: tri krátke zákazky, obchod, garáž a ukladanie. Chýba dlhšia príbehová kampaň.
-5. **Svetlo**: reálnych svetiel je málo (7–9 + 2–6 s tieňom), ostatné lampy sú falošné svetelné škvrny.
-   Mesačný tieň pokrýva len okolie hráča (jedna tieňová mapa).
+5. **Svetlo**: reálnych svetiel je málo (7–9 + 2–6 reflektorov), ostatné lampy sú falošné svetelné škvrny.
+   Tieňové mapy sú vypnuté aj pre mesiac.
 6. **Voda**: nedá sa plávať; koryto je pochôdzne pod hladinou.
 7. **Multiplayer**: len prítomnosť (poloha, streľba) – premávka, chodci a polícia sú u každého vlastné;
    zásahy overuje klient.
@@ -228,8 +254,7 @@ a `node --check`.
 2. **Postavy s kostrou**: CC0 glTF postavy (napr. Quaternius „Ultimate Animated Characters“) s animáciami
    chôdze/behu/streľby, ragdoll pri smrti.
 3. **Vozidlá**: viac CC0 modelov (hatchback, kombi, dodávka, nákladné auto, taxík, polícia, sanitka),
-   blikače, stierače; deformácia v mieste nárazu už je (`098y_crash.js`) – ďalej odpadnuté diely (nárazník, dvere),
-   rozbité sklá a svetlá, zníženie výkonu motora po náraze.
+   blikače a stierače.
 4. **Doprava a chodci**: jazdné pruhy, odbočovanie s blinkrami, semafory na hlavných križovatkách
    (reálne polohy sú len 13), prechody s chodcami, autobusy viacerých liniek, parkovanie a vyparkovanie.
 5. **Hrateľnosť**: misie (taxi, kuriér, polícia), peniaze, obchody (zbrane, oblečenie), garáž, ukladanie
