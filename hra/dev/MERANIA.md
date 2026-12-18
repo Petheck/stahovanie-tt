@@ -1,5 +1,79 @@
 # Meranie jazdy v Pieščanoch
 
+## Balanced pri 1920 × 1080
+
+Chromium s CPU rendererom SwiftShader, lokálny HTTP server, pevný seed 12345, Porsche Cayman GT4 pri gymnáziu. Obe verzie boli overené s rozmermi 1920 × 1080 pre WebGL aj postproces. Stĺpec Balanced zachytáva dva samostatné rozjazdy s podrobnými časovačmi a uložením dvoch PNG mimo meraných úsekov. Pôvodný build nemal novú stanicu. Pri porovnávaní časov počítaj s réžiou merania, premenlivou záťažou CPU a s tým, že každý z dvoch záberov sa meral iba raz na beh.
+
+| Veličina | Pôvodná vysoká kvalita dc169a8 | Balanced 5310ae9 |
+|---|---:|---:|
+| Pripravené UI (s) | 55,64 | 35,84 / 38,11 |
+| Volania kreslenia pešo | 1 398 | 348 |
+| Trojuholníky pešo | 6 500 451 | 997 371 |
+| Volania po nastúpení | 1 394 | 294 |
+| Trojuholníky po nastúpení | 6 242 142 | 870 048 |
+| Nastúpenie vrátane prvého kroku (ms) | 17,3 | 15,3 / 15,3 |
+| Priemer simulácie pri rozjazde (ms) | 4,26 | 2,33 / 2,74 |
+| Maximum simulácie pri rozjazde (ms) | 68,7 | 60,1 / 37,4 |
+| Synchrónny záber v aute so spätným čítaním pixela (ms) | 16 670,8 | 7 594,9 / 7 237,7 |
+
+Na fyzickej GPU treba zmerať FPS, 1 % low, čas GPU a VRAM. Zo synchronizovaných záberov ani zo samotnej simulácie sa tieto hodnoty nedajú určiť. Staršie testy pri 640 × 360 nižšie opisujú predchádzajúce zostavy. Pri novom profile sa obraz v malom okne vykreslí aspoň s 1080 px na kratšej strane v rámci limitu grafiky.
+
+### Odkiaľ prichádzajú špičky
+
+Prvý test s maximom 33,8 ms bol bez podrobných časovačov a súbežne s iným testom. Nasledujúce čísla sú nové izolované merania. Po 60 krokoch chôdze a jednom kroku pri nastúpení nasleduje 600 krokov s plynom, každý s dt = 1/60 s. Číslovanie začína nulou. Výlučné časy v ms odpočítavajú vnorené volania. Čas meraný v rámci funkcie môže zahŕňať čakanie na pridelenie CPU alebo zber pamäte.
+
+| Beh a krok | Spolu | Riešič rovníc | Aktualizácia áut | Zvyšok physics.step po odčítaní meraných volaní | HUD | Minimapa | Ostatné vrátane kontaktov a réžie |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| A, 84 | 60,1 | 41,5 | 2,9 | 4,2 | 4,2 | 2,1 | 5,2 |
+| A, 89 | 49,2 | 5,1 | 38,4 | 2,6 | 0,7 | 0,3 | 2,1 |
+| B, 89 | 37,4 | 1,6 | 29,4 | 2,7 | 1,4 | 0,6 | 1,7 |
+
+Pri prvom rozjazde prekročili 16,67 ms dva kroky a pri druhom jeden. Stredné hodnoty ani najvyššie časy jednotlivých funkcií nemožno zamieňať za nameranú dĺžku celého kroku.
+
+### Prvý náraz v kroku 89
+
+Tretí beh s podrobnejším rozdelením geometrie a s CPU 0–3. V kroku 88 trvala simulácia 1,6 ms a Porsche nemalo žiadnu preliačinu ani škrabanec. V kroku 89 pribudla jedna preliačina a jeden škrabanec. Časovače geometrie pokrývajú všetky volania BufferGeometry v tomto kroku. Kategória vozidiel s nárazom pokrýva celé volanie update s čakajúcou kolíziou po odčítaní vnorených meraní.
+
+| Časť kroku 89 | ms | Možné opatrenie |
+|---|---:|---|
+| Výpočet normál | 13,1 | Vopred pripraviť susednosť trojuholníkov a prepočítať normály iba na zasiahnutých vrcholoch a ich susedoch. |
+| Aktualizácia áut s nárazom | 9,8 | Pri načítaní vytvoriť priestorovú mriežku vrcholov karosérie, aby sa pri preliačine nemusel skenovať celý model. |
+| Fyzika vrátane riešiča, kontaktov a masky terénu | 4,3 | Zmerať počet aktívnych kontaktov. Ponechať pevný krok a jazdné vlastnosti. |
+| Obalová guľa geometrie | 1,4 | Pri prvom poškodení použiť konzervatívny obal, presný prepočet odložiť. |
+| Klonovanie geometrie | 0,8 | Kopírovať iba zasiahnuté časti a uvoľniť ich pri odstránení auta. |
+| HUD a minimapa | 1,2 | Prekresliť iba zmenené prvky. |
+| Ostatné vrátane bežnej aktualizácie áut a réžie | 1,9 | Doplniť trasovanie hlavného vlákna Chromium. |
+| **Spolu** | **32,5** | |
+
+Nad 16,67 ms sa dostali 4 zo 600 krokov. V najdlhšom kroku 60 ešte nebola poškodená karoséria. Z 50,8 ms zostalo 46,6 ms mimo časovačov. Bez stopy prehliadača sa príčina nedá určiť. Návrhy v tabuľke sú ďalšie možnosti optimalizácie.
+
+### Kontrolné prejazdy
+
+- `city-route.js` nasmeroval Nissan GT-R po 3,55 km trase od gymnázia po bránu letiska a späť, dvakrát v každom smere. Pri 18 952 krokoch a 12 vykreslených vzorkách bolo 110 až 333 volaní a 179 235 až 829 542 trojuholníkov. JS heap po vynútenom zbere pamäte bol 148, 149, 148 a 149 MB. WebGL bez chýb. Test nedokazuje stabilitu pri hodinovej hre.
+- `prof.js` presúval Audi A7 po GPS pri 45 m/s bez vykresľovania 3D scény. HUD a minimapa ostali aktívne. Pri štandardnom behu sa zaznamenalo 67 intervalov obmedzenia CPU v celej skupine procesov, pri kontrolnom behu na štyroch logických CPU žiadny. Dva behy nestačia na určenie príčinnej súvislosti.
+
+| 6 000 krokov | Priemer | P95 | P99 | Max | Nad 16,67 ms |
+|---|---:|---:|---:|---:|---:|
+| Bežné plánovanie | 2,48 | 4,8 | 11,2 | 120,6 | 28 |
+| Procesy pripnuté na CPU 0–3 | 2,19 | 4,3 | 7,5 | 103,9 | 9 |
+
+Pri kroku 3 s dĺžkou 120,6 ms klesol odhad obsadenej JS pamäte o 696,1 MB. Celkovo 110,9 ms bolo mimo meraných funkcií. Možný zber odpadu musí potvrdiť stopa V8. V kontrolnom behu zostalo pri kroku 976 z celkových 103,9 ms nepriradených 50,2 ms, fyzikálna aktualizácia áut mala 26,6 ms a riešič 6,4 ms. V inom kroku (2548) sa z 48,6 ms zaznamenalo 37 ms pri HUD.
+
+### Zopakovanie
+
+Z priečinka dev s nastaveným GAME_URL na HTTP server hry a CHROMIUM na spustiteľný súbor prehliadača. Každý príkaz spusti samostatne. Pre pôvodný index z dc169a8 nastav BASELINE=1 a PROFILE=high bez CHECK_ASSETS. V aktuálnom builde PROFILE len simuluje staré uložené voľby.
+
+```sh
+export VW=1920 VH=1080
+CHECK_ASSETS=1 SHOTS=out/balanced OUTJSON=/tmp/entry.json node test/city-cost.js
+export RENDER_EVERY=0 SPEED=45 FRAMES=6000
+OUTJSON=/tmp/impact.json CHECK_ASSETS=1 SHOTS=out/impact taskset -c 0-3 node test/city-cost.js
+OUTJSON=/tmp/route.json node test/prof.js
+OUTJSON=/tmp/pinned.json taskset -c 0-3 node test/prof.js
+node test/spikes.js /tmp/entry.json /tmp/route.json /tmp/pinned.json
+node test/city-route.js
+```
+
 ## Druhá optimalizácia – LOD budov, Meshopt, KTX2 a Web Workers
 
 Porovnanie od úplného začiatku. V jednom prostredí sa znovu načítali tri zostavy zo samostatných HTML na rovnakom HTTP serveri. Použitý bol ten istý scenár `test/city-cost.js`, štart pri gymnáziu, Porsche Cayman GT4 v boxe (−3597,38, 992,99), 640 × 360, 100 % rozlíšenie, pevný generátor náhodných čísel, Chromium so SwiftShaderom. Pôvodná verzia ešte nemala novú stanicu. Obe optimalizované verzie ju obsahujú. Výsledky staršieho merania nižšie pochádzajú z iných behov.

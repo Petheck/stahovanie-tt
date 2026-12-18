@@ -16,6 +16,7 @@ process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
     });
     console.log({load});
     await page.click('#startbtn');
+    if(process.env.OUTJSON)await page.evaluate(require('./frame-cost'));
     const result=await page.evaluate(({samples,capture})=>{
       const g=window.__game,r=g.renderer,gl=r.getContext(),pixel=new Uint8Array(4);
       if ('station' in g && !g.station) throw Error("Stanica sa nenačítala");
@@ -54,8 +55,12 @@ process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
       const vehicle=draw('driveShot'),times=[],wall=[];
       const fullDetail=car.chassisGroup.visible&&!car.farModel?.visible&&car.wheelMeshes.every(m=>m.visible);
       g.input.keys.add('KeyW');
+      const acc=window.__acc;
+      if(acc)window.traceSteps=[];
       for(let i=0;i<600;i++){
+        if(acc)for(const k in acc)acc[k]=0;
         const t=performance.now();step();times.push(performance.now()-t);
+        if(acc)window.traceSteps.push({f:i,t:+times[i].toFixed(2),costs:window.__frameCosts(),dents:car.dents||0,scratches:car.scratches?.length||0});
         if(i<samples){draw();wall.push(performance.now()-t);}
       }
       g.input.keys.clear();
@@ -77,11 +82,12 @@ process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
         omitted+=(counts[0]-geometry.drawRange.count)/3;
       }
       return {fullDetail,lod,omitted,worker:g.fleetWorker,ktx:g.ktxMaps,pbr:g.pbrState,ax,az,frames:wall.length,fps:fps(wall),low:wall.length>=100?fps(wall.slice(0,Math.ceil(wall.length/100))):null,worst:wall[0],foot,entry,vehicle,model:car.name,driving,exited:!g.player.inVehicle,
-        mean:times.reduce((a,b)=>a+b)/times.length,p99:times[594],max:times[599],
+        mean:times.reduce((a,b)=>a+b)/times.length,p99:times[Math.ceil(times.length*.99)-1],max:times[599],
         npcs:g.civilians.length+g.soldiers.length+g.ais.length,
         traffic:g.vehicles.filter(v=>v.traffic||v.isBus).length,
         shadows:r.shadowMap.enabled,width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,postWidth:g.composer?.renderTarget1.width,postHeight:g.composer?.renderTarget1.height,gl:gl.getError()};
     },{samples:Number(process.env.SAMPLES||0),capture:!!process.env.SHOTS});
+    if(process.env.OUTJSON)require('node:fs').writeFileSync(process.env.OUTJSON,JSON.stringify(await page.evaluate(()=>window.traceSteps)));
     if(process.env.SHOTS){
       const fs=require('node:fs');
       fs.mkdirSync(process.env.SHOTS,{recursive:true});
