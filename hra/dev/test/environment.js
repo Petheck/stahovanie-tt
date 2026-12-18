@@ -37,7 +37,7 @@ if(process.env.NO_WORKERS)process.env.INIT+='window.Worker=undefined;';
     const config=await page.evaluate(()=>{
       g.settings.save();
       const saved=JSON.parse(localStorage.getItem('zakladna_kobalt_nastavenia4'));
-      return [saved.volume,saved.sens,saved.profile,g.renderer.getPixelRatio()===devicePixelRatio,
+      return [saved.volume,saved.sens,saved.profile,g.canvas.width===1920 && g.canvas.height===1080 && g.composer.renderTarget1.width===1920,
         g.composer.renderTarget1.samples,g.fxaa.uniforms.resolution.value.x*g.canvas.width,
         g.plots.veg.R,g.cityGrass.U.uR.value,!!document.querySelector('#setProfile,#setRes,#setMsaa,#setPost,#setAutoQ')];
     });
@@ -86,6 +86,16 @@ if(process.env.NO_WORKERS)process.env.INIT+='window.Worker=undefined;';
     });
     console.log(rain);
     assert.ok(rain.wet>0 && !rain.error);
+    // Ani malá zmena okna, ani otočenie nesmie vrátiť nižšie rozlíšenie.
+    for(const [width,height,w,h] of [[640,360,1920,1080],[450,800,1080,1920],[2560,1440,2560,1440]]){
+      await page.setViewportSize({width,height});
+      const sizes=await page.evaluate(()=>{
+        g.onResize();
+        const gl=g.renderer.getContext(), rt=g.composer.renderTarget2;
+        return [gl.drawingBufferWidth,gl.drawingBufferHeight,rt.width,rt.height];
+      });
+      assert.deepEqual(sizes,[w,h,w,h]);
+    }
     assert.deepEqual(errors.filter(s=>/^error:|pageerror|shader error|INVALID_OPERATION|feedback loop/i.test(s)),[]);
   }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

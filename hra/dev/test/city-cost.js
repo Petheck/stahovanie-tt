@@ -6,7 +6,7 @@ process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
   let seed=12345;
   Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);`;
 (async()=>{
-  const {browser,page,errors}=await open({w:640,h:360});
+  const {browser,page,errors}=await open({w:+process.env.VW||1920,h:+process.env.VH||1080});
   try {
     page.setDefaultTimeout(240000);
     const load=await page.evaluate(()=>{
@@ -80,7 +80,7 @@ process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
         mean:times.reduce((a,b)=>a+b)/times.length,p99:times[594],max:times[599],
         npcs:g.civilians.length+g.soldiers.length+g.ais.length,
         traffic:g.vehicles.filter(v=>v.traffic||v.isBus).length,
-        shadows:r.shadowMap.enabled,width:r.domElement.width,gl:gl.getError()};
+        shadows:r.shadowMap.enabled,width:gl.drawingBufferWidth,height:gl.drawingBufferHeight,postWidth:g.composer?.renderTarget1.width,postHeight:g.composer?.renderTarget1.height,gl:gl.getError()};
     },{samples:Number(process.env.SAMPLES||0),capture:!!process.env.SHOTS});
     if(process.env.SHOTS){
       const fs=require('node:fs');
@@ -96,8 +96,13 @@ process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
       assert(result.worker && result.lod.every(n=>n>0) && result.omitted>0);
       assert(result.fullDetail && result.ktx===4 && result.pbr==='ok');
     }
-    assert(result.driving&&result.exited&&result.width===640&&!result.gl);
+    assert(result.driving&&result.exited&&!result.gl);
     assert(!errors.some(x=>/pageerror|shader error/i.test(x)),errors.join('\n'));
-    if(!process.env.BASELINE)assert(!result.npcs&&!result.traffic&&!result.shadows);
+    if(!process.env.BASELINE){
+      assert(!result.npcs&&!result.traffic&&!result.shadows);
+      assert(Math.min(result.width,result.height)>=1080);
+      assert.equal(result.width,result.postWidth);
+      assert.equal(result.height,result.postHeight);
+    }
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

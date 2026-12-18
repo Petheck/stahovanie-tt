@@ -654,15 +654,19 @@ class Game {
     for (const p of this.base.patrols) for (let i = 0; i < p.n; i++) this.soldiers.push(new Soldier(p, i));
   }
   applyResolution() {
-    this.renderer.setPixelRatio(window.devicePixelRatio || 1);
+    // Rozlíšenie scény je nezávislé od FPS a veľkosti prvkov HUD.
+    // Pri otočení displeja ostane na kratšej strane aspoň 1080 pixelov.
+    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+    const scale = Math.max(devicePixelRatio || 1, 1080 / Math.min(w,h));
+    const limit = this.renderer.capabilities.maxTextureSize;
+    this.renderer.setDrawingBufferSize(w, h, Math.min(limit / Math.max(w,h), scale + 1e-9));
   }
   onResize() {
     this.applyResolution();
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.aspect = this.canvas.width / this.canvas.height;
     this.camera.updateProjectionMatrix();
     this.effects.setScale(this.renderer.domElement.height, this.camera.fov);
-    if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(window.innerWidth, window.innerHeight); }
+    if (this.composer) this.composer.setSize(this.canvas.width, this.canvas.height);
     if (this.fxaa) this.fxaa.uniforms.resolution.value.set(1 / this.canvas.width, 1 / this.canvas.height);
     this.hud.resize();
   }

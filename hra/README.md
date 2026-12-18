@@ -248,10 +248,11 @@ strojov, manipuláciu s autom a modely vzdialených pilotov v prehliadači.
 
 ## Pieščany City – Balanced
 
-Hra používa jeden grafický profil. Scéna sa kreslí v natívnom rozlíšení displeja aj pri poklese FPS.
+Hra používa jeden grafický profil. Pri pomere 16 ∶ 9 sa scéna kreslí minimálne v 1920 × 1080. Pri inom pomere strán má kratšia strana aspoň 1080 pixelov v rámci limitu grafiky. Na väčšom displeji sa používa natívne rozlíšenie.
+Pri poklese FPS sa obraz nezmenšuje. V menšom okne prehliadač prispôsobí hotový obraz dostupnému miestu.
 Nastavenia citlivosti, ovládania a zvuku zostávajú v pauze. Staršie voľby grafiky sa ignorujú.
 
-- FXAA vyhladzuje hrany. Jemná žiara svetiel sa počíta v menšom rozlíšení.
+- FXAA vyhladzuje hrany po prevode na sRGB, aby zachytil aj kontrast nočných scén. Jemná žiara svetiel sa počíta v menšom rozlíšení.
 - Povrchy používajú PBR textúry. Osvetlenie dopĺňajú kontaktné a statické tiene.
 - Ovládané auto ostáva v plnom detaile. Stromy do 60 m prechádzajú z detailného modelu na zjednodušené zobrazenie z atlasu.
 

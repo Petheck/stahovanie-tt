@@ -1,7 +1,7 @@
 // Jediný profil Pieščany City – Balanced. Dosahy v metroch.
 const BALANCED = Object.freeze({
-  view: .61, facade: 38, trees: 60, grass: 15, grassCell: .52,
-  vehicle: 25, pointLights: 7, spotLights: 4
+  view: .56, facade: 35, trees: 60, grass: 15, grassCell: .52,
+  vehicle: 25, pointLights: 5, spotLights: 3
 });
 
 Game.prototype.initBalanced = function () {

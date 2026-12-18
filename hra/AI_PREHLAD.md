@@ -7,7 +7,7 @@ Opis chodcov, dopravy, MHD, polície, vojakov a ich testov nižšie platí pre z
 Navigácia hráča, semafory, zastávky, parkovanie, letisko a sieťoví hráči zostávajú aktívni.
 
 Meranie spúšťaj z `dev` pri bežiacom HTTP serveri v priečinku hra. Nastav GAME_URL na koreň servera.
-- `SAMPLES=100 node test/city-cost.js` zmeria chôdzu, nástup, jazdu a výstup v profile Balanced. Pre porovnanie s pôvodnou verziou nastav aj BASELINE=1. Bez SAMPLES sa kreslí len snímka pešo a v aute. Počítadlá zahŕňajú všetky priechody. Čítanie pixela čaká na dokončenie grafických príkazov a ovplyvňuje čas.
+- `SAMPLES=100 node test/city-cost.js` zmeria chôdzu, nástup, jazdu a výstup v profile Balanced pri 1920 × 1080. Pre porovnanie s pôvodnou verziou nastav aj BASELINE=1. Bez SAMPLES sa kreslí len snímka pešo a v aute. Počítadlá zahŕňajú všetky priechody. Čítanie pixela čaká na dokončenie grafických príkazov a ovplyvňuje čas.
 - `node test/city-route.js` opakuje presun podľa GPS k letisku a späť. Vzorkuje kreslenie na troch miestach každého úseku a pamäť JS po vynútenom GC.
 - `node test/fleet.js` overí deväť áut na izolovanej trati, parkovanie a príchod a odchod sieťového modelu.
 
@@ -184,7 +184,7 @@ a `node --check`.
     cez `node test/bake-trees.js` so statickým GAME_URL a znova spusti `bash build.sh`.
     Server posiela herný modul oddelene s kompresiou gzip a adresou odvodenou z obsahu.
     Používateľské údaje sú len v necachovanej vstupnej stránke a odpovediach API.
-  - Balanced používa natívne rozlíšenie, FXAA a menší buffer pre bloom. Dosah detailov je nezávislý od FPS.
+  - Balanced používa aspoň 1080 px na kratšej strane, FXAA po prevode do sRGB a menší buffer pre bloom. Dosah detailov je nezávislý od FPS.
     Vstup do auta a čas simulácie preverí node test/drive-cost.js (PROFILE simuluje staré uložené nastavenie).
   - Meranie: `test/prof.js` (rozpis snímky po systémoch + špičky pri jazde mestom), `test/cpuprof.js` (CPU profil),
     `test/callbreak.js` (volania kreslenia podľa systému), `test/rendstat.js`, `test/spawncost.js`.
