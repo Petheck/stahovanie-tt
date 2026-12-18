@@ -903,6 +903,18 @@ function decodeBytes(encoded){
   return result;
 }
 
+// Priehľadný obojstranný materiál kreslí three.js dvakrát (zadné a predné steny) a pri každej snímke ho
+// dvakrát „prestaví“ (needsUpdate → prepočet parametrov programu, alokácie). Sklá a fólie stačí nakresliť
+// naraz: forceSinglePass je pre ne predvolene zapnuté (platí už pri predpríprave shaderov).
+{
+  const MP = THREE.Material.prototype;
+  if (!Object.getOwnPropertyDescriptor(MP, 'forceSinglePass')) Object.defineProperty(MP, 'forceSinglePass', {
+    configurable: true,
+    get() { return this._fsp === true || (this._fsp === undefined && this.transparent === true && this.side === THREE.DoubleSide); },
+    set(v) { this._fsp = v ? true : undefined; },
+  });
+}
+
 
 // =====================================================================
 //  PROCEDURÁLNE TEXTÚRY A MATERIÁLY
@@ -2599,7 +2611,7 @@ function physRay(from, to, mask = MASK_SHOT, ignore = null, ignore2 = null) {
   if (ignore) { o1 = ignore.collisionResponse; ignore.collisionResponse = false; }
   if (ignore2) { o2 = ignore2.collisionResponse; ignore2.collisionResponse = false; }
   const TB = typeof TERR !== 'undefined' && TERR.bodies; if (TB) { for (const b of TB) b.collisionResponse = false; if (TERR.plane) TERR.plane.collisionResponse = false; }
-  game.physics.raycastClosest(_rayFrom, _rayTo, { collisionFilterMask: mask, skipBackfaces: true }, _rayRes);
+  _rayOpt.collisionFilterMask = mask; game.physics.raycastClosest(_rayFrom, _rayTo, _rayOpt, _rayRes);
   if (TB) { for (const b of TB) b.collisionResponse = true; if (TERR.plane) TERR.plane.collisionResponse = true; }
   if (ignore) ignore.collisionResponse = o1;
   if (ignore2) ignore2.collisionResponse = o2;
@@ -2628,6 +2640,8 @@ function physRay(from, to, mask = MASK_SHOT, ignore = null, ignore2 = null) {
   return _hitOut;
 }
 const _hitOut = { point: new THREE.Vector3(), normal: new THREE.Vector3(), body: null, dist: 0 };
+// nastavenia lúča: jeden objekt s pevným tvarom (cannon doň zapisuje mode/from/to/result)
+const _rayOpt = { collisionFilterMask: -1, collisionFilterGroup: -1, skipBackfaces: true, checkCollisionResponse: true, mode: 1, from: null, to: null, result: null, callback: () => {} };
 
 // najbližší zásah postavy úsečkou (vertikálna kapsula)
 function segCharacterHit(a, b, team, ignoreChar) {
@@ -7555,7 +7569,9 @@ class HashBroadphase extends CANNON.Broadphase {
     if (result === undefined) result = [];
     this.flushDirty();
     const C = this.iC, lo = aabb.lowerBound, up = aabb.upperBound, q = ++this.q, ox = this.ox, oz = this.oz;
-    const ov = (b) => { const B = b.aabb; return !(lo.x > B.upperBound.x || up.x < B.lowerBound.x || lo.z > B.upperBound.z || up.z < B.lowerBound.z || lo.y > B.upperBound.y || up.y < B.lowerBound.y); };
+    // test prekrytia bez uzáveru (closure) – volá sa pre každý lúč a každý dotaz
+    const ov = this._ov || (this._ov = (b) => { const B = b.aabb, lo = this._qlo, up = this._qup; return !(lo.x > B.upperBound.x || up.x < B.lowerBound.x || lo.z > B.upperBound.z || up.z < B.lowerBound.z || lo.y > B.upperBound.y || up.y < B.lowerBound.y); });
+    this._qlo = lo; this._qup = up;
     const x0 = Math.floor((lo.x - ox) * C), x1 = Math.floor((up.x - ox) * C), z0 = Math.floor((lo.z - oz) * C), z1 = Math.floor((up.z - oz) * C);
     if (!isFinite(x0 + x1 + z0 + z1) || (x1 - x0 + 1) * (z1 - z0 + 1) > 900) {
       for (const b of this.all) { if (b._anu) b.updateAABB(); if (ov(b)) result.push(b); }
@@ -7913,6 +7929,7 @@ TERR.maskTick = function () {
   }
 };
 // prienik lúča s terénom (analyticky – lacnejšie než výškové pole v cannon pre dlhé lúče)
+TERR._hit = { t: 0, dist: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0 };
 TERR.ray = function (from, to) {
   const ox = game.world.absX(from.x), oz = game.world.absZ(from.z), ex = game.world.absX(to.x), ez = game.world.absZ(to.z);
   const dx = ex - ox, dy = to.y - from.y, dz = ez - oz, L = Math.hypot(dx, dy, dz); if (L < 1e-4) return null;
@@ -7926,7 +7943,8 @@ TERR.ray = function (from, to) {
       for (let it = 0; it < 8; it++) { const m = (a + b) / 2, dm = from.y + dy * m - this.h(ox + dx * m, oz + dz * m); if (dm > 0) a = m; else b = m; }
       const x = ox + dx * b, z = oz + dz * b, e = 0.6;
       const nx = this.h(x - e, z) - this.h(x + e, z), nz = this.h(x, z - e) - this.h(x, z + e), nl = Math.hypot(nx, 2 * e, nz);
-      return { t: b, dist: L * b, x: from.x + dx * b, y: from.y + dy * b, z: from.z + dz * b, nx: nx / nl, ny: 2 * e / nl, nz: nz / nl };
+      const o = TERR._hit; o.t = b; o.dist = L * b; o.x = from.x + dx * b; o.y = from.y + dy * b; o.z = from.z + dz * b; o.nx = nx / nl; o.ny = 2 * e / nl; o.nz = nz / nl;
+      return o; // zdieľaný výsledok (bez alokácie) – volajúci ho hneď spracuje
     }
     pt = t; pd = d;
   }
@@ -9194,40 +9212,43 @@ class City {
   }
   occupied(ax, az, r) { let hit = false; this.near(ax, az, r + 30, (i) => { if (!hit && this.state[i] !== 2 && this.dist2D(i, ax, az) < r) hit = true; }); return hit; }
   // úsečka (lokálne súradnice) proti budovám – vráti najbližší zásah
+  // test jednej budovy pre ray(): stav lúča v this._rs (čísla v poliach objektu → bez alokácie na každý zásah)
+  _rayB(i) {
+    const S = this._rs, H = this.curH[i], Hm = H * this.rHm[i]; if (S[4] > Hm && S[5] > Hm) return;
+    const c = Math.cos(this.ba[i]), s = Math.sin(this.ba[i]);
+    const dxa = S[0] - this.bx[i], dza = S[1] - this.bz[i], dxb = S[2] - this.bx[i], dzb = S[3] - this.bz[i];
+    const p0 = _rp0, p1 = _rp1, lo = _rlo, hi = _rhi;
+    p0[0] = dxa * c + dza * s; p0[1] = S[4]; p0[2] = -dxa * s + dza * c;
+    p1[0] = dxb * c + dzb * s; p1[1] = S[5]; p1[2] = -dxb * s + dzb * c;
+    let t0 = 1e9, ax2 = -1;
+    for (let r = this.rOff[i], re = r + this.rCnt[i]; r < re; r++) {
+      const R4 = this.rects, rx = R4[r * 4], rz = R4[r * 4 + 1], rw = R4[r * 4 + 2], rd = R4[r * 4 + 3];
+      lo[0] = rx - rw; lo[1] = -1; lo[2] = rz - rd; hi[0] = rx + rw; hi[1] = H * this.rH[r]; hi[2] = rz + rd;
+      let a0 = 0, a1 = S[6], ak = -1, ok = true;
+      for (let k = 0; k < 3; k++) {
+        const d = p1[k] - p0[k];
+        if (Math.abs(d) < 1e-9) { if (p0[k] < lo[k] || p0[k] > hi[k]) { ok = false; break; } continue; }
+        let ta = (lo[k] - p0[k]) / d, tb = (hi[k] - p0[k]) / d; if (ta > tb) { const tt = ta; ta = tb; tb = tt; }
+        if (ta > a0) { a0 = ta; ak = k; }
+        if (tb < a1) a1 = tb;
+        if (a0 > a1) { ok = false; break; }
+      }
+      if (ok && ak >= 0 && a0 < t0) { t0 = a0; ax2 = ak; }
+    }
+    if (ax2 < 0) return; // začiatok vnútri budovy – ignoruj
+    if (t0 < S[6]) {
+      S[6] = t0; S[7] = 1;
+      const sg = -Math.sign(p1[ax2] - p0[ax2]), R = this._rayHit;
+      if (ax2 === 1) R.normal.set(0, sg, 0); else if (ax2 === 0) R.normal.set(c * sg, 0, s * sg); else R.normal.set(-s * sg, 0, c * sg);
+      R.t = t0; R.bidx = i;
+    }
+  }
   ray(a, b) {
     const ox = game.world.origin.x, oz = game.world.origin.y;
-    const ax = a.x + ox, az = a.z + oz, bx = b.x + ox, bz = b.z + oz;
-    let best = null, bestT = 1;
-    const test = (i) => {
-      const H = this.curH[i], Hm = H * this.rHm[i]; if (a.y > Hm && b.y > Hm) return;
-      const c = Math.cos(this.ba[i]), s = Math.sin(this.ba[i]);
-      const dxa = ax - this.bx[i], dza = az - this.bz[i], dxb = bx - this.bx[i], dzb = bz - this.bz[i];
-      const p0 = _rp0, p1 = _rp1, lo = _rlo, hi = _rhi;
-      p0[0] = dxa * c + dza * s; p0[1] = a.y; p0[2] = -dxa * s + dza * c;
-      p1[0] = dxb * c + dzb * s; p1[1] = b.y; p1[2] = -dxb * s + dzb * c;
-      let t0 = 1e9, ax2 = -1;
-      for (let r = this.rOff[i], re = r + this.rCnt[i]; r < re; r++) {
-        const R4 = this.rects, rx = R4[r * 4], rz = R4[r * 4 + 1], rw = R4[r * 4 + 2], rd = R4[r * 4 + 3];
-        lo[0] = rx - rw; lo[1] = -1; lo[2] = rz - rd; hi[0] = rx + rw; hi[1] = H * this.rH[r]; hi[2] = rz + rd;
-        let a0 = 0, a1 = bestT, ak = -1, ok = true;
-        for (let k = 0; k < 3; k++) {
-          const d = p1[k] - p0[k];
-          if (Math.abs(d) < 1e-9) { if (p0[k] < lo[k] || p0[k] > hi[k]) { ok = false; break; } continue; }
-          let ta = (lo[k] - p0[k]) / d, tb = (hi[k] - p0[k]) / d; if (ta > tb) { const tt = ta; ta = tb; tb = tt; }
-          if (ta > a0) { a0 = ta; ak = k; }
-          if (tb < a1) a1 = tb;
-          if (a0 > a1) { ok = false; break; }
-        }
-        if (ok && ak >= 0 && a0 < t0) { t0 = a0; ax2 = ak; }
-      }
-      if (ax2 < 0) return; // začiatok vnútri budovy – ignoruj
-      if (t0 < bestT) {
-        bestT = t0;
-        const sg = -Math.sign(p1[ax2] - p0[ax2]);
-        const nrm = ax2 === 1 ? new THREE.Vector3(0, sg, 0) : ax2 === 0 ? new THREE.Vector3(c * sg, 0, s * sg) : new THREE.Vector3(-s * sg, 0, c * sg);
-        best = { t: t0, bidx: i, normal: nrm };
-      }
-    };
+    if (!this._rs) { this._rs = new Float64Array(8); /* 0–3 a/b x,z (absolútne), 4–5 výšky, 6 najbližší zásah t, 7 zásah áno/nie */ this._rayHit = { t: 0.5, bidx: 0, normal: new THREE.Vector3(), point: new THREE.Vector3(), dist: 0.5 }; }
+    const S = this._rs;
+    S[0] = a.x + ox; S[1] = a.z + oz; S[2] = b.x + ox; S[3] = b.z + oz; S[4] = a.y; S[5] = b.y; S[6] = 1; S[7] = 0;
+    const ax = S[0], az = S[1], bx = S[2], bz = S[3];
     // prechod bunkami mriežky pozdĺž úsečky (2D DDA)
     const st = ++this.stampN, C = this.cell;
     let cx = Math.floor(ax / C), cz = Math.floor(az / C);
@@ -9239,13 +9260,14 @@ class City {
     let tmz = dz !== 0 ? ((dz > 0 ? (cz + 1) * C - az : az - cz * C) / Math.abs(dz)) : Infinity;
     for (let guard = 0; guard < 400; guard++) {
       const arr = this.grid.get((cx + 2000) * 5000 + (cz + 2000));
-      if (arr) for (const i of arr) { if (this.stamp[i] === st) continue; this.stamp[i] = st; test(i); }
-      if (best && Math.min(tmx, tmz) > bestT) break;
+      if (arr) for (const i of arr) { if (this.stamp[i] === st) continue; this.stamp[i] = st; this._rayB(i); }
+      if (S[7] && Math.min(tmx, tmz) > S[6]) break;
       if (cx === ex && cz === ez) break;
       if (tmx < tmz) { tmx += tdx; cx += sx; } else { tmz += tdz; cz += sz; }
     }
-    if (!best) return null;
-    best.point = new THREE.Vector3().lerpVectors(a, b, best.t);
+    if (!S[7]) return null;
+    const best = this._rayHit; // zdieľaný výsledok – volajúci (physRay) ho hneď skopíruje
+    best.point.lerpVectors(a, b, best.t);
     best.dist = a.distanceTo(best.point);
     return best;
   }
@@ -24240,7 +24262,12 @@ class OccCuller {
     this.px = new Float32Array(8); this.py = new Float32Array(8); this.pw = new Float32Array(8);
     this.cx = new Float32Array(12); this.cy = new Float32Array(12); this.cw = new Float32Array(12);
     this.qx = new Float32Array(12); this.qy = new Float32Array(12); this.qw = new Float32Array(12);
-    this.camAbs = { x: 0, z: 0 }; this.near = 0.5; this.gpos = new THREE.Vector3(1e9, 0, 0);
+    this.near = 0.5; this.lowPitch = true; this.prior = -1;
+    // pracovné čísla (stred kvádra, výšky, kamera, počiatok) v poli → zápis počas hry bez alokácie
+    // 0 ox, 1 oz, 2 y0, 3 y1, 4–6 kamera, 7–8 kamera (absolútne), 9–10 posun počiatku, 11–12 smer pohľadu
+    this.s = new Float64Array(13);
+    this.xs = new Float32Array(4); this.zs = new Float32Array(4); this.gpos = new THREE.Vector3(1e9, 0, 0);
+    // ox/oz sú od začiatku čísla s desatinnou čiarkou → zápis počas hry bez alokácie
     this._v = new THREE.Vector3(); this._box = new THREE.Box3();
   }
   // ------------------------------------------------ zoznam testovaných objektov (statické veci sveta)
@@ -24250,8 +24277,9 @@ class OccCuller {
     for (const c of g.characters || []) if (c.mesh) skip.add(c.mesh);
     const ok = (o) => {
       if (!(o.isMesh || o.isPoints || o.isLine) || !o.frustumCulled || o.isSkinnedMesh) return false;
-      const ms = Array.isArray(o.material) ? o.material : [o.material];
-      for (const m of ms) if (!m || m.stencilWrite || m.depthTest === false) return false;
+      const mt = o.material;
+      if (Array.isArray(mt)) { for (const m of mt) if (!m || m.stencilWrite || m.depthTest === false) return false; }
+      else if (!mt || mt.stencilWrite || mt.depthTest === false) return false;
       if (o.renderOrder) return false;
       const ge = o.geometry; if (!ge) return false;
       if (o.isInstancedMesh) { if (!o.boundingBox && !o.boundingSphere) { if (ge.boundingSphere || (ge.attributes.position && ge.attributes.position.array)) o.computeBoundingSphere(); } return !!(o.boundingBox || o.boundingSphere); }
@@ -24259,7 +24287,7 @@ class OccCuller {
       return !!(ge.boundingBox || ge.boundingSphere);
     };
     const walk = (o) => {
-      if (skip.has(o) || o.isCamera || o.userData.noOcc) return;
+      if (o.isCamera || skip.has(o) || o.userData.noOcc) return;
       if (ok(o)) out.push(o);
       for (const c of o.children) walk(c);
     };
@@ -24288,9 +24316,12 @@ class OccCuller {
     if (m < 3) return;
     // na obrazovku (pixely, y dole) a 1/w
     for (let i = 0; i < m; i++) { const iw = 1 / qw[i]; qx[i] = (qx[i] * iw * 0.5 + 0.5) * OCC_W; qy[i] = (0.5 - qy[i] * iw * 0.5) * OCC_H; qw[i] = iw; }
-    for (let i = 1; i < m - 1; i++) this.tri(qx[0], qy[0], qw[0], qx[i], qy[i], qw[i], qx[i + 1], qy[i + 1], qw[i + 1]);
+    for (let i = 1; i < m - 1; i++) this.tri(0, i, i + 1);
   }
-  tri(x0, y0, w0, x1, y1, w1, x2, y2, w2) {
+  // trojuholník z bodov qx/qy/qw (indexy → bez prenosu čísel s desatinnou čiarkou cez argumenty)
+  tri(a, b, c) {
+    const qx = this.qx, qy = this.qy, qw = this.qw;
+    let x0 = qx[a], y0 = qy[a], w0 = qw[a], x1 = qx[b], y1 = qy[b], w1 = qw[b], x2 = qx[c], y2 = qy[c], w2 = qw[c];
     let area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
     if (Math.abs(area) < 1e-6) return;
     if (area < 0) { let t = x1; x1 = x2; x2 = t; t = y1; y1 = y2; y2 = t; t = w1; w1 = w2; w2 = t; area = -area; }
@@ -24314,19 +24345,47 @@ class OccCuller {
     }
   }
   clip(i, x, y, z) { const P = this.vp; this.cx[i] = P[0] * x + P[4] * y + P[8] * z + P[12]; this.cy[i] = P[1] * x + P[5] * y + P[9] * z + P[13]; this.cw[i] = P[3] * x + P[7] * y + P[11] * z + P[15]; }
-  // kváder budovy: 4 rohy (x,z) v miestnych súradniciach, výška y0..y1; kreslia sa len steny otočené ku kamere
-  boxOcc(xs, zs, y0, y1, camX, camY, camZ) {
+  // kváder budovy: rohy v this.xs/zs (miestne súradnice), výška this.s[2]..y1; kreslia sa len steny otočené ku kamere
+  // (vstupy cez polia objektu, nie argumenty → čísla sa pri volaní nebalia do nových objektov)
+  boxOcc() {
+    const xs = this.xs, zs = this.zs, y0 = this.s[2], y1 = this.s[3], camX = this.s[4], camZ = this.s[6];
     for (let k = 0; k < 4; k++) {
       const j = (k + 1) & 3, ax = xs[k], az = zs[k], bx = xs[j], bz = zs[j];
       // vonkajšia normála steny (rohy idú proti smeru hodín alebo v smere – rozhodne stred)
       const nx = bz - az, nz = -(bx - ax);
-      const mx = (ax + bx) * 0.5 - this.ox, mz = (az + bz) * 0.5 - this.oz;
+      const mx = (ax + bx) * 0.5 - this.s[0], mz = (az + bz) * 0.5 - this.s[1];
       const out = nx * mx + nz * mz > 0 ? 1 : -1;
       if ((nx * (camX - ax) + nz * (camZ - az)) * out <= 0) continue;
       this.clip(0, ax, y0, az); this.clip(1, bx, y0, bz); this.clip(2, bx, y1, bz); this.clip(3, ax, y1, az);
       this.fillPoly(4);
     }
-    if (camY > y1) { for (let k = 0; k < 4; k++) this.clip(k, xs[k], y1, zs[k]); this.fillPoly(4); }
+    if (this.s[5] > y1) { for (let k = 0; k < 4; k++) this.clip(k, xs[k], y1, zs[k]); this.fillPoly(4); }
+  }
+  // jedna budova i ako zakrývač (počet kvádrov)
+  occBuilding(i) {
+    const C = this.g.city, R4 = C.rects, sh = 0.4, xs = this.xs, zs = this.zs;
+    const cnt = C.rCnt[i]; if (!cnt || i === this.prior || (C.heroSkip && C.heroSkip.has(i))) return 0;
+    const dx = C.bx[i] - this.s[7], dz = C.bz[i] - this.s[8], rad = Math.hypot(C.bw[i], C.bd[i]) * 0.5;
+    const d = Math.hypot(dx, dz);
+    if (d > this.R + rad) return 0;
+    if ((dx * this.s[11] + dz * this.s[12]) < -rad - 2 && this.lowPitch) return 0; // za kamerou
+    const ratio = Math.min(1, C.curH[i] / (C.colH[i] || 1)), base = C.baseY[i], c = Math.cos(C.ba[i]), s = Math.sin(C.ba[i]);
+    const bx = C.bx[i] + this.s[9], bz = C.bz[i] + this.s[10];
+    let n = 0;
+    for (let r = C.rOff[i], re = r + cnt; r < re; r++) {
+      const top = base + C.bh[i] * ratio * Math.min(1, C.rH[r]) - 0.4;
+      if (top < base + 2.5) continue;
+      const lx = R4[r * 4], lz = R4[r * 4 + 1], hw = R4[r * 4 + 2] - sh, hd = R4[r * 4 + 3] - sh;
+      if (hw < 0.6 || hd < 0.6) continue;
+      // malý alebo vzdialený kváder (pod ~3 % šírky záberu) nič podstatné nezakryje
+      const size = Math.max(hw, hd, (top - base) * 0.5), dd = d - rad; if (dd > 30 && size < dd * 0.035) continue;
+      for (let k = 0; k < 4; k++) { const qx = lx + (k === 0 || k === 3 ? -hw : hw), qz = lz + (k < 2 ? -hd : hd); xs[k] = bx + qx * c - qz * s; zs[k] = bz + qx * s + qz * c; }
+      // stred obdĺžnika: podľa neho sa určí vonkajšia strana steny
+      this.s[0] = (xs[0] + xs[2]) * 0.5; this.s[1] = (zs[0] + zs[2]) * 0.5;
+      this.s[2] = base + 0.3; this.s[3] = top;
+      this.boxOcc(); n++;
+    }
+    return n;
   }
   build(cam) {
     const g = this.g, C = g.city, buf = this.buf;
@@ -24334,36 +24393,20 @@ class OccCuller {
     this.setup(cam);
     this.near = Math.max(cam.near, 0.3);
     if (!C || !C.rects) return 0;
-    const W = g.world, cp = cam.position, ax = W.absX(cp.x), az = W.absZ(cp.z);
-    const xs = this._xs || (this._xs = new Float32Array(4)), zs = this._zs || (this._zs = new Float32Array(4));
-    let n = 0; const R4 = C.rects, sh = 0.4, prior = typeof PRIOR !== 'undefined' ? PRIOR.id : -1;
-    const ox0 = W.localX(0), oz0 = W.localZ(0);
+    const W = g.world, cp = cam.position;
+    this.s[7] = W.absX(cp.x); this.s[8] = W.absZ(cp.z); this.s[4] = cp.x; this.s[5] = cp.y; this.s[6] = cp.z;
+    this.s[9] = W.localX(0); this.s[10] = W.localZ(0);
+    this.prior = typeof PRIOR !== 'undefined' ? PRIOR.id : -1;
     // smer pohľadu (len budovy pred kamerou alebo blízko)
-    const fx = -this.view[2], fz = -this.view[10], fy = -this.view[6];
-    const fl = Math.hypot(fx, fz) || 1;
-    C.near(ax, az, this.R, (i) => {
-      if (i === prior || (C.heroSkip && C.heroSkip.has(i))) return;
-      const cnt = C.rCnt[i]; if (!cnt) return;
-      const dx = C.bx[i] - ax, dz = C.bz[i] - az, rad = Math.hypot(C.bw[i], C.bd[i]) * 0.5;
-      const d = Math.hypot(dx, dz);
-      if (d > this.R + rad) return;
-      if ((dx * fx + dz * fz) / fl < -rad - 2 && Math.abs(fy) < 0.9) return; // za kamerou
-      const ratio = Math.min(1, C.curH[i] / (C.colH[i] || 1)), base = C.baseY[i], c = Math.cos(C.ba[i]), s = Math.sin(C.ba[i]);
-      const bx = C.bx[i] + ox0, bz = C.bz[i] + oz0;
-      for (let r = C.rOff[i], re = r + cnt; r < re; r++) {
-        const top = base + C.bh[i] * ratio * Math.min(1, C.rH[r]) - 0.4;
-        if (top < base + 2.5) continue;
-        const lx = R4[r * 4], lz = R4[r * 4 + 1], hw = R4[r * 4 + 2] - sh, hd = R4[r * 4 + 3] - sh;
-        if (hw < 0.6 || hd < 0.6) continue;
-        // malý alebo vzdialený kváder (pod ~3 % šírky záberu) nič podstatné nezakryje
-        const size = Math.max(hw, hd, (top - base) * 0.5), dd = d - rad; if (dd > 30 && size < dd * 0.035) continue;
-        const cs = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]];
-        for (let k = 0; k < 4; k++) { const qx = lx + cs[k][0], qz = lz + cs[k][1]; xs[k] = bx + qx * c - qz * s; zs[k] = bz + qx * s + qz * c; }
-        // stred obdĺžnika: podľa neho sa určí vonkajšia strana steny
-        this.ox = (xs[0] + xs[2]) * 0.5; this.oz = (zs[0] + zs[2]) * 0.5;
-        this.boxOcc(xs, zs, base + 0.3, top, cp.x, cp.y, cp.z); n++;
-      }
-    });
+    const fx = -this.view[2], fz = -this.view[10], fl = Math.hypot(fx, fz) || 1;
+    this.s[11] = fx / fl; this.s[12] = fz / fl; this.lowPitch = Math.abs(this.view[6]) < 0.9;
+    // budovy z mriežky mesta (ako City.near, bez uzáveru)
+    let n = 0; const r = this.R, cell = C.cell, ax = this.s[7], az = this.s[8], st = ++C.stampN;
+    const x0 = Math.floor((ax - r) / cell), x1 = Math.floor((ax + r) / cell), z0 = Math.floor((az - r) / cell), z1 = Math.floor((az + r) / cell);
+    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+      const a = C.grid.get((x + 2000) * 5000 + (z + 2000)); if (!a) continue;
+      for (let k = 0; k < a.length; k++) { const i = a[k]; if (C.stamp[i] === st) continue; C.stamp[i] = st; n += this.occBuilding(i); }
+    }
     // zúženie o 1 px: max 3×3 (oddeliteľne)
     const t = this.tmp;
     for (let y = 0; y < OCC_H; y++) { const o = y * OCC_W; for (let x = 0; x < OCC_W; x++) { let m = buf[o + x]; if (x > 0 && buf[o + x - 1] > m) m = buf[o + x - 1]; if (x < OCC_W - 1 && buf[o + x + 1] > m) m = buf[o + x + 1]; t[o + x] = m; } }
@@ -24422,7 +24465,7 @@ class OccCuller {
     const cam = g.camera, t0 = performance.now();
     // vysoko nad mestom (lietadlo) budovy takmer nič nezakrývajú
     if (cam.position.y > 70) { st.occluders = st.culled = st.tested = 0; st.ms = 0; return; }
-    if (--this.candT <= 0 || !this.cands.length) { this.collect(); this.candT = 90; }
+    if (--this.candT <= 0 || !this.cands.length) { this.collect(); this.candT = 240; }
     // posun počiatku: skryté objekty si svetovú maticu neprepočítali → raz celú scénu
     const gp = g.base.group.position;
     if (!this.gpos.equals(gp)) { this.gpos.copy(gp); g.scene.updateMatrixWorld(true); }
@@ -24440,6 +24483,33 @@ class OccCuller {
     O.stat.trees = 0;
     O.begin();
     try { return _r.call(this); } finally { O.end(); O.ready = false; }
+  };
+}
+// =====================================================================
+//  PRÍPRAVA SHADEROV AJ PRE SKRYTÉ OBJEKTY (pri načítaní)
+//  three.js pri compile() prechádza len viditeľné objekty – to, čo je pri štarte
+//  ďaleko (stanica, iné štvrte, ich materiály), sa prekladalo až počas jazdy (~13
+//  programov = zásek). Po prepareDrive sa preto dočasne zobrazí všetko okrem svetiel
+//  (počet svetiel je súčasťou shadera) a preloží sa v rovnakom variante ako hra.
+// =====================================================================
+Game.prototype.precompileHidden = async function () {
+  const R = this.renderer, scene = this.scene, shown = [], withLight = new Set();
+  scene.traverse((o) => { if (o.isLight) for (let p = o; p; p = p.parent) withLight.add(p); });
+  scene.traverse((o) => { if (!o.visible && !withLight.has(o)) { o.visible = true; shown.push(o); } });
+  const post = !!(this.composer && this.settings.post), rt = post ? new THREE.WebGLRenderTarget(4, 4) : null, old = R.getRenderTarget();
+  const n0 = R.info.programs.length; let p = null;
+  try { R.setRenderTarget(rt); p = R.compileAsync ? R.compileAsync(scene, this.camera) : (R.compile(scene, this.camera), null); }
+  finally { R.setRenderTarget(old); for (const o of shown) o.visible = false; }
+  try { if (p) await p; } catch (e) { console.warn('precompile', e); }
+  if (rt) rt.dispose();
+  (window.__loadMarks || (window.__loadMarks = [])).push([Math.round(performance.now()), 'skryté objekty: +' + (R.info.programs.length - n0) + ' shaderov']);
+};
+{
+  const _pd = Game.prototype.prepareDrive;
+  if (_pd) Game.prototype.prepareDrive = async function (prog) {
+    const r = await _pd.call(this, prog);
+    try { await this.precompileHidden(); } catch (e) { console.warn('precompile', e); }
+    return r;
   };
 }
 

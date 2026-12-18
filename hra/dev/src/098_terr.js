@@ -239,6 +239,7 @@ TERR.maskTick = function () {
   }
 };
 // prienik lúča s terénom (analyticky – lacnejšie než výškové pole v cannon pre dlhé lúče)
+TERR._hit = { t: 0, dist: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0 };
 TERR.ray = function (from, to) {
   const ox = game.world.absX(from.x), oz = game.world.absZ(from.z), ex = game.world.absX(to.x), ez = game.world.absZ(to.z);
   const dx = ex - ox, dy = to.y - from.y, dz = ez - oz, L = Math.hypot(dx, dy, dz); if (L < 1e-4) return null;
@@ -252,7 +253,8 @@ TERR.ray = function (from, to) {
       for (let it = 0; it < 8; it++) { const m = (a + b) / 2, dm = from.y + dy * m - this.h(ox + dx * m, oz + dz * m); if (dm > 0) a = m; else b = m; }
       const x = ox + dx * b, z = oz + dz * b, e = 0.6;
       const nx = this.h(x - e, z) - this.h(x + e, z), nz = this.h(x, z - e) - this.h(x, z + e), nl = Math.hypot(nx, 2 * e, nz);
-      return { t: b, dist: L * b, x: from.x + dx * b, y: from.y + dy * b, z: from.z + dz * b, nx: nx / nl, ny: 2 * e / nl, nz: nz / nl };
+      const o = TERR._hit; o.t = b; o.dist = L * b; o.x = from.x + dx * b; o.y = from.y + dy * b; o.z = from.z + dz * b; o.nx = nx / nl; o.ny = 2 * e / nl; o.nz = nz / nl;
+      return o; // zdieľaný výsledok (bez alokácie) – volajúci ho hneď spracuje
     }
     pt = t; pd = d;
   }

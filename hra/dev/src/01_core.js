@@ -479,3 +479,15 @@ function decodeBytes(encoded){
   for(let i=0;i<raw.length;i++)result[i]=raw.charCodeAt(i);
   return result;
 }
+
+// Priehľadný obojstranný materiál kreslí three.js dvakrát (zadné a predné steny) a pri každej snímke ho
+// dvakrát „prestaví“ (needsUpdate → prepočet parametrov programu, alokácie). Sklá a fólie stačí nakresliť
+// naraz: forceSinglePass je pre ne predvolene zapnuté (platí už pri predpríprave shaderov).
+{
+  const MP = THREE.Material.prototype;
+  if (!Object.getOwnPropertyDescriptor(MP, 'forceSinglePass')) Object.defineProperty(MP, 'forceSinglePass', {
+    configurable: true,
+    get() { return this._fsp === true || (this._fsp === undefined && this.transparent === true && this.side === THREE.DoubleSide); },
+    set(v) { this._fsp = v ? true : undefined; },
+  });
+}

@@ -341,7 +341,7 @@ function physRay(from, to, mask = MASK_SHOT, ignore = null, ignore2 = null) {
   if (ignore) { o1 = ignore.collisionResponse; ignore.collisionResponse = false; }
   if (ignore2) { o2 = ignore2.collisionResponse; ignore2.collisionResponse = false; }
   const TB = typeof TERR !== 'undefined' && TERR.bodies; if (TB) { for (const b of TB) b.collisionResponse = false; if (TERR.plane) TERR.plane.collisionResponse = false; }
-  game.physics.raycastClosest(_rayFrom, _rayTo, { collisionFilterMask: mask, skipBackfaces: true }, _rayRes);
+  _rayOpt.collisionFilterMask = mask; game.physics.raycastClosest(_rayFrom, _rayTo, _rayOpt, _rayRes);
   if (TB) { for (const b of TB) b.collisionResponse = true; if (TERR.plane) TERR.plane.collisionResponse = true; }
   if (ignore) ignore.collisionResponse = o1;
   if (ignore2) ignore2.collisionResponse = o2;
@@ -370,6 +370,8 @@ function physRay(from, to, mask = MASK_SHOT, ignore = null, ignore2 = null) {
   return _hitOut;
 }
 const _hitOut = { point: new THREE.Vector3(), normal: new THREE.Vector3(), body: null, dist: 0 };
+// nastavenia lúča: jeden objekt s pevným tvarom (cannon doň zapisuje mode/from/to/result)
+const _rayOpt = { collisionFilterMask: -1, collisionFilterGroup: -1, skipBackfaces: true, checkCollisionResponse: true, mode: 1, from: null, to: null, result: null, callback: () => {} };
 
 // najbližší zásah postavy úsečkou (vertikálna kapsula)
 function segCharacterHit(a, b, team, ignoreChar) {

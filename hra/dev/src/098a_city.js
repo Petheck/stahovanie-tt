@@ -1209,40 +1209,43 @@ class City {
   }
   occupied(ax, az, r) { let hit = false; this.near(ax, az, r + 30, (i) => { if (!hit && this.state[i] !== 2 && this.dist2D(i, ax, az) < r) hit = true; }); return hit; }
   // úsečka (lokálne súradnice) proti budovám – vráti najbližší zásah
+  // test jednej budovy pre ray(): stav lúča v this._rs (čísla v poliach objektu → bez alokácie na každý zásah)
+  _rayB(i) {
+    const S = this._rs, H = this.curH[i], Hm = H * this.rHm[i]; if (S[4] > Hm && S[5] > Hm) return;
+    const c = Math.cos(this.ba[i]), s = Math.sin(this.ba[i]);
+    const dxa = S[0] - this.bx[i], dza = S[1] - this.bz[i], dxb = S[2] - this.bx[i], dzb = S[3] - this.bz[i];
+    const p0 = _rp0, p1 = _rp1, lo = _rlo, hi = _rhi;
+    p0[0] = dxa * c + dza * s; p0[1] = S[4]; p0[2] = -dxa * s + dza * c;
+    p1[0] = dxb * c + dzb * s; p1[1] = S[5]; p1[2] = -dxb * s + dzb * c;
+    let t0 = 1e9, ax2 = -1;
+    for (let r = this.rOff[i], re = r + this.rCnt[i]; r < re; r++) {
+      const R4 = this.rects, rx = R4[r * 4], rz = R4[r * 4 + 1], rw = R4[r * 4 + 2], rd = R4[r * 4 + 3];
+      lo[0] = rx - rw; lo[1] = -1; lo[2] = rz - rd; hi[0] = rx + rw; hi[1] = H * this.rH[r]; hi[2] = rz + rd;
+      let a0 = 0, a1 = S[6], ak = -1, ok = true;
+      for (let k = 0; k < 3; k++) {
+        const d = p1[k] - p0[k];
+        if (Math.abs(d) < 1e-9) { if (p0[k] < lo[k] || p0[k] > hi[k]) { ok = false; break; } continue; }
+        let ta = (lo[k] - p0[k]) / d, tb = (hi[k] - p0[k]) / d; if (ta > tb) { const tt = ta; ta = tb; tb = tt; }
+        if (ta > a0) { a0 = ta; ak = k; }
+        if (tb < a1) a1 = tb;
+        if (a0 > a1) { ok = false; break; }
+      }
+      if (ok && ak >= 0 && a0 < t0) { t0 = a0; ax2 = ak; }
+    }
+    if (ax2 < 0) return; // začiatok vnútri budovy – ignoruj
+    if (t0 < S[6]) {
+      S[6] = t0; S[7] = 1;
+      const sg = -Math.sign(p1[ax2] - p0[ax2]), R = this._rayHit;
+      if (ax2 === 1) R.normal.set(0, sg, 0); else if (ax2 === 0) R.normal.set(c * sg, 0, s * sg); else R.normal.set(-s * sg, 0, c * sg);
+      R.t = t0; R.bidx = i;
+    }
+  }
   ray(a, b) {
     const ox = game.world.origin.x, oz = game.world.origin.y;
-    const ax = a.x + ox, az = a.z + oz, bx = b.x + ox, bz = b.z + oz;
-    let best = null, bestT = 1;
-    const test = (i) => {
-      const H = this.curH[i], Hm = H * this.rHm[i]; if (a.y > Hm && b.y > Hm) return;
-      const c = Math.cos(this.ba[i]), s = Math.sin(this.ba[i]);
-      const dxa = ax - this.bx[i], dza = az - this.bz[i], dxb = bx - this.bx[i], dzb = bz - this.bz[i];
-      const p0 = _rp0, p1 = _rp1, lo = _rlo, hi = _rhi;
-      p0[0] = dxa * c + dza * s; p0[1] = a.y; p0[2] = -dxa * s + dza * c;
-      p1[0] = dxb * c + dzb * s; p1[1] = b.y; p1[2] = -dxb * s + dzb * c;
-      let t0 = 1e9, ax2 = -1;
-      for (let r = this.rOff[i], re = r + this.rCnt[i]; r < re; r++) {
-        const R4 = this.rects, rx = R4[r * 4], rz = R4[r * 4 + 1], rw = R4[r * 4 + 2], rd = R4[r * 4 + 3];
-        lo[0] = rx - rw; lo[1] = -1; lo[2] = rz - rd; hi[0] = rx + rw; hi[1] = H * this.rH[r]; hi[2] = rz + rd;
-        let a0 = 0, a1 = bestT, ak = -1, ok = true;
-        for (let k = 0; k < 3; k++) {
-          const d = p1[k] - p0[k];
-          if (Math.abs(d) < 1e-9) { if (p0[k] < lo[k] || p0[k] > hi[k]) { ok = false; break; } continue; }
-          let ta = (lo[k] - p0[k]) / d, tb = (hi[k] - p0[k]) / d; if (ta > tb) { const tt = ta; ta = tb; tb = tt; }
-          if (ta > a0) { a0 = ta; ak = k; }
-          if (tb < a1) a1 = tb;
-          if (a0 > a1) { ok = false; break; }
-        }
-        if (ok && ak >= 0 && a0 < t0) { t0 = a0; ax2 = ak; }
-      }
-      if (ax2 < 0) return; // začiatok vnútri budovy – ignoruj
-      if (t0 < bestT) {
-        bestT = t0;
-        const sg = -Math.sign(p1[ax2] - p0[ax2]);
-        const nrm = ax2 === 1 ? new THREE.Vector3(0, sg, 0) : ax2 === 0 ? new THREE.Vector3(c * sg, 0, s * sg) : new THREE.Vector3(-s * sg, 0, c * sg);
-        best = { t: t0, bidx: i, normal: nrm };
-      }
-    };
+    if (!this._rs) { this._rs = new Float64Array(8); /* 0–3 a/b x,z (absolútne), 4–5 výšky, 6 najbližší zásah t, 7 zásah áno/nie */ this._rayHit = { t: 0.5, bidx: 0, normal: new THREE.Vector3(), point: new THREE.Vector3(), dist: 0.5 }; }
+    const S = this._rs;
+    S[0] = a.x + ox; S[1] = a.z + oz; S[2] = b.x + ox; S[3] = b.z + oz; S[4] = a.y; S[5] = b.y; S[6] = 1; S[7] = 0;
+    const ax = S[0], az = S[1], bx = S[2], bz = S[3];
     // prechod bunkami mriežky pozdĺž úsečky (2D DDA)
     const st = ++this.stampN, C = this.cell;
     let cx = Math.floor(ax / C), cz = Math.floor(az / C);
@@ -1254,13 +1257,14 @@ class City {
     let tmz = dz !== 0 ? ((dz > 0 ? (cz + 1) * C - az : az - cz * C) / Math.abs(dz)) : Infinity;
     for (let guard = 0; guard < 400; guard++) {
       const arr = this.grid.get((cx + 2000) * 5000 + (cz + 2000));
-      if (arr) for (const i of arr) { if (this.stamp[i] === st) continue; this.stamp[i] = st; test(i); }
-      if (best && Math.min(tmx, tmz) > bestT) break;
+      if (arr) for (const i of arr) { if (this.stamp[i] === st) continue; this.stamp[i] = st; this._rayB(i); }
+      if (S[7] && Math.min(tmx, tmz) > S[6]) break;
       if (cx === ex && cz === ez) break;
       if (tmx < tmz) { tmx += tdx; cx += sx; } else { tmz += tdz; cz += sz; }
     }
-    if (!best) return null;
-    best.point = new THREE.Vector3().lerpVectors(a, b, best.t);
+    if (!S[7]) return null;
+    const best = this._rayHit; // zdieľaný výsledok – volajúci (physRay) ho hneď skopíruje
+    best.point.lerpVectors(a, b, best.t);
     best.dist = a.distanceTo(best.point);
     return best;
   }
