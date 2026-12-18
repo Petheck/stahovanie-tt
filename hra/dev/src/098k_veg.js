@@ -422,7 +422,10 @@ class VegTrees {
     // Obal kmeňa aj koruny vrátane rezervy na vietor.
     const sphere = g.bark.boundingSphere.clone().union(g.leaves.boundingSphere);
     sphere.radius += 2;
-    h = { bark, leaves, cap, sphere, visibleIds:new Int32Array(cap) }; this.hi.set(key, h); return h;
+    // tesný kváder (kmeň + koruna, +1 m na vietor) pre test zakrytia budovami
+    if (!g.bark.boundingBox) g.bark.computeBoundingBox(); if (!g.leaves.boundingBox) g.leaves.computeBoundingBox();
+    const box = g.bark.boundingBox.clone().union(g.leaves.boundingBox).expandByScalar(1);
+    h = { bark, leaves, cap, sphere, box, visibleIds:new Int32Array(cap) }; this.hi.set(key, h); return h;
   }
   update() {
     const cp = game.camera.position; VEG_UNI.uCam.value.copy(cp);
@@ -456,7 +459,7 @@ class VegTrees {
     if (!this.loIdx) return;
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this.projView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-    const offset=this.group.position, R2=this.R*this.R;
+    const offset=this.group.position, R2=this.R*this.R, occ=game.occ && game.occ.ready ? game.occ : null;
     for (const h of this.hi.values()) {
       if (!h.ids) continue;
       let count=0, dirty=false;
@@ -469,6 +472,7 @@ class VegTrees {
         if ((e[12]+offset.x-camera.position.x)**2+(e[14]+offset.z-camera.position.z)**2 > R2) continue;
         this.bounds.copy(h.sphere).applyMatrix4(_vegM4).translate(offset);
         if (!this.frustum.intersectsSphere(this.bounds)) continue;
+        if (occ) { _vegOM.copy(_vegM4); _vegOM.elements[12] += offset.x; _vegOM.elements[13] += offset.y; _vegOM.elements[14] += offset.z; if (occ.hidesBox(h.box, _vegOM)) { occ.stat.trees++; continue; } } // za budovou
         if (count>=h.bark.count || h.visibleIds[count]!==i) {
           h.visibleIds[count]=i;
           h.bark.setMatrixAt(count,_vegM4);
@@ -486,7 +490,7 @@ class VegTrees {
     }
   }
 }
-const _vegM4 = new THREE.Matrix4(), _vegP = new THREE.Vector3(), _vegQ = new THREE.Quaternion(), _vegS = new THREE.Vector3(), _vegCol = new THREE.Color();
+const _vegOM = new THREE.Matrix4(), _vegM4 = new THREE.Matrix4(), _vegP = new THREE.Vector3(), _vegQ = new THREE.Quaternion(), _vegS = new THREE.Vector3(), _vegCol = new THREE.Color();
 function vegPatchLo(m, mode) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uCam = VEG_UNI.uCam; sh.uniforms.uHiR = VEG_UNI.uHiR;
