@@ -193,6 +193,18 @@ a `node --check`.
     - Fasády: ozdobné oblúky zábradlí (`FAC_FINE`) sa stavajú len do 50 m od hráča.
     - Krídla dverí autobusu: 2 skupiny materiálu namiesto 6. `City.dist2D` má predpočítaný sin/cos.
     - `warmup()` pred štartom spustí `streetTick` (obrubníky, štrk, autobusy MHD) → prvá snímka po štarte nič nestavia.
+  - **Skrývanie zakrytých vecí (`098zz_occlusion.js`)** – `OccCuller` každú snímku nakreslí na CPU malú mapu hĺbky
+    (160×90) z krabíc budov do 220 m (zmenšené o 0,4 m, mapa ešte zúžená o 1 px = konzervatívne) a skryje objekty
+    (aj detailné stromy vo `veg.cullDetail`), ktorých celá krabica je za budovami. Vypnuté nad 70 m výšky kamery,
+    pri `userData.noOcc`, vozidlách, postavách, `renderOrder` a stencil materiáloch. Testy: `test/occprobe.js`
+    (počty kreslení, `OCC=0` = vypnuté), `test/occvis.js` (musí dať 0 rozdielnych pixelov), `test/occdebug.js`.
+  - `precompileHidden()` po načítaní (keď sú hotové textúry povrchov) pripraví shadery aj pre momentálne skryté
+    objekty → počas jazdy sa nekompiluje nič nové.
+  - `01_core.js`: priehľadné obojstranné materiály majú predvolene `forceSinglePass` (inak sa kreslia 2× a 2×
+    za snímku menia `needsUpdate`).
+  - **Alokácie**: v horúcich funkciách (lúče, kolízie, culling) nevytváraj closure, objektové literály ani
+    `new Vector3` – použi zdieľané objekty a skalárny stav v `Float64Array` (`City._rs`, `OccCuller.s`).
+    Meranie `test/allocprof.js` (kB na snímku pri chôdzi a jazde, počet nových shaderov; `TRACE=meno`).
 - **Výkon**: statická geometria je zlúčená/instancovaná po dlaždiciach s vypínaním podľa vzdialenosti;
   pamäť geometrie sa po nahratí do GPU uvoľní (`freeAfterUpload`). **Nikdy neukladaj closure z `buildRoads`**
   (podrží celý rozsah s poliami geometrie – stovky MB).

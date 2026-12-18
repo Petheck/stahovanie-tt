@@ -246,8 +246,10 @@ class OccCuller {
 //  PRÍPRAVA SHADEROV AJ PRE SKRYTÉ OBJEKTY (pri načítaní)
 //  three.js pri compile() prechádza len viditeľné objekty – to, čo je pri štarte
 //  ďaleko (stanica, iné štvrte, ich materiály), sa prekladalo až počas jazdy (~13
-//  programov = zásek). Po prepareDrive sa preto dočasne zobrazí všetko okrem svetiel
-//  (počet svetiel je súčasťou shadera) a preloží sa v rovnakom variante ako hra.
+//  programov = zásek). Keď je načítanie hotové (úvodná obrazovka s menom), dočasne sa
+//  zobrazí všetko okrem svetiel (počet svetiel je súčasťou shadera) a preloží sa v rovnakom
+//  variante ako hra. Čaká sa aj na textúry povrchov (pbrState), aby sa shadery prekladali
+//  s finálnymi materiálmi a nebrzdili samotné načítanie.
 // =====================================================================
 Game.prototype.precompileHidden = async function () {
   const R = this.renderer, scene = this.scene, shown = [], withLight = new Set();
@@ -265,7 +267,14 @@ Game.prototype.precompileHidden = async function () {
   const _pd = Game.prototype.prepareDrive;
   if (_pd) Game.prototype.prepareDrive = async function (prog) {
     const r = await _pd.call(this, prog);
-    try { await this.precompileHidden(); } catch (e) { console.warn('precompile', e); }
+    const wait = () => {
+      if (this._precompiled) return;
+      // až po načítaní (úvodná obrazovka) a po dokončení textúr povrchov (pbrState ok/chyba)
+      if ((!this.loadedUI && !this.started) || !this.pbrState || this.pbrState === 'loading') { setTimeout(wait, 120); return; }
+      this._precompiled = true;
+      this.precompileHidden().catch((e) => console.warn('precompile', e));
+    };
+    setTimeout(wait, 0);
     return r;
   };
 }
