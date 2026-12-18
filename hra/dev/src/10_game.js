@@ -462,6 +462,11 @@ class Minimap {
     for (let zz = gz0; zz < az + span; zz += 500) { g.moveTo(ax - span, zz); g.lineTo(ax + span, zz); }
     g.stroke();
     // prístupová cesta von zo základne
+    if(this.borderPath){
+      g.fillStyle='#040507';g.fillRect(ax-span,az-span,2*span,2*span);
+      g.clip(this.borderPath);
+      g.fillStyle='#4b5d36';g.fillRect(ax-span,az-span,2*span,2*span);
+    }
     this.drawCity && this.drawCity(g, ax, az, span, z);
     this.drawRoute && this.drawRoute(g, z);
     for (const s of this.outer) {
@@ -628,7 +633,7 @@ class Game {
     this.effects = new Effects(this.scene);
     this.projectiles = new Projectiles();
     this.wanted = new WantedSystem();
-    const SP = PDATA.spawn || [GATE_ABS.x, GATE_ABS.z, GATE_RY];
+    const SP = DISTRICT_SPAWN;
     this.player = new Player(SP[0], SP[1]);
     this.cameraRig = new CameraRig();
     this.cameraRig.yaw = SP[2] + 1.28;
@@ -805,7 +810,7 @@ class Game {
     };
     if (where === 'runway') setPos(this.world.localX(RUNWAY.x0 + 80), 1.5, this.world.localZ(RUNWAY.z + 30));
     else if (where === 'gate') setPos(this.world.localX(GATE_ABS.x), 1.5, this.world.localZ(GATE_ABS.z));
-    else if (where === 'town') { const c = PDATA.spawn || PDATA.poi['Kolonádový most']; setPos(this.world.localX(c[0]), 1.5, this.world.localZ(c[1])); }
+    else if (where === 'town') { const c = DISTRICT_SPAWN; setPos(this.world.localX(c[0]), 1.5, this.world.localZ(c[1])); }
     else if (where === 'far') { const b = v ? v.body : p.body; setPos(b.position.x + 5000, b.position.y + 1, b.position.z); }
     else if (where === 'air') {
       const b = v ? v.body : p.body;
@@ -1122,10 +1127,10 @@ class Game {
     this.pendingSoldiers = [];
     this.spawnSoldiers();
     if (this.player.inVehicle) this.exitVehicle(true);
-    const SP = PDATA.spawn || [GATE_ABS.x, GATE_ABS.z, GATE_RY];
+    const SP = DISTRICT_SPAWN;
     this.player.respawn(SP[0] + rand(-2, 2), SP[1] + rand(-2, 2));
     this.cameraRig.yaw = SP[2] + 1.28; this.cameraRig.pitch = -0.1;
-    this.hud.message('Návrat pred Gymnázium Pierra de Coubertina', 2.5);
+    this.hud.message('Návrat na Staničnú', 2.5);
   }
   updateDebugInfo() {
     this.dbgT = (this.dbgT || 0) - 1;

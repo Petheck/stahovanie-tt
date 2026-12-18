@@ -137,8 +137,8 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
   (sirény, majáky, navigácia po uliciach), policajti vystúpia a zasahujú; armáda až od 3 hviezd.
   Streľba v blízkosti polície spustí hľadanosť.
 - **Pohľad z prvej osoby** používa ruky podľa postavy. Zameriavač sa zobrazuje pri AK a pištoli.
-- Hra začína pred **Gymnáziom Pierra de Coubertina** (Námestie SNP); tam sa hráč aj vracia po smrti.
-- Mapa má **hranicu** pre peších a pozemné vozidlá. Stíhačky a oba typy vrtuľníkov ju môžu preletieť.
+- Nová hra a návrat po smrti začínajú na **Staničnej**. Uložená poloha mimo oblasti sa pri prihlásení preskočí.
+- Oblasť od stanice po letisko má spoločnú **hranicu** pre peších, vozidlá a lietadlá. Do vzdialenosti 25 m sa objaví priesvitná červená bariéra.
 - **Vojenská základňa** stojí na mieste piešťanského letiska (dráha v smere 014° ako skutočná,
   posunutá o 140 m, aby Žilinská cesta viedla mimo plotu). **Brána** je na mieste, kde do letiska
   v skutočnosti ústi prístupová cesta od Žilinskej cesty (juhozápadný roh areálu).
@@ -164,8 +164,9 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
   sivá, čierna, modrá…). **Krádež áut ako v GTA**: pri aute
   v premávke stlač **F** – vodiča vyhodíš a ujde; pri uliciach stoja aj zaparkované autá, ktoré sa
   dajú ukradnúť.
-- **Mapa (M)**: celé Piešťany, posun ťahaním, priblíženie kolieskom, klik = cieľ (pravé tlačidlo
-  zruší), rýchle tlačidlá „Navigovať na základňu / gymnázium“. **Navigácia** vypočíta trasu po
+- **Mapa (M)** ukazuje sprístupnenú časť Piešťan. Ťahaním ju posunieš, kolieskom priblížiš
+  okolo kurzora, ľavým kliknutím nastavíš cieľ a pravým ho zrušíš. Panel ponúka prehľad,
+  polohu hráča a rýchlu navigáciu na stanicu alebo letisko. Čierna plocha je uzavretá. **Navigácia** vypočíta trasu po
   skutočných uliciach (A* nad grafom ulíc) a ukáže ju fialovou čiarou na minimape aj mape, s
   hodnotou vzdialenosti; pri odbočení z trasy sa prepočíta, v cieli stojí svetelný stĺp.
 - Hráč pešo (puška, pištoľ, padák), džíp s guľometom, tank, stíhačka, transportný vrtuľník
@@ -260,13 +261,23 @@ Nastavenia citlivosti, ovládania a zvuku zostávajú v pauze. Staršie voľby g
   pomaly schnú. Vietor hýbe stromami a kríkmi.
 - Hmla: viditeľnosť ~200 m, obloha zošedne a splynie s hmlou.
 
+## Hrateľná oblasť
+
+Spoločný obrys pre mapu, minimapu, hráča a navigáciu je v `dev/src/098_border.js`.
+Južná časť vychádza z náčrtu pri stanici. Severné pokračovanie za hranicou náčrtu
+zahŕňa cestu k vrátnici aj celú hernú základňu Kobalt. Táto úprava obmedzuje
+pohyb a zobrazenie mapy, dáta zvyšku mesta sú stále súčasťou hry.
+Test pri lokálnom HTTP serveri spusti v `hra/dev` pomocou
+`GAME_URL=http://127.0.0.1:3001/ SHOTS=out/oblast node test/district.js`.
+
 ## Teplická, Aupark a Winterova
+
+Tieto modely sú uložené v projekte mimo aktuálnej hrateľnej oblasti.
 
 Teplická má 39 a Winterova 64 pomenovaných úsekov vrátane odbočiek a pešej zóny.
 Dlažba, výklady, prístrešky a označenie ulíc sa generujú v `dev/src/098zz_centre.js`.
 Individuálne modely a grafika výkladov sú v `dev/src/098zz_landmarks.js`.
-Na prehliadku otvor **P → Navigácia**. Ciele **Winterova · kolonáda**, **Kino Fontána**
-a **Teplická · obchody** ukážu konkrétne miesta na minimape.
+
 
 - Pri pohľade od pešej zóny smerom ku Kalinčiakovej je vľavo rad obchodov pod kolonádou
   (približne 160 m). Vpravo za parčíkom pri Beethovenovej je vstup do Kina Fontána.

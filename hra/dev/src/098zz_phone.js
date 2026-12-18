@@ -5,28 +5,20 @@ class CityPhone {
     this.g=g;
     this.el=document.getElementById('phone');
     this.badge=document.getElementById('dispatch');
-    this.places=[['Winterova',.32],['Teplická',.47],['Sasinkova',.54],['Námestie SNP',.5],['Kolonádový most',0]].map(([label,t])=>{
-      let best=0,place;
-      for(const road of g.city.lines){
-        if(road.name!==label)continue;
-        const p=road.pts;
-        for(let i=2;i<p.length;i+=2){
-          const dx=p[i]-p[i-2], dz=p[i+1]-p[i-1],len=Math.hypot(dx,dz);
-          if(len>best){best=len;place={label,x:p[i-2]+dx*t,z:p[i-1]+dz*t};}
-        }
-      }
-      return place;
-    });
-    this.places.push({label:'Letecká základňa · brána',x:GATE_W.x-36,z:GATE_W.z-11},
-      {label:'Hangáre · Sokol',x:-180,z:-64}, {label:'Heliport · Byvol',x:250,z:-65});
-    // Nové ciele pridaj za pôvodné miesta, aby indexy uložených zákaziek ostali platné.
-    this.places.push({label:'Winterova · kolonáda',x:-3631.5,z:1261.2},
-      {label:'Kino Fontána',x:-3563,z:1319},
-      {label:'Teplická · obchody',x:-3900,z:1168});
+    // Pôvodné indexy zastávok zostávajú použiteľné aj pri rozbehnutej zákazke.
+    this.places=[
+      {label:'Železničná stanica',x:-3481,z:-170},
+      {label:'Mojmírova',x:-3124,z:165},
+      {label:'Autobusová stanica',x:-3372,z:-145},
+      {label:'Jánošíkova',x:-2105,z:379},
+      {label:'Kláštorská',x:-2476,z:612},
+      {label:'Letecká základňa · brána',x:GATE_W.x-36,z:GATE_W.z-11},
+      {label:'Hangáre · Sokol',x:-180,z:-64},{label:'Heliport · Byvol',x:250,z:-65}
+    ];
     this.jobs=[
-      {name:'Nočný kuriér',msg:'Vyzdvihni zásielku na Winterovej a doruč ju na Teplickú.',route:[0,1],pay:24},
-      {name:'Taxi po záverečnej',msg:'Vyzdvihni Lenku autom na Sasinkovej. Zavezieš ju na Winterovu.',route:[2,0],pay:42,taxi:true},
-      {name:'Stratené kľúče',msg:'Na námestí ťa čaká recepčný. Zanes kľúče na Winterovu a potom k mostu.',route:[3,0,4],pay:55}
+      {name:'Nočný kuriér',msg:'Vyzdvihni zásielku na železničnej stanici a doruč ju na Mojmírovu.',route:[0,1],pay:24},
+      {name:'Taxi po záverečnej',msg:'Vyzdvihni Lenku autom na autobusovej stanici. Zavezieš ju k vlakom.',route:[2,0],pay:42,taxi:true},
+      {name:'Stratené kľúče',msg:'Na Jánošíkovej ťa čaká recepčný. Zanes kľúče na stanicu a potom na Kláštorskú.',route:[3,0,4],pay:55}
     ].filter(job=>job.route.every(i=>this.places[i]));
     this.station=0; this.wallet=30; this.done=0; this.job=null; this.step=0;
     try {
@@ -59,7 +51,7 @@ class CityPhone {
     const g=this.g, p=g.player, place=CITY_HOST.save?.place;
     if(place){
       const [x,z,yaw]=place;
-      if(g.city.outside(x,z,new THREE.Vector3())<=0&&!g.city.occupied(x,z,.5)&&Math.abs(TERR.h(x,z))<.25){
+      if(inDistrict(x,z)&&g.city.outside(x,z,new THREE.Vector3())<=0&&!g.city.occupied(x,z,.5)&&Math.abs(TERR.h(x,z))<.25){
         const X=g.world.localX(x),Z=g.world.localZ(z);
         if(!g.vehicles.some(v=>Math.hypot(v.body.position.x-X,v.body.position.z-Z)<3)){
           p.body.position.set(X,1.05,Z);

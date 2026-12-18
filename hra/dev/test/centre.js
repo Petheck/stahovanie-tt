@@ -63,7 +63,7 @@ process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
       }
       const arcade=plan.arcade, cinema=plan.walls.find(w=>w.landmark==='Kino Fontána');
       for(let d=0;d<arcade.len;d+=.25)clearance(arcade.x+d*arcade.ux+arcade.nx*1.35,arcade.z+d*arcade.uz+arcade.nz*1.35);
-      const destinations=g.phone.places.slice(-3).map(p=>p.label);
+      const destinations=g.phone.places.filter(p=>g.playBorder.inside(p.x,p.z)).slice(-3).map(p=>p.label);
       return {trees:plan.saplings.length,racks:plan.racks.length,mall:plan.walls.filter(w=>w.id===5119).map(w=>w.k),destinations,arcade:{length:arcade.len,pillars:arcade.pillars.length,shops:arcade.shops.map(s=>s.name)},
         cinema:{h:c.bh[cinema.id],street:cinema.street},villas:[6149,6150].map(id=>[c.bh[id],c.roof[id]]),
         lights:plan.lights.length,labels:g.infra.centreLabels,
@@ -72,7 +72,7 @@ process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
         counts:g.infra.counts,landmarks:plan.walls.filter(w=>w.landmark).map(w=>w.landmark),stats,signs:g.infra.signCount,assigned:plan.assigned.size,gl:g.renderer.getContext().getError()};
     });
     console.log(stats);
-    assert.deepEqual(stats.destinations,['Winterova · kolonáda','Kino Fontána','Teplická · obchody']);
+    assert.deepEqual(stats.destinations,['Letecká základňa · brána','Hangáre · Sokol','Heliport · Byvol']);
     for(const k of [0,8,13,24,26,28,30,32,33,34])assert.ok(stats.mall.includes(k));
     assert.equal(stats.profile,profile);
     assert.ok(stats.arcade.length>159 && stats.arcade.pillars>=32 && stats.arcade.shops.length>=3);
@@ -100,6 +100,8 @@ process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
     assert.equal(stats.counts.cityPool,stats.pools);
     assert.ok(stats.counts.cityStop>0 && stats.counts.citySeat>0 && stats.counts.patio>0);
     if(process.env.SHOTS)fs.mkdirSync(process.env.SHOTS,{recursive:true});
+    // Archívne pohľady mimo prvého výrezu. Len lokálny vizuálny test.
+    await page.evaluate(()=>{g.playBorder.mesh.visible=false;g.playBorder.update=()=>{};});
     const mallViews=[
       ['aupark-roh',-3922,1287,-3949,1267,.25,'Rázusova'],
       ['aupark-vstup',-3929,1254,-3940,1246,.25,'Teplická'],
