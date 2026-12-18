@@ -96,7 +96,7 @@ class PropColliders {
       if (this.asg.has(ci)) continue;
       const b = this.free.pop(); if (!b) break;
       const i = ci * 7, sh = b.shapes[0];
-      sh.halfExtents.set(L[i + 3], L[i + 4], L[i + 5]); sh.updateConvexPolyhedronRepresentation(); sh.updateBoundingSphereRadius(); b.updateBoundingRadius();
+      sh.halfExtents.set(L[i + 3], L[i + 4], L[i + 5]); refitStaticBox(sh); b.updateBoundingRadius();
       b.position.set(game.world.localX(L[i]), L[i + 6], game.world.localZ(L[i + 1]));
       b.quaternion.setFromAxisAngle(_pcUp, L[i + 2]); b.aabbNeedsUpdate = true; b.userData.ci = ci; this.asg.set(ci, b);
     }

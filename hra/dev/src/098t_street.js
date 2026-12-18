@@ -80,7 +80,7 @@ class KerbPhysics {
       const b = this.free.pop(); if (!b) break;
       const k=i/9*5, boxes=this.boxes, sh=b.shapes[0];
       sh.halfExtents.set(boxes[k+2], .225, boxes[k+3]);
-      sh.updateConvexPolyhedronRepresentation(); sh.updateBoundingSphereRadius(); b.updateBoundingRadius();
+      refitStaticBox(sh); b.updateBoundingRadius();
       b.position.set(game.world.localX(boxes[k]), S[i+8]-.225, game.world.localZ(boxes[k+1]));
       b.quaternion.setFromAxisAngle(_kerbUp.set(0,1,0),boxes[k+4]);
       b.aabbNeedsUpdate = true; this.asg.set(i, b);

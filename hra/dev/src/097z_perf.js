@@ -250,3 +250,16 @@ function installMovingStep(world) {
     step.call(view,dt);
   };
 }
+
+// Zásobníky statických boxov, poradie vrcholov podľa cannon-es 0.20.
+// Pri zmene rozmerov zostanú osi, normály aj jednotkové hrany rovnaké.
+function refitStaticBox(box) {
+  const {x,y,z}=box.halfExtents, hull=box.convexPolyhedronRepresentation;
+  const v=hull.vertices;
+  v[0].set(-x,-y,-z); v[1].set(x,-y,-z); v[2].set(x,y,-z); v[3].set(-x,y,-z);
+  v[4].set(-x,-y,z); v[5].set(x,-y,z); v[6].set(x,y,z); v[7].set(-x,y,z);
+  hull.material=box.material;
+  hull.worldVerticesNeedsUpdate=hull.worldFaceNormalsNeedsUpdate=true;
+  box.updateBoundingSphereRadius();
+  hull.boundingSphereRadius=box.boundingSphereRadius;
+}

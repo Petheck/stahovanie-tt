@@ -367,7 +367,7 @@ class Plots {
   fit(b, i) {
     const S = this.secs, t = S.t[i], x1 = S.x1[i], z1 = S.z1[i], x2 = S.x2[i], z2 = S.z2[i], L = Math.hypot(x2 - x1, z2 - z1), h = F_H[t];
     const sh = b.shapes[0]; sh.halfExtents.set(L / 2, h / 2, t === F_HEDGE ? 0.4 : t === F_WALL ? 0.14 : 0.08);
-    sh.updateConvexPolyhedronRepresentation(); sh.updateBoundingSphereRadius(); b.updateBoundingRadius();
+    refitStaticBox(sh); b.updateBoundingRadius();
     b.position.set(game.world.localX((x1 + x2) / 2), h / 2, game.world.localZ((z1 + z2) / 2));
     b.quaternion.setFromEuler(0, -Math.atan2(z2 - z1, x2 - x1), 0);
     b.aabbNeedsUpdate = true; b.userData.fid = i;

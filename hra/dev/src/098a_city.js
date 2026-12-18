@@ -1407,7 +1407,7 @@ class City {
     const lx = R4[r * 4], lz = R4[r * 4 + 1];
     const H = Math.max(0.3, this.curH[i] * this.rH[r]);
     sh.halfExtents.set(R4[r * 4 + 2], H / 2, R4[r * 4 + 3]);
-    sh.updateConvexPolyhedronRepresentation(); sh.updateBoundingSphereRadius(); b.updateBoundingRadius();
+    refitStaticBox(sh); b.updateBoundingRadius();
     b.position.set(game.world.localX(this.bx[i] + lx * c - lz * s), H / 2 + this.baseY[i], game.world.localZ(this.bz[i] + lx * s + lz * c));
     b.quaternion.setFromEuler(0, -this.ba[i], 0);
     b.aabbNeedsUpdate = true; b.userData.bidx = i;
