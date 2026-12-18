@@ -1,5 +1,7 @@
 # PIEŠČANY – prehľad projektu pre AI / vývojára
 
+[Optimalizácia fyziky a vykresľovania](dev/OPTIMALIZACIA.md) · [Merania](dev/MERANIA.md)
+
 ## Režim bez NPC
 
 V `dev/src/01_core.js` je `CITY_AI = false`. Na obnovenie simulácie nastav true a spusti `bash dev/build.sh` z priečinka hra.
