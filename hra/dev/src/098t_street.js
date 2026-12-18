@@ -259,11 +259,11 @@ class StreetSigns {
         }
       }
     }
-    // pád: zrýchľujúce otáčanie okolo päty, odraz pri dopade
+    // pád okolo päty bez odskoku
     for (let k = this.falling.length - 1; k >= 0; k--) {
       const s = this.falling[k]; s.t += dt;
       s.w += dt * 9 * Math.cos(s.a); s.a += s.w * dt;
-      if (s.a >= Math.PI / 2 - 0.06) { s.a = Math.PI / 2 - 0.06; s.w = -s.w * 0.25; if (Math.abs(s.w) < 0.3) { s.st = 2; this.falling.splice(k, 1); } }
+      if (s.a >= Math.PI / 2) { s.a = Math.PI / 2; s.st = 2; this.falling.splice(k, 1); }
       s.y0 = TERR.hObj(s.x,s.z) + 0.04;
       this.setMat(s, _sq2.setFromAxisAngle(s.axis, s.a));
     }

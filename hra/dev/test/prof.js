@@ -39,10 +39,14 @@ function throttledPeriods(){
   }, [SPEED]);
   console.log('route', JSON.stringify(setup));
   const all = [];
+  // Zapínaj samostatne, záznam má vlastnú réžiu.
+  if(process.env.TRACE)await browser.startTracing(page,{
+    path:process.env.TRACE, categories:['devtools.timeline','blink.user_timing','v8','v8.gc']
+  });
   const before=throttledPeriods();
   const CH = 150;
   for (let f0 = 0; f0 < FRAMES; f0 += CH) {
-    const res = await page.evaluate(([n, SPEED, RE, f0]) => {
+    const res = await page.evaluate(([n, SPEED, RE, f0, trace]) => {
       const g = window.__game, R = window.__route, v = window.__drv, acc = window.__acc, out = [];
       const pos = (s) => { const P = R.P, cum = R.cum; let i = 0; while (i < cum.length - 2 && cum[i + 1] < s) i++; const t = (s - cum[i]) / Math.max(1e-6, cum[i + 1] - cum[i]); const x1 = P[i * 2], z1 = P[i * 2 + 1], x2 = P[i * 2 + 2], z2 = P[i * 2 + 3]; return [x1 + (x2 - x1) * t, z1 + (z2 - z1) * t, Math.atan2(x2 - x1, z2 - z1)]; };
       for (let k = 0; k < n; k++) {
@@ -52,7 +56,9 @@ function throttledPeriods(){
         b.position.set(g.world.localX(x),window.__dbg.TERR.hObj(x,z)+v.spec.base+.08,g.world.localZ(z)); b.aabbNeedsUpdate=true;
         b.quaternion.setFromEuler(0, h + Math.PI, 0); b.velocity.set(Math.sin(h) * SPEED, 0, Math.cos(h) * SPEED); b.angularVelocity.set(0, 0, 0);
         const m0 = performance.memory ? performance.memory.usedJSHeapSize : 0;
+        if(trace)performance.mark('step-'+(f0+k));
         const t0 = performance.now(); g.frame(1 / 60); const t1 = performance.now();
+        if(trace)performance.mark('end-'+(f0+k));
         const costs=window.__frameCosts();
         let tr = 0; if (RE > 0 && (f0 + k) % RE === 0) { const renderStart=performance.now(); g.render(); tr = performance.now() - renderStart; }
         if (g.player.inVehicle!==v) throw Error('Vodič opustil vozidlo');
@@ -64,7 +70,7 @@ function throttledPeriods(){
       }
       const T = window.__tot; window.__tot = {}; const avg = Object.entries(T).sort((a, b) => b[1] - a[1]).slice(0, 14).map((e) => e[0] + ':' + (e[1] / n).toFixed(2)).join(' ');
       return { avg, out, bodies: g.physics.bodies.length, calls: g.renderer.info.render.calls, tris: g.renderer.info.render.triangles, heap: performance.memory ? (performance.memory.usedJSHeapSize / 1e6).toFixed(0) : 0, pos: [g.world.absX(v.body.position.x).toFixed(0), g.world.absZ(v.body.position.z).toFixed(0)], veh: g.vehicles.length, chr: g.characters.length };
-    }, [Math.min(CH, FRAMES - f0), SPEED, RE, f0]);
+    }, [Math.min(CH, FRAMES - f0), SPEED, RE, f0, !!process.env.TRACE]);
     all.push(...res.out);
     const ts = res.out.map((o) => o.t).sort((a, b) => a - b);
     console.log(`f${f0} pos ${res.pos} bodies ${res.bodies} veh ${res.veh} chr ${res.chr} calls ${res.calls} tris ${res.tris} heap ${res.heap}MB  med ${ts[ts.length >> 1]} p95 ${ts[Math.floor(ts.length * 0.95)]} max ${ts[ts.length - 1]}`);
@@ -72,6 +78,7 @@ function throttledPeriods(){
     const sp = res.out.filter((o) => o.t > Math.max(ts[ts.length >> 1] * 2.2, ts[ts.length >> 1] + 6)).sort((a, b) => b.t - a.t).slice(0, 4); for (const o of sp) console.log('   spike f' + o.f + ' ' + o.t + 'ms ph ' + o.ph + (o.gc ? ' GC' + o.gc : '') + ' | ' + o.top);
   }
   if(before!==null)console.log('CPU throttled periods (whole cgroup):',throttledPeriods()-before);
+  if(process.env.TRACE)await browser.stopTracing();
   // súhrn
   const ts = all.map((o) => o.t).sort((a, b) => a - b), ph = all.map((o) => o.ph).sort((a, b) => a - b);
   const q = (a, p) => a[Math.ceil(a.length * p)-1];

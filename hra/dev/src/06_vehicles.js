@@ -27,6 +27,8 @@ class Vehicle {
     this.camMode = 'chase';
     this.flipTimer = 0;
     this.collideCooldown = 0;
+    this.impactSpeed = 0;
+    this.impactSource = null;
   }
   get team() { return this.driver === game.player ? 'player' : this.ai ? 'enemy' : 'neutral'; }
   // po vytvorení tela (podtrieda) – spoločné nastavenie
@@ -43,17 +45,18 @@ class Vehicle {
     // pôvodné materiály kvôli vraku
     this.root.traverse((o) => { if (o.isMesh) o.userData.origMat = o.material; });
   }
-  // volá sa počas kroku fyziky – poškodenie sa len zaznamená a uplatní po kroku
+  // volá sa počas kroku fyziky – odozvu na náraz spracujeme po kroku
   _onCollide(e) {
     if (this.destroyed) return;
     const v = Math.abs(e.contact.getImpactVelocityAlongNormal());
     if (this.type === 'car' && game.crash?.hit(e.body?.userData?.ci, this, v)) return;
     if (this.collideCooldown > 0) return;
     if (v > this.crashThreshold) {
-      const other = e.body;
-      const dmg = Math.pow(v - this.crashThreshold, 1.5) * this.crashFactor;
       this.collideCooldown = 0.25;
-      if (!this.pendingCrash || dmg > this.pendingCrash.dmg) this.pendingCrash = { dmg, src: other && other.userData && other.userData.entity, v };
+      if (v > this.impactSpeed) {
+        this.impactSpeed = v;
+        if (this.type !== 'car') this.impactSource = e.body?.userData?.entity;
+      }
     }
   }
   getAimPos(out) { return out.set(this.body.position.x, this.body.position.y + (this.aimOffsetY || 0.5), this.body.position.z); }
@@ -127,12 +130,14 @@ class Vehicle {
   }
   commonUpdate(dt) {
     this.collideCooldown -= dt;
-    if (this.pendingCrash) {
-      const pc = this.pendingCrash; this.pendingCrash = null;
+    if (this.impactSpeed) {
+      const v = this.impactSpeed, src = this.impactSource;
+      this.impactSpeed = 0;
+      this.impactSource = null;
       if (!this.destroyed) {
-        if (this.type !== 'car') this.damage(pc.dmg, pc.src, 'neutral');
+        if (this.type !== 'car') this.damage(Math.pow(v - this.crashThreshold, 1.5) * this.crashFactor, src, 'neutral');
         game.audio.impact(this.renderPos, true);
-        if (pc.v > this.crashThreshold * 2) game.effects.shakeAt(this.renderPos, 0.3);
+        if (v > this.crashThreshold * 2) game.effects.shakeAt(this.renderPos, 0.3);
       }
     }
     const p = this.renderPos;
@@ -186,7 +191,7 @@ class Vehicle {
     if (vn < 0 && hit.dist < sp * dt * 1.3 + extent * 0.6) {
       if (this.type === 'car' && game.crash?.hit(hit.body?.userData?.ci,this,-vn)) return;
       v.x -= n.x * vn * 1.2; v.y -= n.y * vn * 1.2; v.z -= n.z * vn * 1.2;
-      if (-vn > this.crashThreshold) this.pendingCrash = { dmg: Math.pow(-vn - this.crashThreshold, 1.5) * this.crashFactor, src: null, v: -vn };
+      if (-vn > this.crashThreshold) { this.impactSpeed = -vn; this.impactSource = null; }
     }
   }
   isFlipped() {

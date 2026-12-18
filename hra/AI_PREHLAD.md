@@ -57,7 +57,7 @@ Meranie spúšťaj z `dev` pri bežiacom HTTP serveri v priečinku hra. Nastav G
   mosty, zastávky MHD, lampy, značky… z otvorených mapových dát.
 - Vždy **noc** (23:30), veľa svetiel, bloom, tiene. Celý text v hre je **po slovensky**.
 - Hráč chodí v **1. osobe**, vo vozidlách je kamera v 3. osobe. Zbrane, koleso predmetov (Tab), vodka, snack,
-  hviezdy hľadanosti, polícia, vojenský vrtuľník, poškodenie áut, padajúce stromy a značky, autobus MHD,
+  hviezdy hľadanosti, polícia, vojenský vrtuľník, poškodenie áut, padajúce lampy a značky, autobus MHD,
   **multiplayer** (prezývka, vidíte sa na mape, môžete po sebe strieľať).
 - Je to **jeden súbor `hra/index.html`** (~3,3 MB), knižnice three.js r160 a cannon-es 0.20 z CDN (importmap).
 - Publikované ako Claude artefakt: https://claude.ai/artifact/PYdqF2K5TYUw3gT5Mczdap
@@ -130,7 +130,7 @@ a `node --check`.
 | `098i_weather.js`, `098j_profiles.js` | počasie, jednotný profil Balanced |
 | `098m_night.js` | vždy noc, svetlá lámp, svetlá áut |
 | `098p_facade.js` | **3D stavebnica fasád** v okolí kamery (prompt `BUDOVY_HYPERREALIZMUS.md`): okná s ostením, šambránou, rámom a sklom s izbou za oknom (interior mapping, záclony, odraz), balkóny so zábradliami a obsahom, vchody (portál, strieška, dvere, číslo, zvončeky), výklady s markízami, mriežky, klimatizácie, satelity, káble, skrinky, bleskozvody, rímsy, sokel, zvody; typológia budov `facStyle` (A–G), pravidlo balkónov `facBalMask`, hash `facHash` (JS = GLSL), svetlo ďalších 16 lámp na fasádach `FAC_U`, svetelná hmla `FacHalos` |
-| `098q_damage.js` | poškodenie áut (dym → výbuch), preliačiny, lámanie stromov, zabitie vodiča |
+| `098q_damage.js` | zásahy vozidiel zbraňami, kolízne telesá stromov |
 | `098r_multiplayer.js` | multiplayer cez `claude.use('room')` (presence) |
 | `098s_roads.js` | **cesty**: križovatky so zaoblenými rohmi, súvislé pásy, chodníky s obrubníkmi, vodorovné značenie, prispôsobenie terénu |
 | `098t_street.js` | fyzické obrubníky (12 cm), dopravné značky (zvaliteľné) |
@@ -138,7 +138,7 @@ a `node --check`.
 | `098v_bridges.js` | 3D mosty (doska, piliere, zábradlie, lampy, fyzika mostovky) |
 | `098w_colliders.js` | **hitboxy** všetkých objektov (lampy, mobiliár, zvodidlá) – zásobník telies okolo hráča |
 | `098x_shadows.js` | kontaktné tiene áut a ľudí, mesačný svit, počet svetiel |
-| `098y_crash.js` | **nárazy**: preliačiny a škrabance áut podľa rýchlosti v mieste nárazu, lámanie lámp/stĺpov, odhodenie mobiliáru, hydrant, praskliny budov |
+| `098y_crash.js` | jednoduchý pád pouličnej lampy v pôvodnej inštancii, zhasnutie a reset |
 | `098z_perf.js` | **výkon vykresľovania a plynulosť**: výber LOD, skrývanie za hmlou, maska trávy po krokoch, šablóny áut, zásobník postáv, pevné rozlíšenie |
 | `098zz_station.js` | **stanica Pieščany podľa fotiek**: výpravná budova (krídla, štít, priechod s WC a rampou, vstupný prístrešok, schody, sokel, okná s mrežami), predstaničný priestor (dlažba, stĺpiky, stojany, bicykle, lampy, značky), nástupištia (dlažba, zámková dlažba, hmatové pásy, žlté čiary), prístrešky (betónový, oceľový s polykarbonátom), koľajisko (štrk, pražce, koľajnice), trakčné vedenie, vlak a cisterny, výťah a vstupy do podchodu, AS (prístrešky s nápisom, ostrovčeky s červenými obrubníkmi, stanovištia, lavičky, automat, biele zábradlia), pergola „AS PIEŠČANY“, kiosk s krytým stojanom bicyklov, park s lotosovou fontánou, červená veža |
 | `99_start.js` | štart, postup podľa skutočných fáz, prvý obraz a PBR na pozadí |
@@ -159,11 +159,9 @@ a `node --check`.
   Objekt, v ktorom práve stojí vozidlo (spawn/teleport), sa nezapne, aby sa auto nezaklinilo; už aktívny ostáva.
   Zábradlia/zvodidlá mostov berú `city.railSegs` – kúsky ≤ 4 m bez tých, ktoré by stáli na inej vozovke
   (súbežné pásy diaľnice). Lampy sa negenerujú na vozovke inej cesty (križovatky).
-- **Nárazy** (`098y_crash.js`): `Vehicle._onCollide` beží pred riešením kontaktu (rýchlosť je ešte pred nárazom).
-  Objekt z `COLL_SHAPES` má prah v `CRASH_PROPS` (`fall` = zlomí sa a padne, `knock` = odletí ako dynamické teleso,
-  inak pevný); zničené položky sa značia v `colliders.dead`, telesá sa menia až mimo kroku fyziky (`crash.update`).
-  Karoséria sa deformuje v mieste kontaktu (`carDent2`, hĺbka podľa rýchlosti, geometria sa pri prvom náraze
-  naklonuje), škrabance sú nálepky na `car.root`, praskliny na budovách nálepky v `base.group`.
+- **Nárazy** používajú pôvodnú kolíziu bez poškodenia auta. Pre pouličné lampy (zdroj 2) sa po fyzikálnom kroku vypne teleso, svetlo a žiara. Matica stĺpa sa otočí v pôvodnej dávke. Značky spravuje StreetSigns. F9 oboje obnoví.
+- **Riešič** ContactSolver pripraví zoznam účastníkov rovníc a deleguje výpočet na GSSolver z cannon-es. Pri aktualizácii knižnice over, že GSSolver stále číta zo sveta len bodies. Porovnanie spustí `node test/contact-solver.js`.
+- **Ulice a HUD** používajú predpočítané kvádre obrubníkov (Worker s lokálnou náhradou), opakovane používané zoznamy blízkych objektov, rozložené kontroly viditeľnosti sektorov a uloženú vrstvu minimapy a stupnice rýchlomera.
 - **Chodníky**: príznak `flags & 1` = ulica má zvýšený chodník s obrubníkom. `inferSidewalks` (098s) ho doplní uliciam,
   pri ktorých je chodník zakreslený ako samostatná cestička tesne pri okraji (poloha ulíc sa nemení).
   Prerušovaná čiara cestičky sa nekreslí pri uliciach.
@@ -254,8 +252,7 @@ a `node --check`.
 2. **Postavy s kostrou**: CC0 glTF postavy (napr. Quaternius „Ultimate Animated Characters“) s animáciami
    chôdze/behu/streľby, ragdoll pri smrti.
 3. **Vozidlá**: viac CC0 modelov (hatchback, kombi, dodávka, nákladné auto, taxík, polícia, sanitka),
-   blikače, stierače; deformácia v mieste nárazu už je (`098y_crash.js`) – ďalej odpadnuté diely (nárazník, dvere),
-   rozbité sklá a svetlá, zníženie výkonu motora po náraze.
+   blikače a stierače.
 4. **Doprava a chodci**: jazdné pruhy, odbočovanie s blinkrami, semafory na hlavných križovatkách
    (reálne polohy sú len 13), prechody s chodcami, autobusy viacerých liniek, parkovanie a vyparkovanie.
 5. **Hrateľnosť**: misie (taxi, kuriér, polícia), peniaze, obchody (zbrane, oblečenie), garáž, ukladanie

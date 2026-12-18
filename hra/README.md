@@ -35,7 +35,7 @@ Po načítaní klikni na **VSTÚPIŤ DO HRY**. Klávesom **P** otvoríš mobil. 
 
 - **Zákazky** ponúkajú dve kuriérske trasy a jazdu taxíkom. V cieli zastav na 1,2 sekundy do 19 m od bodu. Taxi vyžaduje auto pri oboch zastaveniach. Nástup cestujúcej znázorňuje text.
 - **Navigácia** ponúka päť miest a otvorenie veľkej mapy. Aktuálnu trasu zákazky obnovíš cez položku Pokračovať.
-- **Obchod a servis** umožňujú doplniť zdravie a odolnosť alebo zmeniť lak odstaveného Orionu. Servis vyrovná hodnotu odolnosti, preliačiny zostávajú.
+- **Obchod a servis** umožňujú doplniť zdravie a odolnosť alebo zmeniť lak odstaveného Orionu. Servis obnoví odolnosť po zásahoch.
 - **Garáž** má jedno miesto. Orion GT stojí 60 €, Tour 75 €. Po kúpe vystúp a pri bežnej ulici vyber Pristaviť auto. Keď už je v meste, môžeš ho nájsť na mape. Kúpené vozidlo a jeho lak zostávajú v uloženom postupe.
 - **Autorádio** prepína medzi dvoma krátkymi pôvodnými syntetickými slučkami. Počuť ho počas jazdy.
 - **F** slúži na nastúpenie a vystúpenie. **V** v Orione zapne alebo vypne kameru vodiča. **H** otvorí pomoc, **Esc** nastavenia, **M** mapu a **L** baterku.
@@ -78,8 +78,7 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 - [Modely a animácie pre jednotlivé postavy](predmety%20in%20hands/README.md)
 - **Streľba**: rozptyl podľa pohybu, spätný ráz, záblesk osvetlí okolie; mierenie pravým tlačidlom.
 - **Autá**: ~10 s na 100 km/h, max ~180 km/h, brzdná dráha zo 100 km/h ~42 m, drift ručnou brzdou (medzerník);
-  svetlá stále, brzdové a cúvacie svetlá; rýchlomer. Po strelách auto dymí, horí a až potom vybuchne;
-  pri náraze sa pokriví karoséria; zasiahnutý vodič zastaví alebo „zasekne plyn“. Pri rýchlom náraze sa strom zlomí.
+  svetlá stále, brzdové a cúvacie svetlá; rýchlomer. Po strelách auto môže dymiť, horieť a vybuchnúť.
 - **Polícia a hviezdičky**: zabitie civilistu, zničenie auta alebo zasiahnutý vodič = 1 hviezda; streľba
   zvyšuje hľadanosť; od 3 hviezd vojenský vrtuľník.
 - Načítanie s percentami (vrátane prípravy shaderov), viac chodcov a zaparkovaných áut, ľudia v reálnej veľkosti,
@@ -126,8 +125,7 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
   cesty (najbližšie lampy sú skutočné svetlá), autá majú svetlomety, na oblohe sú hviezdy.
   Cez deň budovy a stromy vrhajú tiene (predvolene stredná kvalita tieňov, dosah ~150 m).
 - **Pozemky**: rodinné domy majú oplotené pozemky (pletivo, drevený plot, kovový plot, múr, živý
-  plot) s vrátami a bránkou – **E** ich otvorí/zatvorí. Do domov sa nevchádza. Auto pri náraze plot
-  prerazí.
+  plot) s vrátami a bránkou – **E** ich otvorí/zatvorí. Do domov sa nevchádza. Plot pri náraze zostáva pevný.
 - **Zeleň**: osem druhov stromov (smrek, borovica, guľatý listnáč, lipa, breza, topoľ, javor,
   ovocné stromy), kríky (guľaté, zastrihnuté, kvitnúce), kvetinové záhony pri domoch, trsy trávy
   v meste okolo hráča, nová textúra trávnika (odtiene, suchšie miesta, ďatelina, kvietky).
@@ -184,14 +182,11 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 - **Tiene**: kontaktné tiene pod každým autom, autobusom, lietadlom a postavou (veľkosť podľa skutočného tvaru,
   slabnú s výškou), mesačné svetlo, viac lámp s tieňmi na vyšších kvalitách a ambientné zatienenie (GTAO) na ULTRA.
 
-## Nárazy a deformácie
-- **Auto sa deformuje v mieste nárazu** podľa rýchlosti: ľahký dotyk = škrabanec (odretý lak), od ~15 km/h preliačina,
-  pri vysokej rýchlosti pokrčená predná/zadná časť (až ~0,5 m). Pri zrážke dvoch áut sa deformujú obe.
-- **Lampy a stĺpy sa lámu**: pri náraze nad ~18 km/h sa lampa zlomí, zhasne a spadne v smere nárazu (auto stratí len
-  časť rýchlosti); informačné tabule a nabíjačky podobne, stožiare vedenia až pri vyššej rýchlosti.
-- **Mobiliár odletí**: koše, lavičky, stojany na bicykle, schránky, automaty a kontajnery (podľa hmotnosti),
-  zrazený hydrant strieka vodu. Stĺpiky, fontány, trafostanice a zvodidlá sú pevné (iskry pri šúchaní).
-- **Budovy**: tvrdý náraz zanechá na fasáde prasklinu a odletia úlomky omietky.
+## Nárazy
+
+- Autá pri náraze reagujú fyzikálne a počuť úder. Karoséria, lak aj zdravie auta zostanú nezmenené. Zbrane a výbuchy majú svoj pôvodný účinok.
+- Pri náraze do pouličnej lampy od 5 m/s lampa spadne a zhasne. Dopravné značky sa pri prejazde autom zvalia na zem. Obnovenie mapy vráti lampy a značky na miesto.
+- Stromy, ploty, fasády a ostatné vybavenie ulíc zostávajú pri náraze celé. Ručné otváranie brán aj používanie nástrojov zostáva funkčné.
 
 ## Cesty a chodníky
 - Na plochých úsekoch majú niektoré výtlky vlastnú 3D hranu, dno a štrk. Ide o vizuálny detail. Podklad pre kolesá a pohyb postavy sa nezmenil.
