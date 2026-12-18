@@ -337,14 +337,18 @@ class Plots {
   }
   S_t(i) { return this.secs.t[i]; }
   refresh(ax, az) {
-    const S = this.secs, want = [];
+    const S = this.secs, want = this.nearSections ||= [];
+    want.length=0;
     for (let dx = -40; dx <= 40; dx += 20) for (let dz = -40; dz <= 40; dz += 20) {
       const arr = this.grid.get(this.city.key(ax + dx, az + dz, 20)); if (!arr) continue;
       for (const i of arr) if (this.secAlive(i) && Math.hypot((S.x1[i] + S.x2[i]) / 2 - ax, (S.z1[i] + S.z2[i]) / 2 - az) < 45) want.push(i);
     }
-    const wantSet = new Set(want.slice(0, this.pool.length));
+    const wantSet = this.desiredSections ||= new Set();
+    wantSet.clear();
+    for(let i=0;i<Math.min(want.length,this.pool.length);i++) wantSet.add(want[i]);
     for (const [i, b] of this.assigned) if (!wantSet.has(i)) { b.position.set(0, -600, 0); b.aabbNeedsUpdate = true; b.userData.fid = -1; this.assigned.delete(i); }
-    const free = this.pool.filter((b) => b.userData.fid === -1);
+    const free=this.availableSections ||= []; free.length=0;
+    for (const b of this.pool) if (b.userData.fid===-1) free.push(b);
     for (const i of wantSet) {
       if (this.assigned.has(i)) continue;
       if (this.gateOf(i)) continue; // krídla brán majú vlastné telesá
@@ -357,7 +361,7 @@ class Plots {
       const a = this.gateGrid.get(this.city.key(ax + dx, az + dz, 50)); if (!a) continue;
       for (const g of a) if (!g.broken && !g.live && Math.hypot(g.x - ax, g.z - az) < 60) { if (loads >= 3) { this.lastPos.set(1e9, 1e9); continue; } this.loadGate(g); loads++; }
     }
-    for (const g of [...this.live.keys()]) if (Math.hypot(g.x - ax, g.z - az) > 80) this.unloadGate(g);
+    for (const g of this.live.keys()) if (Math.hypot(g.x - ax, g.z - az) > 80) this.unloadGate(g);
   }
   gateOf(i) { const S = this.secs; return S.t[i] === F_GATE_BARS || S.t[i] === F_GATE_WOOD; }
   fit(b, i) {

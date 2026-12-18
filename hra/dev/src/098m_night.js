@@ -227,6 +227,11 @@ Game.prototype.warmup = async function (prog) {
     this.lifeT = 0; this.lifeTick(0.3);
     // obrubníky, štrk pri nich, kolízie, značky a autobusy MHD vzniknú už pri načítaní (inak až v 1. snímke po štarte → sekanie)
     if (this.streetTick) this.streetTick(1 / 60);
+    // Po úplnej príprave štartu rozložiť polsekundové kontroly sektorov.
+    this.city.visT=.5;
+    this.plots.visT=.125;
+    this.infra.visT=.25;
+    this.signs.visT=.375;
   } catch (e) { console.warn('warmup', e); }
   this.initPerf();
   await prog(93,'Vozidlá, svetlá a postavy');

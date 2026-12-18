@@ -186,3 +186,44 @@ function splitGeoTiles(geo, T = 512) {
     for (let i = 0, l = ch.length; i < l; i++) { const c = ch[i]; if (c.matrixWorldAutoUpdate === true || force === true) c.updateMatrixWorld(force); }
   };
 }
+
+// GSSolver v cannon-es používa world.bodies na inicializáciu a zápis
+// rýchlostí. Iba telesá v rovniciach môžu dostať impulz. Poradie rovníc,
+// tolerancia, počet iterácií aj pevný krok ostávajú rovnaké.
+class ContactSolver extends CANNON.GSSolver {
+  constructor() {
+    super();
+    this.view = {bodies:[]};
+    this.stamp = Symbol('solverStep');
+    this.stepId = 0;
+  }
+  solve(dt) {
+    const list=this.view.bodies, tick=++this.stepId, key=this.stamp;
+    list.length=0;
+    for (let i=0; i<this.equations.length; i++) {
+      const {bi,bj}=this.equations[i];
+      if (bi[key]!==tick) { bi[key]=tick; list.push(bi); }
+      if (bj[key]!==tick) { bj[key]=tick; list.push(bj); }
+    }
+    return super.solve(dt,this.view);
+  }
+}
+
+// Opakovane použiteľné záznamy pre najbližšie kolízne telesá.
+class NearbyBodies {
+  constructor() { this.pool=[]; this.rows=[]; this.want=new Set(); }
+  clear() { this.rows.length=0; }
+  add(d,i) {
+    const n=this.rows.length;
+    const row=this.pool[n] ||= [0,0];
+    row[0]=d; row[1]=i;
+    this.rows.push(row);
+  }
+  select(limit) {
+    this.rows.sort(NearbyBodies.compare);
+    this.want.clear();
+    for(let i=0;i<Math.min(limit,this.rows.length);i++) this.want.add(this.rows[i][1]);
+    return this.want;
+  }
+  static compare(a,b) { return a[0]-b[0]; }
+}

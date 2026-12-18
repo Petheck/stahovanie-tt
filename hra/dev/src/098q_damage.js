@@ -64,7 +64,7 @@ function deadDriverTick(car, dt) {
 // ---------------------------------------------------------------- stromy: kolízie okolo hráča
 {
   VegTrees.prototype.initPhysics = function () {
-    this.bodies = []; this.loIdx = new Map(); this.pT = 0;
+    this.nearby = new NearbyBodies(); this.bodies = []; this.loIdx = new Map(); this.pT = 0;
     for (const im of this.tiles) if (im.userData.idx) im.userData.idx.forEach((i, c) => this.loIdx.set(i, [im, c]));
     for (let k = 0; k < 48; k++) {
       const b = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, collisionFilterGroup: CG.STATIC, collisionFilterMask: MASK_ALL });
@@ -78,10 +78,11 @@ function deadDriverTick(car, dt) {
     const ax = game.world.absX(src.x), az = game.world.absZ(src.z);
     if (this.pLast && Math.hypot(ax - this.pLast[0], az - this.pLast[1]) < 8) return;
     this.pLast = [ax, az];
-    const it = this.items, cand = [];
+    this.nearby.clear();
+    const it=this.items, cand=this.nearby.rows;
     const g0x = Math.floor((ax - 60) / this.G), g1x = Math.floor((ax + 60) / this.G), g0z = Math.floor((az - 60) / this.G), g1z = Math.floor((az + 60) / this.G);
-    for (let gx = g0x; gx <= g1x; gx++) for (let gz = g0z; gz <= g1z; gz++) { const a = this.grid.get((gx + 1000) * 10000 + gz + 1000); if (!a) continue; for (const i of a) { const d = (it[i] - ax) ** 2 + (it[i + 1] - az) ** 2; if (d < 3600) cand.push([d, i]); } }
-    cand.sort((a, b) => a[0] - b[0]);
+    for (let gx = g0x; gx <= g1x; gx++) for (let gz = g0z; gz <= g1z; gz++) { const a = this.grid.get((gx + 1000) * 10000 + gz + 1000); if (!a) continue; for (const i of a) { const d = (it[i] - ax) ** 2 + (it[i + 1] - az) ** 2; if (d < 3600) this.nearby.add(d,i); } }
+    cand.sort(NearbyBodies.compare);
     this.bodies.forEach((b, k) => {
       const c = cand[k];
       if (b.userData.treeIdx === (c ? c[1] : -1)) return;

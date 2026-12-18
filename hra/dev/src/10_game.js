@@ -181,17 +181,32 @@ class HUD {
       this.set('wvis', this.el.weapon.style, 'display', 'block');
       const wp = p.weapon;
       this.set('wname', this.el.wname, 'textContent', wp.name + (wp.reloading > 0 ? ' – NABÍJAM' : ''));
-      this.set('wammo', this.el.wammo, 'innerHTML', wp.melee ? '' : `${wp.ammo} <small>/ ${wp.reserve}</small>`);
+      if (!wp.item && !wp.melee) this.set('wammo', this.el.wammo, 'innerHTML', `${wp.ammo} <small>/ ${wp.reserve}</small>`);
       this.set('vehvis', this.el.veh, 'className', 'shadowtxt hidden');
       this.set('vehhpvis', this.el.vehhp, 'className', 'shadowtxt hidden');
     } else {
       this.set('wvis', this.el.weapon.style, 'display', 'none');
-      this.set('vehvis', this.el.veh, 'className', 'shadowtxt');
-      this.vehT = (this.vehT || 0) - dt;
-      if (this.vehT <= 0) { this.vehT = 0.1; this.set('vehInfo', this.el.veh, 'innerHTML', v.hudInfo()); }
+      const dial = v.type === 'car' || v.type === 'tank';
+      this.set('vehvis', this.el.veh, 'className', dial ? 'shadowtxt hidden' : 'shadowtxt');
+      if (!dial) {
+        this.vehT = (this.vehT || 0) - dt;
+        if (this.vehT <= 0 || this.infoVehicle !== v) {
+          this.infoVehicle=v;
+          this.vehT=.1;
+          this.set('vehInfo', this.el.veh, 'innerHTML', v.hudInfo());
+        }
+      }
       this.set('vehhpvis', this.el.vehhp, 'className', 'shadowtxt');
       const hp = v.health / v.maxHealth;
-      this.set('vehhp', this.el.vehhp, 'innerHTML', `Stav vozidla<div class="bar"><i style="width:${hp * 100}%;background:${hp > 0.5 ? '#6fdc5c' : hp > 0.2 ? '#f5c542' : '#ff4a3a'}"></i></div>`);
+      if (!this.conditionBar) {
+        this.el.vehhp.innerHTML = 'Stav vozidla<div class="bar"><i></i></div>';
+        this.conditionBar=this.el.vehhp.querySelector('i');
+      }
+      if (this.condition !== hp) {
+        this.condition=hp;
+        this.conditionBar.style.width=hp*100+'%';
+        this.conditionBar.style.background=hp>.5?'#6fdc5c':hp>.2?'#f5c542':'#ff4a3a';
+      }
     }
     this.drawOverlay(dt);
   }
@@ -453,7 +468,7 @@ class Minimap {
     this.drawCity && this.drawCity(g, ax, az, span, z);
     this.drawRoute && this.drawRoute(g, z);
     for (const s of this.outer) {
-      if (Math.abs(s.x - ax) > span + s.sx && Math.abs(s.z - az) > span + s.sz) continue;
+      if (Math.abs(s.x - ax) > span + s.sx + s.sz || Math.abs(s.z - az) > span + s.sx + s.sz) continue;
       g.save(); g.translate(s.x, s.z); g.rotate(-s.rot); g.fillStyle = this.colors[s.type] || '#888'; g.fillRect(-s.sx / 2, -s.sz / 2, s.sx, s.sz); g.restore();
     }
     g.drawImage(this.baseImg, this.ox, this.oz);
@@ -461,6 +476,7 @@ class Minimap {
     for (const veh of game.vehicles) {
       if (veh === v) continue;
       const vx = game.world.absX(veh.renderPos.x), vz = game.world.absZ(veh.renderPos.z);
+      if ((vx-ax)**2 + (vz-az)**2 > (110/z)**2) continue;
       const f = veh.forward(_v2);
       g.save(); g.translate(vx, vz); g.rotate(Math.atan2(f.x, -f.z));
       const sc = 1 / z;
@@ -583,7 +599,7 @@ class Game {
     this.time = 0; this.started = false; this.paused = false; this.overlay = null;
     this.god = false;
     // fyzika
-    const w = new CANNON.World({ gravity: new CANNON.Vec3(0, -GRAVITY, 0) });
+    const w = new CANNON.World({ solver: new ContactSolver(), gravity: new CANNON.Vec3(0, -GRAVITY, 0) });
     w.broadphase = new HashBroadphase(w); // mriežka 8 m (097z_perf.js) namiesto SAP – páry aj lúče len v okolí
     w.collisionMatrix = new FastCollisionMatrix(); w.collisionMatrixPrevious = new FastCollisionMatrix();
     w.allowSleep = true;

@@ -61,34 +61,36 @@ class PropColliders {
       this.pool.push(b); // do sveta sa pridá až pri priradení (nečinné telesá by spomaľovali broadphase)
     }
     this.last = [1e9, 1e9]; this.count = 0;
+    this.nearby = new NearbyBodies();
+    this.nearCars = [];
   }
   update() {
     const p = game.player, src = p.inVehicle ? p.inVehicle.body.position : p.body.position;
     const ax = game.world.absX(src.x), az = game.world.absZ(src.z);
-    const lf = this.lastF; this.lastF = [ax, az];
-    if (lf && Math.hypot(ax - lf[0], az - lf[1]) > 15) this.active = null; // teleport / respawn: nič nedržať
-    if (Math.hypot(ax - this.last[0], az - this.last[1]) < 8) return;
-    this.last = [ax, az];
-    const R = 70, G = this.G, L = this.L, cand = [];
+    const jumped = (ax-this.frameX)**2 + (az-this.frameZ)**2 > 225;
+    this.frameX=ax; this.frameZ=az;
+    if ((ax-this.last[0])**2 + (az-this.last[1])**2 < 64) return;
+    this.last[0]=ax; this.last[1]=az;
+    this.nearby.clear();
+    const R=70, G=this.G, L=this.L, cand=this.nearby.rows;
     for (let gx = Math.floor((ax - R) / G); gx <= Math.floor((ax + R) / G); gx++) for (let gz = Math.floor((az - R) / G); gz <= Math.floor((az + R) / G); gz++) {
       const a = this.grid.get(gx * 100003 + gz); if (!a) continue;
-      for (const i of a) { if (this.dead[i]) continue; const d = (L[i * 7] - ax) ** 2 + (L[i * 7 + 1] - az) ** 2; if (d < R * R) cand.push([d, i]); }
+      for (const i of a) { if (this.dead[i]) continue; const d = (L[i * 7] - ax) ** 2 + (L[i * 7 + 1] - az) ** 2; if (d < R * R) this.nearby.add(d,i); }
     }
     // objekt, v ktorom práve stojí vozidlo (spawn, teleport), sa nezapne – inak by sa auto zaklinilo;
     // zapne sa pri ďalšom obnovení, keď je miesto voľné
-    const vs = [];
+    const vs = this.nearCars; vs.length=0;
     for (const v of game.vehicles || []) { if (!v.body || v.destroyed) continue; const vx = game.world.absX(v.body.position.x), vz = game.world.absZ(v.body.position.z); if ((vx - ax) ** 2 + (vz - az) ** 2 < (R + 15) ** 2) vs.push(vx, vz, v.body.position.y, Math.min(6, v.body.boundingRadius || 2.5) * 0.85); }
-    const prev = this.active || new Set();
+    const prev = jumped ? null : this.asg;
     if (vs.length) for (let c = cand.length - 1; c >= 0; c--) {
-      if (prev.has(cand[c][1])) continue; // už aktívny objekt ostáva (inak by ním auto prešlo)
+      if (prev?.has(cand[c][1])) continue; // už aktívny objekt ostáva (inak by ním auto prešlo)
       const i = cand[c][1] * 7, x = L[i], z = L[i + 1], r = Math.max(L[i + 3], L[i + 5]);
       for (let k = 0; k < vs.length; k += 4) if (Math.abs(vs[k + 2] - L[i + 6]) < L[i + 4] + 2 && (vs[k] - x) ** 2 + (vs[k + 1] - z) ** 2 < (vs[k + 3] + r) ** 2) { cand.splice(c, 1); break; }
     }
-    cand.sort((u, v) => u[0] - v[0]);
     // prírastkovo: telesá ostávajú vo svete (nepotrebné sú odparkované pod mapou – broadphase ich ignoruje),
     // nový tvar dostanú len novo pridané objekty
     if (!this.asg) { this.asg = new Map(); this.free = []; for (const b of this.pool) { if (!b.userData.on) { game.physics.addBody(b); b.userData.on = true; } b.userData.ci = -1; this.free.push(b); } }
-    const want = new Set(); for (let k = 0; k < Math.min(cand.length, this.pool.length); k++) want.add(cand[k][1]);
+    const want = this.nearby.select(this.pool.length);
     for (const [ci, b] of this.asg) if (!want.has(ci)) this.park(ci);
     for (const ci of want) {
       if (this.asg.has(ci)) continue;
@@ -98,10 +100,10 @@ class PropColliders {
       b.position.set(game.world.localX(L[i]), L[i + 6], game.world.localZ(L[i + 1]));
       b.quaternion.setFromAxisAngle(_pcUp, L[i + 2]); b.aabbNeedsUpdate = true; b.userData.ci = ci; this.asg.set(ci, b);
     }
-    this.count = this.asg.size; this.active = new Set(this.asg.keys());
+    this.count = this.asg.size;
   }
   park(ci) { const b = this.asg && this.asg.get(ci); if (!b) return; b.position.set(0, -700, 0); b.aabbNeedsUpdate = true; b.userData.ci = -1; this.asg.delete(ci); this.free.push(b); }
-  onShift() { this.last = [1e9, 1e9]; this.lastF = null; }
+  onShift() { this.last = [1e9, 1e9]; this.frameX=this.frameZ=undefined; }
 }
 const _pcUp = new CANNON.Vec3(0, 1, 0);
 Game.prototype.initColliders = function () { const t0 = performance.now(); this.colliders = new PropColliders(); this.collMs = Math.round(performance.now() - t0); };
