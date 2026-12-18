@@ -184,6 +184,8 @@ class City {
     yield [0.02, 'Mesto – cesty'];
     yield* this.buildRoadsGen(g);
     yield [0.36, 'Mesto – parky a voda'];
+    this.pools = centrePools(this,g);
+    auparkIsland(this,g);
     this.buildPolys(g);
     yield [0.40, 'Mesto – budovy'];
     yield* this.buildBuildingsGen(g);
@@ -410,7 +412,7 @@ class City {
         for (let h = 1; h < rings.length; h++) sh.holes.push(new THREE.Path(toV(rings[h])));
         const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2);
         const pos = g.attributes.position, uv = g.attributes.uv;
-        const yy = mat === this.mats.water ? y + TERR.waterLevel(rings[0]) : y;
+        const yy = this.pools.basins.has(rings) ? .34 : mat === this.mats.water ? y + TERR.waterLevel(rings[0]) : y;
         for (let i = 0; i < pos.count; i++) { pos.setY(i, yy); uv.setXY(i, pos.getX(i) / 24, pos.getZ(i) / 24); }
         geos.push(g.index ? g.toNonIndexed() : g);
       }
@@ -450,6 +452,21 @@ class City {
     const head = new THREE.BoxGeometry(0.32, 0.14, 0.6).translate(0, 6.33, 1.45);
     const geo = mergeGeometries([colorize(pole.toNonIndexed(), 0x55595e), colorize(arm.toNonIndexed(), 0x55595e), colorize(head.toNonIndexed(), 0x3c3f42)]);
     const tiles = new Map();
+    const mapped=[];
+    const lamp=(x,z,rot)=>{
+      const key=this.key(x,z,this.tile);
+      if(!tiles.has(key))tiles.set(key,[]);
+      tiles.get(key).push(x,z,rot);
+    };
+    // Skutočné stĺpy pri uliciach majú prednosť pred dopočítanou alejou.
+    const ip=PDATA.ip;
+    for(let k=0;k<ip.length;k+=4) {
+      if(ip[k]!==INF.LAMP)continue;
+      const x=ip[k+1]/2,z=ip[k+2]/2,rd=this.nearestRoad(x,z,8,1,13);
+      if (!rd || !centreStreet(this.lines[rd.li]) || rd.d<ROAD_CLS[this.lines[rd.li].cls].w/2+.1)continue;
+      lamp(x,z,Math.atan2(rd.x-x,rd.z-z));
+      mapped.push([x,z]);
+    }
     for (const L of this.lines) {
       if (!((L.cls >= 2 && L.cls <= 6) || L.cls === 8) || (L.flags & 4)) continue;
       const p = L.pts, hw = ROAD_CLS[L.cls].w / 2, gap = L.cls === 8 ? 24 : (L.flags & 1) ? 32 : 40;
@@ -463,7 +480,8 @@ class City {
           const x = x1 + ux * t + nx * (hw + 1.5), z = z1 + uz * t + nz * (hw + 1.5);
           // rameno (lokálne +z) smeruje k ceste, teda proti normále
           const rr = this.nearestRoad(x, z, 12, 1, 30), onRd = rr && rr.li !== LI && rr.d < ROAD_CLS[this.lines[rr.li].cls].w / 2 + 0.35; // nie na inej vozovke (križovatky)
-          if (!onRd && !this.occupied(x, z, 0.8)) { const k2 = this.key(x, z, this.tile); let a = tiles.get(k2); if (!a) tiles.set(k2, a = []); a.push(x, z, Math.atan2(-nx, -nz)); }
+          if (!onRd && !this.occupied(x,z,.8) && !mapped.some(([X,Z])=>Math.hypot(X-x,Z-z)<9))
+            lamp(x,z,Math.atan2(-nx,-nz));
           next += gap; side = -side;
         }
         acc += len;
@@ -502,6 +520,9 @@ class City {
       this.ringOff[i] = o; this.ringN[i] = nr;
       for (let r = 0; r < nr; r++) { const m = d[o]; o += 1 + m * 2; }
       if(i===4541||i===6339){this.bh[i]=i===4541?14:12.5;this.roof[i]=0;}
+      // Pod nízkym priečelím kina je v dátach jediný spoločný pôdorys.
+      // Výškové členenie sály modelujeme samostatne vo fontanaDetail.
+      if(i===CENTRE.cinema)this.bh[i]=4.8;
       const roof = this.roof[i], mn = Math.min(this.bw[i], this.bd[i]);
       this.rh[i] = roof >= 1 && roof <= 4 ? Math.min(6.5, mn * (roof === 1 ? 0.42 : 0.36)) : 0;
       this.colH[i] = this.bh[i] + this.rh[i] * 0.5;
@@ -721,7 +742,9 @@ class City {
             col = mix(col, vec3(0.95, 0.9, 0.75), lamp); nightGlow += vec3(1.2, 0.85, 0.45) * lamp * uNight * 2.0;
           }
           if (kind < 4.5) col *= 0.84 + 0.16 * smoothstep(0.0, 2.2, y);
-          gWallK = kind < 4.5 ? 1.0 - gGlass : 0.0;
+          // Na vodorovnej ploche je vektor nahor rovnobežný s normálou.
+          // Ich vektorový súčin nedáva smer pre normálovú mapu steny.
+          gWallK = kind < 4.5 && abs(vXZ.z) < .99 ? 1.0 - gGlass : 0.0;
           if (kind > 5.5) {
             // balkón (ďaleko; nablízku ho kreslí 3D stavebnica): doska a zábradlie
             if (vKit > 0.5) discard;
@@ -770,6 +793,7 @@ class City {
     this.buildRects();
     this.rCnt[PRIOR.id] = 0; // OD Prior má vlastný model aj kolízie (098zz_prior.js)
     this.computeDoors();
+    this.centre = planCentre(this);
     this.tiles = [];
     let tN = 0; const tAll = tiles.size;
     yield [0.5, 'Mesto – budovy'];
@@ -888,18 +912,20 @@ class City {
   buildBody(G, i) {
     const cls = this.cls[i], roof = this.roof[i], h = this.bh[i], rh = this.rh[i];
     const facadeList = B_FACADE[cls] || B_FACADE[0];
-    const fcol = this._fc[i] ? soften(this._fc[i]) : facadeList[Math.floor(hash01(i, 1) * facadeList.length)];
-    const rcol = this._rc[i] ? soften(this._rc[i], 0.25) : (roof ? B_ROOF_P[Math.floor(hash01(i, 2) * B_ROOF_P.length)] : B_ROOF_F[Math.floor(hash01(i, 2) * B_ROOF_F.length)]);
-    const kind = B_KIND[cls] ?? 0;
+    const fronts = this.centre.fronts.get(i);
+    const fcol = this._fc[i] ? soften(this._fc[i]) : centreColour(i, fronts, facadeList[Math.floor(hash01(i, 1) * facadeList.length)]);
+    const rcol = CENTRE.roofs[i] ?? (this._rc[i] ? soften(this._rc[i], 0.25) : (roof ? B_ROOF_P[Math.floor(hash01(i, 2) * B_ROOF_P.length)] : B_ROOF_F[Math.floor(hash01(i, 2) * B_ROOF_F.length)]));
+    const kind = i===CENTRE.cinema || i===CENTRE.mall ? K_PLAIN : B_KIND[cls] ?? 0;
     if (this.fcolA) this.fcolA[i] = fcol;
     G.acc = cls === 1 && this.bh[i] > 9 && hash01(i, 11) < 0.7 ? 1 + Math.floor(hash01(i, 12) * 7) : 0;
     if (cls === 0 && hash01(i, 13) < 0.35) G.acc = 8 + Math.floor(hash01(i, 14) * 6);
+    if (fronts) G.acc = 0;
     const doors = this.doorOf.get(i), extras = [];
     const rings = this.rings(i);
     if (!rings.length || rings[0].length < 6) return;
     const area = this.bw[i] * this.bd[i];
     const pitched = roof >= 1 && roof <= 4 && rh > 0;
-    const parapet = !pitched && (cls === 1 || cls === 2 || cls === 3 || cls === 6) && area > 120 ? 0.7 : 0;
+    const parapet = i!==CENTRE.cinema && !pitched && (cls === 1 || cls === 2 || cls === 3 || cls === 6) && area > 120 ? 0.7 : 0;
     const top = h + parapet;
     // steny (vonkajší obvod aj dvory)
     let u = 0;
@@ -925,6 +951,8 @@ class City {
         u += len;
       }
     });
+    if (fronts) for (const w of fronts.values()) centreDetail(G,w,h);
+    if (i===CENTRE.villa50 || i===CENTRE.villa83) teplickaVilla(G,i,h,rings[0]);
     // vchody (strieška, schodík) a balkóny
     const BAL = [0xd5d3cd, 0xe39a4f, 0xe8c75a, 0x9cbf6b, 0x709cc7, 0xc9755a, 0xa9adb0, 0x5fa3a0];
     for (const [x1, z1, x2, z2, len, nx, nz, door, bm] of extras) {
@@ -982,6 +1010,7 @@ class City {
         const ny = (B.y - A.y) * (C.x - A.x) - (B.x - A.x) * (C.y - A.y);
         if (ny >= 0) G.idx.push(base + t[0], base + t[1], base + t[2]); else G.idx.push(base + t[0], base + t[2], base + t[1]);
       }
+      if(i===CENTRE.cinema || i===CENTRE.mall)return;
       G.fine=true;
       // oplechovanie atiky (plechová krycia lišta po obvode)
       if (parapet) for (const [x1, z1, x2, z2, len] of extras) { const ux = (x2 - x1) / len, uz = (z2 - z1) / len; G.box((x1 + x2) / 2, (z1 + z2) / 2, len + 0.06, 0.06, 0.34, top, ux, uz, 0x8d9195, i); }
@@ -1069,7 +1098,7 @@ class City {
     for (let i = 0; i < n; i++) {
       if (!(this.roof[i] >= 1 && this.roof[i] <= 4)) continue;
       const w = this.bw[i], d = this.bd[i], c = Math.cos(this.ba[i]), s = Math.sin(this.ba[i]);
-      if (this.polyArea(this.rings(i)) / (w * d) < 0.84) { this.setFlat(i); continue; }
+      if (i!==CENTRE.villa50 && i!==CENTRE.villa83 && this.polyArea(this.rings(i)) / (w * d) < 0.84) { this.setFlat(i); continue; }
       let att = 0;
       const others = []; this.near(this.bx[i], this.bz[i], Math.hypot(w, d) / 2 + 3, (j) => { if (j !== i && !(this.grp[i] >= 0 && this.grp[j] === this.grp[i] && this.bh[j] < this.bh[i] + 0.5)) others.push(j); });
       for (let k = 0; k < 4; k++) {

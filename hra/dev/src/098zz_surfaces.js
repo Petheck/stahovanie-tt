@@ -202,7 +202,7 @@ function streetFinish(m,kind) {
       vec2 scanUV=p/${road?'4.13':'3.34'}+seed;
       vec3 scan=texture2D(${road?'uFault':'uStone'},scanUV).rgb;
       scan=mix(vec3(dot(scan,vec3(.28,.57,.15))),scan,.23)*${road?'.64':'1.19'};
-      ${road?roadFinish:pavementFinish}
+      ${road?roadFinish:kind==='centre'?centrePaving:pavementFinish}
       float fracture=max(grit.b,texture2D(uAge,p.yx/9.81).b*broken);
       float pit=smoothstep(.02,.38,vWear.y);
       float floorWet=smoothstep(.78,.93,vWear.y);

@@ -167,7 +167,8 @@ class StreetSigns {
       for (const [j, jj] of [[0, 1], [n - 1, n - 2]]) {
         let ux = p[j * 2] - p[jj * 2], uz = p[j * 2 + 1] - p[jj * 2 + 1]; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l;
         const x = p[j * 2] + ux * 0.9 - uz * 0.6, z = p[j * 2 + 1] + uz * 0.9 + ux * 0.6, rot = Math.atan2(-uz, ux);
-        add(x, z, rot, [['zebra', 0], ['zebra', Math.PI]]);
+        const site = centreSign(city,x,z,ux,uz);
+        if (site) add(...site, rot, [['zebra', 0], ['zebra', Math.PI]]);
       }
     }
     // pešie zóny: vjazd z vozovky na dlažbu

@@ -161,11 +161,27 @@ Game.prototype.perfCull = function () {
     for (let ox = -R2; ox <= R2; ox += 100) for (let oz = -R2; oz <= R2; oz += 100) for (const li of city.rgrid.get(city.key(ax + ox, az + oz, 100)) || []) {
       if (seen.has(li)) continue; seen.add(li);
       const L = city.lines[li], rc = ROAD_CLS[L.cls]; if (!rc) continue;
-      const half = rc.w / 2 + (L.baySides ? 4.12 : (L.flags & 1) && L.cls <= 6 ? 2.65 : 0.1), p = L.pts;
+      const half = L.apron || rc.w / 2 + (L.baySides ? 4.12 : (L.flags & 1) && L.cls <= 6 ? 2.65 : 0.1), p = L.pts;
       c.lineWidth = half * 2 * k; c.beginPath(); c.moveTo(X(p[0]), Z(p[1])); for (let q = 2; q < p.length; q += 2) c.lineTo(X(p[q]), Z(p[q + 1])); c.stroke();
       if (++n % 80 === 0) yield;
     }
     yield;
+    for(const w of city.centre.fronts.get(CENTRE.mall).values()){
+      if(![0,33,34].includes(w.k))continue;
+      const [x,,z]=frontPoint(w,0,0,2.6),[u,,v]=frontPoint(w,w.len,0,2.6);
+      c.lineWidth=5.3*k;c.beginPath();c.moveTo(X(x),Z(z));c.lineTo(X(u),Z(v));c.stroke();
+    }
+    const arcade=city.centre?.arcade;
+    if(arcade){
+      const [x,,z]=frontPoint(arcade,0,0,2),[u,,v]=frontPoint(arcade,arcade.len,0,2);
+      c.lineWidth=4.2*k;c.beginPath();c.moveTo(X(x),Z(z));c.lineTo(X(u),Z(v));c.stroke();
+    }
+    const cinema=city.centre?.cinema;
+    if(cinema){
+      const [x,,z]=frontPoint(cinema,13.18,0,0),[u,,v]=frontPoint(cinema,13.18,0,11.76);
+      c.lineWidth=8.5*k;c.lineCap='butt';c.beginPath();c.moveTo(X(x),Z(z));c.lineTo(X(u),Z(v));c.stroke();
+      c.lineCap='round';
+    }
     c.lineWidth = 0.8 * k; const bl = []; city.near(ax, az, S * 0.75, (i) => bl.push(i)); n = 0;
     for (const i of bl) {
       if (city.state[i] === 2) continue; const R = city.rings(i)[0]; if (!R) continue;

@@ -11,7 +11,7 @@ function infraGeos() {
   const B = (w, h, d, x, y, z, col) => C(new THREE.BoxGeometry(w, h, d).translate(x, y, z), col);
   const Y = (r0, r1, h, x, y, z, col, seg = 8) => C(new THREE.CylinderGeometry(r0, r1, h, seg).translate(x, y + h / 2, z), col);
   const M = (a) => mergeGeometries(a);
-  return {
+  const base = {
     bench: M([B(1.8, 0.05, 0.42, 0, 0.45, 0, 0x7a5434), B(1.8, 0.3, 0.05, 0, 0.75, 0.2, 0x7a5434), B(0.06, 0.45, 0.4, -0.8, 0.22, 0, 0x2b2d30), B(0.06, 0.45, 0.4, 0.8, 0.22, 0, 0x2b2d30), B(0.06, 0.5, 0.05, -0.8, 0.7, 0.21, 0x2b2d30), B(0.06, 0.5, 0.05, 0.8, 0.7, 0.21, 0x2b2d30)]),
     shelter: M([B(3.4, 0.08, 1.6, 0, 2.45, 0.1, 0x9aa1a8), Y(0.04, 0.04, 2.45, -1.65, 0, 0.8, 0x5f666d), Y(0.04, 0.04, 2.45, 1.65, 0, 0.8, 0x5f666d), Y(0.04, 0.04, 2.45, -1.65, 0, -0.6, 0x5f666d), Y(0.04, 0.04, 2.45, 1.65, 0, -0.6, 0x5f666d),
       B(2.6, 0.05, 0.35, 0, 0.48, 0.6, 0x8b8f94), B(0.05, 0.48, 0.3, -1.1, 0.24, 0.6, 0x5f666d), B(0.05, 0.48, 0.3, 1.1, 0.24, 0.6, 0x5f666d), Y(0.04, 0.04, 2.9, 2.1, 0, -0.5, 0x5f666d)]),
@@ -35,6 +35,7 @@ function infraGeos() {
     trafo: M([B(2.4, 2.4, 2.0, 0, 1.2, 0, 0xb9b4a6), B(2.6, 0.15, 2.2, 0, 2.45, 0, 0x6b6e70)]),
     plate: new THREE.PlaneGeometry(0.75, 0.75).translate(0, 2.25, 0.05),
   };
+  return Object.assign(base,centreFurniture({B,Y,C,M},base));
 }
 class Infra {
   constructor(city, group) {
@@ -47,14 +48,26 @@ class Infra {
     this.busStops = []; this.osmSigns = [];
     for (let i = 0; i < d.length; i += 4) {
       const t = d[i], x = d[i + 1] / 2, z = d[i + 2] / 2, nm = names[d[i + 3]] || '';
-      if (this.city.occupied(x, z, 0.3) && t !== INF.TRAFO) continue;
+      if(t===INF.ART && x===-3568.5 && z===1312){push('cinemaBowl',x,z,0);continue;}
+      const street = city.nearestRoad(x,z,8,1,12);
+      const centre = street && city.lines[street.li].apron;
+      if (centre) {
+        // Vnútro L-čkového bloku nie je celé zastavané.
+        let inside=false;
+        city.near(x,z,2,id=>{
+          if (city.dist2D(id,x,z)>.5) return;
+          const rings=city.rings(id);
+          if (rings.length && city.inRing(rings[0],x,z) && !rings.slice(1).some(r=>city.inRing(r,x,z))) inside=true;
+        });
+        if (inside) continue;
+      } else if (this.city.occupied(x, z, 0.3) && t !== INF.TRAFO) continue;
       switch (t) {
-        case INF.BENCH: push('bench', x, z, faceRoad(x, z) + Math.PI); break;
+        case INF.BENCH: push(centre?'citySeat':'bench', x, z, faceRoad(x, z) + Math.PI); break;
         case INF.BUS: { const rd = roadDir(x, z, 7); if (!rd) break; const hw = ROAD_CLS[rd.L.cls].w / 2, vx = x - rd.r.x, vz = z - rd.r.z, side = (-rd.uz * vx + rd.ux * vz) >= 0 ? 1 : -1;
           const off = hw + 1.6, px = rd.r.x - rd.uz * side * off, pz = rd.r.z + rd.ux * side * off;
           if (city.occupied(px, pz, 1.2)) break;
           const rot = Math.atan2(-rd.uz * side, rd.ux * side); // otvorená strana (lokálne -z) k ceste
-          push('shelter', px, pz, rot); push('glass', px, pz, rot);
+          push(centre?'cityStop':'shelter', px, pz, rot); push('glass', px, pz, rot);
           this.busStops.push([px, pz, rot, nm]); break; }
         case INF.GIVEWAY: case INF.STOP: { const rd = roadDir(x, z, 7); let rot = faceRoad(x, z);
           if (rd) { const p = rd.L.pts, n = p.length / 2, d0 = Math.hypot(p[0] - x, p[1] - z), d1 = Math.hypot(p[n * 2 - 2] - x, p[n * 2 - 1] - z); const toward = d1 < d0 ? 1 : -1; rot = Math.atan2(-rd.ux * toward, -rd.uz * toward); }
@@ -62,19 +75,26 @@ class Infra {
         case INF.BIN: push('bin', x, z, 0); break;
         case INF.RECYCLE: push('recycle', x, z, faceRoad(x, z)); break;
         case INF.POST: push('post', x, z, faceRoad(x, z)); break;
-        case INF.FOUNTAIN: push('fountain', x, z, 0); push('water', x, z, 0); break;
+        case INF.FOUNTAIN: {
+          const basin=city.pools.sources.has(i);
+          push(basin?'cityPool':'fountain', x, z, 0);
+          push(basin?'citySpray':'water', x, z, 0); break;
+        }
         case INF.HYDRANT: push('hydrant', x, z, 0); break;
         case INF.POLE: push('pole', x, z, this.lineDirAt(x, z)); break;
         case INF.TOWER: push('tower', x, z, this.lineDirAt(x, z)); break;
         case INF.ART: if(Math.hypot(x+3631,z-987)<8)break; push('art', x, z, hash01(i, 5) * 6.28); break;
         case INF.INFO: push('info', x, z, faceRoad(x, z)); break;
-        case INF.VENDING: push('vending', x, z, faceRoad(x, z)); break;
+        case INF.WATER: if (centre) push('drinking',x,z,faceRoad(x,z)); break;
+        case INF.VENDING: push(centre?'cityKiosk':'vending', x, z, faceRoad(x, z)); break;
         case INF.BOLLARD: push('bollard', x, z, 0); break;
         case INF.CHARGE: push('charge', x, z, faceRoad(x, z)); break;
         case INF.BIKE: push('bike', x, z, faceRoad(x, z)); break;
         case INF.TRAFO: if (!this.city.occupied(x, z, 1.5)) push('trafo', x, z, faceRoad(x, z)); break;
       }
     }
+    for(const [x,z,a] of city.centre.racks)push('bike',x,z,a);
+    centreTerraces(city,items,push);
     this.counts = {}; for (const k in items) this.counts[k] = items[k].length / 4;
     this.items = items; // pre kolízie (098w)
     // materiály
@@ -84,7 +104,7 @@ class Infra {
     const plateTex = (draw) => { const t = canvasTex(128, draw, { repeat: false }); return new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide }); };
     const stopM = plateTex((g, s) => { g.clearRect(0, 0, s, s); g.beginPath(); for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * Math.PI * 2; g.lineTo(s / 2 + Math.cos(a) * s * 0.48, s / 2 + Math.sin(a) * s * 0.48); } g.closePath(); g.fillStyle = '#fff'; g.fill(); g.beginPath(); for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * Math.PI * 2; g.lineTo(s / 2 + Math.cos(a) * s * 0.43, s / 2 + Math.sin(a) * s * 0.43); } g.closePath(); g.fillStyle = '#c4161c'; g.fill(); g.fillStyle = '#fff'; g.font = 'bold 34px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('STOP', s / 2, s / 2 + 2); });
     const giveM = plateTex((g, s) => { g.clearRect(0, 0, s, s); g.beginPath(); g.moveTo(4, 10); g.lineTo(s - 4, 10); g.lineTo(s / 2, s - 6); g.closePath(); g.fillStyle = '#c4161c'; g.fill(); g.beginPath(); g.moveTo(24, 22); g.lineTo(s - 24, 22); g.lineTo(s / 2, s - 34); g.closePath(); g.fillStyle = '#fff'; g.fill(); });
-    const mats = { glass, water, stopP: stopM, giveP: giveM };
+    const mats = { glass, water, citySpray:water, stopP: stopM, giveP: giveM };
     const geos = Object.assign({}, G, { stopP: G.plate, giveP: G.plate });
     this.geos = geos; this.mats = mats; this.vegMat = veg;
     // inštancie po dlaždiciach 400 m
@@ -96,13 +116,14 @@ class Infra {
       for (const [, idx] of tiles) {
         const im = new THREE.InstancedMesh(geos[k], mats[k] || veg, idx.length);
         idx.forEach((i, c) => { m4.compose(pv.set(a[i], 0, a[i + 1]), q.setFromAxisAngle(UP, a[i + 2]), sv.setScalar(a[i + 3])); im.setMatrixAt(c, m4); });
-        im.computeBoundingSphere(); im.castShadow = k !== 'glass' && k !== 'water'; im.receiveShadow = true;
+        im.computeBoundingSphere(); im.castShadow = k !== 'glass' && k !== 'water' && k !== 'citySpray'; im.receiveShadow = true;
         im.userData.far = k === 'tower' || k === 'pole' ? 1400 : 380;
         im.userData.kind = k; im.userData.idx = idx; // pre zrazenie objektu (098y)
         group.add(im); this.tiles.push(im);
       }
     }
     this.buildPowerLines();
+    centreWindows(this);
     this.buildShopSigns();
     this.buildBusSigns();
   }
@@ -142,7 +163,7 @@ class Infra {
     const city = this.city, d = PDATA.pl; if (!d) return;
     const names = PDATA.inames, S = PDATA.spawn || [0, 0];
     const cand = [];
-    for (let i = 0; i < d.length; i += 4) cand.push([d[i] / 2, d[i + 1] / 2, d[i + 2], names[d[i + 3]]]);
+    for (let i = 0; i < d.length; i += 4) if (!city.centre.assigned.has(i)) cand.push([d[i] / 2, d[i + 1] / 2, d[i + 2], names[d[i + 3]]]);
     cand.sort((a, b) => Math.hypot(a[0] - S[0], a[1] - S[1]) - Math.hypot(b[0] - S[0], b[1] - S[1]));
     const COLS = 8, CW = 256, CH = 48, ROWS = Math.floor(2048 / CH), MAX = COLS * ROWS;
     const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 2048; const g = cv.getContext('2d');
@@ -153,7 +174,7 @@ class Infra {
       if (n >= MAX) break;
       // budova pri podniku
       let bi = -1, bd = 14; city.near(x, z, 16, (j) => { const dd = city.dist2D(j, x, z); if (dd < bd && city.cls[j] !== 4) { bd = dd; bi = j; } });
-      if (bi < 0 || bi === PRIOR.id) continue;
+      if (bi < 0 || bi === PRIOR.id || bi===CENTRE.mall || bi===CENTRE.cinema) continue;
       const R = city.rings(bi)[0], m = R.length / 2;
       // stena: so vchodom, inak najbližšia k podniku/ulici
       const doors = city.doorOf.get(bi); let k = -1, u0 = 0;
@@ -215,6 +236,7 @@ class Infra {
     this.visT = (this.visT || 0) - dt; if (this.visT > 0) return; this.visT = 0.5;
     const cx = game.camera.position.x, cz = game.camera.position.z, gx0 = this.group.position.x, gz0 = this.group.position.z, vs = game.viewScale || 1, air = game.camera.position.y > 60 ? 2 : 1;
     for (const im of this.tiles) { const s = im.isInstancedMesh ? im.boundingSphere : im.geometry.boundingSphere; if (!s) continue; const dx = s.center.x + gx0 - cx, dz = s.center.z + gz0 - cz; im.visible = dx * dx + dz * dz < ((im.userData.far || 400) * vs * air + s.radius) ** 2; }
+    this.centreMat.emissiveIntensity = game.night ? .58 : .08;
     if (this.signMat) this.signMat.emissive.setScalar(game.night ? 0.85 : 0);
   }
 }

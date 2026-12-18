@@ -257,6 +257,62 @@ Nastavenia citlivosti, ovládania a zvuku zostávajú v pauze. Staršie voľby g
   pomaly schnú. Vietor hýbe stromami a kríkmi.
 - Hmla: viditeľnosť ~200 m, obloha zošedne a splynie s hmlou.
 
+## Teplická, Aupark a Winterova
+
+Teplická má 39 a Winterova 64 pomenovaných úsekov vrátane odbočiek a pešej zóny.
+Dlažba, výklady, prístrešky a označenie ulíc sa generujú v `dev/src/098zz_centre.js`.
+Individuálne modely a grafika výkladov sú v `dev/src/098zz_landmarks.js`.
+Na prehliadku otvor **P → Navigácia**. Ciele **Winterova · kolonáda**, **Kino Fontána**
+a **Teplická · obchody** ukážu konkrétne miesta na minimape.
+
+- Pri pohľade od pešej zóny smerom ku Kalinčiakovej je vľavo rad obchodov pod kolonádou
+  (približne 160 m). Vpravo za parčíkom pri Beethovenovej je vstup do Kina Fontána.
+  Nízke priečelie a vyššia sála v modeli nahrádzajú pôvodný odhad 28 m pre celý objekt.
+- Na Teplickej majú individuálne spracované strechy domy č. 50 a 83. Prízemia prevádzok
+  pozdĺž ulice používajú rôzne typy výkladov podľa názvov a kategórií.
+- Os ulíc, pôdorysy, názvy prevádzok, mapované body mobiliára a obrysy nádrží
+  pochádzajú z existujúcich dát hry. Podkladové súbory PDATA, PLAY_BORDER a TDATA ostávajú
+  nezmenené. Rozmery modelov, priradenie výkladov ku konkrétnym stenám, farby, záhradky,
+  časť mobiliára a vzhľad ostatných domov sú odhady. Zhoda so Street View nebola overená.
+
+Ako vizuálne podklady poslúžili [mestská fotogaléria KSC Fontána](https://www.msks-piestany.sk/ksc-fontana/fotogaleria)
+a fotografie na Wikimedia Commons pre [kino](https://commons.wikimedia.org/wiki/File:Piešťany_-_kino_Fontána.jpg),
+[kolonádu](https://commons.wikimedia.org/wiki/Category:Colonnade_in_Piešťany),
+[pešiu zónu](https://commons.wikimedia.org/wiki/Category:Winterova_(Piešťany)),
+[Teplickú 50](https://commons.wikimedia.org/wiki/File:PN_Teplicka_50.JPG)
+a [Teplickú 83](https://commons.wikimedia.org/wiki/File:PN_Teplicka_83.JPG).
+V hre sú vlastné modely aj kreslené textúry. Pri spustení hry sa fotografie nesťahujú.
+
+Test v `hra/dev` spusti príkazom `GAME_URL=http://127.0.0.1:3001/ SHOTS=out/centrum node test/centre.js`
+pri spustenom HTTP serveri v priečinku `hra` na porte 3001. Bez `SHOTS` sa vykoná kratšia
+kontrola troch miest. Hra používa jednotný profil `balanced`.
+
+### Aupark a priľahlé ulice
+
+V `dev/src/098zz_aupark.js` sú hrany vonkajšieho prstenca budovy 5119
+číslované od nuly. Hrany 32 a 33 tvoria presklené nárožie, 34 je vstup
+od Teplickej a 28 je druhý portál smerom k Nitrianskej. Pri aktualizácii
+mapových dát skontroluj číslovanie hrán aj polohy vstupov. Geometria používa
+dávky budov mesta a presklenia zdieľajú atlas 2048 × 2048 s ostatnými výkladmi.
+Svetlá pri výkladoch využívajú súčasný limit aktívnych svetiel.
+
+Podkladom pre obklad, striešky, pásové okná a značky na nároží boli
+[denný a nočný pohľad NEPI Rockcastle](https://nepirockcastle.com/portfolio/aupark-shopping-center-piestany/)
+a [fotografia z roku 2010](https://commons.wikimedia.org/wiki/Category:Aupark_Piešťany).
+Ide o vizuálnu rekonštrukciu. Značky na nároží vychádzajú zo starších záberov.
+Ich aktuálne poradie ani nájomcovia nie sú overení. Zadná zásobovacia fasáda,
+presné rozmery, umiestnenie stojanov a výsadba sú odhadnuté. Pasáž za sklom
+je kreslený motív bez priechodného interiéru.
+
+Na Teplickej sa upravuje 39 úsekov, 92 budov a 46 mapových prevádzok.
+V okolí Auparku sa dlažba a fasády rozširujú na 17 úsekov Nitrianskej,
+9 Hviezdoslavovej, 15 Námestia slobody a 3 Rázusovej. Ide o priľahlé časti ulíc.
+Fotografickú kontrolu desiatich pohľadov spustíš v `hra/dev` pri rovnakom HTTP serveri.
+
+```sh
+VW=1920 VH=1080 GAME_URL=http://127.0.0.1:3001/ MALL=1 SHOTS=out/aupark node test/centre.js
+```
+
 ## Geografické dáta a presnosť
 - Zdroj: **Overture Maps** (release 2026-11-18; obsahuje dáta © prispievatelia OpenStreetMap, ODbL)
   – budovy (pôdorysy, podlažia, tvary striech, farby), cestná sieť (triedy, mosty, tunely, priechody),

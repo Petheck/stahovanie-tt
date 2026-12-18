@@ -15,6 +15,8 @@ City.prototype.buildRoadsGen = function* (group) {
     this.lines.push({ cls, name: PDATA.names[name] || '', flags, pts });
   }
   inferSidewalks(this.lines);
+  this.mats.centre = streetFinish(new THREE.MeshStandardMaterial({roughness:.8}), 'centre');
+  for (const L of this.lines) if (centreStreet(L)) L.apron = centreApron(L);
   this.bays = [];
   this.walkRoutes = [];
   // Medzi oboma jednosmerkami je parkovací ostrov, nie dvojica chodníkov.
@@ -141,8 +143,9 @@ City.prototype.buildRoadsGen = function* (group) {
     return false;
   };
   for (const J of junc) {
-    const b = B(J.N.g, J.y), c = [J.N.x, J.N.z, 0, 0, 60];
-    for (let i = 0; i < J.poly.length; i++) { const p = J.poly[i], q = J.poly[(i + 1) % J.poly.length]; tri(b, c, [p[0], p[1], 0, 0, 60], [q[0], q[1], 0, 0, 60], J.y); }
+    const centre = J.N.g==='cobble' && J.N.arms.some(a=>this.lines[a.li].apron);
+    const b = B(centre?'centre':J.N.g, J.y), c = [J.N.x, J.N.z, 0, 0, centre?3:60];
+    for (let i = 0; i < J.poly.length; i++) { const p = J.poly[i], q = J.poly[(i + 1) % J.poly.length]; tri(b, c, [p[0], p[1], 0, 0, c[4]], [q[0], q[1], 0, 0, c[4]], J.y); }
   }
   yield [0.09, 'Mesto – cesty a chodníky'];
   // ------------------------------------------------ pásy ciest (súvislé, skosené spoje)
@@ -193,6 +196,7 @@ City.prototype.buildRoadsGen = function* (group) {
       const q = (Pp, Nn, o) => [Pp[0] + Nn[0] * o, Pp[1] + Nn[1] * o, o > 0 ? Math.min(o, hwRd) : Math.max(o, -hwRd), Pp[2] + alongOff, hwRd];
       const edge=(pt,N,o)=>q(pt,N,o+(pt.recess||0)*Math.sign(o)*(o===o0?1:.64));
       const a0=edge(A0,N0,o0), b0=edge(A0,N0,o1), a1=edge(A1,N1,o0), b1=edge(A1,N1,o1);
+      if (b.m === 'centre' && y>.1) for (const pt of [a0,b0,a1,b1]) pt[4]=30;
       if (b.m === 'walk') for (const pt of [a0,b0,a1,b1]) pt[4] = Math.abs(o0);
       if (canErode && (b.m === 'asphalt' || b.m === 'walk') &&
           erodeBand(b, [a0,a1,b1,b0], y, tri, sites)) continue;
@@ -237,6 +241,15 @@ City.prototype.buildRoadsGen = function* (group) {
       const count=Math.min(6,Math.floor((length-14)/6.1));
       const start=(length-count*6.1)/2, end=length-start;
       let free=count>=2 && hash01(li,sg+52)<.63;
+      if (free && road.apron) {
+        // Záliv nesmie zasiahnuť zastávku, priechod ani mobiliár pri kraji cesty.
+        const ip=PDATA.ip;
+        for(let k=0;k<ip.length;k+=4) {
+          const dx=ip[k+1]/2-a[0],dz=ip[k+2]/2-a[1],u=dx*ux+dz*uz,v=sg*(dz*ux-dx*uz);
+          const margin=ip[k]===INF.BUS?12:2.5;
+          if (v>hw-.5 && v<hw+3.1 && u>=start-margin && u<=end+margin) {free=false;break;}
+        }
+      }
       for(let t=start-2;free && t<=end+2;t+=1.8){
         const [x,z]=point(t,hw+2);
         free=!onOther(x,z,li,-1,2.2)&&Math.abs(TERR.h(x,z))<.015;
@@ -322,14 +335,19 @@ City.prototype.buildRoadsGen = function* (group) {
     }
     if (!L.trim) continue;
     const total = L.len, P = cut(p, L.trim[0], L.trim[1], total);
-    if (P.length >= 2) band(B(c.m, c.y), (L.flags & 2) ? P : densT(P), -hw, hw, c.y, hw);
+    if (L.apron) {
+      // Podklad pod obrubníkmi a pešou zónou, bez prekrytia asfaltu.
+      const full = cut(p,0,0,total);
+      if (full.length>=2) band(B('centre',.032),full,-L.apron,L.apron,.032,L.cls===8?3:30);
+    }
+    if (P.length >= 2) band(B(L.apron && L.cls===8 ? 'centre' : c.m, c.y), (L.flags & 2) ? P : densT(P), -hw, hw, c.y, hw);
     // zaoblený koniec slepej cesty
     const N0 = nodes.get(nk(c.m, p[0], p[1]));
     // chodníky s obrubníkom – len tam, kde neležia na inej vozovke / inom chodníku
     if ((L.flags & 1) && L.cls >= 2 && L.cls <= 6) {
       const wy = c.y + WALK_H, li = LI, Pw = dens(cut(p, L.trim[0], L.trim[1], total), 2);
       if (Pw.length >= 2) {
-        const wb = B('walk', wy);
+        const wb = B(L.apron ? 'centre' : 'walk', wy);
         for (const sg of [-1, 1]) {
           const ok = [];
           for (let k = 0; k < Pw.length - 1; k++) {
@@ -393,7 +411,7 @@ City.prototype.buildRoadsGen = function* (group) {
           for (let t = 0; t < len; t += 1) { const sA = a0 + t; if (Math.floor((sA - s0) / 1) % 2) continue; for (const sg of [-1, 1]) piece(x1, z1, ux, uz, t, Math.min(len, t + 1), sg * (hw - 0.25), 0.05); }
         } else if (L.cls === 9) { // cyklochodník mimo ulíc: deliaca prerušovaná čiara (chodník popri ceste ju nemá)
           for (let t = ((1 - a0) % 4 + 4) % 4; t < len; t += 4) { const tm = Math.min(len, t + 0.75); if (onOther(x1 + ux * tm, z1 + uz * tm, -1, -1, WALK_W + 2)) continue; piece(x1, z1, ux, uz, t, Math.min(len, t + 1.5), 0, 0.05); }
-        } else if (L.cls === 8) { // pešia zóna: okrajové čiary (prerušované)
+        } else if (L.cls === 8 && !L.apron) { // pešia zóna: okrajové čiary (prerušované)
           for (let t = ((1 - a0) % 3 + 3) % 3; t < len; t += 3) for (const sg of [-1, 1]) piece(x1, z1, ux, uz, t, Math.min(len, t + 1), sg * (hw - 0.35), 0.06);
         }
       }
@@ -433,13 +451,14 @@ City.prototype.buildRoadsGen = function* (group) {
   // slepé konce: polkruh
   for (const [, N] of nodes) {
     if (N.arms.length !== 1 || N.g === 'water' || N.g === 'rail') continue;
-    const a = N.arms[0], b = B(N.g, a.y), nx = -a.uz, nz = a.ux, c = [N.x, N.z, 0, 0, a.hw];
+    const a = N.arms[0], b = B(N.g==='cobble' && this.lines[a.li].apron?'centre':N.g, a.y), nx = -a.uz, nz = a.ux, c = [N.x, N.z, 0, 0, a.hw];
     const pt = (t) => [N.x - a.ux * a.hw * Math.sin(t) + nx * a.hw * Math.cos(t), N.z - a.uz * a.hw * Math.sin(t) + nz * a.hw * Math.cos(t), 0, 0, a.hw];
     for (let k = 0; k < 10; k++) tri(b, c, pt(k / 10 * Math.PI), pt((k + 1) / 10 * Math.PI), a.y);
   }
   // zaoblené rohy chodníkov v križovatkách
   for (const C of corners) {
-    const wy = C.y + WALK_H, wb = B('walk', wy), P = C.pts, N = C.N;
+    const centre = this.lines[C.la].apron || this.lines[C.lb].apron;
+    const wy = C.y + WALK_H, wb = B(centre?'centre':'walk', wy), P = C.pts, N = C.N;
     { const q = P[P.length >> 1]; let nx = q[0] - N.x, nz = q[1] - N.z; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
       if (onOther(q[0] + nx * WALK_W * 0.6, q[1] + nz * WALK_W * 0.6, C.la, C.lb, 0)) continue; }
     const outer = P.map((q, k) => {

@@ -94,6 +94,20 @@ Game.prototype.lifeTick = function (dt) {
       best[at]=lamp;
     }
   }
+  const centre=this.city?.centre;
+  if(centre && ax>-4200 && ax<-3380 && az>300 && az<1560){
+    for(const light of centre.lights){
+      const [x,height,z,id]=light, d2=(x-ax)**2+(z-az)**2;
+      if(d2>=3025 || this.city.state[id] || (best.length===M && d2>=best[M-1].distance))continue;
+      const ground=TERR.hObj(x,z);
+      const lamp=light.lamp ||= {x,z,height,ground,color:0xffd2a0,tall:false,
+        power:id===CENTRE.arcade ? .092 : id===CENTRE.mall ? .205 : id===CENTRE.cinema ? .36 : .072,halo:[x,height-.25+ground,z,0xffc98a,1.25]};
+      lamp.distance=d2;
+      let at=Math.min(best.length,M-1);
+      while(at>0 && best[at-1].distance>d2){best[at]=best[at-1];at--;}
+      best[at]=lamp;
+    }
+  }
   for(let i=0;i<N;i++){
     const l=this.lampLights[i], b=best[i];
     if(!b){l.intensity=0;continue;}

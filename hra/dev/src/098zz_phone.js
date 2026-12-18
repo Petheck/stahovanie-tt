@@ -19,6 +19,10 @@ class CityPhone {
     });
     this.places.push({label:'Letecká základňa · brána',x:GATE_W.x-36,z:GATE_W.z-11},
       {label:'Hangáre · Sokol',x:-180,z:-64}, {label:'Heliport · Byvol',x:250,z:-65});
+    // Nové ciele pridaj za pôvodné miesta, aby indexy uložených zákaziek ostali platné.
+    this.places.push({label:'Winterova · kolonáda',x:-3631.5,z:1261.2},
+      {label:'Kino Fontána',x:-3563,z:1319},
+      {label:'Teplická · obchody',x:-3900,z:1168});
     this.jobs=[
       {name:'Nočný kuriér',msg:'Vyzdvihni zásielku na Winterovej a doruč ju na Teplickú.',route:[0,1],pay:24},
       {name:'Taxi po záverečnej',msg:'Vyzdvihni Lenku autom na Sasinkovej. Zavezieš ju na Winterovu.',route:[2,0],pay:42,taxi:true},
