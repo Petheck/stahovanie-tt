@@ -230,7 +230,28 @@ class HUD {
     if (v && !v.destroyed) {
       if (v.type === 'jet') lockState = this.drawJetHUD(ctx, v, W, H);
       else if (v.type === 'tank') this.drawTankHUD(ctx, v);
-      else if (v.type === 'heli' || v.type === 'attack') this.drawHeliHUD(ctx, v, W, H);
+      else if (v.type === 'heli' || v.type === 'attack') {
+        this.drawHeliHUD(ctx,v,W,H);
+        if(v.weaponIndex===2){
+          const point={};
+          if(this.project(v.sightPoint(_v3),point)){
+            ctx.strokeStyle='#7dff9a';ctx.strokeRect(point.x-6,point.y-6,12,12);
+          }
+        }
+        lockState=this.drawLock(ctx,v);
+      }
+      if(v.weapons){
+        const wait=v.reloadLeft;
+        const status=wait>0?'NABÍJAM '+(Math.ceil(wait*10)/10).toFixed(1)+' s':
+          v.guided&&!v.locked?'ZAMERIAVAM':'PRIPRAVENÉ';
+        ctx.save();ctx.translate(W/2,48);
+        ctx.fillStyle='rgba(8,15,20,.84)';ctx.fillRect(-163,-18,326,36);
+        ctx.font='bold 14px Arial';ctx.textAlign='left';ctx.fillStyle='#fff';
+        ctx.fillText(v.weaponLabel+' ∞',-151,5);
+        ctx.textAlign='right';ctx.fillStyle=wait>0?'#ffcd70':'#83f8bd';
+        ctx.fillText(status,151,5);
+        ctx.fillRect(-163,16,326*(1-wait/(v.type==='tank'?3:2)),2);ctx.restore();
+      }
     }
     if (incoming) {
       lockState = 3;
@@ -240,7 +261,7 @@ class HUD {
   }
   drawTankHUD(ctx, t) {
     const o = {};
-    if (t.hasImpact && this.project(t.impact, o)) {
+    if (t.weaponIndex===1 && t.hasImpact && this.project(t.impact, o)) {
       ctx.strokeStyle = t.reload <= 0 ? '#7dff9a' : '#ffcc55'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(o.x, o.y, 9, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(o.x - 16, o.y); ctx.lineTo(o.x - 5, o.y); ctx.moveTo(o.x + 5, o.y); ctx.lineTo(o.x + 16, o.y); ctx.moveTo(o.x, o.y + 5); ctx.lineTo(o.x, o.y + 16); ctx.stroke();
@@ -354,7 +375,7 @@ class HUD {
     ctx.fillText(`POD ${j.gearPos > 0.98 ? 'VON' : j.gearPos < 0.02 ? 'ZAS' : '...'}  KL ${Math.round(j.flaps * 100)}%`, lx, ly + 60);
     ctx.textAlign = 'right';
     const rx = W / 2 + 330;
-    ctx.fillText('GUĽOMET ∞ · R KANÓN ∞', rx, ly); ctx.fillText(j.guided?'NAVÁDZANÉ ∞':'NERIADENÉ ∞', rx, ly + 20); ctx.fillText(`RUŠIČKY ${j.flares}`, rx, ly + 40);
+    ctx.fillText(j.weaponLabel.toUpperCase()+' ∞',rx,ly+20); ctx.fillText(`RUŠIČKY ${j.flares}`, rx, ly + 40);
     // kurz
     const hdg = ((Math.atan2(fwd.x, -fwd.z) / DEG) + 360) % 360;
     ctx.textAlign = 'center'; ctx.font = 'bold 16px Consolas, monospace';
@@ -381,7 +402,11 @@ class HUD {
     const agl = j.body.position.y;
     if (j.airborne && agl < 150 && (vs < -4 || (j.gearPos < 0.5 && agl < 60)) && blink) { ctx.fillStyle = '#ffb02f'; ctx.fillText('NÍZKA VÝŠKA', W / 2, warnY); }
     ctx.fillStyle = col;
-    // zameranie
+    return this.drawLock(ctx,j);
+  }
+  drawLock(ctx,j){
+    const o={},col='#7dff9a';
+    ctx.textAlign='center';
     let state = 0;
     if (j.guided && j.lockTarget && !j.lockTarget.destroyed) {
       const tp = j.lockTarget.getAimPos(_v5);
@@ -844,7 +869,7 @@ class Game {
     v.ctrl.collective = null;
     this.kbPitch = this.kbRoll = 0;
     if (v.stick) v.stick.p = v.stick.r = 0;
-    if(v.type==='jet'){v.locked=false; v.lockTarget=null; v.lockTime=0;}
+    if(v.resetLock)v.resetLock();
     if (v.type === 'jet' && v.airborne === false) v.throttle = 0;
     this.cameraRig.onEnterVehicle(v);
     if (CITY_AI) this.wanted.onVehicleEntered(v);
@@ -877,8 +902,17 @@ class Game {
     if (!v) return;
     const c = v.ctrl;
     c.hasAim = true; c.aimPoint.copy(this.cameraRig.aimPoint);
-    c.fire = inp.btn(0); c.fire2 = inp.btn(2);
-    c.brake = inp.down('Space'); c.handbrake = inp.down('Space');
+    if(v.weapons){
+      if(inp.scrollSteps)v.selectWeapon(inp.scrollSteps);
+      // hit zachytí aj krátke stlačenie medzi dvoma snímkami.
+      const trigger=inp.down('Space') || inp.hit('Space');
+      c.fire=trigger && v.weaponIndex!==0;
+      c.fire2=trigger && v.weaponIndex===0;
+      c.brake=c.handbrake=inp.down('KeyR');
+    }else{
+      c.fire=inp.btn(0);c.fire2=inp.btn(2);
+      c.brake=c.handbrake=inp.down('Space');
+    }
     c.thrUp = inp.shift; c.thrDown = inp.ctrl;
     c.collective = null;
     c.throttle = inp.axis('KeyS', 'KeyW'); c.steer = inp.axis('KeyA', 'KeyD');
@@ -900,7 +934,6 @@ class Game {
       c.pitch = clamp(this.kbPitch + st.p, -1, 1);
       c.bank = this.kbRoll;
       c.roll = clamp(c.bank + st.r, -1, 1);
-      c.fire2 = inp.down('KeyR');
     } else {
       c.pitch = -kp; c.roll = kr;
     }

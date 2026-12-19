@@ -476,10 +476,10 @@
         <tr><th colspan="2">TANK „MEDVEĎ“</th></tr>
         <tr><td>W / S</td><td>vpred / vzad</td></tr>
         <tr><td>A / D</td><td>otáčanie (aj na mieste)</td></tr>
-        <tr><td>Space</td><td>brzda oboch pásov</td></tr>
+        <tr><td>R</td><td>brzda oboch pásov</td></tr>
         <tr><td>Myš</td><td>mierenie veže</td></tr>
-        <tr><td>Ľavé tlačidlo</td><td>hlavný kanón (nabíjanie 3 s)</td></tr>
-        <tr><td>Pravé tlačidlo</td><td>koaxiálny guľomet</td></tr>
+        <tr><td>Koliesko</td><td>guľomet / kanón</td></tr>
+        <tr><td>Space</td><td>streľba · kanón sa nabíja 3 s</td></tr>
       </table>
       <table>
         <tr><th colspan="2">STÍHAČKA „SOKOL“</th></tr>
@@ -491,13 +491,12 @@
         <tr><td>Shift / Ctrl (C)</td><td>nastaviť vyšší / nižší ťah motora</td></tr>
         <tr><td>Q / E</td><td>smerovka, na zemi predné koleso</td></tr>
         <tr><td>B</td><td>pomalé rolovanie z hangára, vypne sa plynom alebo brzdou</td></tr>
-        <tr><td>Space</td><td>brzdy kolies / aerodynamická brzda vo vzduchu</td></tr>
+        <tr><td>R</td><td>brzdy kolies / aerodynamická brzda vo vzduchu</td></tr>
         <tr><td>G</td><td>podvozok</td></tr>
         <tr><td>Z</td><td>klapky</td></tr>
-        <tr><td>Ľavé tlačidlo</td><td>guľomet</td></tr>
-        <tr><td>R</td><td>kanón</td></tr>
-        <tr><td>Koliesko</td><td>navádzané / neriadené rakety</td></tr>
-        <tr><td>Pravé tlačidlo</td><td>odpáliť raketu po zameraní alebo neriadenú podľa značky nosa</td></tr>
+        <tr><td>Koliesko</td><td>guľomet / navádzaná raketa / neriadená raketa</td></tr>
+        <tr><td>Space</td><td>streľba · drž pre dávku alebo ďalšiu raketu po 2 s</td></tr>
+        <tr><td>Navádzanie</td><td>počkaj na ZAMERANÉ, neriadená raketa letí podľa značky nosa</td></tr>
         <tr><td>X</td><td>tepelné rušičky</td></tr>
         <tr><td>V</td><td>kamera z kokpitu / zvonka</td></tr>
         <tr><td>Stredné tlačidlo</td><td>zvonka vráti kameru za stíhačku, v kokpite podrž na rozhliadanie</td></tr>
@@ -507,12 +506,14 @@
         <tr><td>↑ / ↓</td><td>nos hore a stúpanie / nos dole a klesanie</td></tr>
         <tr><td>← / →</td><td>ostrý náklon vľavo / vpravo</td></tr>
         <tr><td>Shift / Ctrl (C)</td><td>zvislý vzlet / pristátie bez náklonu</td></tr>
-        <tr><td>Space</td><td>brzda na zemi, spomalenie vo vzduchu</td></tr>
+        <tr><td>R</td><td>brzda na zemi, spomalenie vo vzduchu</td></tr>
         <tr><td>Q / E</td><td>otáčanie</td></tr>
         <tr><td>T</td><td>Byvol · spustiť magnet / odpojiť auto / navinúť</td></tr>
         <tr><td>J / K</td><td>predĺžiť / skrátiť lano, aj s nákladom</td></tr>
         <tr><td>B</td><td>pohľad pod trup na magnet</td></tr>
-        <tr><td>Ľavé tlačidlo</td><td>salva rakiet</td></tr>
+        <tr><td>Koliesko</td><td>guľomet / navádzaná raketa / neriadená raketa</td></tr>
+        <tr><td>Space</td><td>streľba · drž pre dávku alebo ďalšiu raketu po 2 s</td></tr>
+        <tr><td>Navádzanie</td><td>počkaj na ZAMERANÉ, neriadená raketa letí podľa značky nosa</td></tr>
         <tr><td>X</td><td>tepelné rušičky</td></tr>
         <tr><td>V</td><td>kamera z kabíny / zvonka</td></tr>
         <tr><th colspan="2">OSTATNÉ</th></tr>
@@ -4006,7 +4007,19 @@ function makeCtrl() {
     pitch: 0, roll: 0, bank: 0, yaw: 0, thrUp: false, thrDown: false, collective: null, freelook: false };
 }
 
+const AIR_WEAPONS=['Guľomet','Navádzaná raketa','Neriadená raketa'];
+const TANK_WEAPONS=['Guľomet','Kanón'];
+
 class Vehicle {
+  selectWeapon(steps){
+    const n=this.weapons.length;
+    this.weaponIndex=((this.weaponIndex+steps)%n+n)%n;
+    if(this.resetLock)this.resetLock();
+    game.audio.click();
+  }
+  get weaponLabel(){return this.weapons[this.weaponIndex];}
+  get reloadLeft(){return this.weaponIndex===0?0:Math.max(0,this.type==='tank'?this.reload:this.missileCooldown);}
+
   constructor(type, ax, az, rot, respawnable) {
     this.type = type; this.name = VEH_NAMES[type];
     this.isVehicle = true;
@@ -4015,6 +4028,8 @@ class Vehicle {
     this.destroyed = false; this.wreckTime = 0; this.burnTimer = 0;
     this.driver = null; this.ai = null;
     this.ctrl = makeCtrl();
+    this.weapons=type==='tank'?TANK_WEAPONS:null;
+    this.weaponIndex=0;
     this.prevPos = new THREE.Vector3(); this.prevQuat = new THREE.Quaternion();
     this.renderPos = new THREE.Vector3(); this.renderQuat = new THREE.Quaternion();
     this.root = new THREE.Group();
@@ -4707,7 +4722,68 @@ const _jv = new THREE.Vector3(), _jF = new THREE.Vector3(), _jw = new THREE.Vect
 const _cw = new CANNON.Vec3(), _cr = new CANNON.Vec3(), _cpv = new CANNON.Vec3(), _cF = new CANNON.Vec3();
 const _jgF = new CANNON.Vec3(), _jgR = new CANNON.Vec3(), _jgU = new CANNON.Vec3(), _jgFw = new CANNON.Vec3(), _jgRt = new CANNON.Vec3();
 
-class Jet extends Vehicle {
+class Aircraft extends Vehicle {
+  constructor(...args){
+    super(...args);
+    this.weapons=AIR_WEAPONS;
+    this.missileCooldown=0;
+    this.missileSide=1;
+    this.resetLock();
+  }
+  get guided(){return this.weaponIndex===1;}
+  resetLock(){this.lockTarget=null;this.lockTime=0;this.locked=false;}
+  updateMissiles(dt){
+    this.missileCooldown=Math.max(0,this.missileCooldown-dt);
+    if(this.driver!==game.player)return;
+    if(this.guided)this.updateLock(dt);
+    if(this.ctrl.fire)this.launchMissile();
+  }
+  launchMissile() {
+    if(this.missileCooldown>0)return;
+    if(this.driver===game.player && (this.weaponIndex===0 ||
+       (this.guided && (!this.locked || !this.lockTarget || this.lockTarget.destroyed))))return;
+    this.missileCooldown=2;
+    this.missileSide=-this.missileSide;
+    const p=(this.rocketPods?_v1.copy(this.rocketPods[this.missileSide>0?1:0]):
+      _v1.set(this.missileSide*3.6,-.5,1.2)).applyQuaternion(this.renderQuat).add(this.renderPos);
+    if(this.driver===game.player && !this.guided){
+      // Rovnaký bod ako značka osi v leteckom HUD. Pohľad kamery je nezávislý.
+      const velocity=this.sightPoint(_v2).sub(p).setLength(520);
+      game.projectiles.spawn('rocket',p,velocity,{damage:200,radius:7,impulse:14000,size:.9,
+        team:this.team,owner:this.driver,ownerBody:this.body,grav:0,life:7,tracer:false});
+      game.audio.whoosh(p,1.6,1);
+      if(this.driver===game.player)game.wanted.onPlayerShot(p);
+      return;
+    }
+    const v = _v2.set(0, -3, -25).applyQuaternion(this.renderQuat).add(tv(this.body.velocity, _v3));
+    const target = this.locked && this.lockTarget ? this.lockTarget : null;
+    game.projectiles.fireMissile(p, v, target, this.team, this.driver, this.body);
+    if (this.driver === game.player) game.wanted.onPlayerShot(p);
+  }
+  // zameriavanie cieľa v kuželi pred lietadlom
+  sightPoint(out){return out.set(0,0,-2000).applyQuaternion(this.renderQuat).add(this.renderPos);}
+  updateLock(dt) {
+    const fwd = _v1.set(0, 0, -1).applyQuaternion(this.renderQuat);
+    let best = null, bestA = 22 * DEG;
+    for (const v of game.vehicles) {
+      if (v === this || v === this.cargo || v.destroyed) continue;
+      const tp = v.getAimPos(_v2).sub(this.renderPos);
+      const d = tp.length();
+      if (d < 150 || d > 4500) continue;
+      const a = Math.acos(clamp(tp.dot(fwd) / d, -1, 1));
+      // preferuj nepriateľov
+      const ang = v.ai ? a * 0.6 : a;
+      if (ang < bestA) { bestA = ang; best = v; }
+    }
+    if (best !== this.lockTarget) { this.lockTarget = best; this.lockTime = 0; this.locked = false; }
+    if (best) {
+      this.lockTime += dt;
+      if (!this.locked && this.lockTime > 1.5) { this.locked = true; }
+    }
+  }
+}
+
+class Jet extends Aircraft {
   constructor(ax, az, rot, respawnable = true, enemy = false) {
     super('jet', ax, az, rot, respawnable);
     this.enemyModel = enemy;
@@ -4720,9 +4796,7 @@ class Jet extends Vehicle {
     this.alpha = 0; this.beta = 0; this.gLoad = 1; this.alphaTrim = 0; this.stalled = false;
     this.lastVel = new THREE.Vector3(); this.airborne = false;
     this.gunCooldown = 0; this.ammo = 600; this.missiles = 6; this.flares = 40; this.flareQueue = 0; this.flareTimer = 0;
-    this.guided=true; this.tracerPhase=false;
-    this.missileCooldown = 0; this.missileSide = 1;
-    this.lockTarget = null; this.lockTime = 0; this.locked = false;
+    this.tracerPhase=false;
     this.camMode = 'chase';
     this.stick = { p: 0, r: 0 };
     this.bankAssist = this.pedal = false; this.aileron = 0;
@@ -4984,9 +5058,9 @@ class Jet extends Vehicle {
     // dym z motora pri plnom ťahu nízko
     // zbrane a ovládanie (len hráč – AI nastavuje priamo ctrl)
     const c = this.ctrl;
-    this.gunCooldown -= dt; this.missileCooldown -= dt; this.flareTimer -= dt;
-    if (this.driver && (c.fire || c.fire2) && this.gunCooldown <= 0) {
-      const cannon=c.fire2 || !!this.ai;
+    this.gunCooldown -= dt; this.updateMissiles(dt); this.flareTimer -= dt;
+    if (this.driver && (this.driver===game.player ? c.fire2 : c.fire) && this.gunCooldown <= 0) {
+      const cannon=!!this.ai;
       this.gunCooldown = cannon?1/18:1/25;
       this.tracerPhase=!this.tracerPhase;
       const mp = this.gunMuzzle.getWorldPosition(new THREE.Vector3());
@@ -5004,7 +5078,6 @@ class Jet extends Vehicle {
       const v = _v2.set(rand(-1, 1) * 18, -10, 12).applyQuaternion(this.renderQuat).add(tv(this.body.velocity, _v3).multiplyScalar(0.9));
       game.projectiles.dropFlare(p, v, this.team);
     }
-    if (this.driver === game.player && this.guided) this.updateLock(dt);
     this.updateEngineSound(clamp(this.thrust / AIR.thrustDry, 0, 1) * 0.8 + 0.2, this.throttle, ab);
   }
   // ovládanie viazané na udalosti (hráč)
@@ -5024,69 +5097,18 @@ class Jet extends Vehicle {
       this.stick.p=this.stick.r=0;
       game.cameraRig.flPitch=game.cameraRig.flYaw=0;
     }
-    if(inp.scrollSteps%2){
-      this.guided=!this.guided;
-      this.lockTarget=null;this.lockTime=0;this.locked=false;
-      game.hud.message(this.guided?'Navádzané rakety':'Neriadené rakety',1.2);
-      game.audio.click();
-    }
-    if (inp.btnHit(2)) this.launchMissile();
-  }
-  launchMissile() {
-    if (this.missiles <= 0 || this.missileCooldown > 0) return;
-    if(this.guided && this.driver===game.player && (!this.locked || !this.lockTarget || this.lockTarget.destroyed)){
-      game.hud.message('Podrž cieľ v zameriavači alebo prepni kolieskom na neriadené rakety.',1.4);
-      return;
-    }
-    this.missileCooldown = 0.7;
-    this.missileSide = -this.missileSide;
-    const p = _v1.set(this.missileSide * 3.6, -0.5, 1.2).applyQuaternion(this.renderQuat).add(this.renderPos);
-    if(!this.guided){
-      // Rovnaký bod ako značka osi v leteckom HUD. Pohľad kamery je nezávislý.
-      const velocity=this.sightPoint(_v2).sub(p).setLength(520);
-      game.projectiles.spawn('rocket',p,velocity,{damage:200,radius:7,impulse:14000,size:.9,
-        team:this.team,owner:this.driver,ownerBody:this.body,grav:0,life:7,tracer:false});
-      game.audio.whoosh(p,1.6,1);
-      if(this.driver===game.player)game.wanted.onPlayerShot(p);
-      return;
-    }
-    const v = _v2.set(0, -3, -25).applyQuaternion(this.renderQuat).add(tv(this.body.velocity, _v3));
-    const target = this.locked && this.lockTarget ? this.lockTarget : null;
-    game.projectiles.fireMissile(p, v, target, this.team, this.driver, this.body);
-    if (this.driver === game.player) game.wanted.onPlayerShot(p);
-  }
-  // zameriavanie cieľa v kuželi pred lietadlom
-  sightPoint(out){return out.set(0,0,-2000).applyQuaternion(this.renderQuat).add(this.renderPos);}
-  updateLock(dt) {
-    const fwd = _v1.set(0, 0, -1).applyQuaternion(this.renderQuat);
-    let best = null, bestA = 22 * DEG;
-    for (const v of game.vehicles) {
-      if (v === this || v.destroyed) continue;
-      const tp = v.getAimPos(_v2).sub(this.renderPos);
-      const d = tp.length();
-      if (d < 150 || d > 4500) continue;
-      const a = Math.acos(clamp(tp.dot(fwd) / d, -1, 1));
-      // preferuj nepriateľov
-      const ang = v.ai ? a * 0.6 : a;
-      if (ang < bestA) { bestA = ang; best = v; }
-    }
-    if (best !== this.lockTarget) { this.lockTarget = best; this.lockTime = 0; this.locked = false; }
-    if (best && this.missiles > 0) {
-      this.lockTime += dt;
-      if (!this.locked && this.lockTime > 1.5) { this.locked = true; }
-    }
   }
   hudInfo() {
     let s = `<div class="vname">${this.name}</div>`;
     s += `Plyn: <span class="gauge"><i style="width:${this.throttle * 100}%;background:${this.throttle > 0.9 ? '#ff8a3a' : '#f5c542'}"></i></span> ${Math.round(this.throttle * 100)} %${this.throttle > 0.9 ? ' <b style="color:#ff8a3a">PS</b>' : ''}`;
     s += `<br>Podvozok: <b>${this.gearPos > 0.98 ? 'VON' : this.gearPos < 0.02 ? 'ZASUNUTÝ' : 'POHYB'}</b> &nbsp; Klapky: <b>${Math.round(this.flaps * 100)} %</b>`;
-    s += `<br>Guľomet ∞ · Kanón ∞ · ${this.guided?'Navádzané':'Neriadené'} ∞ &nbsp; Rušičky: ${this.flares}`;
+    s += `<br>${this.weaponLabel} ∞ &nbsp; Rušičky: ${this.flares}`;
     if (this.gear.some(g => g.contact)) {
       const z = game.world.absZ(this.body.position.z);
       if (Math.abs(z-RUNWAY.z)<RUNWAY.w/2 && game.world.absX(this.body.position.x)>=RUNWAY.x0 && game.world.absX(this.body.position.x)<=RUNWAY.x1) {
         const vr = Math.ceil(3.6 * Math.sqrt(2*AIR.mass*GRAVITY / (1.225*AIR.S*(AIR.CL0+AIR.CLa*11*DEG+AIR.CLflaps*this.flaps))) * 1.1);
         s += `<br>Vzlet · Z klapky · ${this.speed*3.6 >= vr ? '<b>↓ ZDVIHNI NOS</b>' : 'rotácia pri '+vr+' km/h'}`;
-      } else if (this.speed<13) s += this.taxi ? '<br><b>ROLOVANIE</b> · A / D smer · Space brzda' : '<br>W / S · vpred / vzad · A / D · smer · B · rolovanie';
+      } else if (this.speed<13) s += this.taxi ? '<br><b>ROLOVANIE</b> · A / D smer · R brzda' : '<br>W / S · vpred / vzad · A / D · smer · B · rolovanie';
       if (this.ctrl.brake) s += '<br><span class="warn">BRZDY</span>';
       else if (this.ctrl.throttle < 0) s += this.forward(_v1).dot(this.body.velocity) > .25 ? '<br>BRZDY' : '<br>CÚVANIE';
     } else if (this.ctrl.brake || this.ctrl.throttle < 0) s += '<br>VZDUŠNÁ BRZDA';
@@ -5097,7 +5119,7 @@ class Jet extends Vehicle {
     this.bankAssist = this.pedal = false; this.aileron = 0;
     this.taxi = false; this.noseSteer = 0; this.alphaTrim = 0;
     this.throttle = 0; this.thrust = 0; this.gearDown = true; this.gearPos = 1; this.flaps = 0; this.flapsTarget = 0;
-    this.ammo = 600; this.missiles = 6; this.flares = 40; this.guided=true; this.lockTime=0; this.lockTarget = null; this.locked = false;
+    this.ammo = 600; this.missiles = 6; this.flares = 40; this.resetLock(); this.missileCooldown=0;
     for (const m of this.pylonMeshes) m.visible = true;
     this.lastVel.set(0, 0, 0);
   }
@@ -5115,7 +5137,7 @@ const HELI_CFG = {
 const WINCH = { max: 22, minLoaded: 4, limit: 2800, speed: 4 };
 const _hq = new THREE.Quaternion(), _hqi = new THREE.Quaternion();
 
-class Helicopter extends Vehicle {
+class Helicopter extends Aircraft {
   constructor(ax, az, rot, respawnable = true, variant = 'heli') {
     super(variant, ax, az, rot, respawnable);
     this.variant = variant;
@@ -5485,10 +5507,11 @@ class Helicopter extends Vehicle {
       game.effects.dust(_v1.set(this.renderPos.x, 0, this.renderPos.z), this.cfg.rotorR * 1.6, s * 2.2, dt);
     }
     const c = this.ctrl;
+    this.updateMissiles(dt);
     this.rocketCooldown -= dt; this.gunCooldown -= dt; this.flareTimer -= dt;
-    if (this.driver && c.fire && this.rocketCooldown <= 0 && this.rockets > 0) this.fireRockets();
-    if (this.variant === 'attack' && this.driver && c.fire2 && this.gunCooldown <= 0) this.fireChin();
-    if (this.variant === 'attack' && this.driver && c.hasAim) {
+    if (this.driver && this.driver!==game.player && c.fire && this.rocketCooldown <= 0 && this.rockets > 0) this.fireRockets();
+    if (this.driver && c.fire2 && this.gunCooldown <= 0) this.fireChin();
+    if (this.driver && c.hasAim) {
       const inv = _q1.copy(this.renderQuat).invert();
       const d = _v2.subVectors(c.aimPoint, this.chin.getWorldPosition(_v1)).applyQuaternion(inv);
       this.chinYaw = smoothAngle(this.chinYaw, clamp(Math.atan2(-d.x, -d.z), -1.4, 1.4), 6, dt);
@@ -5541,10 +5564,11 @@ class Helicopter extends Vehicle {
         if (car) s += `<br>${car.name} · magnet od strechy ${car.hookPoint(_v3).distanceTo(this.hook).toFixed(1)} m`;
       }
     }
-    s += `<br>Rakety ∞ &nbsp; Rušičky: ${this.flares}`;
+    s += `<br>${this.weaponLabel} ∞ &nbsp; Rušičky: ${this.flares}`;
     return s;
   }
   onRespawn() {
+    this.resetLock();this.missileCooldown=0;
     if (this.cargo) this.release();
     this.camMode='chase'; this.winchAxis=0; this.winchTarget=0; this.tension=0;
     this.rpm = 0; this.collective = 0; this.rockets = this.cfg.rockets; this.flares = 30; this.winch = 'stowed'; this.cargo = null; this.cableLen = 0; }
@@ -6331,7 +6355,28 @@ class HUD {
     if (v && !v.destroyed) {
       if (v.type === 'jet') lockState = this.drawJetHUD(ctx, v, W, H);
       else if (v.type === 'tank') this.drawTankHUD(ctx, v);
-      else if (v.type === 'heli' || v.type === 'attack') this.drawHeliHUD(ctx, v, W, H);
+      else if (v.type === 'heli' || v.type === 'attack') {
+        this.drawHeliHUD(ctx,v,W,H);
+        if(v.weaponIndex===2){
+          const point={};
+          if(this.project(v.sightPoint(_v3),point)){
+            ctx.strokeStyle='#7dff9a';ctx.strokeRect(point.x-6,point.y-6,12,12);
+          }
+        }
+        lockState=this.drawLock(ctx,v);
+      }
+      if(v.weapons){
+        const wait=v.reloadLeft;
+        const status=wait>0?'NABÍJAM '+(Math.ceil(wait*10)/10).toFixed(1)+' s':
+          v.guided&&!v.locked?'ZAMERIAVAM':'PRIPRAVENÉ';
+        ctx.save();ctx.translate(W/2,48);
+        ctx.fillStyle='rgba(8,15,20,.84)';ctx.fillRect(-163,-18,326,36);
+        ctx.font='bold 14px Arial';ctx.textAlign='left';ctx.fillStyle='#fff';
+        ctx.fillText(v.weaponLabel+' ∞',-151,5);
+        ctx.textAlign='right';ctx.fillStyle=wait>0?'#ffcd70':'#83f8bd';
+        ctx.fillText(status,151,5);
+        ctx.fillRect(-163,16,326*(1-wait/(v.type==='tank'?3:2)),2);ctx.restore();
+      }
     }
     if (incoming) {
       lockState = 3;
@@ -6341,7 +6386,7 @@ class HUD {
   }
   drawTankHUD(ctx, t) {
     const o = {};
-    if (t.hasImpact && this.project(t.impact, o)) {
+    if (t.weaponIndex===1 && t.hasImpact && this.project(t.impact, o)) {
       ctx.strokeStyle = t.reload <= 0 ? '#7dff9a' : '#ffcc55'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(o.x, o.y, 9, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(o.x - 16, o.y); ctx.lineTo(o.x - 5, o.y); ctx.moveTo(o.x + 5, o.y); ctx.lineTo(o.x + 16, o.y); ctx.moveTo(o.x, o.y + 5); ctx.lineTo(o.x, o.y + 16); ctx.stroke();
@@ -6455,7 +6500,7 @@ class HUD {
     ctx.fillText(`POD ${j.gearPos > 0.98 ? 'VON' : j.gearPos < 0.02 ? 'ZAS' : '...'}  KL ${Math.round(j.flaps * 100)}%`, lx, ly + 60);
     ctx.textAlign = 'right';
     const rx = W / 2 + 330;
-    ctx.fillText('GUĽOMET ∞ · R KANÓN ∞', rx, ly); ctx.fillText(j.guided?'NAVÁDZANÉ ∞':'NERIADENÉ ∞', rx, ly + 20); ctx.fillText(`RUŠIČKY ${j.flares}`, rx, ly + 40);
+    ctx.fillText(j.weaponLabel.toUpperCase()+' ∞',rx,ly+20); ctx.fillText(`RUŠIČKY ${j.flares}`, rx, ly + 40);
     // kurz
     const hdg = ((Math.atan2(fwd.x, -fwd.z) / DEG) + 360) % 360;
     ctx.textAlign = 'center'; ctx.font = 'bold 16px Consolas, monospace';
@@ -6482,7 +6527,11 @@ class HUD {
     const agl = j.body.position.y;
     if (j.airborne && agl < 150 && (vs < -4 || (j.gearPos < 0.5 && agl < 60)) && blink) { ctx.fillStyle = '#ffb02f'; ctx.fillText('NÍZKA VÝŠKA', W / 2, warnY); }
     ctx.fillStyle = col;
-    // zameranie
+    return this.drawLock(ctx,j);
+  }
+  drawLock(ctx,j){
+    const o={},col='#7dff9a';
+    ctx.textAlign='center';
     let state = 0;
     if (j.guided && j.lockTarget && !j.lockTarget.destroyed) {
       const tp = j.lockTarget.getAimPos(_v5);
@@ -6945,7 +6994,7 @@ class Game {
     v.ctrl.collective = null;
     this.kbPitch = this.kbRoll = 0;
     if (v.stick) v.stick.p = v.stick.r = 0;
-    if(v.type==='jet'){v.locked=false; v.lockTarget=null; v.lockTime=0;}
+    if(v.resetLock)v.resetLock();
     if (v.type === 'jet' && v.airborne === false) v.throttle = 0;
     this.cameraRig.onEnterVehicle(v);
     if (CITY_AI) this.wanted.onVehicleEntered(v);
@@ -6978,8 +7027,17 @@ class Game {
     if (!v) return;
     const c = v.ctrl;
     c.hasAim = true; c.aimPoint.copy(this.cameraRig.aimPoint);
-    c.fire = inp.btn(0); c.fire2 = inp.btn(2);
-    c.brake = inp.down('Space'); c.handbrake = inp.down('Space');
+    if(v.weapons){
+      if(inp.scrollSteps)v.selectWeapon(inp.scrollSteps);
+      // hit zachytí aj krátke stlačenie medzi dvoma snímkami.
+      const trigger=inp.down('Space') || inp.hit('Space');
+      c.fire=trigger && v.weaponIndex!==0;
+      c.fire2=trigger && v.weaponIndex===0;
+      c.brake=c.handbrake=inp.down('KeyR');
+    }else{
+      c.fire=inp.btn(0);c.fire2=inp.btn(2);
+      c.brake=c.handbrake=inp.down('Space');
+    }
     c.thrUp = inp.shift; c.thrDown = inp.ctrl;
     c.collective = null;
     c.throttle = inp.axis('KeyS', 'KeyW'); c.steer = inp.axis('KeyA', 'KeyD');
@@ -7001,7 +7059,6 @@ class Game {
       c.pitch = clamp(this.kbPitch + st.p, -1, 1);
       c.bank = this.kbRoll;
       c.roll = clamp(c.bank + st.r, -1, 1);
-      c.fire2 = inp.down('KeyR');
     } else {
       c.pitch = -kp; c.roll = kr;
     }
@@ -7807,6 +7864,12 @@ Helicopter.prototype.buildTransport = function () {
   }
   this.winchAttach = new THREE.Vector3(0, -1.65, 0);
   this.rocketPods = [new THREE.Vector3(-2.1, -0.75, -2.5), new THREE.Vector3(2.1, -0.75, -2.5)];
+  this.chin=new THREE.Group();
+  this.chin.position.set(0,-1.15,-5.95);R.add(this.chin);
+  A(new THREE.SphereGeometry(.26,10,7),MAT.metalDark,0,0,0,0,0,0,this.chin);
+  A(new THREE.CylinderGeometry(.055,.055,1.5,8),MAT.gun,0,0,-.8,Math.PI/2,0,0,this.chin);
+  this.chinMuzzle=new THREE.Object3D();this.chinMuzzle.position.z=-1.55;
+  this.chin.add(this.chinMuzzle);this.chinYaw=this.chinPitch=0;
   this.seatOffset = new THREE.Vector3(0, 0.9, -6.3);
   mergeChildrenByMaterial(R);
   for (const r of this.rotors) mergeChildrenByMaterial(r.spin);

@@ -85,7 +85,7 @@ const { open } = require('./run.js');
       if (e > 0.3) k.push('ArrowDown'); else if (e < -0.3) k.push('ArrowUp');
       const contact = J.gear.some((gg) => gg.contact);
       if (contact && !touch) { touch = { vy: vy.toFixed(2), v: b.velocity.length().toFixed(1), x: (g.world.absX(b.position.x)).toFixed(0) }; J.throttle = 0; }
-      if (touch) { k.length = 0; k.push('Space', 'KeyC'); }
+      if (touch) { k.length = 0; k.push('KeyR', 'KeyC'); }
       if (!touch && b.velocity.length() < 68) k.push('ShiftLeft');
       T.step(1, k);
       if (i % 200 === 0) log.push([b.position.y.toFixed(1), vy.toFixed(1), b.velocity.length().toFixed(0)].join('/'));

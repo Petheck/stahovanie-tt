@@ -9,7 +9,19 @@ function makeCtrl() {
     pitch: 0, roll: 0, bank: 0, yaw: 0, thrUp: false, thrDown: false, collective: null, freelook: false };
 }
 
+const AIR_WEAPONS=['Guľomet','Navádzaná raketa','Neriadená raketa'];
+const TANK_WEAPONS=['Guľomet','Kanón'];
+
 class Vehicle {
+  selectWeapon(steps){
+    const n=this.weapons.length;
+    this.weaponIndex=((this.weaponIndex+steps)%n+n)%n;
+    if(this.resetLock)this.resetLock();
+    game.audio.click();
+  }
+  get weaponLabel(){return this.weapons[this.weaponIndex];}
+  get reloadLeft(){return this.weaponIndex===0?0:Math.max(0,this.type==='tank'?this.reload:this.missileCooldown);}
+
   constructor(type, ax, az, rot, respawnable) {
     this.type = type; this.name = VEH_NAMES[type];
     this.isVehicle = true;
@@ -18,6 +30,8 @@ class Vehicle {
     this.destroyed = false; this.wreckTime = 0; this.burnTimer = 0;
     this.driver = null; this.ai = null;
     this.ctrl = makeCtrl();
+    this.weapons=type==='tank'?TANK_WEAPONS:null;
+    this.weaponIndex=0;
     this.prevPos = new THREE.Vector3(); this.prevQuat = new THREE.Quaternion();
     this.renderPos = new THREE.Vector3(); this.renderQuat = new THREE.Quaternion();
     this.root = new THREE.Group();

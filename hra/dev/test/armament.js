@@ -32,31 +32,56 @@ const assert=require('node:assert/strict');
       i.dx=turn;step();check(side()>12 && !j.stick.r,'predok');
       i.dx=turn;step();check(side()<-12 && !j.stick.r,'zadok');
       i.dx=turn;step();i.mouseHits[1]=true;step();check(side()<-12,'návrat kamery');
-      const shots=g.projectiles, n=shots.missiles.length;
-      j.locked=false;j.launchMissile();check(shots.missiles.length===n,'bez zámku');
-      const target=g.vehicles.find(v=>v.type==='tank');
-      j.locked=true;j.lockTarget=target;
-      i.mouseHits[2]=true;step();
-      check(shots.missiles.at(-1)?.target===target,'navádzanie');
-      scroll(100);check(!j.guided&&!j.locked&&!j.lockTarget,'prepnutie');
-      const stock=j.missiles;
-      for(let k=0;k<9;k++){
-        j.missileCooldown=0;j.launchMissile();
-        const r=shots.list.at(-1);
-        check(r.kind==='rocket' && !r.grav && r.vel.clone().normalize().dot(j.sightPoint(r.pos.clone()).sub(r.pos).normalize())>.99999,'os strely');
+      const shots=g.projectiles,spawn=shots.spawn,events=[];
+      shots.spawn=function(...args){
+        const r=spawn.apply(this,args);
+        events.push({kind:r.kind,time:g.time,velocity:r.vel.clone(),pos:r.pos.clone()});
+        return r;
+      };
+      const count=kind=>events.filter(e=>e.kind===kind).length;
+      const run=n=>{for(let k=0;k<n;k++)step();};
+      const press=()=>{i.keys.add('Space');step();};
+      const release=()=>{i.keys.clear();step();};
+      g.god=true;
+      for(const type of ['jet','heli','attack','tank']){
+        const v=g.vehicles.find(a=>a.type===type);
+        if(v!==j){g.exitVehicle(true);g.enterVehicle(v);}
+        const tank=type==='tank';
+        v.body.position.set(g.world.localX(-800),tank?1:240,g.world.localZ(180));
+        v.body.velocity.set(0,0,type==='jet'?-80:0);v.body.aabbNeedsUpdate=true;v.syncPrev();
+        run(4);events.length=0;
+        check(v.weaponIndex===0,type+' základná zbraň');
+        press();run(15);release();
+        check(count('bullet')>=2&&!v.ctrl.brake,type+' dávka');
+        i.keys.add('KeyR');step();check(v.ctrl.brake&&!v.ctrl.fire&&!v.ctrl.fire2,type+' brzda');release();
+        scroll(100);
+        if(tank){
+          press();run(120);
+          check(count('shell')===1,'tank nabíja');
+          run(65);release();check(count('shell')===2,'ďalšia strela tanku');
+          scroll(-100);check(v.weaponIndex===0,'tank späť');
+          continue;
+        }
+        check(v.guided,type+' navádzanie');
+        const n=shots.missiles.length;
+        press();release();check(shots.missiles.length===n,'bez zámku');
+        // Kontrolovaný cieľ izoluje stav zámku od náhodne zaparkovaných vozidiel.
+        const target=g.vehicles.find(a=>a.type==='tank');
+        v.lockTarget=target;v.locked=true;v.updateLock=()=>{};
+        i.hits.add('Space');step();delete v.updateLock;
+        check(shots.missiles.at(-1)?.target===target,type+' riadená strela');
+        scroll(100);check(v.weaponIndex===2&&!v.lockTarget&&!v.locked,'prepnutie');
+        press();run(99);check(!count('rocket'),type+' spoločný čas');
+        run(23);check(count('rocket')===1,type+' neriadená');
+        const r=events.find(e=>e.kind==='rocket');
+        check(r.velocity.clone().normalize().dot(v.sightPoint(r.pos.clone()).sub(r.pos).normalize())>.99,'os strely');
+        run(122);release();
+        const rockets=events.filter(e=>e.kind==='rocket');
+        check(rockets.length===2 && rockets[1].time-rockets[0].time>=1.999,type+' opakovaná strela');
+        scroll(100);check(v.weaponIndex===0,type+' celý cyklus');
+        scroll(-100);check(v.weaponIndex===2,type+' opačný smer');
       }
-      check(j.missiles===stock && shots.missiles.length===n+1,'zásoba');
-      i.mouse[0]=true;step();i.mouse[0]=false;
-      check(shots.list.some(r=>r.ownerBody===j.body&&r.kind==='bullet'&&r.damage===18),'guľomet');
-      j.gunCooldown=0;i.keys.add('KeyR');step();i.keys.clear();
-      check(shots.list.some(r=>r.ownerBody===j.body&&r.kind==='bullet'&&r.damage===34),'kanón');
-      scroll(-100);check(j.guided,'návrat');
       g.render();check(!g.renderer.getContext().getError(),'WebGL');
-      for(const type of ['heli','attack']){
-        const h=g.vehicles.find(v=>v.type===type),stock=h.rockets,n=shots.list.length;
-        for(let k=0;k<21;k++)h.fireRockets();
-        check(h.rockets===stock && shots.list.length===n+42,type);
-      }
       return 'OK';
     }));
     assert.deepEqual(errors.filter(e=>/^(pageerror|error):/.test(e)),[]);
