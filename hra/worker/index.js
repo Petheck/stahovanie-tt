@@ -7,6 +7,7 @@
 //  Mesto:   jeden Durable Object pre celý svet – spoločná miestnosť cez
 //           WebSocket (/room). Bez účtov a hesiel: prezývka platí len pre
 //           jedno pripojenie, server ju upraví, ak ju už má iný hráč online.
+//           Chat: {chat:"text"} sa rozošle všetkým ako {chat:{id,n,t}}.
 //
 //  Kontroly stavu hráča sú rovnaké ako v hra/server/server.js (Node).
 //  Až 100 hráčov naraz, každý dostáva len hráčov vo svojom okolí
@@ -62,7 +63,8 @@ function indexOf(hay, needle) {
 
 const vector = (v, n) => Array.isArray(v) && v.length === n && v.every((x) => Number.isFinite(x) && Math.abs(x) < 100000);
 // prezývka: bez riadiacich a neviditeľných znakov a bez < >, najviac 16 znakov
-const cleanName = (s) => String(s || '').replace(/[<>\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, 16);
+const cleanText = (s, n) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, n);
+const cleanName = (s) => cleanText(String(s || '').replace(/[<>]/g, ''), 16);
 
 // stav hráča – rovnaká kontrola ako na Node serveri (hra/server/server.js)
 function state(s) {
@@ -130,12 +132,19 @@ export class Mesto extends DurableObject {
   webSocketMessage(ws, msg) {
     const p = this.live.get(ws) || (() => { const a = ws.deserializeAttachment() || {}; const n = { id: a.id, name: a.name, last: 0, current: null, json: '' }; this.live.set(ws, n); return n; })();
     if (typeof msg !== 'string' || msg.length > 4096) return;
-    const now = Date.now(); if (now - p.last < 45) return; p.last = now;
-    try {
-      p.current = state(JSON.parse(msg));
-      if (p.current) p.current.n = p.name;
-      p.json = p.current ? JSON.stringify({ peer: p.id, kind: 'viewer', presence: p.current }) : '';
-    } catch { ws.close(1007, 'chybné údaje'); }
+    let data; try { data = JSON.parse(msg); } catch { ws.close(1007, 'chybné údaje'); return; }
+    const now = Date.now();
+    // chat: rozošle sa hneď všetkým (aj odosielateľovi), najviac jedna správa za 0,7 s
+    if (data && typeof data.chat === 'string') {
+      const t = cleanText(data.chat, 160); if (!t || now - (p.lastChat || 0) < 700) return; p.lastChat = now;
+      const out = JSON.stringify({ chat: { id: p.id, n: p.name, t } });
+      for (const w of this.ctx.getWebSockets()) try { w.send(out); } catch {}
+      return;
+    }
+    if (now - p.last < 45) return; p.last = now;
+    p.current = state(data);
+    if (p.current) p.current.n = p.name;
+    p.json = p.current ? JSON.stringify({ peer: p.id, kind: 'viewer', presence: p.current }) : '';
     this.startTimer();
   }
   webSocketClose(ws) { this.live.delete(ws); try { ws.close(); } catch {} }

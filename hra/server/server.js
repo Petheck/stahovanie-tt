@@ -142,9 +142,20 @@ room.on('connection',ws=>{
   ws.on('error',()=>ws.terminate());
   ws.send(JSON.stringify({id:ws.id}));
   ws.on('message',(msg,binary)=>{
-    if(binary||Date.now()-(ws.last||0)<45)return;
+    if(binary||msg.length>4096)return;
+    let data;try{data=JSON.parse(msg);}catch{ws.close(1007);return;}
+    // chat: rozošle sa hneď všetkým, najviac jedna správa za 0,7 s
+    if(data&&typeof data.chat==='string'){
+      const t=data.chat.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g,'').trim().slice(0,160);
+      if(!t||Date.now()-(ws.lastChat||0)<700)return;ws.lastChat=Date.now();
+      const name=ws.name||String(ws.current?.n||'Hráč').slice(0,16);
+      const out=JSON.stringify({chat:{id:ws.id,n:name,t}});
+      for(const c of room.clients)if(c.readyState===1)c.send(out);
+      return;
+    }
+    if(Date.now()-(ws.last||0)<45)return;
     ws.last=Date.now();
-    try{ws.current=state(JSON.parse(msg));if(ws.current&&ws.name)ws.current.n=ws.name;}catch{ws.close(1007);}
+    ws.current=state(data);if(ws.current&&ws.name)ws.current.n=ws.name;
   });
 });
 setInterval(()=>{

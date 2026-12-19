@@ -28,6 +28,23 @@ const { WebSocket } = require('../../worker/node_modules/ws');
     let seen = 0;
     for (let i = 0; i < 40 && !seen; i++) { await page.waitForTimeout(500); seen = await page.evaluate(() => window.__dbg.MP.peers.size); }
     clearInterval(iv);
+    // chat: C otvorí písanie, hra beží, Enter odošle (druhý hráč dostane správu), odpoveď sa zobrazí, Esc zavrie
+    const heard = new Promise((r) => other.on('message', (d) => { const m = JSON.parse(d); if (m.chat) r(m.chat); }));
+    await page.keyboard.press('KeyC');
+    await page.waitForFunction(() => document.activeElement?.id === 'chatIn');
+    await page.keyboard.type('Ahoj z mapy hh');
+    const chatState = await page.evaluate(() => ({ paused: window.__game.paused, overlay: window.__game.overlay, map: !!window.__game.mapOpen, help: !document.getElementById('help').classList.contains('hidden'), value: document.getElementById('chatIn').value }));
+    assert.deepEqual(chatState, { paused: false, overlay: 'chat', map: false, help: false, value: 'Ahoj z mapy hh' });
+    await page.keyboard.press('Enter');
+    const got = await heard; assert.equal(got.t, 'Ahoj z mapy hh'); assert.equal(got.n, 'tester_cf');
+    other.send(JSON.stringify({ chat: 'Čau, vidím ťa' }));
+    await page.waitForFunction(() => /Čau, vidím ťa/.test(document.querySelector('#chat .log').textContent));
+    assert.equal(await page.evaluate(() => window.__game.overlay), null);
+    await page.keyboard.press('KeyC'); await page.waitForFunction(() => document.getElementById('chat').classList.contains('open'));
+    await page.screenshot({ path: require('path').join(__dirname, '../out/cloudflare-chat.png') });
+    await page.keyboard.press('Escape');
+    const closed = await page.evaluate(() => ({ open: document.getElementById('chat').classList.contains('open'), paused: window.__game.paused, overlay: window.__game.overlay, pause: !document.getElementById('pause').classList.contains('hidden') }));
+    assert.deepEqual(closed, { open: false, paused: false, overlay: null, pause: false });
     const info = await page.evaluate(() => ({ nick: window.__dbg.MP.nick, started: window.__game.started, me: !!window.__dbg.MP.me, other: [...window.__dbg.MP.peers.values()][0]?.nick }));
     console.log(JSON.stringify({ info, peers: seen }));
     assert.equal(info.nick, 'tester_cf'); assert.equal(info.other, 'tester_cf2');

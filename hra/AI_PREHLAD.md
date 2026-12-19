@@ -67,6 +67,13 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
 
 ## Aktuálne rozšírenia
 
+- **Multiplayer HUD, mapa a chat (december 2026, `098r_multiplayer.js`).** Vľavo hore pod vysvetlivkami `#mplist`: ty + 9 najbližších
+  (`MP_LIST_MAX`), zvyšok „+N ďalších · M mapa“; `#prompt`/`#dispatch` sa posúvajú o `--mpH`. Na veľkej mape (M) vpravo `#mapPlayers`:
+  všetci hráči so vzdialenosťou, klik priblíži a sleduje hráča (`bigmap.follow`), ťahanie mapy sledovanie zruší; pri otvorenej mape
+  sa kreslí poloha zo siete (`r.target`) každých 250 ms. Chat `#chat` vľavo nad minimapou: C otvorí (hra beží, `overlay='chat'`,
+  myš sa uvoľní kvôli ikonke ➤), Enter/➤ odošle, Esc zavrie; zavretý ukazuje správy 10 s, otvorený celú históriu (120, koliesko).
+  Server: `{chat:"text"}` → všetkým `{chat:{id,n,t}}`, 160 znakov, 1 správa / 0,7 s (Worker aj Node). C už nie je náhrada za Ctrl.
+  Nesmrteľnosť `#godmode` je vpravo.
 - **Stíhačka – silnejší ťah a vybratie nízko nad zemou (december 2026).** Vo vzduchu `thrustDry` 105 kN, `thrustAB` 210 kN
   (na zemi pôvodných 80 kN a pomalší nábeh, rolovanie a cúvanie sa nemenia), rýchlejší nábeh motora; pri potiahnutí (↓) pomáha
   navyše až `AIR.pullG` = 3,2 g kolmo na smer letu bez odporu a výškovka reaguje rýchlejšie. Test `test/jet-pullup.js`

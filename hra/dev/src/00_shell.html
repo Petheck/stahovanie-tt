@@ -126,7 +126,44 @@
   #prompt { top:58px; left:var(--gap); font-size:13px }
   #stars { top:12px; font-size:22px }
   #weapon { top:44px; transform-origin:top right; transform:scale(.8) }
-  #mplist { top:128px; max-height:calc(100vh - 332px); overflow:hidden; font-size:11px }
+  #mplist { position:absolute; left:var(--gap); top:var(--mpTop,52px); font-size:12px; line-height:1.4; background:#081421ac; padding:6px 11px; border-radius:8px; min-width:150px; max-width:230px; pointer-events:none; color:#e7f6ff }
+  #mplist[hidden] { display:none }
+  #chat { position:absolute; left:var(--gap); bottom:calc(36px + var(--mapSize) + 30px); width:min(420px,42vw); font:500 13px/1.4 "Segoe UI",system-ui,sans-serif; color:#fff; pointer-events:none; z-index:3 }
+  #chat .log { max-height:min(32vh,260px); overflow:hidden; display:flex; flex-direction:column; gap:2px }
+  #chat .log > div { flex:none; background:#000000a0; padding:2px 8px; border-radius:3px; text-shadow:0 1px 2px #000; overflow-wrap:anywhere }
+  #chat:not(.open) .log > div.old { display:none }
+  #chat .log b { color:#7fe3ff; margin-right:6px } #chat .log .mine b { color:#defe58 } #chat .log .sys { color:#c9d3da; font-style:italic }
+  #chat.open { pointer-events:auto }
+  #chat.open .log { overflow-y:auto; background:#00000059; border-radius:6px; padding:4px; scrollbar-width:thin }
+  #chat .bar { display:flex; gap:4px; margin-top:4px }
+  #chat .bar[hidden],#chat .tip[hidden] { display:none }
+  #chat input { flex:1; min-width:0; background:#000000c0; color:#fff; border:1px solid #ffffff55; border-radius:4px; padding:7px 9px; font:inherit; outline:none; user-select:text }
+  #chat input:focus { border-color:#defe58 }
+  #chat .bar button { width:40px; border:0; border-radius:4px; background:#defe58; color:#141912; font:700 16px Arial; cursor:pointer }
+  #chat .bar button:hover { background:#fff }
+  #chat .tip { font-size:11px; color:#d6dee4; margin-top:3px; text-shadow:0 1px 2px #000 }
+  #chat .tip b { color:#defe58 }
+  @media (max-height:600px) { body:has(#chat.open) #mplist { visibility:hidden } }
+  #mplist .h { color:#7fe3ff; font-weight:700; letter-spacing:.1em; font-size:10.5px; margin-bottom:2px }
+  #mplist .r { display:flex; justify-content:space-between; gap:12px; white-space:nowrap }
+  #mplist .r span:first-child { overflow:hidden; text-overflow:ellipsis }
+  #mplist .r span:last-child { color:#9fb3c2; font-variant-numeric:tabular-nums }
+  #mplist .me { color:#defe58 }
+  #mplist .more { color:#9fb3c2; font-size:11px; margin-top:2px }
+  #hud #prompt { top:calc(58px + var(--mpH,0px)) }
+  #hud #dispatch { top:calc(105px + var(--mpH,0px)) }
+  #mapPlayers { position:absolute; top:calc(5vh + 46px); right:3vw; width:250px; max-height:86vh; display:flex; flex-direction:column; background:#0009; color:#f0f3f5; font:600 13px Arial,sans-serif }
+  #mapPlayers header { padding:0 0 12px; border-bottom:2px solid #e8f4fa; font:900 20px Arial; letter-spacing:.06em }
+  #mapPlayers header small { display:block; font:600 10px Arial; color:#97adbb; letter-spacing:.22em; margin-bottom:8px }
+  #mapPlayers .list { overflow:auto; display:grid; gap:3px; padding-top:4px }
+  #mapPlayers button { display:flex; justify-content:space-between; gap:10px; align-items:center; padding:10px 12px; font:600 13px Arial; text-align:left; color:#e4e9ec; background:#14191def; border:0; border-left:3px solid #36d1ff; cursor:pointer }
+  #mapPlayers button.me { border-left-color:#defe58 }
+  #mapPlayers button.dead { border-left-color:#888; color:#9aa3aa }
+  #mapPlayers button[aria-pressed=true] { background:#36d1ff; color:#07131c }
+  #mapPlayers button:hover,#mapPlayers button:focus-visible { background:#ebf0f4; color:#121719 }
+  #mapPlayers button span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  #mapPlayers button span:last-child { font-size:11px; opacity:.75; white-space:nowrap }
+  @media (max-width:850px) { #mapPlayers { top:auto; bottom:44px; right:8px; width:min(46vw,220px); max-height:38vh } #mapPlayers header { font-size:13px } }
   #dispatch { position:absolute; top:105px; left:var(--gap); max-width:32vw; font-size:12px; padding:9px 12px; background:#081421dd; border-left:3px solid #7af3ce; border-radius:3px 10px 10px 3px }
   #dispatch:empty { display:none }
   #phone { position:fixed; z-index:52; right:3vw; bottom:4vh; width:min(318px,94vw); max-height:92vh; overflow:auto; background:radial-gradient(ellipse at 100% 0%,#235f6e,transparent 58%),linear-gradient(145deg,#132639,#0d1323 75%); color:#f1f5ff; border:5px solid #080b10; border-radius:30px; box-shadow:0 12px 64px #000b,inset 0 0 0 1px #ffffff38; padding:18px; font:14px system-ui; scrollbar-width:thin }
@@ -144,7 +181,7 @@
   /* ---------- HUD 3: tichšie texty, menu pauzy, mobil ---------- */
   #navinfo { display:none }
   #stars { display:none !important }
-  #godmode { position:absolute; left:var(--gap); top:50%; transform:translateY(-50%); font:600 12px "Segoe UI",system-ui,sans-serif; color:rgba(255,255,255,.6); text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.7); line-height:1.45 }
+  #godmode { position:absolute; right:var(--gap); text-align:right; top:50%; transform:translateY(-50%); font:600 12px "Segoe UI",system-ui,sans-serif; color:rgba(255,255,255,.6); text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.7); line-height:1.45 }
   #godmode b { display:block; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:rgba(255,255,255,.85) }
   #godmode.on b { color:#fff } #godmode span { font-size:11px; color:rgba(255,255,255,.5) }
   body:has(#pause:not(.hidden)) :is(#overlay,#hud) { visibility:hidden }
@@ -229,6 +266,9 @@
   <div id="hint" class="shadowtxt">P · Mobil　 M · Mapa　 H · Ovládanie</div>
   <div id="dispatch"></div>
   <div id="godmode"><b>Smrteľný</b><span>N · nesmrteľnosť</span></div>
+  <div id="chat"><div class="log" role="log" aria-live="polite"></div>
+    <form class="bar" hidden><input id="chatIn" maxlength="160" autocomplete="off" spellcheck="false" placeholder="Napíš správu…" aria-label="Správa do chatu"><button type="submit" aria-label="Odoslať" title="Odoslať">➤</button></form>
+    <div class="tip" hidden><b>Enter</b> alebo ➤ odoslať · <b>Esc</b> zavrieť · koliesko posúva históriu</div></div>
   <div id="street" class="shadowtxt"></div>
   <div id="navinfo" class="shadowtxt"></div>
   <div id="zone" class="shadowtxt hidden">⚠ ZAKÁZANÁ ZÓNA ⚠</div>
@@ -295,7 +335,7 @@
       <div class="row"><span>Citlivosť myši</span><input type="range" id="setSens" min="0.2" max="3" step="0.05"></div>
       <div class="row"><span>Invertovať os Y (lietadlá)</span><input type="checkbox" id="setInv"></div>
       <div class="row"><span>Myš ovláda knipel v kokpite</span><input type="checkbox" id="setMouseFly"></div>
-      <p class="pmNote">Tip: v režime celej obrazovky hra zachytí aj Ctrl+W, inak prehliadač pri Ctrl+W zatvorí kartu. Namiesto Ctrl môžeš všade použiť <b>C</b>.</p>
+      <p class="pmNote">Tip: v režime celej obrazovky hra zachytí aj Ctrl+W, inak prehliadač pri Ctrl+W zatvorí kartu. Kláves <b>C</b> otvára chat.</p>
     </section>
     <section data-pane="svet">
       <div class="row"><span>Noc – lampy, osvetlené okná</span><input type="checkbox" id="setNight"></div>

@@ -822,6 +822,7 @@ class Game {
     // klávesy, keď je hra pozastavená (pointer lock uvoľnený)
     window.addEventListener('keydown', (e) => {
       if (!this.started || (this.input.locked && !this.paused)) return;
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return; // písanie v chate
       if (e.code === 'KeyH') { e.preventDefault(); this.showHelp(this.overlay !== 'help'); }
       if (e.code === 'F9') { e.preventDefault(); this.resetMap(); }
       if (e.code === 'KeyM' && (this.overlay === 'map' || !this.overlay)) { e.preventDefault(); this.toggleMap(); }
