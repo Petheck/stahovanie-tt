@@ -167,7 +167,7 @@ const fps = (c, ms = 4000) => c.page.evaluate((ms) => new Promise((res) => { let
     if (await A.page.evaluate(() => window.__game.paused)) { await front(A); await A.page.click('#btnResume'); }
     await A.page.evaluate(() => window.__game.player.die());
     await sleep(1200); await still('smrť');
-    await A.page.waitForFunction(() => !window.__game.player.dead, null, { timeout: 20000 });
+    await A.page.waitForFunction(() => !window.__game.player.dead, null, { timeout: 300000 }); // 3 s herného času – pri ~0,6 FPS softvérového vykresľovania to trvá minúty
     await still('respawn');
 
     // 5) odchod zakladateľa: B a C pokračujú; potom C zatvorí prehliadač -> B zostane sám a hovor skončí
