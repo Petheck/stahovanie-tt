@@ -27,7 +27,7 @@ const { setTimeout: sleep } = require('node:timers/promises');
   const state=()=>page.evaluate(()=>{
     const g=window.__game,el=document.querySelector('#chat'),log=el.querySelector('.log');
     return {open:el.classList.contains('open'),focus:document.activeElement?.id,overlay:g.overlay,paused:g.paused,
-      width:el.offsetWidth,height:el.querySelector('form').offsetHeight,locked:g.input.locked,log:log.textContent.slice(-200)};
+      width:el.offsetWidth,panelHeight:el.offsetHeight,height:el.querySelector('form').offsetHeight,locked:g.input.locked,log:log.textContent.slice(-200)};
   });
   try {
     await once(other,'open');
@@ -52,13 +52,14 @@ const { setTimeout: sleep } = require('node:timers/promises');
     await waitFor(1);
     assert.equal(received[0].t,message);
     assert.equal(received[0].n,'TesterA');
-    assert(opened.height>=32 && opened.width<=316);
+    assert(opened.height>=24 && opened.panelHeight<=34 && opened.width<=244);
     assert.equal((await state()).open,false);
     other.send(JSON.stringify({chat:'Jasné, čakám pri vchode.'}));
     await page.waitForFunction(()=>document.querySelector('#chat .log').textContent.includes('Jasné, čakám pri vchode.'));
     assert.equal(await page.locator('#chat .log .mine').count(),1);
     await page.keyboard.press('KeyC');
     await page.waitForSelector('#chatIn:focus');
+    assert((await state()).panelHeight<=100);
     await page.screenshot({path:__dirname+'/../out/chat-history.png'});
     await page.keyboard.type('wasd cmphn ');
     assert.equal(await page.inputValue('#chatIn'),'wasd cmphn ');
