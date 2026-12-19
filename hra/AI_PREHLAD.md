@@ -111,7 +111,7 @@ a `node --check`.
 | `00_shell.html` | HTML, CSS, HUD, obrazovka načítania (%), importmap |
 | `01_core.js` | konštanty, kolízne skupiny `CG`, vstup, zvuk (WebAudio syntéza), pomocné funkcie |
 | `02_world.js` | scéna, svetlá (slnko/mesiac), obloha, zem (nekonečná rovina), **plávajúci počiatok** |
-| `03_base.js`, `03_airfield.js`, `03_campus.js` | VOJENSKÁ ZÁKLADŇA PIEŠČANY, hangáre podľa `FLIGHT_LINE`, geometria, povrchy, svetlá a trasy v areáli |
+| `03_base.js`, `03_airfield.js`, `03_campus.js`, `03_airport_detail.js` | VOJENSKÁ ZÁKLADŇA PIEŠČANY, štyri hangáre podľa `FLIGHT_LINE` a dve servisné haly, geometria, povrchy, svetlá a trasy v areáli |
 | `07_jet.js`, `08_heli.js` | letová fyzika, podvozok, regulácia kolektívu, magnet Byvola. Test cez `node test/airfield.js` |
 | `04_effects.js` | častice, výbuchy, stopovky, **`physRay`** (všetky lúče hry, budovy analyticky, terén analyticky) |
 | `05_character.js` | postavy (fyzika = 3 gule), hráč, zbrane |

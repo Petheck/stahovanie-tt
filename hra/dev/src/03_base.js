@@ -36,6 +36,7 @@ class Base {
     this.props = [];
     this.lightPoints = [];
     this.mapShapes = []; // pre minimapu: {type, x, z, sx, sz, rot, color}
+    this.apronShadows=[];
     this._mtx = new THREE.Matrix4();
     // odvodené materiály
     MAT.hangarRoof = MAT.corrugated.clone(); MAT.hangarRoof.side = THREE.DoubleSide;
@@ -49,6 +50,10 @@ class Base {
     MAT.tankWhite = new THREE.MeshStandardMaterial({ color: 0xdedcd4, roughness: 0.45, metalness: 0.4, flatShading: true });
     for (const m of [MAT.contRed, MAT.contBlue, MAT.contGreen, MAT.contSand]) { m.normalMap = TEX.nCorr; m.normalScale.set(0.9, 0.9); }
     this.build();
+    // Mapa M musí kresliť podklad pred cestami a objektmi aj pri
+    // neskoršom doplnení betónových plôch. Zoraď iba raz pri zostavení.
+    const layer={apron:0,yard:0,road:1,taxi:1,runway:2};
+    this.mapShapes.sort((a,b)=>(layer[a.type]??3)-(layer[b.type]??3));
     this.finalize();
   }
   // --- pomocníci ---
@@ -87,6 +92,7 @@ class Base {
 
   // --- stavba ---
   build() {
+    this.airLabels=airportLabels();
     this.buildGroundSurfaces();
     this.buildRunwayMarkings();
     this.buildFence();
@@ -104,6 +110,7 @@ class Base {
     this.buildLights();
     this.buildAirfield();
     this.buildFlightCampus();
+    this.buildAirportDetail();
     this.buildFlags();
     this.buildExtras();
     this.buildProps();
@@ -559,6 +566,7 @@ class Base {
     p(1, [[GATE_W.x + 60, GATE_W.z - 10], [INNER_X + 12, GATE_W.z - 20], [INNER_X + 12, 92], [-300, 76], [INNER_X + 12, 92]]);
   }
   finalize() {
+    const lightMap = airportIrradiance(this);
     const shadowMats = new Set([MAT.canvas, MAT.roofTile, MAT.roofGrey, MAT.camoGreen, MAT.camoHeli, MAT.white, MAT.signPost, MAT.gun, ...MAT.house, MAT.hangarDoor, MAT.hangarRoof, MAT.concrete, MAT.corrugated, MAT.wall, MAT.windows, MAT.metal, MAT.metalDark, MAT.sandbag, MAT.wood, MAT.oliveDark, MAT.contRed, MAT.contBlue, MAT.contGreen, MAT.contSand, MAT.tankWhite, MAT.red, MAT.yellow]);
     const flatMats = new Set([MAT.paintLine, MAT.paintYellowLine, MAT.asphalt]);
     for (const [mat, list] of this.batches) {
@@ -570,7 +578,7 @@ class Base {
         const merged = mergeGeometries(arr, false);
         if (!merged) continue;
         merged.computeBoundingSphere();
-        const m = new THREE.Mesh(merged, mat);
+        const m = new THREE.Mesh(merged, airportFinish(mat, lightMap));
         m.receiveShadow = true;
         m.castShadow = !isFlat && shadowMats.has(mat) && !flatMats.has(mat);
         m.matrixAutoUpdate = true;
