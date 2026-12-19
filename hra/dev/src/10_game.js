@@ -778,7 +778,7 @@ class Game {
     const start = $('start');
     start.addEventListener('click', (e) => {
       // do hry sa vstupuje až po načítaní, tlačidlom „VSTÚPIŤ DO HRY“ (alebo Enter v prezývke)
-      if (this.started || !this.ready || !this.loadedUI || (CITY_HOST && !CITY_HOST.user) || !(e.target && e.target.closest && e.target.closest('#startbtn'))) return;
+      if (this.started || !this.ready || !this.loadedUI || !(e.target && e.target.closest && e.target.closest('#startbtn'))) return;
       this.initMultiplayer();
       this.phone = new CityPhone(this);
       this.phone.resume();
@@ -967,7 +967,7 @@ class Game {
     const kp = inp.axis('ArrowDown', 'ArrowUp'), kr = inp.axis('ArrowLeft', 'ArrowRight');
     c.yaw = inp.axis('KeyQ', 'KeyE');
     if (v.type === 'jet') {
-      this.kbPitch = approach(this.kbPitch, -kp, dt * (kp ? 3 : 5));
+      this.kbPitch = approach(this.kbPitch, -kp, dt * (kp ? 7 : 8));
       this.kbRoll = approach(this.kbRoll, kr, dt * (kr ? 4 : 6));
       const st = v.stick;
       if (v.camMode==='cockpit' && this.settings.mouseFlight && !inp.btn(1)) {
@@ -1088,7 +1088,7 @@ class Game {
     if (inp.hit('KeyH') && inp.locked) this.showHelp(true);
     if (inp.hit('F9')) this.resetMap();
     if (inp.hit('KeyM') && inp.locked) this.toggleMap(true);
-    if (inp.hit('KeyN')) this.setNight(!this.night);
+    if (inp.hit('KeyN') && !p.dead) this.setGod(!this.god);
     if (inp.hit('KeyV') && p.inVehicle?.paint) {
       const car=p.inVehicle;
       car.camMode=car.camMode==='cockpit'?'chase':'cockpit';
@@ -1186,8 +1186,8 @@ class Game {
     // --- smrť a respawn
     if (p.dead) {
       this.deathT += dt;
-      if (this.deathT > 1.2) document.getElementById('dead').classList.remove('hidden');
-      if (this.deathT > 5) this.respawnPlayer();
+      if (this.deathT > 0.15) document.getElementById('dead').classList.remove('hidden');
+      if (this.deathT > 3) this.respawnPlayer();
     }
     // --- zvuk
     this.audio.setListener(this.camera.position, this.camera.quaternion);
@@ -1208,10 +1208,11 @@ class Game {
     this.pendingSoldiers = [];
     this.spawnSoldiers();
     if (this.player.inVehicle) this.exitVehicle(true);
-    const SP = DISTRICT_SPAWN;
-    this.player.respawn(SP[0] + rand(-2, 2), SP[1] + rand(-2, 2));
-    this.cameraRig.yaw = SP[2] + 1.28; this.cameraRig.pitch = -0.1;
-    this.hud.message('Návrat na autobusovú stanicu', 2.5);
+    // náhodné miesto do 100 m od miesta smrti (na zemi, mimo budov, v hracej oblasti)
+    const fp = this.focusPos, sp = respawnSpot(this, this.world.absX(fp.x), this.world.absZ(fp.z));
+    if (sp) { this.player.respawn(sp[0], sp[1]); this.cameraRig.yaw = Math.random() * Math.PI * 2; }
+    else { const SP = DISTRICT_SPAWN; this.player.respawn(SP[0] + rand(-2, 2), SP[1] + rand(-2, 2)); this.cameraRig.yaw = SP[2] + 1.28; }
+    this.cameraRig.pitch = -0.1;
   }
   updateDebugInfo() {
     this.dbgT = (this.dbgT || 0) - 1;

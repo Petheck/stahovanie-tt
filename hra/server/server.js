@@ -108,7 +108,7 @@ const server=createServer(async(req,res)=>{
 // Oddelený kanál pre polohu a vizuály. Ekonomika sa medzi hráčmi nezdieľa.
 const room=new WebSocketServer({noServer:true,maxPayload:4096});
 server.on('upgrade',(req,socket,head)=>{
-  if(req.url!=='/room'||req.headers.origin!==origin||room.clients.size>=24)return socket.destroy();
+  if(new URL(req.url,'http://x').pathname!=='/room'||req.headers.origin!==origin||room.clients.size>=24)return socket.destroy();
   const identity=lookup.get(session(req),Date.now())?.name;
   room.handleUpgrade(req,socket,head,ws=>{ws.name=identity;room.emit('connection',ws,req);});
 });

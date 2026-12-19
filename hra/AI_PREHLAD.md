@@ -67,6 +67,19 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
 
 ## Aktuálne rozšírenia
 
+- **Stíhačka 448 km/h, svižná výškovka, mierne A/D; brzdy o 40 % kratšie (december 2026).** `AIR.vMax` = 448 km/h: ťah sa 14 m/s pred limitom
+  stiahne, nad limitom brzdí odpor `m·min(30, 3·ΔV)` (vodorovne 443 km/h, strmhlavo 445 km/h). Výškovka `effC·46`, tlmenie 10, šípky ↑/↓ nabiehajú 7/s;
+  obmedzovač uhla nábehu `alphaStall − 5°` (pád pri potiahnutí až pri ~8 km/h). A/D: náklon 35°, krídelká max. 45 %, smerovka 0,2.
+  Brzdy (`06_vehicles.js`): brzdy kolies a priľnavosť ostali pôvodné, `BRAKE_ASSIST` 6,5 m/s² (autobus ×0,8) pôsobí v ťažisku proti smeru jazdy,
+  len keď je auto na zemi (krátky lúč z ťažiska; `isInContact` cannon pred krokom sveta ešte nemá) a úmerne nábehu brzdy (0,25 s).
+  Prvá verzia so silnejšími brzdami kolies a väčšou priľnavosťou auto pri brzdení v zákrute cez obrubník prevracala (`car-jump.js`).
+  Podvozok stíhačky: trenie pri brzdení 1,12 (predtým 0,78). Test `dev/test/brake.js` (pomer k pôvodnej dráhe ~0,6): sedan 100 km/h 41,3 → 25,7 m,
+  džíp 38,5 → 22,5 m, autobus 51,5 → 30 m, flotila 40,2 → 23 m; `car-jump.js` očakáva zo 100 km/h 21–28,5 m (predtým 38–45 m).
+  Podvozok stíhačky: trenie podľa rýchlosti `clamp(1,85 − 0,036·|v|; 0,8; 1,6)` (pri vyššej rýchlosti pomáha odpor vzduchu).
+  Priľnavosť áut ×`CAR_GRIP` 1,35 (`gripF/gripR`, flotila `s.grip`, ručná brzda úmerne); `rollInfluence = rollBase / CAR_GRIP`, aby klopný moment
+  ostal pôvodný – bez toho sa auto pri zatáčaní cez obrubník v 180 km/h prevrátilo (`car-jump.js`). Test `dev/test/car-grip.js`: zmena smeru jazdy
+  za 2,5 s plného rejdu z 60 km/h sedan 148° → ~210°, z 90 km/h 98° → ~142°, náklon karosérie do 3°.
+
 - **Letecká technika a tank – svižnejšie ovládanie (december 2026).** Stíhačka (`07_jet.js`): šípky ←/→ už nenastavujú cieľový náklon ±62°
   (`bankAssist`), ale riadia uhlovú rýchlosť okolo pozdĺžnej osi (~240°/s, obrat 360°); `bankAssist` len pre A/D (náklon 70°, `load` + korekcia
   klesania). Kormidlá majú minimálnu účinnosť `effC ≥ 0,45` (predtým ∝ q, pri 80 m/s 28 %), `alphaStall` 30°, obmedzovač uhla nábehu
@@ -130,6 +143,11 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
   (`City.buildSimple`, bez okien, detailov, veží, AO a fasádnej stavebnice); vypnuté sú tam stromy, výsadba, záhrady a ploty, lampy,
   body infraštruktúry okrem elektrického vedenia, značky, tabule obchodov, doplnky centra (Aupark, Teplická, Winterova) a parkovanie áut.
   Cesty, koľaje, mosty, voda a zeleň ostávajú. Spawn je na autobusovej stanici (mení sa obsah `DISTRICT_SPAWN`, `098_border.js` ostáva).
+- **Cloudflare (december 2026)** – `hra/worker/index.js` + `wrangler.jsonc`: Worker vkladá do stránky značku miestnosti (meta `city-room`,
+  len do prvého kúsku 13 MB stránky kvôli limitu CPU) a Durable Object `Mesto` drží miestnosť `/room?n=prezývka`
+  (bez účtov a hesiel, obsadená prezývka dostane číslo)
+  (100 spojení, každý dostáva najviac 60 najbližších hráčov do 900 m). Kontroly stavu hráča sú zhodné s `hra/server/server.js`.
+  Testy: `cd hra/worker && npm test`, celá hra `hra/dev/test/cloudflare-play.js`. Postup nasadenia a limity: `hra/NASADENIE.md`.
 - **Žilinská cesta podľa Street View (december 2026)** – `098zz_v01zilinska.js`: tabuľka `ZIL.fix` (farby, krytiny, opravené výšky a druhy
   budov, ktoré zábery vyvracajú, napr. 8425 a 3679), tabule podnikov v atlase `ZIL_SIGNS` (svietia), prístrešky Billa a Emaila, pylóny Lidl,
   Billa a Aquacentrum, múr a brána cintorína, pamätník s krížom. Ploty z mapových dát dostávajú typ podľa záberov cez `v01FenceType`
@@ -247,7 +265,7 @@ a `node --check`.
 | `098zz_district.js` | **verzia 01**: mimo hrateľnej oblasti len jednoduché budovy a infraštruktúra, spawn na autobusovej stanici |
 | `098zz_station.js` | **stanica Pieščany podľa fotiek**: výpravná budova (krídla, štít, priechod s WC a rampou, vstupný prístrešok, schody, sokel, okná s mrežami), predstaničný priestor (dlažba, stĺpiky, stojany, bicykle, lampy, značky), nástupištia (dlažba, zámková dlažba, hmatové pásy, žlté čiary), prístrešky (betónový, oceľový s polykarbonátom), koľajisko (štrk, pražce, koľajnice), trakčné vedenie, vlak a cisterny, výťah a vstupy do podchodu, AS (prístrešky s nápisom, ostrovčeky s červenými obrubníkmi, stanovištia, lavičky, automat, biele zábradlia), pergola „AS PIEŠČANY“, kiosk s krytým stojanom bicyklov, park s lotosovou fontánou, červená veža |
 | `99_start.js` | štart, postup podľa skutočných fáz, prvý obraz a PBR na pozadí |
-| `intro.html`, `intro.css`, `access.js` | vstupná obrazovka, účet cez /enter, výber postavy a lokálny režim |
+| `intro.html`, `intro.css`, `access.js` | vstupná obrazovka: jednorazová prezývka, výber postavy; počas písania/výberu čaká načítavanie (`lobbyCalm`) |
 
 ## 4. Kľúčové technické princípy
 - **Súradnice**: herné metre, os x/z, mapa otočená o 13,9° (dráha letiska = os). Prevod GPS ↔ hra v `tools/data/proj.py`
@@ -322,6 +340,7 @@ a `node --check`.
 - **HUD 2 (`098zz_hud2.js`, `10_game.js`, `00_shell.html`)**: minimapa je obdĺžnik (`#mmwrap`) s mapou naklonenou v perspektíve
 - **HUD 3 (`098zz_hud3.js`)**: detailné biele ikony predmetov (`drawItemIconHD`, kreslené v priestore 320×160 a kešované; `drawItemIcon` ich používa prednostne), koleso je bielo-sivé. Vzdialenosť cieľa je iba v `#mmdist` (ľavý dolný roh minimapy), `#navinfo` je skrytý. `#msg`, `#hint`, `#prompt` a `#dispatch` sú čistý text bez pozadia, správa pomaly zmizne. Esc otvorí menu pauzy s kategóriami (`.pmTabs`/`[data-pane]`: Hra, Mapa, Ovládanie, Nastavenia, Svet, Zvuk; Q/E prepína; Esc menu otvorí aj zatvorí jedným stlačením – keďže prehliadač nedovolí zamknúť myš z klávesy Esc, hra po zatvorení beží a myš sa zamkne pri najbližšom kliknutí), nastavenia majú pôvodné ID. Ladiace okno F1 aj hviezdičky hľadanosti vpravo hore sú skryté (`#stars`). Mobil má rám telefónu (`.island`, `.scr`, stavový riadok) a čiernobiely vzhľad; obal je cez `CityPhone.prototype.render`, `098zz_phone.js` sa nemenil. Test: `test/hudshot.js` (zábery mapa/cieľ/koleso/menu/mobil).
 - **Bez peňazí, času a zákaziek**: `098zz_phone.js` nemá peňaženku, zákazky ani hodiny; garáž (vlastné auto) aj servis sú z mobilu odstránené – ostala navigácia, autorádio a mapa. Server (`hra/server/server.js`) stále overuje staré polia `wallet/done/step`, preto ich mobil posiela ako nuly. Menu pauzy ukazuje len zdravie, počasie a polohu. Nastavenie dennej doby (deň/noc) v menu Svet ostalo.
+- **Smrť a nesmrteľnosť**: obrazovka ZABITÝ (len nadpis) sa ukáže po 0,15 s, návrat po 3 s na náhodné voľné miesto do 100 m od miesta smrti (`respawnSpot` v `098zz_hud3.js`: hracia oblasť, mimo budov, vozidiel a predmetov, inak štart na stanici). V multiplayeri sa smrť odošle ostatným hneď. Kláves **N** zapína/vypína nesmrteľnosť (`Game.setGod`, `game.god`), stav je vľavo v strede (`#godmode`). Deň/noc je už len v menu Esc → Svet.
   (CSS `rotateX` na plátne 440 px, kreslí sa v súradniciach 200 × 200), nočná paleta `MM_COL`, tyrkysová trasa so žiarou a značka
   cieľa (kosoštvorec s vlajočkou). Cieľ v 3D: svietiaci valec s bežiacimi pásmi, otáčavý prstenec, šípky a slabý lúč (`buildWaypointMarker`).
   Koleso predmetov (Tab): tmavé sklo, tyrkysový vybraný diel, poradie a náboje. Vlastný štýl hry, nie kópia inej hry. Test: `test/hudshot.js`.

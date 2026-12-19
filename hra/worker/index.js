@@ -1,0 +1,162 @@
+// =====================================================================
+//  PIEŠČANY na Cloudflare Workers (bezplatný plán)
+//
+//  Worker:  stránka hry so značkou meta city-room (hra podľa nej vie, že má
+//           spoločnú miestnosť), ostatné súbory (tex/) servíruje Cloudflare
+//           priamo z priečinka hra/.
+//  Mesto:   jeden Durable Object pre celý svet – spoločná miestnosť cez
+//           WebSocket (/room). Bez účtov a hesiel: prezývka platí len pre
+//           jedno pripojenie, server ju upraví, ak ju už má iný hráč online.
+//
+//  Kontroly stavu hráča sú rovnaké ako v hra/server/server.js (Node).
+//  Až 100 hráčov naraz, každý dostáva len hráčov vo svojom okolí
+//  (najviac 60 najbližších do 900 m).
+// =====================================================================
+import { DurableObject } from 'cloudflare:workers';
+
+const ROOM_MAX = 100;           // spojení naraz
+const VIEW_M = 900;             // dosah rozosielania polôh
+const VIEW_MAX = 60;            // najviac hráčov v jednej správe
+const TICK_MS = 80;             // rozosielanie stavu (12,5×/s ako na Node serveri)
+const CONFIG = encodeURIComponent(JSON.stringify({ room: 1 }));
+
+const SECURITY = { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' };
+const reply = (status, body = '', type = 'text/plain; charset=utf-8', extra = {}) =>
+  new Response(body, { status, headers: { ...SECURITY, 'Content-Type': type, ...extra } });
+
+// ---------------------------------------------------------------- Worker
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url), path = url.pathname;
+    if (path === '/room') return env.MESTO.get(env.MESTO.idFromName('mesto')).fetch(request);
+    if (request.method !== 'GET' && request.method !== 'HEAD') return reply(405);
+    if (path === '/' || path === '/index.html') {
+      const page = await env.ASSETS.fetch(new Request(url.origin + '/'));
+      if (!page.ok || !page.body) return page;
+      // Stránka má ~13 MB: upraví sa len prvý kúsok (značka za <head>), zvyšok prejde bez spracovania,
+      // aby sa požiadavka zmestila do limitu CPU bezplatného plánu.
+      const tag = new TextEncoder().encode('<meta name="city-room" content="' + CONFIG + '">');
+      const reader = page.body.getReader(), { value: first } = await reader.read();
+      const head = new TextEncoder().encode('<head>'), at = indexOf(first || new Uint8Array(), head);
+      const { readable, writable } = new IdentityTransformStream();
+      const writer = writable.getWriter();
+      const done = (async () => {
+        if (first) {
+          if (at < 0) await writer.write(first);
+          else { await writer.write(first.subarray(0, at + head.length)); await writer.write(tag); await writer.write(first.subarray(at + head.length)); }
+        }
+        writer.releaseLock(); reader.releaseLock();
+        await page.body.pipeTo(writable);
+      })();
+      ctx.waitUntil(done);
+      const headers = new Headers({ ...SECURITY, 'Content-Type': 'text/html; charset=utf-8' });
+      return new Response(readable, { status: 200, headers });
+    }
+    return env.ASSETS.fetch(request);
+  },
+};
+function indexOf(hay, needle) {
+  outer: for (let i = 0; i + needle.length <= hay.length; i++) { for (let k = 0; k < needle.length; k++) if (hay[i + k] !== needle[k]) continue outer; return i; }
+  return -1;
+}
+
+const vector = (v, n) => Array.isArray(v) && v.length === n && v.every((x) => Number.isFinite(x) && Math.abs(x) < 100000);
+// prezývka: bez riadiacich a neviditeľných znakov a bez < >, najviac 16 znakov
+const cleanName = (s) => String(s || '').replace(/[<>\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, 16);
+
+// stav hráča – rovnaká kontrola ako na Node serveri (hra/server/server.js)
+function state(s) {
+  if (!vector(s?.p, 3)) return null;
+  const v = s.v;
+  const car = (c) => ({ t: 'car', r: c.r === 'sedan' ? 'sedan' : 'jeep', c: Math.abs(c.c | 0) % 20,
+    m: c.r === 'sedan' && Number.isInteger(c.m) && c.m >= 0 && c.m < 9 ? c.m : undefined, q: c.q });
+  const unit = (x) => Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0;
+  let vehicle = null;
+  if (vector(v?.q, 4)) {
+    if (v.t === 'car') vehicle = car(v);
+    else if (['jet', 'heli', 'attack'].includes(v.t)) {
+      vehicle = { t: v.t, q: v.q, power: unit(v.power), gear: unit(v.gear) };
+      if (v.t === 'heli' && vector(v.hook, 3) && Math.hypot(...v.hook) <= 26) {
+        vehicle.hook = v.hook;
+        if (vector(v.load?.q, 4)) vehicle.load = car(v.load);
+      }
+    }
+  }
+  const w = ['rifle', 'pistol', 'knife', 'vodka', 'torch', 'fist'].includes(s.w) ? s.w : 'fist';
+  const punch = w === 'fist' && Number.isFinite(s.punch) ? Math.max(-1, Math.min(1, s.punch)) : 0;
+  return { p: s.p, w, punch, look: Number.isInteger(s.look) && s.look >= 0 && s.look < 14 ? s.look : 0,
+    n: cleanName(s.n), o: s.o | 0,
+    s: Number.isFinite(s.s) ? Math.max(0, Math.min(500, s.s)) : 0, y: Number.isFinite(s.y) ? s.y : 0,
+    dd: s.dd ? 1 : 0, hp: Math.max(0, Math.min(100, s.hp | 0)), v: vehicle };
+}
+
+// ---------------------------------------------------------------- Durable Object: celé mesto
+export class Mesto extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    // staršia verzia mala účty s heslami – už sa nepoužívajú, údaje sa zmažú
+    ctx.storage.sql.exec('DROP TABLE IF EXISTS players; DROP TABLE IF EXISTS sessions');
+    this.live = new Map();         // WebSocket -> {id, name, last, current, json}
+    this.timer = null;
+    // po prebudení z hibernácie obnov zoznam spojení (stav polohy pošle klient do sekundy znova)
+    for (const ws of ctx.getWebSockets()) { const a = ws.deserializeAttachment() || {}; this.live.set(ws, { id: a.id, name: a.name, last: 0, current: null, json: '' }); }
+  }
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname === '/room') return this.join(request, url);
+    return reply(404);
+  }
+  // voľná prezývka: ak ju už niekto online má, pridá sa číslo (Jano, Jano2, …)
+  freeName(wish) {
+    const taken = new Set([...this.live.values()].map((p) => (p.name || '').toLowerCase()));
+    let base = cleanName(wish) || 'Hráč' + (1000 + Math.floor(Math.random() * 9000)), name = base;
+    for (let k = 2; taken.has(name.toLowerCase()); k++) name = base.slice(0, 16 - String(k).length) + k;
+    return name;
+  }
+  // ------------------------------------------------ miestnosť
+  join(request, url) {
+    if (request.headers.get('Upgrade') !== 'websocket') return reply(426);
+    if (request.headers.get('Origin') !== url.origin || this.live.size >= ROOM_MAX) return reply(403);
+    const name = this.freeName(url.searchParams.get('n'));
+    const pair = new WebSocketPair(), [client, server] = Object.values(pair);
+    this.ctx.acceptWebSocket(server);
+    const id = crypto.randomUUID();
+    server.serializeAttachment({ id, name });
+    this.live.set(server, { id, name, last: 0, current: null, json: '' });
+    server.send(JSON.stringify({ id, n: name }));
+    this.startTimer();
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  webSocketMessage(ws, msg) {
+    const p = this.live.get(ws) || (() => { const a = ws.deserializeAttachment() || {}; const n = { id: a.id, name: a.name, last: 0, current: null, json: '' }; this.live.set(ws, n); return n; })();
+    if (typeof msg !== 'string' || msg.length > 4096) return;
+    const now = Date.now(); if (now - p.last < 45) return; p.last = now;
+    try {
+      p.current = state(JSON.parse(msg));
+      if (p.current) p.current.n = p.name;
+      p.json = p.current ? JSON.stringify({ peer: p.id, kind: 'viewer', presence: p.current }) : '';
+    } catch { ws.close(1007, 'chybné údaje'); }
+    this.startTimer();
+  }
+  webSocketClose(ws) { this.live.delete(ws); try { ws.close(); } catch {} }
+  webSocketError(ws) { this.live.delete(ws); }
+  startTimer() {
+    if (this.timer) return;
+    this.timer = setInterval(() => this.tick(), TICK_MS);
+  }
+  tick() {
+    if (!this.live.size) { clearInterval(this.timer); this.timer = null; return; }
+    const all = [];
+    for (const p of this.live.values()) if (p.current) all.push(p);
+    for (const [ws, me] of this.live) {
+      let list = all;
+      // len hráči v okolí (pri malom počte vidí každý každého)
+      if (all.length > VIEW_MAX && me.current) {
+        const [mx, , mz] = me.current.p;
+        list = all.map((o) => [o, (o.current.p[0] - mx) ** 2 + (o.current.p[2] - mz) ** 2])
+          .filter(([o, d]) => d <= VIEW_M * VIEW_M || o === me).sort((a, b) => a[1] - b[1]).slice(0, VIEW_MAX).map(([o]) => o);
+      }
+      try { ws.send('{"players":[' + list.map((o) => o.json).join(',') + ']}'); } catch { this.live.delete(ws); }
+    }
+  }
+}

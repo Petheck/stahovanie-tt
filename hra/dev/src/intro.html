@@ -4,22 +4,11 @@
     <main>
       <div class="district"><i></i> MESTO LEGIEND &nbsp; / &nbsp; SK</div>
       <h1>PIEŠČANY<span>.</span></h1>
-      <form id="access" method="post" action="/enter">
+      <form id="access" autocomplete="off">
         <label for="nick">Prezývka</label>
-        <input id="nick" name="name" autocomplete="username" maxlength="16" spellcheck="false" placeholder="Tvoje meno v meste">
-        <div id="credentials" hidden>
-          <label for="pass">Heslo</label>
-          <input id="pass" type="password" autocomplete="current-password" maxlength="128" placeholder="Aspoň 10 znakov">
-          <p>Nová prezývka? Účet vznikne automaticky. Heslo si zapamätaj, budeš ho potrebovať pri ďalšom prihlásení.</p>
-          <button id="enter">Prihlásiť sa alebo vytvoriť účet</button>
-        </div>
+        <input id="nick" name="nick" maxlength="16" spellcheck="false" autocomplete="off" enterkeyhint="done" placeholder="Tvoje meno v meste">
+        <p>Bez registrácie a hesla. Prezývka platí len na túto hru – ak ju má práve niekto iný, pridá sa k nej číslo.</p>
       </form>
-      <div id="identity" hidden>
-        <div class="district">Prihlásený účet</div>
-        <strong id="accountName"></strong>
-        <button id="leave">Odhlásiť sa</button>
-        <p id="accountInfo"></p>
-      </div>
       <div id="accessError" role="alert"></div>
       <button id="startbtn" disabled>Načítavam mesto…</button>
       <div id="mpstat"></div>

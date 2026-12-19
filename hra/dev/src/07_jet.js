@@ -5,7 +5,7 @@
 const AIR = {
   mass: 12000, S: 46, CL0: 0.12, CLa: 4.6, alphaStall: 30 * DEG, CD0: 0.024, K: 0.12,
   CDgear: 0.022, CDflaps: 0.035, CLflaps: 0.32, CYb: 1.6,
-  thrustDry: 80000, thrustAB: 150000, qRef: 0.5 * 1.225 * 150 * 150,
+  thrustDry: 80000, thrustAB: 150000, vMax: 448 / 3.6, qRef: 0.5 * 1.225 * 150 * 150,
 };
 const _jq = new THREE.Quaternion(), _jqi = new THREE.Quaternion();
 const _jv = new THREE.Vector3(), _jF = new THREE.Vector3(), _jw = new THREE.Vector3();
@@ -183,7 +183,10 @@ class Jet extends Aircraft {
       _jF.addScaledVector(d, -qd * AIR.S * CD);
       _jF.x += -qd * AIR.S * AIR.CYb * 0.25 * beta;
     }
-    _jF.z -= this.thrust;
+    // obmedzovač rýchlosti 448 km/h: ťah sa pred limitom stiahne, nad limitom brzdí silný odpor (aj v strmhlavom lete)
+    const vOver = V - AIR.vMax;
+    _jF.z -= this.thrust * clamp(-vOver / 14, 0, 1);
+    if (vOver > 0 && V > 1) _jF.addScaledVector(_v1.copy(vB).divideScalar(V), -AIR.mass * Math.min(30, vOver * 3));
     const Fw = _jF.applyQuaternion(_jq);
     b.applyForce(_cF.set(Fw.x, Fw.y, Fw.z));
     // preťaženie (merané akcelerometrom)
@@ -209,13 +212,13 @@ class Jet extends Aircraft {
     let load = 1;
     if (this.bankAssist) {
       const bank = Math.atan2(-2 * (_jq.x*_jq.y + _jq.w*_jq.z), upW.y);
-      const target = clamp(70 * turn, -75, 75) * DEG;
-      rollIn = clamp((target - bank) * 1.6 + .25 * wB.z, -1, 1);
+      const target = clamp(35 * turn, -35, 35) * DEG; // A/D: mierna koordinovaná zákruta
+      rollIn = clamp((target - bank) * .9 + .3 * wB.z, -.45, .45);
       // V zatáčke časť vztlaku mení smer letu. Zvyšok má udržať výšku.
       load = 1 / Math.max(.3, Math.cos(bank)) + clamp(-b.velocity.y / 20, -.3, .8); // drží výšku v zákrute
     }
     this.aileron = rollIn;
-    const yawIn = dead ? 0 : clamp(c.yaw + .35 * turn, -1, 1);
+    const yawIn = dead ? 0 : clamp(c.yaw + .2 * turn, -1, 1);
     // automatické vyváženie na 1G a obmedzovač preťaženia (FCS)
     const W = AIR.mass * GRAVITY;
     this.airborne = !onGround && alt > 3;
@@ -225,11 +228,11 @@ class Jet extends Aircraft {
     const aG = qd > 50 ? clamp((9 * W / (qd * AIR.S) - AIR.CL0 - clFl) / AIR.CLa, 6 * DEG, 27 * DEG) : 27 * DEG;
     const aGn = qd > 50 ? clamp(-(3 * W / (qd * AIR.S) + AIR.CL0) / AIR.CLa, -12 * DEG, -2 * DEG) : -12 * DEG;
     // Obmedzovač uhla nábehu: plné potiahnutie drží lietadlo tesne pod pádom, k pádu dôjde len pri naozaj malej rýchlosti.
-    const aMax = AIR.alphaStall - this.flaps * 2 * DEG - 3 * DEG;
+    const aMax = AIR.alphaStall - this.flaps * 2 * DEG - 5 * DEG;
     const aCmd = Math.min(aMax, pitchIn >= 0 ? this.alphaTrim + pitchIn * (Math.min(aG, aMax) - this.alphaTrim) : this.alphaTrim + (-pitchIn) * (aGn - this.alphaTrim));
     // pri zemi: výškovka mení postoj priamo (rotácia pri vzlete)
     this.aInt = this.airborne && !dead ? clamp((this.aInt || 0) + (aCmd - alpha) * dt * 3, -.15, .15) : 0; // bez trvalej odchýlky v zákrute
-    let wxDot = effC * 30 * (aCmd - alpha + this.aInt) - sqC * 6.5 * wB.x;
+    let wxDot = effC * 46 * (aCmd - alpha + this.aInt) - sqC * 10 * wB.x; // svižná výškovka (↑/↓)
     if (onGround) wxDot = Math.max(eff, .3) * 7 * pitchIn - 2.5 * wB.x * Math.max(sq, .55);
     // krídelká
     // krídelká ako riadenie uhlovej rýchlosti: plná výchylka ~240°/s
@@ -301,7 +304,7 @@ class Jet extends Aircraft {
       // Asistované cúvanie pôsobí iba cez zaťažené hlavné kolesá.
       const reverse = !g.nose && drive < 0 && !c.brake && vf <= .25;
       const braking = !g.nose && (c.brake || !this.driver || drive * vf < -.25);
-      const mu = braking ? .78 : this.pedal && !drive ? .07 : .025;
+      const mu = braking ? clamp(1.85 - .036 * Math.abs(vf), .8, 1.6) : this.pedal && !drive ? .07 : .025; // brzdy kolies (dráha o 40 % kratšia, predtým 0,78)
       const fl = reverse ? clamp((-5 - vf) * mShare * 1.8, -.3 * fs, .3 * fs)
                          : clamp(-vf * mShare / dt * .5, -mu * fs, mu * fs);
       let fa = -vl * mShare / dt * 0.5;

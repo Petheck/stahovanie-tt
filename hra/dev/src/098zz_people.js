@@ -32,7 +32,7 @@ async function loadPeople(){
     }));
     people[id]={name,geo,mats};
   }));
-  if(!CITY_HOST)try {selectedLook=validLook(Number(localStorage.getItem('piescany-look')));} catch{}
+  try {selectedLook=validLook(Number(localStorage.getItem('piescany-look')));} catch{}
 }
 function validLook(id){return Number.isInteger(id)&&id>=0&&id<people.length?id:0;}
 function humanMesh(id,legs=false){
@@ -114,9 +114,9 @@ function neighbourhoodLook(x,z){
   return id;
 }
 
-const streetNames=['Šaňo Šľapka','Rišo Balič','Fero Bez Bločku','Dano Bahňák','Mišo Poldeci',
-  'Osmička z Kocky','Céčko z Teplickej','Kika Kúpeľná','Laco Lehátko','Tóno Termál',
-  'Pišta z Priora','Paťo Po Záverečnej','Dedo Barlička','Rudo Od Váhu'];
+const streetNames=['Maxo Homoš','Palino Kerino','Špatný Cigán Jožo','Vlado Vach','Miško Poldecko',
+  'Samko Kotný','Dano Drevo','Sofia Prší','Laco Alfa','Maliny Gerko',
+  'Pišta z Priora','Fero z Ratnoviec','Dzedo Borovička','Tomáš z Váhu'];
 function mountPeople(){
   const panel=document.getElementById('casting');
   const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(34,.8,.01,10);
@@ -131,21 +131,15 @@ function mountPeople(){
   function show(step){
     if(model){scene.remove(model);model.skeleton.dispose();}
     selectedLook=(selectedLook+step+people.length)%people.length;
-    if(!CITY_HOST)try{localStorage.setItem('piescany-look',String(selectedLook));}catch{}
+    try{localStorage.setItem('piescany-look',String(selectedLook));}catch{}
     model=humanMesh(selectedLook);scene.add(model);
     panel.querySelector('span').textContent=String(selectedLook+1).padStart(2,'0')+' / '+people.length;
     panel.querySelector('strong').textContent=streetNames[selectedLook];
     renderer.render(scene,cam);
   }
   panel.querySelectorAll('button').forEach((btn,i)=>{btn.disabled=false;btn.onclick=()=>show(i?1:-1);});
-  function restore(){
-    if(CITY_HOST?.save?.look!=null)selectedLook=validLook(CITY_HOST.save.look);
-    show(0);
-  }
-  window.addEventListener('city-login',restore);
-  restore();
+  show(0);
   window.addEventListener('city-enter',()=>{
-    window.removeEventListener('city-login',restore);
     model.skeleton.dispose();renderer.dispose();panel.remove();
   },{once:true});
 }

@@ -8,15 +8,13 @@ PBR textúrami (CC0, ambientCG a Poly Haven). Knižnice `three@0.160.0` a `canno
 z `cdn.jsdelivr.net`, takže pri prvom spustení treba internet.
 
 ## Spustenie
-- Pre účty a multiplayer spusti Node server podľa návodu nižšie. Samostatnú hru s lokálnym postupom spustíš cez `python -m http.server 8080` → http://localhost:8080
+- Pre multiplayer spusti Node server podľa návodu nižšie. Samostatnú hru s lokálnym postupom spustíš cez `python -m http.server 8080` → http://localhost:8080
 - Pri otvorení `index.html` priamo zo súboru hra funguje, ale prehliadač nedovolí načítať fotografické
   textúry z disku – použijú sa procedurálne náhradné textúry.
 
 ## Výber postavy
 
-Na hernom serveri zadaj prezývku (3 až 16 písmen bez diakritiky, číslic, pomlčiek alebo podčiarkovníkov) a heslo s aspoň 10 znakmi. Pri prvom použití prezývky vznikne účet. Heslo si zapamätaj. Po prihlásení sa obnoví posledný vzhľad. Šípkami môžeš prepnúť medzi 14 postavami aj počas prípravy mesta. Výber sa uloží po vstupe. Prezývku účtu vidia aj ostatní hráči.
-
-Ukladá sa peňaženka, garáž, zákazka, vzhľad a počas chôdze každých 15 sekúnd aj posledná vhodná poloha na zemi. V interiéri, vo vozidle a v nebezpečnej alebo obsadenej pozícii sa používa posledné vhodné miesto alebo štandardný štart. Statická verzia používa lokálny profil prehliadača.
+Bez registrácie a hesla: zadaj jednorazovú prezývku (najviac 16 znakov, prázdna = náhodné „Hráč1234“) a šípkami vyber jednu zo 14 postáv. Oboje funguje už počas načítavania mesta – kým píšeš alebo prepínaš postavy, načítavanie na chvíľu počká, aby úvod nesekal. Prezývku vidia ostatní hráči; ak ju má práve niekto iný, server k nej pridá číslo. Prezývku a vzhľad si pamätá prehliadač (localStorage), na server sa nič neukladá. Enter v prezývke po načítaní vstúpi do mesta.
 Na server nahraj spolu nový `index.html` aj `server/server.js` a reštartuj Node.
 Pri prázdnych rukách (5) sa pohybujú ruky aj nohy. Pri pohľade nadol uvidíš oblečenie zvolenej postavy.
 Chôdzu zrýchliš podržaním Shift pri pohybe dopredu.
@@ -45,7 +43,11 @@ Po načítaní klikni na **VSTÚPIŤ DO HRY**. Klávesom **P** otvoríš mobil. 
 
 Hosť má lokálny postup v prehliadači pod kľúčom `piescany.city/career/v1`. Ukladá sa zostatok, počet splnených zákaziek, rozpracovaná trasa a garáž. Poloha hráča a stav premávky sa pri načítaní obnovia na východiskové hodnoty.
 
-## Voliteľný server pre účty a spoločnú jazdu
+## Verejná hra na Cloudflare
+
+Najjednoduchšie je nasadiť hru aj so spoločným multiplayerom na Cloudflare Workers (bezplatný plán): pozri [NASADENIE.md](NASADENIE.md).
+
+## Voliteľný Node server pre spoločnú jazdu
 
 V priečinku `hra/server` použi Node.js 24 alebo novší.
 
@@ -55,7 +57,7 @@ npm test
 npm start
 ```
 
-Otvor [lokálnu hru](http://127.0.0.1:8118/). Na vstup cez tento server sa používa účet. Účet má vlastný postup v SQLite. Prihlásenie platí sedem dní. Súbor `city.sqlite` drž mimo verejne obsluhovaných priečinkov, pri nasadení použi trvalý adresár cez `DB_FILE`. Pre serverový režim nepoužívaj súčasne verejný statický server nad priečinkom hry.
+Otvor [lokálnu hru](http://127.0.0.1:8118/). Hra sa k nemu pripája bez účtu, s jednorazovou prezývkou (staršie účty servera hra už nepoužíva). Súbor `city.sqlite` drž mimo verejne obsluhovaných priečinkov, pri nasadení použi trvalý adresár cez `DB_FILE`. Pre serverový režim nepoužívaj súčasne verejný statický server nad priečinkom hry.
 
 Server počúva na 127.0.0.1. Port nastavuje `PORT`, povolenú adresu `ORIGIN`. Pri nasadení na doménu použiješ HTTPS reverzný proxy s podporou WebSocket na ceste `/room` a rovnakú verejnú adresu v `ORIGIN`. Po zostavení hry reštartuj proces, pretože HTML číta pri spustení.
 
@@ -232,10 +234,11 @@ vedie cez kontrolné stanovište pred hangáre. Nastupuješ cez **F**, kameru pr
 
 Vpravo dole vidíš rýchlosť v km/h. Na zemi **W** zrýchľuje, **S** brzdí a po zastavení
 cúva, **A/D** riadi smer. **R** brzdí tank, stíhačku a vrtuľníky. V aute ostáva ručná brzda na **Space**. V lietadle a vrtuľníku môžeš
-držať WASD spolu so šípkami. **A/D** vo vzduchu zatáča (stíhačka sa nakloní až o 70° a drží výšku), **←/→** nakláňa stroj
+držať WASD spolu so šípkami. **A/D** vo vzduchu zatáča (stíhačka mierne, s náklonom 35°, a drží výšku), **←/→** nakláňa stroj
 do ostrej zákruty. V stíhačke **←/→** točí lietadlo plynulo okolo pozdĺžnej osi (~240°/s, aj celý obrat o 360°), po pustení
 náklon ostane – napr. ← na 90° a potom **↓** = ostrá zákruta. Obmedzovač uhla nábehu drží stíhačku pod pádom (stall),
-k pádu dôjde až pri takmer nulovej rýchlosti. V stíhačke **↓** zdvihne nos a **↑** ho sklopí. **Q/E** ovláda smerovku alebo
+k pádu dôjde až pri takmer nulovej rýchlosti. Maximálna rýchlosť stíhačky je 448 km/h. **A/D** zatáča mierne (náklon 35°).
+V stíhačke **↓** zdvihne nos a **↑** ho sklopí – výškovka reaguje svižne. **Q/E** ovláda smerovku alebo
 otáčanie vrtuľníka.
 
 - **Sokol**. **B** zapne pomalé rolovanie z hangára. Na dráhe vysuň klapky cez **Z**
@@ -274,6 +277,8 @@ dlhých manévrov dočasne vypínajú a pred pristátím ju obnovia.
   Veža dopočíta balistiku, takže granát dopadne do stredu kríža. Po pustení pravého tlačidla sa vráti bežná kamera.
 - Tank jazdí ako pásový stroj: rozjazd ~2,5 s na 30 km/h, max. ~65 km/h, v zákrute sa nešmýka do strany (pri rýchlosti zatáča v širšom oblúku),
   na mieste sa otáča ~28°/s, po pustení plynu zastaví z plnej rýchlosti za ~3 s a na svahu stojí.
+- Všetky vozidlá s kolesami (autá, džíp, autobus, podvozok stíhačky) brzdia o 40 % kratšie, z 100 km/h auto zastaví na ~25 m (`node test/brake.js`).
+- Autá majú o 35 % väčšiu priľnavosť pneumatík a zatáčajú ostrejšie, bez prevracania (`node test/car-grip.js`).
 - `node test/armament.js` v priečinku `dev` overí výber zbraní, kameru a streľbu. `node test/tank-handling.js` zmeria sklz, dobeh, svah a streľbu tanku.
 
 ## Pieščany City – Balanced
