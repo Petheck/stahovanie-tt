@@ -40,6 +40,11 @@ Meranie spúšťaj z `dev` pri bežiacom HTTP serveri v priečinku hra. Nastav G
 
 Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 127 na 0 zo 176. Pri šikmom prejazde obrubníka zostal krátky výpadok opory v 8 jazdách, najviac 7 krokov za jazdu. Brzdy v `098zz_fleet.js` sú nastavené na 40,15–42,33 m zo 100 km/h po rýchlosť pod 1 km/h. Po pol sekunde na ručnej pri 60, 85 a 110 km/h v oboch smeroch zvládlo všetkých 66 jázd s plynom a kontrou návrat pod 3° šmyku a 0,22 rad/s rotácie za 0,33–0,73 s. Aj pri samostatnej skúške na letiskovej dráhe cez vstupy D + medzerník, potom W + A, dosiahlo Porsche pri 85 km/h šmyk 25,9° a vyrovnalo sa. Bočný náraz Porsche do pevnej bariéry pri 120 km/h auto prevrátil.
 
+## Triedenie odpadu
+
+- V `dev/src/098h_infra.js` skladá `recycleRow` tri nádoby do jednej geometrie pre existujúce inštancie `recycle`. Etikety a reflexné prvky používajú spoločný atlas `recycleLabels` 512 × 512. Zachovaj rozmery existujúcej kolízie v `098w_colliders.js`.
+- `VW=800 VH=450 node test/recycle.js` z priečinka `hra/dev` kontroluje rozmery a ukladá pohľady z oboch strán radu najbližšieho k AS do `out/recycle`.
+
 ## Autobusová stanica z A. Hlinku · VERZIA 01
 
 - Predlohou je používateľov pohľad z A. Hlinku z mája 2025. Polohy prvkov a rozmery sú odhadnuté z fotografie v lokálnom rámci `STN_DEF.B`. Herný nápis používa názov Pieščany. Neukladaj sem snímku Street View ako textúru.
