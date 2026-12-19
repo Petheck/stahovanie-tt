@@ -247,3 +247,25 @@ window.addEventListener('city-ready', () => { try { if (window.__game) pauseMenu
     el.innerHTML = '<div class="island"></div><div class="scr"><div class="sb"><span></span><span>' + bars + '</span></div>' + inner + '<div class="homebar"></div></div>';
   };
 }
+
+// ---------------------------------------------------------------- nesmrteľnosť (N) a návrat po smrti
+Game.prototype.setGod = function (on) {
+  this.god = !!on;
+  const el = document.getElementById('godmode');
+  if (el) { el.classList.toggle('on', this.god); el.firstElementChild.textContent = this.god ? 'Nesmrteľný' : 'Smrteľný'; el.lastElementChild.textContent = 'N · ' + (this.god ? 'vypnúť nesmrteľnosť' : 'nesmrteľnosť'); }
+  this.hud.message(this.god ? 'Nesmrteľnosť zapnutá' : 'Nesmrteľnosť vypnutá', 1.5);
+  this.audio.ui(this.god ? 880 : 520, 0.08, 'sine', 0.06);
+};
+// voľné miesto na zemi do 100 m od (ax, az); null ak sa nič nenájde
+const _rsA = new THREE.Vector3(), _rsB = new THREE.Vector3();
+function respawnSpot(g, ax, az) {
+  const C = g.city, v = new THREE.Vector3();
+  const ok = (x, z) => inDistrict(x, z) && C.outside(x, z, v) <= 0 && !C.occupied(x, z, 0.8) && Math.abs(TERR.h(x, z)) < 0.25 &&
+    !g.vehicles.some((c) => Math.hypot(g.world.absX(c.body.position.x) - x, g.world.absZ(c.body.position.z) - z) < 4) &&
+    !physRay(_rsA.set(g.world.localX(x), 8, g.world.localZ(z)), _rsB.set(g.world.localX(x), 0.05, g.world.localZ(z)), CG.STATIC | CG.VEHICLE | CG.PROP); // nič nad hlavou ani pod nohami
+  for (let i = 0; i < 80; i++) {
+    const a = Math.random() * Math.PI * 2, r = 100 * Math.sqrt(Math.random()), x = ax + Math.cos(a) * r, z = az + Math.sin(a) * r;
+    if (ok(x, z)) return [x, z];
+  }
+  return ok(ax, az) ? [ax, az] : null;
+}

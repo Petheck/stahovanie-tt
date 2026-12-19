@@ -144,6 +144,9 @@
   /* ---------- HUD 3: tichšie texty, menu pauzy, mobil ---------- */
   #navinfo { display:none }
   #stars { display:none !important }
+  #godmode { position:absolute; left:var(--gap); top:50%; transform:translateY(-50%); font:600 12px "Segoe UI",system-ui,sans-serif; color:rgba(255,255,255,.6); text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.7); line-height:1.45 }
+  #godmode b { display:block; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:rgba(255,255,255,.85) }
+  #godmode.on b { color:#fff } #godmode span { font-size:11px; color:rgba(255,255,255,.5) }
   body:has(#pause:not(.hidden)) :is(#overlay,#hud) { visibility:hidden }
   #mmdist { position:absolute; left:9px; bottom:6px; font:700 13px "Segoe UI",system-ui,sans-serif; color:#fff; letter-spacing:.02em; text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.8); pointer-events:none }
   #msg { background:none; border:0; padding:0; border-radius:0; font-weight:600; font-size:clamp(13px,1.25vw,17px); color:#f2f3f4; letter-spacing:.02em;
@@ -225,6 +228,7 @@
   <div id="stars" class="shadowtxt"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
   <div id="hint" class="shadowtxt">P · Mobil　 M · Mapa　 H · Ovládanie</div>
   <div id="dispatch"></div>
+  <div id="godmode"><b>Smrteľný</b><span>N · nesmrteľnosť</span></div>
   <div id="street" class="shadowtxt"></div>
   <div id="navinfo" class="shadowtxt"></div>
   <div id="zone" class="shadowtxt hidden">⚠ ZAKÁZANÁ ZÓNA ⚠</div>
@@ -294,7 +298,7 @@
       <p class="pmNote">Tip: v režime celej obrazovky hra zachytí aj Ctrl+W, inak prehliadač pri Ctrl+W zatvorí kartu. Namiesto Ctrl môžeš všade použiť <b>C</b>.</p>
     </section>
     <section data-pane="svet">
-      <div class="row"><span>Noc (N) – lampy, osvetlené okná</span><input type="checkbox" id="setNight"></div>
+      <div class="row"><span>Noc – lampy, osvetlené okná</span><input type="checkbox" id="setNight"></div>
       <div class="row"><span>Čas dňa <b id="timeLbl"></b></span><input type="range" id="setTime" min="0" max="24" step="0.25"></div>
       <div class="row"><span>Plynúci čas (1 h = 2 min)</span><input type="checkbox" id="setTimeFlow"></div>
       <div class="row"><span>Počasie</span><select id="setWeather"><option value="clear">Jasno</option><option value="partly">Polooblačno</option><option value="overcast">Zamračené</option><option value="rain">Dážď</option><option value="fog">Hmla</option></select></div>
@@ -329,7 +333,7 @@
         <tr><td>E</td><td>otvoriť / zatvoriť vráta a bránky</td></tr>
         <tr><td>6 / 7</td><td>baterka / vodka</td></tr>
         <tr><td>L</td><td>baterka</td></tr>
-        <tr><td>N</td><td>deň / noc</td></tr>
+        <tr><td>N</td><td>zapnúť / vypnúť nesmrteľnosť</td></tr>
         <tr><th colspan="2">DŽÍP „RYS“</th></tr>
         <tr><td>W / S</td><td>plyn / brzda, spiatočka</td></tr>
         <tr><td>A / D</td><td>zatáčanie</td></tr>
@@ -389,7 +393,7 @@
   </div>
 </div>
 
-<div id="dead" class="hidden"><h1>ZABITÝ</h1><p id="deadtxt">Návrat k bráne základne…</p></div>
+<div id="dead" class="hidden"><h1>ZABITÝ</h1></div>
 
 
 <script>

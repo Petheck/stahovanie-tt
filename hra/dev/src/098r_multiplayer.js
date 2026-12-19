@@ -260,7 +260,7 @@ function mpProxyCar(variant, paint, model = -1) {
 // ---------------------------------------------------------------- každý snímok
 Game.prototype.mpTick = function (dt) {
   const p = this.player;
-  if (p.dead && !MP.deadPrev) { MP.deaths++; if (!MP.kb) MP.kb = null; }
+  if (p.dead && !MP.deadPrev) { MP.deaths++; if (!MP.kb) MP.kb = null; MP.sendT = 0; } // smrť pošli ostatným hneď
   if (!p.dead && MP.deadPrev) MP.kb = null;
   MP.deadPrev = p.dead;
   for (const [, r] of MP.peers) r.update(dt);
