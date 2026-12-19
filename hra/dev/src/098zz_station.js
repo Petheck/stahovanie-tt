@@ -1044,6 +1044,8 @@ Object.assign(StationArea.prototype, {
   // biele rúrkové zábradlie (zábrany pre chodcov) z bodu do bodu
   whiteRail(b, ax, az, bx, bz, y = 0) {
     const M = this.M, L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 2.0));
+    // zábradlie nesmie zasahovať do vozovky (kontrola podľa mapových ciest)
+    if (typeof roadUnder === 'function') for (let k = 0; k <= 8; k++) { const t = k / 8, [wx, , wz] = b.world(ax + (bx - ax) * t, 0, az + (bz - az) * t), r = roadUnder(this.g.city, wx, wz); if (r && r.d < r.hw + 0.25) { this.railsSkipped = (this.railsSkipped || 0) + 1; return; } }
     for (let k = 0; k <= n; k++) { const t = k / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t; b.tube(M.paint, x, y, z, x, y + 1.05, z, 0.03, STC.white); }
     for (const h of [1.05, 0.35]) b.tube(M.paint, ax, y + h, az, bx, y + h, bz, 0.028, STC.white);
     for (let k = 0; k < n; k++) { const t0 = k / n, t1 = (k + 1) / n; b.tube(M.paint, ax + (bx - ax) * t0, y + 0.7, az + (bz - az) * t0, ax + (bx - ax) * t1, y + 0.7, az + (bz - az) * t1, 0.018, STC.white); }

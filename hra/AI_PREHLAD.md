@@ -45,6 +45,10 @@ Meranie spúšťaj z `dev` pri bežiacom HTTP serveri v priečinku hra. Nastav G
   (`098p_facade.js`). Budova pokrytá stavebnicou má príznak v kanáli A stavovej textúry a shader v nej vyreže otvory okien
   a dverí. Rozvrh okien, balkónov a svietenia je spoločný pre shader aj stavebnicu (rovnaké hashe), preto sa pri prechode
   vzdialenosti nič nemení. Ďaleké okná majú v shaderi paralaxu ostenia, balkóny sú statické (druh 6). Stav: `dev/BUDOVY_STAV.md`.
+- **Mimo hranice verzie 01 (december 2026)** – `098zz_district.js`: budovy mimo `inDistrict` sú len hranol s plochou strechou
+  (`City.buildSimple`, bez okien, detailov, veží, AO a fasádnej stavebnice); vypnuté sú tam stromy, výsadba, záhrady a ploty, lampy,
+  body infraštruktúry okrem elektrického vedenia, značky, tabule obchodov, doplnky centra (Aupark, Teplická, Winterova) a parkovanie áut.
+  Cesty, koľaje, mosty, voda a zeleň ostávajú. Spawn je na autobusovej stanici (mení sa obsah `DISTRICT_SPAWN`, `098_border.js` ostáva).
 - **Stanica Pieščany (december 2026)** – `098zz_station.js`: železničná a autobusová stanica s okolím ručne modelovaná podľa
   fotiek z miesta (`hra/referencie/stanica/foto_01–18.jpg`). Generické budovy na ich mieste (`STN_DEF.skip`, kontrola indexu aj polohy)
   sa nekreslia ani nekolidujú (`City.heroSkip`: bez geometrie, kolíznych kvádrov, fasádnej stavebnice, tabúľ obchodov; nezrútia sa).
@@ -148,6 +152,7 @@ a `node --check`.
 | `098x_shadows.js` | kontaktné tiene áut a ľudí, mesačný svit, počet svetiel |
 | `098y_crash.js` | jednoduchý pád pouličnej lampy v pôvodnej inštancii, zhasnutie a reset |
 | `098z_perf.js` | **výkon vykresľovania a plynulosť**: výber LOD, skrývanie za hmlou, maska trávy po krokoch, šablóny áut, zásobník postáv, pevné rozlíšenie |
+| `098zz_district.js` | **verzia 01**: mimo hrateľnej oblasti len jednoduché budovy a infraštruktúra, spawn na autobusovej stanici |
 | `098zz_station.js` | **stanica Pieščany podľa fotiek**: výpravná budova (krídla, štít, priechod s WC a rampou, vstupný prístrešok, schody, sokel, okná s mrežami), predstaničný priestor (dlažba, stĺpiky, stojany, bicykle, lampy, značky), nástupištia (dlažba, zámková dlažba, hmatové pásy, žlté čiary), prístrešky (betónový, oceľový s polykarbonátom), koľajisko (štrk, pražce, koľajnice), trakčné vedenie, vlak a cisterny, výťah a vstupy do podchodu, AS (prístrešky s nápisom, ostrovčeky s červenými obrubníkmi, stanovištia, lavičky, automat, biele zábradlia), pergola „AS PIEŠČANY“, kiosk s krytým stojanom bicyklov, park s lotosovou fontánou, červená veža |
 | `99_start.js` | štart, postup podľa skutočných fáz, prvý obraz a PBR na pozadí |
 | `intro.html`, `intro.css`, `access.js` | vstupná obrazovka, účet cez /enter, výber postavy a lokálny režim |
