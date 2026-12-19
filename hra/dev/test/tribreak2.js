@@ -10,7 +10,7 @@ const { open } = require('./run.js');
     const tag = new Map(); const T = (arr, n) => { for (const o of arr || []) { tag.set(o, n); if (o.userData && o.userData.ao) tag.set(o.userData.ao, n + '.ao'); } };
     T(g.city.tiles, 'bld'); T(g.city.roadTiles, 'road'); T(g.city.treeTiles, 'treeImp'); T(g.city.lampTiles, 'lamp'); T(g.infra.tiles, 'infra'); T(g.plots.veg && g.plots.veg.tiles, 'veg');
     if (g.plots.veg && g.plots.veg.hi) for (const h of g.plots.veg.hi.values()) { tag.set(h.bark, 'treeHi'); tag.set(h.leaves, 'treeHi'); }
-    if (g.cityGrass) { tag.set(g.cityGrass.mesh, 'grass'); tag.set(g.cityGrass.pmesh, 'plants'); tag.set(g.cityGrass.fmesh, 'grassFar'); }
+    if (g.cityGrass) { tag.set(g.cityGrass.mesh, 'grass'); tag.set(g.cityGrass.pmesh, 'plants'); }
     if (g.plots.meshes) T(g.plots.meshes, 'plots');
     if (g.terrain) T(g.terrain.tiles, 'terr');
     const deep = (root, n) => { if (!root) return; root.traverse((o) => { if (!tag.has(o)) tag.set(o, n); }); };

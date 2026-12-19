@@ -69,6 +69,19 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
 
 ## Aktuálne rozšírenia
 
+- **Vrtuľníky – nové rozloženie kláves (december 2026).** `fillPlayerCtrl`: pre vrtuľníky W/S → `thrUp/thrDown` (len výška), A/D (aj Q/E) → `c.yaw`,
+  ↑/↓ → `c.throttle` (sklon vpred/vzad), ←/→ → `c.roll`, `c.pitch = 0`; na zemi (`radarAlt < 0,3`) A/D → `c.steer` (pojazd), vo vzduchu → `c.yaw`.
+  `08_heli.js`: hráčovi ←/→ už nepridáva otáčanie (`turn = 0`). Pozor: C od zavedenia chatu nie je Ctrl – klesanie je S alebo Ctrl.
+
+- **Prednačítanie a plynulosť (december 2026).** `098zz_preload.js`: pred prvým obrazom (`prepareDrive`, 70–95 % baru) `preloadGPU`
+  skompiluje shadery všetkých objektov scény vrátane skrytých (vrstva po vrstve, `compileAsync`, cieľ ako v hre – postprocess, svetlá len
+  tie, ktoré naozaj svietia), nahrá všetky textúry (`initTexture`) a geometriu do 700 m od štartu (vykreslenie do 4×4 cieľa kamerou s vrstvou 31).
+  Počas hry `render` pred hlavným obrazom nahrá do GPU ďalšiu geometriu do 500 m od polohy o 4 s vpred (rozpočet 1,5 ms, max. 24 objektov).
+  `viewAhead(t, max)` posúva stred fasád (1 s), pozemkov (0,8 s) a stromov (0,6 s) v smere jazdy. `adaptQuality`: po štarte meria FPS
+  a pod 40 FPS zníži dosah fasád a stromov, potom vypne žiaru (bloom) – rozlíšenie ostáva ≥ 1080 px (`applyResolution`).
+  Bar načítania (`99_start.js`): stavba mesta 0–60 %, prednačítanie 70–95 % so skutočnými počtami (shadery, textúry, geometria).
+  Test `dev/test/stutter.js` (jazda po trase, logika a nahrávanie do GPU po snímkach; pri SwiftShaderi len krátke úseky – pamäť).
+
 - **Zvuky zo súborov (december 2026).** `hra/zvuky/` (MP3 jednorazové zvuky, WAV slučky motorov; zdroj a úseky v `zvuky/ZDROJE.md`).
   `098zz_sounds.js` obaľuje `AudioManager`: `loadSamples` (fetch + `decodeAudioData`, preskočí ticho na začiatku), `playSample`,
   `shot`/`explosion` zo súborov, nové `launch` (rakety, predtým `whoosh`) a `crash` (nárazy vozidiel, predtým `impact`), motory auta a tanku
@@ -164,8 +177,7 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
   60 s (`AIR_TIME`), potom `returnAircraft` presunie stroj 80 m (`AIR_MARGIN`) kolmo od úseku steny, cez ktorý vyletel, otočí ho nosom do mapy
   so zachovaním rýchlosti, výšky nad zemou (vo vzduchu aspoň 40 m), klesania aj náklonu. Návrat do mapy pred uplynutím času odpočet zruší.
   Pešo a v autách hranica blokuje ako doteraz. Test: `node test/air-border.js`.
-- **Dohľady detailu**: `098j_profiles.js` – detailný model auta ~80 m pri Full HD (`vehicle: 62`), detailné stromy 80 m, hustá tráva 18 m
-  a redšie trsy do 80 m (`grassFar`, plynulé prechody v shaderi). Textúry sa načítavajú všetky pri štarte, nestreamujú sa.
+- **Dohľady detailu**: `098j_profiles.js` – detailný model auta ~80 m pri Full HD (`vehicle: 62`), detailné stromy 80 m, jedna vrstva väčších trsov od hráča do 80 m (mriežka 1,1 m, rednutie od 57,6 m), drobné rastliny do 26,1 m. Textúry sa načítavajú všetky pri štarte, nestreamujú sa.
 
 - Povrchy po daždi sú v `098zz_surfaces.js`. Geometriu generuje `098s_roads.js`. Mláky, autá a voda používajú spoločnú nočnú panorámu `cityReflection()`. Vrstva 28 sa už osobitne nekreslí.
 - `098k_grove.js` dopĺňa rastliny z `098k_veg.js`. Kompaktná geometria z používateľových príloh je v `098k_meshdata.js`. Na bežné zostavenie stačí build.sh. Pri zmene modelov použi `tools/vegetation.py` s pôvodnými FBX podľa komentára v skripte.
@@ -287,7 +299,7 @@ a `node --check`.
 | `098d_plots.js` | pozemky, ploty a brány (fyzika plotov), tick systémov (`plotsTick`) |
 | `098e_police.js` | semafory, polícia, hliadky |
 | `098f_fps.js`, `098o_gameplay.js` | 1. osoba, predmety, koleso (Tab), vodka/opitosť, HUD rýchlomera |
-| `098g_pbr.js`, `098k_*` | PBR textúry, vegetácia: stromy (karty listov, impostory), **3D tráva** (blízka + vzdialený prstenec), rastliny |
+| `098g_pbr.js`, `098k_*` | PBR textúry, vegetácia: stromy (karty listov, impostory), **3D tráva** (jedna vrstva), rastliny |
 | `098h_infra.js` | mobiliár zo skutočných polôh (lavičky, zastávky, koše, stĺpy VN, …), tabule podnikov |
 | `098i_weather.js`, `098j_profiles.js` | počasie, jednotný profil Balanced |
 | `098m_night.js` | vždy noc, svetlá lámp, svetlá áut |

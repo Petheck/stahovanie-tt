@@ -87,52 +87,6 @@ function groveTree(o,index,seed){
   return {bark:geo,leaves:crown.geo()};
 }
 
-// Steblá v popredí majú korene, ohyb aj zúženú špičku. Ďalej ostávajú lacnejšie trsy.
-function nearGrass(grass){
-  const model=groveModels(), batch=new VGB(), rand=mulberry32(821);
-  for(const blades of model.grass) for(let j=0;j<blades.length;j+=6){
-    const x=(rand()-.5)*.49,z=(rand()-.5)*.49, id=batch.vc, h=.8+.68*rand();
-    // Dva vrcholy na koreni aj v ohybe, spoločná špička.
-    for(let i=0;i<5;i++){
-      const p=blades[j+i], f=Math.floor(i/2)*.5;
-      batch.vert(x+p.x*.72,p.y*h,z+p.z*.72,p.x*6,.83,p.z*6,rand(),f,[1,1,1]);
-    }
-    batch.idx.push(id,id+1,id+2, id+1,id+3,id+2, id+2,id+3,id+4);
-  }
-  const mat=new THREE.MeshLambertMaterial({side:THREE.DoubleSide});
-  mat.onBeforeCompile=sh=>{
-    grass.common(sh); TERR.uniforms(sh);
-    sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
-      attribute vec2 aG; varying vec3 vBlade;
-      ${VEG_GLSL} ${TERR.GLSL}`)
-    .replace('#include <begin_vertex>',`
-      vec2 cell=floor((uCam.xz+uOrigin)*2.)+aG-7.;
-      float phase=gh1(cell)*6.283185;
-      vec2 p=cell*.5;
-      mat2 rot=mat2(cos(phase),sin(phase),-sin(phase),cos(phase));
-      vec2 origin=p+rot*position.xz;
-      vec4 mask=vegMask(p);
-      float green=smoothstep(.57,.94,mask.r);
-      float cutoff=1.-smoothstep(2.1,3.5,distance(p-uOrigin,uCam.xz));
-      float humus=gn(p*.63);
-      float tall=(.69+humus*.94)*(1.+mask.b*.82-.23*mask.g);
-      float growth=tall*green*cutoff;
-      vec3 transformed=vec3(origin.x-uOrigin.x,terrH(p)+.009+position.y*growth,origin.y-uOrigin.y);
-      transformed.xz+=vec2(.022,.016)*growth*uWind*uv.y*uv.y*sin(p.x*1.1+p.y*.47+uTime*2.28);
-      if(growth<.01) transformed.y-=2.;
-      float straw=smoothstep(.55,.88,gn(p*.27)+uv.x*.1);
-      vBlade=mix(vec3(.087,.139,.043),vec3(.205,.153,.065),straw)*(.32+.94*uv.y)*(.74+uv.x*.46);
-    `);
-    softenFoliage(sh);
-    sh.fragmentShader='varying vec3 vBlade;\n'+sh.fragmentShader.replace('#include <color_fragment>',
-      '#include <color_fragment>\n diffuseColor.rgb*=vBlade;').replace('#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\n totalEmissiveRadiance+=vBlade*.045;');
-  };
-  const mesh=new THREE.Mesh(grass.inst(batch.geo(),15,7),mat);
-  mesh.frustumCulled=false; mesh.receiveShadow=true; game.scene.add(mesh);
-  return mesh;
-}
-
 // Pri kmeňoch sa zbiera lístie, miestami vystupujú zo zeme kamene.
 // Výber používa už nájdené blízke stromy a jeden spoločný buffer.
 function groveFloor(veg,want,ax,az) {

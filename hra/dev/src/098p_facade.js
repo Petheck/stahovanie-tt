@@ -926,7 +926,8 @@ class FacadeDetail {
     if (this.enabled === false || this.R <= 0) { if (this.flagged.size || this.job) this.clear(); return; }
     const cp = game.camera.position; if (cp.y > 80) { this.mesh.visible = false; return; }
     this.mesh.visible = true;
-    const ax = game.world.absX(cp.x), az = game.world.absZ(cp.z);
+    const ah = viewAhead(1.0, 26); // stred fasád s predstihom: kým sa zostava dokončí, auto je už tam
+    const ax = game.world.absX(cp.x) + ah[0], az = game.world.absZ(cp.z) + ah[1];
     if (this.job) {
       this.sliceMs=clamp(game.detailDeadline-performance.now(),.35,1.25);
       const r = this.job.next();

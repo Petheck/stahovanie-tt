@@ -12,7 +12,7 @@ async function exerciseControls() {
   for (const [i,type] of ['jet','heli','attack','tank'].entries()) {
     const v = g.vehicles.find(a => a.type===type);
     if (!v) throw Error('Chýba '+type);
-    const b = v.body, jet = type==='jet', tank = type==='tank';
+    const b = v.body, jet = type==='jet', tank = type==='tank', heli = type==='heli' || type==='attack';
     const check = (pass,msg) => { if (!pass) failures.push(type+' '+msg); };
     const stats = result[type] = {};
     function place(air) {
@@ -37,19 +37,21 @@ async function exerciseControls() {
     g.enterVehicle(v);
     place(false); step(25);
     if (!jet && !tank) check(v.radarAlt<.03, 'výškomer na dráhe');
-    step(60,'KeyW'); stats.forward=b.velocity.x;
-    step(30,'KeyW','KeyD'); stats.right=attitude().yaw;
-    step(130,'KeyS'); stats.reverse=b.velocity.x;
+    // vrtuľník na zemi: ↑/↓ pojazd, A/D otáčanie
+    const FW=heli?'ArrowUp':'KeyW', BK=heli?'ArrowDown':'KeyS', UP=heli?'KeyW':'ArrowDown', DN=heli?'KeyS':'ArrowUp';
+    step(60,FW); stats.forward=b.velocity.x;
+    step(30,FW,'KeyD'); stats.right=attitude().yaw;
+    step(130,BK); stats.reverse=b.velocity.x;
     step(45,'KeyR'); stats.stop=b.velocity.length();
     check(stats.forward>1 && stats.right>.01,'rozjazd a zatáčanie');
     check(stats.reverse<-.5 && stats.stop<.5,'cúvanie a brzda');
     if (!tank) {
-      place(true); step(23,'KeyW','KeyD'); stats.gentle=attitude();
-      place(true); step(23,'KeyW','KeyD','ArrowRight','ArrowDown'); stats.sharp=attitude(); stats.sharpVs=b.velocity.y; // ↓ = hore aj vo vrtuľníku
-      check(v.ctrl.throttle===1 && v.ctrl.steer===1 && v.ctrl.roll===1 && Math.abs(v.ctrl.pitch)===1,'súčasné vstupy');
-      check(stats.gentle.roll>0 && stats.gentle.roll<(jet?80:30) && stats.gentle.yaw>0,'zatáčanie A/D'); // A/D nakláňa svižne (stíhačka až 70°)
+      place(true); step(23,FW,'KeyD'); stats.gentle=attitude();
+      place(true); step(23,FW,'KeyD','ArrowRight',UP); stats.sharp=attitude(); stats.sharpVs=b.velocity.y; // stíhačka ↓, vrtuľník W = hore
+      check(heli ? v.ctrl.throttle===1 && v.ctrl.yaw===1 && v.ctrl.roll===1 && v.ctrl.thrUp : v.ctrl.throttle===1 && v.ctrl.steer===1 && v.ctrl.roll===1 && Math.abs(v.ctrl.pitch)===1,'súčasné vstupy');
+      check((heli || stats.gentle.roll>0 && stats.gentle.roll<80) && stats.gentle.yaw>0,'zatáčanie A/D'); // vrtuľník A/D len otáča // A/D nakláňa svižne (stíhačka až 70°)
       check(jet ? stats.sharp.yaw>stats.gentle.yaw : stats.sharp.roll>stats.gentle.roll+5 && stats.sharpVs>.2,'ostrý náklon a stúpanie'); // pri plnom náklone stúpa pomalšie (ťah ide do strany)
-      place(true); step(23,'KeyS','KeyA','ArrowLeft','ArrowUp'); stats.down=attitude(); stats.downVs=b.velocity.y;
+      place(true); step(23,BK,'KeyA','ArrowLeft',DN); stats.down=attitude(); stats.downVs=b.velocity.y;
       check((jet ? stats.down.pitch < -1 : stats.downVs < -.5) && stats.down.roll < -5,'klesanie doľava');
       if (jet) {
         check(b.velocity.x>0 && b.velocity.x<120,'vzdušná brzda');
@@ -59,12 +61,12 @@ async function exerciseControls() {
         check(stats.rollDeg>360,'obrat o 360° šípkou');
         step(30); check(axis()<.3,'zastavenie obratu');
       } else {
-        place(false); step(90,'ArrowDown'); stats.lift=v.radarAlt; // ↓ = stúpanie
+        place(false); step(90,'KeyW'); stats.lift=v.radarAlt; // W = stúpanie
         check(stats.lift>3,'vzlet šípkou');
-        step(120,'KeyR'); step(240,'KeyC','KeyR');
+        step(120,'KeyR'); step(240,'KeyS','KeyR'); // S = klesanie (C je od zavedenia chatu chat)
         stats.landed=v.radarAlt;
         check(stats.landed<.05 && Math.abs(b.velocity.y)<.2,'pristátie');
-        step(50,'KeyW'); check(b.velocity.length()>2 && v.radarAlt<.1,'pojazd po pristátí');
+        step(50,'ArrowUp'); check(b.velocity.length()>2 && v.radarAlt<.1,'pojazd po pristátí');
       }
     }
     check(!v.destroyed,'poškodenie');

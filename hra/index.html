@@ -174,7 +174,7 @@
   #weapon { top:44px; transform-origin:top right; transform:scale(.8) }
   #mplist { position:absolute; left:var(--gap); top:var(--mpTop,52px); font-size:12px; line-height:1.4; background:#081421ac; padding:6px 11px; border-radius:8px; min-width:150px; max-width:230px; pointer-events:none; color:#e7f6ff }
   #mplist[hidden] { display:none }
-  #chat { position:absolute; left:var(--gap); bottom:calc(var(--mapSize) + 60px); width:min(clamp(220px,27vw,244px),calc(100vw - 2 * var(--gap))); font:400 11px/14px "Segoe UI",system-ui,sans-serif; color:#f3f3f3; pointer-events:none; z-index:3 }
+  #chat { position:absolute; left:var(--gap); bottom:calc(var(--mapSize) + 86px); width:min(clamp(220px,27vw,244px),calc(100vw - 2 * var(--gap))); font:400 11px/14px "Segoe UI",system-ui,sans-serif; color:#f3f3f3; pointer-events:none; z-index:3 }
   #chat .log { max-height:min(16vh,84px); overflow:hidden; display:flex; flex-direction:column; gap:1px }
   #chat .log > div { flex:none; padding:1px 4px; overflow-wrap:anywhere }
   #chat:not(.open) .log > div { align-self:flex-start; max-width:100%; box-sizing:border-box; background:#111214a6; border-radius:3px }
@@ -544,13 +544,14 @@
         <tr><td>V</td><td>kamera z kokpitu / zvonka</td></tr>
         <tr><td>Stredné tlačidlo</td><td>zvonka vráti kameru za stíhačku, v kokpite podrž na rozhliadanie</td></tr>
         <tr><th colspan="2">VRTUĽNÍKY „BYVOL“ A „OSA“</th></tr>
-        <tr><td>W / S</td><td>let vpred / vzad – len kým držíš, po pustení vrtuľník zabrzdí a visí</td></tr>
-        <tr><td>A / D</td><td>riadenie na zemi, zákruta vo vzduchu</td></tr>
-        <tr><td>↓ / ↑</td><td>stúpanie / klesanie (ako stíhačka: ↓ = hore), po pustení drží výšku</td></tr>
-        <tr><td>← / →</td><td>náklon a let do strany – len kým držíš</td></tr>
-        <tr><td>Shift / Ctrl</td><td>zvislý vzlet / pristátie bez náklonu</td></tr>
+        <tr><td>W / S</td><td>stúpanie / klesanie (len výška)</td></tr>
+        <tr><td>A / D</td><td>otáčanie doľava / doprava okolo vlastnej osi</td></tr>
+        <tr><td>↑ / ↓</td><td>sklon vpred / vzad – let dopredu / dozadu</td></tr>
+        <tr><td>← / →</td><td>náklon doľava / doprava – let do strany</td></tr>
+        <tr><td>Shift / Ctrl</td><td>stúpanie / klesanie (ako W / S)</td></tr>
+        <tr><td colspan="2">všetko platí len kým držíš; po pustení vrtuľník zabrzdí, visí a drží výšku</td></tr>
         <tr><td>R</td><td>brzda na zemi, spomalenie vo vzduchu</td></tr>
-        <tr><td>Q / E</td><td>otáčanie</td></tr>
+        <tr><td>Q / E</td><td>otáčanie (ako A / D)</td></tr>
         <tr><td>T</td><td>Byvol · spustiť magnet / odpojiť auto / navinúť</td></tr>
         <tr><td>J / K</td><td>predĺžiť / skrátiť lano, aj s nákladom</td></tr>
         <tr><td>B</td><td>pohľad pod trup na magnet</td></tr>
@@ -5638,7 +5639,8 @@ class Helicopter extends Aircraft {
     const steer = pilot && !c.brake ? c.steer * .4 : 0;
     const cp = this.engineOn ? clearance * clamp(pilot ? drive : c.pitch + drive, -1, 1) : 0;
     const cr = this.engineOn ? clearance * clamp(c.roll + steer, -1, 1) : 0;
-    const turn = taxi ? c.steer * clamp(-vB.z / 6, -1, 1) * .68 : .55 * c.steer + .7 * c.roll * clearance;
+    // hráč: ←/→ len náklon a let bokom (bez dotáčania), otáčanie iba A/D; AI piloti ako predtým
+    const turn = taxi ? c.steer * clamp(-vB.z / 6, -1, 1) * .68 : pilot ? 0 : .55 * c.steer + .7 * c.roll * clearance;
     const cy = this.engineOn ? clamp(c.yaw + (pilot && !c.brake ? turn : 0), -1, 1) : 0;
     // Pri presnom vznášaní cyklika brzdí bočný drift miernym protináklonom.
     // Bez W/S a ←/→ cyklika sama zabrzdí pohyb a vrtuľník visí na mieste (nič sa nedeje, kým nedržíš kláves).
@@ -7412,8 +7414,12 @@ class Game {
       c.bank = this.kbRoll;
       c.roll = clamp(c.bank + st.r, -1, 1);
     } else {
-      // vrtuľníky ako stíhačka: ↓ = hore (stúpanie), ↑ = dole (klesanie); ←/→ náklon do strany
-      c.pitch = kp; c.roll = kr;
+      // vrtuľníky: W/S len výška, A/D otáčanie okolo osi, ↑/↓ sklon vpred/vzad (let), ←/→ náklon do strany (let bokom)
+      c.thrUp = inp.down('KeyW') || inp.shift; c.thrDown = inp.down('KeyS') || inp.ctrl;
+      c.throttle = kp; c.roll = kr; c.pitch = 0;
+      // na zemi A/D riadi pojazd (podľa rýchlosti), vo vzduchu otáča okolo osi
+      const ad = inp.axis('KeyA', 'KeyD'), onGround = v.radarAlt !== undefined && v.radarAlt < .3;
+      c.steer = onGround ? ad : 0; c.yaw = clamp((onGround ? 0 : ad) + inp.axis('KeyQ', 'KeyE'), -1, 1);
     }
   }
   // --------------------------------------------------------- výbuch
@@ -12449,7 +12455,7 @@ class Plots {
   }
   update(dt) {
     if (this.stDirty) { this.stTex.needsUpdate = true; this.stDirty = false; }
-    const fp = game.focusPos, ax = game.world.absX(fp.x), az = game.world.absZ(fp.z);
+    const fp = game.focusPos, ah = viewAhead(.8, 24), ax = game.world.absX(fp.x) + ah[0], az = game.world.absZ(fp.z) + ah[1]; // s predstihom v smere jazdy
     if (Math.hypot(ax - this.lastPos.x, az - this.lastPos.y) > 6) { this.lastPos.set(ax, az); this.refresh(ax, az); }
     // brány: animácia
     for (const g of this.live.values()) {
@@ -13510,9 +13516,9 @@ Game.prototype.weatherTick = function (dt) {
 
 // Jediný profil Pieščany City – Balanced. Dosahy v metroch.
 const BALANCED = Object.freeze({
-  // grassFar: vzdialený prstenec redších trsov trávy (do 80 m), vehicle: detailný model auta
+  // grass: redšie trsy od hráča po okraj dohľadu, vehicle: detailný model auta
   // (~80 m pri Full HD, prepočet podľa veľkosti auta na obrazovke v 098z_perf.js)
-  view: .56, detail: 365, facade: 45, trees: 80, grass: 18, grassCell: .52, grassFar: 80,
+  view: .56, detail: 365, facade: 45, trees: 80, grass: 80, grassCell: 1.1, plants: 26.1,
   vehicle: 62, pointLights: 3, spotLights: 1
 });
 
@@ -13646,52 +13652,6 @@ function groveTree(o,index,seed){
     }
   }
   return {bark:geo,leaves:crown.geo()};
-}
-
-// Steblá v popredí majú korene, ohyb aj zúženú špičku. Ďalej ostávajú lacnejšie trsy.
-function nearGrass(grass){
-  const model=groveModels(), batch=new VGB(), rand=mulberry32(821);
-  for(const blades of model.grass) for(let j=0;j<blades.length;j+=6){
-    const x=(rand()-.5)*.49,z=(rand()-.5)*.49, id=batch.vc, h=.8+.68*rand();
-    // Dva vrcholy na koreni aj v ohybe, spoločná špička.
-    for(let i=0;i<5;i++){
-      const p=blades[j+i], f=Math.floor(i/2)*.5;
-      batch.vert(x+p.x*.72,p.y*h,z+p.z*.72,p.x*6,.83,p.z*6,rand(),f,[1,1,1]);
-    }
-    batch.idx.push(id,id+1,id+2, id+1,id+3,id+2, id+2,id+3,id+4);
-  }
-  const mat=new THREE.MeshLambertMaterial({side:THREE.DoubleSide});
-  mat.onBeforeCompile=sh=>{
-    grass.common(sh); TERR.uniforms(sh);
-    sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
-      attribute vec2 aG; varying vec3 vBlade;
-      ${VEG_GLSL} ${TERR.GLSL}`)
-    .replace('#include <begin_vertex>',`
-      vec2 cell=floor((uCam.xz+uOrigin)*2.)+aG-7.;
-      float phase=gh1(cell)*6.283185;
-      vec2 p=cell*.5;
-      mat2 rot=mat2(cos(phase),sin(phase),-sin(phase),cos(phase));
-      vec2 origin=p+rot*position.xz;
-      vec4 mask=vegMask(p);
-      float green=smoothstep(.57,.94,mask.r);
-      float cutoff=1.-smoothstep(2.1,3.5,distance(p-uOrigin,uCam.xz));
-      float humus=gn(p*.63);
-      float tall=(.69+humus*.94)*(1.+mask.b*.82-.23*mask.g);
-      float growth=tall*green*cutoff;
-      vec3 transformed=vec3(origin.x-uOrigin.x,terrH(p)+.009+position.y*growth,origin.y-uOrigin.y);
-      transformed.xz+=vec2(.022,.016)*growth*uWind*uv.y*uv.y*sin(p.x*1.1+p.y*.47+uTime*2.28);
-      if(growth<.01) transformed.y-=2.;
-      float straw=smoothstep(.55,.88,gn(p*.27)+uv.x*.1);
-      vBlade=mix(vec3(.087,.139,.043),vec3(.205,.153,.065),straw)*(.32+.94*uv.y)*(.74+uv.x*.46);
-    `);
-    softenFoliage(sh);
-    sh.fragmentShader='varying vec3 vBlade;\n'+sh.fragmentShader.replace('#include <color_fragment>',
-      '#include <color_fragment>\n diffuseColor.rgb*=vBlade;').replace('#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\n totalEmissiveRadiance+=vBlade*.045;');
-  };
-  const mesh=new THREE.Mesh(grass.inst(batch.geo(),15,7),mat);
-  mesh.frustumCulled=false; mesh.receiveShadow=true; game.scene.add(mesh);
-  return mesh;
 }
 
 // Pri kmeňoch sa zbiera lístie, miestami vystupujú zo zeme kamene.
@@ -14200,7 +14160,8 @@ class VegTrees {
   }
   update() {
     const cp = game.camera.position; VEG_UNI.uCam.value.copy(cp);
-    const ax = game.world.absX(cp.x), az = game.world.absZ(cp.z);
+    const ah = viewAhead(.6, 18); // stromy sa pripravia s predstihom v smere jazdy
+    const ax = game.world.absX(cp.x) + ah[0], az = game.world.absZ(cp.z) + ah[1];
     const R = this.R;
     // vysoko nad mestom (lietadlo) len impostory
     if (cp.y > Math.max(70, R * 0.7)) { if(this.floor) this.floor.shade.count=this.floor.stone.count=this.floor.litter.count=0; VEG_UNI.uHiR.value = 0; for (const h of this.hi.values()) { h.ids=null; h.bark.count = h.leaves.count = 0; } this.last.set(1e9, 1e9); return; }
@@ -14344,26 +14305,22 @@ class CityGrass {
     this.geoBase = b.geo();
     const pb = new VGB(); for (let k = 0; k < 2; k++) { const a = k * Math.PI / 2 + 0.4; pb.card(new _vV(0, 0.5, 0), new _vV(Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5), new _vV(0, 0.5, 0), [0, 0, 1, 1], up, c); }
     this.pGeoBase = pb.geo();
-    this.UF = { uC0: { value: new THREE.Vector2() }, uCell: { value: 1.1 }, uR: { value: 90 }, uRin: { value: 42 } };
-    this.mat = this.grassMat(false); this.fmat = this.grassMat(true); this.pmat = this.plantMat();
+    this.mat = this.grassMat(); this.pmat = this.plantMat();
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.mat); this.pmesh = new THREE.Mesh(new THREE.BufferGeometry(), this.pmat);
-    this.fmesh = new THREE.Mesh(new THREE.BufferGeometry(), this.fmat);
-    for (const m of [this.mesh, this.pmesh, this.fmesh]) { m.frustumCulled = false; m.receiveShadow = true; game.scene.add(m); }
-    this.blades = nearGrass(this);
+    for (const m of [this.mesh, this.pmesh]) { m.frustumCulled = false; m.receiveShadow = true; game.scene.add(m); }
     this.setQuality(BALANCED.grass, BALANCED.grassCell);
   }
   common(sh) {
     Object.assign(sh.uniforms, this.U); sh.uniforms.uTime = CITY_UNI.uTime; sh.uniforms.uWind = CITY_UNI.uWind; sh.uniforms.uCam = VEG_UNI.uCam;
   }
-  grassMat(far) {
+  grassMat() {
     const mat = new THREE.MeshLambertMaterial({ map: VEGT.grass, alphaTest: 0.42, side: THREE.DoubleSide });
     mat.alphaToCoverage = !!game.settings.msaa;
     mat.onBeforeCompile = (sh) => {
       this.common(sh);
       softenFoliage(sh);
-      if (far) { sh.uniforms.uC0 = this.UF.uC0; sh.uniforms.uCell = this.UF.uCell; sh.uniforms.uR = this.UF.uR; sh.uniforms.uRin = this.UF.uRin; }
       TERR.uniforms(sh);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aG; uniform vec2 uC0; uniform float uCell; uniform float uR; varying vec3 vGT;\n' + (far ? 'uniform float uRin;\n' : '') + VEG_GLSL + TERR.GLSL)
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aG; uniform vec2 uC0; uniform float uCell; uniform float uR; varying vec3 vGT;\n' + VEG_GLSL + TERR.GLSL)
         .replace('#include <uv_vertex>', `#include <uv_vertex>
           vec2 cAbs = uC0 + aG;
           vec2 hh = vec2(gh1(cAbs), gh1(cAbs + 17.3));
@@ -14376,13 +14333,11 @@ class CityGrass {
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
         .replace('#include <begin_vertex>', `
           float gg = smoothstep(0.2, 0.8, mk.r);
-          float fade = 1.0 - smoothstep(uR * 0.5, uR, gd);       // ďaleko riedka a nízka -> plynulý prechod do plochej trávy
-          float keep = step(gh1(cAbs + 5.1), mix(0.3, 1.0, fade) * gg) * step(gd, uR);
-          ${far ? `fade = smoothstep(uRin * 0.75, uRin * 1.05, gd) * (1.0 - smoothstep(uR * 0.72, uR, gd));
-          keep = step(gh1(cAbs + 5.1), fade * gg * 0.95) * step(gd, uR);` : ''}
+          // Jedna mriežka po celej ploche. Trsy rednú až pri vonkajšom okraji.
+          float fade = 1.0 - smoothstep(uR * 0.72, uR, gd);
+          float keep = step(gh1(cAbs + 5.1), fade * gg * 0.95) * step(gd, uR);
           float park = mk.g, meadow = mk.b;
-          float sc = keep * (0.75 + 0.5 * hh.x) * mix(0.3, 1.0, fade) * mix(0.45, 1.0, gg);
-          ${far ? 'sc = keep * (1.5 + 0.8 * hh.x) * mix(0.55, 1.0, fade) * mix(0.5, 1.0, gg);' : ''}
+          float sc = keep * (1.5 + 0.8 * hh.x) * mix(0.55, 1.0, fade) * mix(0.5, 1.0, gg);
           float rr = hh.y * 6.2832; float cs = cos(rr), sn = sin(rr);
           vec3 transformed = position;
           transformed.xz = mat2(cs, -sn, sn, cs) * transformed.xz;
@@ -14401,7 +14356,7 @@ class CityGrass {
           diffuseColor.rgb = mix(diffuseColor.rgb * 1.9, ${VEG_GRASS_COL} * ((0.07 + gL) / 0.155), 0.7) * vGT * .85;`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.03;');
     };
-    mat.customProgramCacheKey = () => far ? 'vegGrassFar' : 'vegGrass2';
+    mat.customProgramCacheKey = () => 'vegGrassSingle';
     return mat;
   }
   plantMat() {
@@ -14444,29 +14399,24 @@ class CityGrass {
     mat.customProgramCacheKey = () => 'vegPlants';
     return mat;
   }
-  inst(base, N, radius = Infinity, inner = 0) {
+  inst(base, N, radius = Infinity) {
     const g = new THREE.InstancedBufferGeometry();
     g.index = base.index; for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, base.attributes[k]);
     const a = new Float32Array(N * N * 2); let o = 0;
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
       // Shader tieto bunky úplne skryje aj po posune kamery a náhodnom rozptyle.
       const d2 = (i - (N >> 1)) ** 2 + (j - (N >> 1)) ** 2;
-      if (d2 > (radius + 2) ** 2 || d2 < Math.max(0, inner - 2) ** 2) continue;
+      if (d2 > (radius + 2) ** 2) continue;
       a[o++] = i; a[o++] = j;
     }
     g.setAttribute('aG', new THREE.InstancedBufferAttribute(a.subarray(0, o), 2)); g.instanceCount = o / 2; return g;
   }
   setQuality(R, cell) {
-    this.U.uR.value = R; this.U.uPR.value = R * 1.45;
-    const N = Math.ceil(2 * R / cell) + 1, NP = Math.ceil(2 * R * 1.45 / this.U.uPCell.value) + 1;
+    this.U.uR.value = R; this.U.uPR.value = BALANCED.plants;
+    const N = Math.ceil(2 * R / cell) + 1, NP = Math.ceil(2 * BALANCED.plants / this.U.uPCell.value) + 1;
     if (this.N !== N || this.U.uCell.value !== cell) { this.N = N; this.U.uCell.value = cell; const old = this.mesh.geometry; this.mesh.geometry = this.inst(this.geoBase, N, R / cell); old.dispose(); }
-    if (this.NP !== NP) { this.NP = NP; const old = this.pmesh.geometry; this.pmesh.geometry = this.inst(this.pGeoBase, NP, R * 1.45 / this.U.uPCell.value); old.dispose(); }
-    // vzdialený prstenec (redšie väčšie trsy) – tráva siaha ďaleko, bez holej plochy
-    const RF = R >= 25 ? Math.min(112, R * 2.2) : R >= 12 && BALANCED.grassFar ? BALANCED.grassFar : 0, cf = this.UF.uCell.value;
-    this.UF.uR.value = RF; this.UF.uRin.value = R;
-    const NF = RF ? Math.ceil(2 * RF / cf) + 1 : 0;
-    if (this.NF !== NF) { this.NF = NF; const old = this.fmesh.geometry; this.fmesh.geometry = NF ? this.inst(this.geoBase, NF, RF / cf, R * .75 / cf) : new THREE.BufferGeometry(); old.dispose(); }
-    this.maskS = Math.max(192, Math.ceil((RF || R * 1.45) * 2 + 20)); this.U.uMaskS.value = this.maskS;
+    if (this.NP !== NP) { this.NP = NP; const old = this.pmesh.geometry; this.pmesh.geometry = this.inst(this.pGeoBase, NP, BALANCED.plants / this.U.uPCell.value); old.dispose(); }
+    this.maskS = Math.max(192, Math.ceil(R * 2 + 20)); this.U.uMaskS.value = this.maskS;
     this.last.set(1e9, 1e9);
   }
   maskAirport(c,X,Z,k){
@@ -14516,14 +14466,12 @@ class CityGrass {
   }
   update() {
     const cp = game.camera.position; VEG_UNI.uCam.value.copy(cp);
-    this.blades.visible=this.enabled!==false && cp.y<18;
-    if (this.enabled === false || cp.y > 60) { this.mesh.visible = this.pmesh.visible = this.fmesh.visible = false; return; }
-    this.mesh.visible = this.pmesh.visible = true; this.fmesh.visible = this.NF > 0;
+    if (this.enabled === false || cp.y > 60) { this.mesh.visible = this.pmesh.visible = false; return; }
+    this.mesh.visible = this.pmesh.visible = true;
     const o = game.world.origin; this.U.uOrigin.value.set(o.x, o.y);
     const ax = game.world.absX(cp.x), az = game.world.absZ(cp.z), cell = this.U.uCell.value, pc = this.U.uPCell.value;
     this.U.uC0.value.set(Math.floor(ax / cell) - (this.N >> 1), Math.floor(az / cell) - (this.N >> 1));
     this.U.uPC0.value.set(Math.floor(ax / pc) - (this.NP >> 1), Math.floor(az / pc) - (this.NP >> 1));
-    if (this.NF) { const cf = this.UF.uCell.value; this.UF.uC0.value.set(Math.floor(ax / cf) - (this.NF >> 1), Math.floor(az / cf) - (this.NF >> 1)); }
     if (Math.hypot(ax - this.last.x, az - this.last.y) > 30) { this.last.set(ax, az); this.drawMask(ax, az); }
   }
   onShift() { const o = game.world.origin; this.U.uOrigin.value.set(o.x, o.y); }
@@ -16327,7 +16275,9 @@ const HANDS=(()=>{
       const {hip,offset}=V.items[key].userData;
       gun.position.copy(hip).lerp(v(0,long?-.135:-.101,long?-.369:-.368),a);
       gun.position.z+=kick*.028;
-      gun.rotation.set((long?.046:.097)*kick+.26*tilt,.20*(1-a)+tilt*.35,-.6*tilt+.031*kick);
+      // Os hlavne AK (y = 0,069 m) pretína stred obrazu pri vytočení o 0,20 rad.
+      const hipPitch=long ? 0.142240*(1-a)*(1-tilt) : 0;
+      gun.rotation.set(hipPitch+(long?.046:.097)*kick+.26*tilt,.20*(1-a)+tilt*.35,-.6*tilt+.031*kick);
       V.props[key].trigger.rotation.x=.31-.48*V.squeeze;
       V.props[key].trigger.position.z=-.037+.003*V.squeeze;
       curl(R,V.squeeze);
@@ -17618,7 +17568,8 @@ class FacadeDetail {
     if (this.enabled === false || this.R <= 0) { if (this.flagged.size || this.job) this.clear(); return; }
     const cp = game.camera.position; if (cp.y > 80) { this.mesh.visible = false; return; }
     this.mesh.visible = true;
-    const ax = game.world.absX(cp.x), az = game.world.absZ(cp.z);
+    const ah = viewAhead(1.0, 26); // stred fasád s predstihom: kým sa zostava dokončí, auto je už tam
+    const ax = game.world.absX(cp.x) + ah[0], az = game.world.absZ(cp.z) + ah[1];
     if (this.job) {
       this.sliceMs=clamp(game.detailDeadline-performance.now(),.35,1.25);
       const r = this.job.next();
@@ -18852,8 +18803,135 @@ function roadGapFill(buf) {
     }
   }
   const prof = { bin: Math.round(gapT1 - gapT0), r: Math.round(tR), p: Math.round(tP), nTile, nCand, tiles: TT.size, nTri };
-  return { fill, prof, t0: gapT0 };
+  return { fill:mergePavingRows(fill,CS), prof, t0: gapT0 };
 }
+// Po rozšírení klinov o okraj sa susedné riadky prekrývajú až trikrát.
+// Zjednoť ich v pôvodnom polmetrovom rastri aj pre masku trávy.
+function mergePavingRows(rects, step) {
+  const rows = new Map(), out = [];
+  for (let i=0; i<rects.length; i+=4) {
+    for (let z=rects[i+1]; z<rects[i+3]; z+=step) {
+      if (!rows.has(z)) rows.set(z, []);
+      rows.get(z).push([rects[i], rects[i+2]]);
+    }
+  }
+  const ends = new Map();
+  for (const z of [...rows.keys()].sort((a,b)=>a-b)) {
+    const row = rows.get(z).sort((a,b)=>a[0]-b[0]);
+    for (let i=0; i<row.length;) {
+      let [x,end] = row[i++];
+      while (i<row.length && row[i][0]<=end) end=Math.max(end,row[i++][1]);
+      const prev=ends.get(x);
+      if (prev!==undefined && out[prev+2]===end && out[prev+3]===z) out[prev+3]+=step;
+      else {
+        ends.set(x,out.length);
+        out.push(x,z,end,z+step);
+      }
+    }
+  }
+  return out;
+}
+
+// Pásy, nárožia a ukončenia sa môžu prekrývať aj v jednom meshi.
+// Pred delením na dlaždice ponechaj na spoločnej ploche iba prvý povrch.
+// Porovnáva sa len jedna vrstva naraz, nie most s cestou či farba s asfaltom.
+function trimStreetOverlaps(p, attributes) {
+  const cells=new Map(), seen=new Int32Array(p.length/9), cuts=new Map();
+  const eps=1e-8, size=8;
+  // Zahodíme aj nulové steny (napr. úplne priame napojenie dvoch ulíc).
+  const empty=[];
+  // tri() aj obrubníky sú orientované nahor (v rovine XZ v smere hodín).
+  function separate(i,j) {
+    for (let k=0;k<9;k+=3) {
+      const a=i+k,b=i+(k+3)%9, x=p[a],z=p[a+2],dx=p[b]-x,dz=p[b+2]-z;
+      if (dz*(p[j]-x)-dx*(p[j+2]-z)<=eps &&
+          dz*(p[j+3]-x)-dx*(p[j+5]-z)<=eps &&
+          dz*(p[j+6]-x)-dx*(p[j+8]-z)<=eps) return true;
+    }
+    return false;
+  }
+  function vertex(i) {
+    const v=p.slice(i,i+3);
+    for(const [a,n] of attributes) for(let k=0;k<n;k++) v.push(a[i/3*n+k]);
+    return v;
+  }
+  // Rozdeľ konvexný zvyšok podľa troch polrovín. Časti vonku ponechaj,
+  // vo vnútri odhoď. Na nových hranách interpoluj aj UV a profil ulice.
+  function subtract(poly,j,out) {
+    const start=out.length;
+    let inside=poly;
+    for(let k=0;k<9;k+=3) {
+      const a=j+k,b=j+(k+3)%9, x=p[a],z=p[a+2],dx=p[b]-x,dz=p[b+2]-z;
+      const side=v=>dz*(v[0]-x)-dx*(v[2]-z);
+      const next=[], outside=[];
+      let u=inside[inside.length-1],du=side(u);
+      for(const v of inside) {
+        const dv=side(v);
+        if ((du>eps && dv< -eps) || (du< -eps && dv>eps)) {
+          const t=du/(du-dv), hit=u.map((value,i)=>value+t*(v[i]-value));
+          next.push(hit); outside.push(hit);
+        }
+        if (dv>=-eps) next.push(v);
+        if (dv<=eps) outside.push(v);
+        u=v;du=dv;
+      }
+      if(next.length<3) {out.length=start;out.push(poly);return;}
+      if(outside.length>=3) out.push(outside);
+      inside=next;
+    }
+  }
+  for(let i=0;i<p.length;i+=9) {
+    const y=p[i+1];
+    // Nerež šikmé steny výtlkov, nájazdy ani svahy.
+    if(y!==p[i+4] || y!==p[i+7]) continue;
+    if ((p[i+5]-p[i+2])*(p[i+6]-p[i])-(p[i+3]-p[i])*(p[i+8]-p[i+2])<=eps) {
+      cuts.set(i,empty);
+      continue;
+    }
+    const x0=Math.floor(Math.min(p[i],p[i+3],p[i+6])/size),x1=Math.floor(Math.max(p[i],p[i+3],p[i+6])/size);
+    const z0=Math.floor(Math.min(p[i+2],p[i+5],p[i+8])/size),z1=Math.floor(Math.max(p[i+2],p[i+5],p[i+8])/size);
+    let pieces;
+    for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){
+      const key=x*100003+z;
+      let list=cells.get(key);
+      if (!list) cells.set(key,list=[]);
+      for(const j of list) {
+        if (seen[j/9]===i || p[j+1]!==y) continue;
+        seen[j/9]=i;
+        if (separate(i,j) || separate(j,i)) continue;
+        const next=[];
+        for(const poly of pieces || [[vertex(i),vertex(i+3),vertex(i+6)]]) subtract(poly,j,next);
+        pieces=next;
+        if (!pieces.length) break;
+      }
+      list.push(i);
+    }
+    if (pieces) cuts.set(i,pieces);
+  }
+  if(!cuts.size) return;
+  // Pôvodné trojuholníky počas hľadania slúžili ako masky. Až teraz
+  // zbaľ nezmenené na mieste, bez druhej kópie celého mesta.
+  const streams=[[p,3],...attributes];
+  let written=0;
+  for(let i=0;i<p.length;i+=9){
+    if(cuts.has(i)) continue;
+    if(written!==i) for(const [a,n] of streams) {
+      const src=i/3*n, dst=written/3*n;
+      for(let k=0;k<3*n;k++) a[dst+k]=a[src+k];
+    }
+    written+=9;
+  }
+  for(const [a,n] of streams) a.length=written/3*n;
+  for(const pieces of cuts.values()) for(const poly of pieces) for(let k=2;k<poly.length;k++){
+    const a=poly[0],b=poly[k-1],c=poly[k];
+    if ((b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2])<=eps) continue;
+    for(const v of [a,b,c]) {
+      let u=0;
+      for(const [arr,n] of streams) for(let l=0;l<n;l++) arr.push(v[u++]);
+    }
+  }
+}
+
 City.prototype.buildRoads = function (group) { for (const _ of this.buildRoadsGen(group)); }; // eslint-disable-line no-unused-vars
 // stavba ciest po krokoch (yield [podiel mesta 0–1, popis]) – percentá na načítavacej obrazovke
 City.prototype.buildRoadsGen = function* (group) {
@@ -19238,11 +19316,21 @@ City.prototype.buildRoadsGen = function* (group) {
       if (full.length>=2) band(B('centre',.032),full,-L.apron,L.apron,.032,L.cls===8?3:30);
     }
     if (P.length >= 2) band(B(L.apron && L.cls===8 ? 'centre' : c.m, c.y), (L.flags & 2) ? P : densT(P), -hw, hw, c.y, hw);
-    // súvislý podklad vozovky bez orezania – zaplní škáry v zložitých križovatkách (pod všetkými pásmi ciest)
+    // Podklad patrí iba pod odrezané konce na križovatkách. Uprostred
+    // pásu by presvital cez výtlky hlbšie než rozdiel oboch vrstiev.
     if (c.m === 'asphalt' && L.cls <= 7 && !(L.flags & 2) && (L.trim[0] > 0.05 || L.trim[1] > 0.05)) {
       // vlastný materiál posunutý v hĺbke dozadu: skutočná vozovka ho vždy prekryje (žiadne blikanie z diaľky)
       if (!this.mats.under) { const m = this.roadMaterial(); m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 4; this.mats.under = m; }
-      const Pu = cut(p, 0, 0, total); if (Pu.length >= 2) band(B('under', 0.034), densT(Pu), -hw, hw, 0.034, hw);
+      const pad=(start,end)=>{
+        const Pu=cut(p,start,total-end,total);
+        if(Pu.length>=2) band(B('under',.034),densT(Pu),-hw,hw,.034,hw);
+      };
+      const a=L.trim[0]+.3, b=total-L.trim[1]-.3;
+      if(a>=b) pad(0,total);
+      else {
+        if(L.trim[0]>.05) pad(0,a);
+        if(L.trim[1]>.05) pad(b,total);
+      }
     }
     // zaoblený koniec slepej cesty
     const N0 = nodes.get(nk(c.m, p[0], p[1]));
@@ -19474,6 +19562,11 @@ City.prototype.buildRoadsGen = function* (group) {
   drape(curbs.pos); drape(vert.pos); drape(marks.pos);
   for (let i = 0; i < walkSegs.length; i += 9) { const cx = (walkSegs[i] + walkSegs[i + 4]) / 2, cz = (walkSegs[i + 1] + walkSegs[i + 5]) / 2; if (!onBridge(cx, cz)) walkSegs[i + 8] += TERR.h(cx, cz); }
   this.walkSegs = new Float32Array(walkSegs); this.walkCorners = corners.length; this.junctions = junc.length;
+  const layers=Object.values(buf).filter(b=>['asphalt','under','walk','path','dirt','cobble','centre'].includes(b.m));
+  for (const [i,b] of layers.entries()) {
+    yield [0.31+0.02*i/layers.length, 'Mesto – spájanie povrchov ulíc'];
+    trimStreetOverlaps(b.pos, [[b.uv,2],[b.rd,3],[b.wear,2]]);
+  }
   yield [0.33, 'Mesto – geometria ciest'];
   // ------------------------------------------------ meshe (rozdelené do dlaždíc podľa dohľadu – kreslí sa len okolie v zábere)
   this.roadTiles = this.roadTiles || [];
@@ -19497,6 +19590,7 @@ City.prototype.buildRoadsGen = function* (group) {
       const ny = (P[i + 5] - P[i + 2]) * (P[i + 6] - P[i]) - (P[i + 3] - P[i]) * (P[i + 8] - P[i + 2]); if (ny >= 0) continue;
       for (let c = 0; c < 3; c++) { const t = P[i + 3 + c]; P[i + 3 + c] = P[i + 6 + c]; P[i + 6 + c] = t; }
       const u = (i / 9) * 6; for (let c = 0; c < 2; c++) { const t = K[u + 2 + c]; K[u + 2 + c] = K[u + 4 + c]; K[u + 4 + c] = t; } } }
+    trimStreetOverlaps(curbs.pos, [[curbUV,2]]);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(curbs.pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(curbs.pos.length).map((v, i) => (i % 3 === 1 ? 1 : 0)), 3));
@@ -21654,8 +21748,7 @@ Game.prototype.perfCull = function () {
   const CGr = CityGrass.prototype, _upd = CGr.update, _sq = CGr.setQuality;
   CGr.setQuality = function (...a) {
     const r = _sq.apply(this, a);
-    const RF = this.UF ? this.UF.uR.value : 0, R = this.UF ? this.UF.uRin.value : this.U.uR.value;
-    this.maskS = Math.max(192, Math.ceil((RF || R * 1.45) * 2 + 64)); this.U.uMaskS.value = this.maskS; this.last.set(1e9, 1e9); this.job = null;
+    this.maskS = Math.max(192, Math.ceil(this.U.uR.value * 2 + 64)); this.U.uMaskS.value = this.maskS; this.last.set(1e9, 1e9); this.job = null;
     return r;
   };
   CGr.maskJob = function* (ax, az) {
@@ -22585,17 +22678,39 @@ function streetFinish(m,kind) {
   m.customProgramCacheKey=()=> 'post-rain-'+kind;
   m.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,streetUniforms);
-    const vars='varying vec3 vStreet; varying vec2 vWear; varying vec3 vPaving;\n';
+    // Všetky vrcholy pásu majú rovnaký kľúč. Perspektívna interpolácia
+    // aj tak mení posledné bity a stHash potom pre každý pixel vyberá inú
+    // dlaždicu či záplatu. Plynule sa má meniť iba hĺbka výtlku.
+    const vars=`
+      varying vec3 vStreet, vPaving;
+      varying float vPit;
+      #if __VERSION__ >= 300
+        flat varying float vBlock;
+      #else
+        varying float vBlock;
+      #endif
+    `;
     sh.vertexShader=vars+`attribute vec3 rd; attribute vec2 wear;\n`+
       sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        vStreet=position; vWear=wear; vPaving=rd;`);
+        vStreet=position; vPit=wear.y; vPaving=rd;
+        #if __VERSION__ >= 300
+          vBlock=wear.x;
+        #else
+          vBlock=floor(1024.*wear.x+.5);
+        #endif
+      `);
     sh.fragmentShader=(kind==='path'?'#define FOOTPATH\n':'')+vars+`
       uniform sampler2D uAge, uFault, uFaultN, uStone, uStoneN;
       uniform float uScan, uWet;
       float stHash(float t){return fract(sin(t*37.41+4.1)*1781.713);}
     `+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
       vec2 p = vStreet.xz;
-      float ac=vPaving.x, al=vPaving.y, hw=vPaving.z, seed=vWear.x;
+      float ac=vPaving.x, al=vPaving.y, hw=vPaving.z;
+      #if __VERSION__ >= 300
+        float seed=vBlock;
+      #else
+        float seed=floor(vBlock+.5)/1024.;
+      #endif
       float aa=clamp(length(fwidth(p))*.47,.002,.081);
       vec3 grit=texture2D(uAge,p/4.3).rgb;
       float reliefNoise=texture2D(uAge,p/19.73).r;
@@ -22608,8 +22723,8 @@ function streetFinish(m,kind) {
       scan=mix(vec3(dot(scan,vec3(.28,.57,.15))),scan,.23)*${road?'.64':'1.19'};
       ${road?roadFinish:kind==='dirt'?dirtFinish:kind==='centre'?centrePaving:pavementFinish}
       float fracture=max(grit.b,texture2D(uAge,p.yx/9.81).b*broken);
-      float pit=smoothstep(.02,.38,vWear.y);
-      float floorWet=smoothstep(.78,.93,vWear.y);
+      float pit=smoothstep(.02,.38,vPit);
+      float floorWet=smoothstep(.78,.93,vPit);
       float puddle=max(smoothstep(.586,.618,basin+uWet*.077),floorWet);
       float damp=smoothstep(.43,.64,basin+uWet*.115);
       diffuseColor.rgb*=max(.10,(.71+.57*reliefNoise)*(.71+.58*grit.g)*(1.-.87*fracture));
@@ -31574,6 +31689,166 @@ const SHOT_SAMPLE = {
 }
 
 // =====================================================================
+//  PREDNAČÍTANIE PRE PLYNULOSŤ
+//  1) pri štarte: všetky shadery (aj skrytých objektov – vozidlá, efekty, výbuchy), všetky textúry
+//     a geometria okolia štartu sa nahrajú do GPU; bar ukazuje skutočný priebeh (žiadne umelé čakanie)
+//  2) počas hry: po každom obraze sa v rozpočte ~1,5 ms nahrá ďalšia geometria v smere jazdy
+//  3) slabší počítač: po štarte sa zmerá plynulosť a pri nízkom FPS sa znížia detaily (nie rozlíšenie – 1080p ostáva)
+// =====================================================================
+// predpokladaný posun pohľadu za t sekúnd (v metroch mapy), najviac max; používajú ho fasády, pozemky a stromy
+function viewAhead(t, max) {
+  const g = typeof game !== 'undefined' && game, p = g && g.player;
+  if (!p || !p.body || !g.camera || g.camera.position.y > 60) return [0, 0];
+  const v = (p.inVehicle && p.inVehicle.body ? p.inVehicle.body : p.body).velocity;
+  let dx = v.x * t, dz = v.z * t; const l = Math.hypot(dx, dz);
+  if (l > max) { dx *= max / l; dz *= max / l; }
+  return [dx, dz];
+}
+const PRELOAD_LAYER = 31;
+{
+  const GP = Game.prototype;
+  // textúry materiálu (mapy aj uniformy shaderov)
+  const texOf = (m, out) => {
+    for (const k in m) { const t = m[k]; if (t && t.isTexture) out.add(t); }
+    if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k] && m.uniforms[k].value; if (v && v.isTexture) out.add(v); else if (Array.isArray(v)) for (const t of v) if (t && t.isTexture) out.add(t); }
+  };
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  // objekt + predkovia dočasne viditeľní, aby ich renderer spracoval; vráti funkciu na obnovu
+  const effVisible = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+  // hra kreslí scénu cez postprocess do textúry (bez tónovania) – shadery sa pripravia pre rovnaký cieľ
+  const gameTarget = (g) => (g.composer && g.settings.post ? g.initPreloadUploader().rt : null);
+  const forceVisible = (o) => { const saved = []; for (let p = o; p; p = p.parent) { saved.push([p, p.visible]); p.visible = true; } return () => { for (const [p, v] of saved) p.visible = v; }; };
+
+  GP.preloadGPU = async function (prog) {
+    const r = this.renderer, scene = this.scene, cam = this.camera, t0 = performance.now();
+    const stat = this.preloadStats = { programs0: r.info.programs.length };
+    // --- 1) shadery: každá vrstva scény zvlášť (priebeh v bare), všetky objekty dočasne viditeľné
+    const all = []; scene.traverse((o) => all.push(o));
+    const vis = all.map((o) => o.visible), cull = all.map((o) => o.frustumCulled);
+    const lights = all.filter((o) => o.isLight).map((l) => [l, effVisible(l)]);
+    for (const o of all) { o.visible = true; o.frustumCulled = false; }
+    for (const [l, v] of lights) l.visible = v; // počet svetiel ako v hre (inak iný variant shadera)
+    const groups = scene.children.slice(), prevRT = r.getRenderTarget();
+    r.setRenderTarget(gameTarget(this));
+    try {
+      for (let k = 0; k < groups.length; k++) {
+        try { if (r.compileAsync) await r.compileAsync(groups[k], cam, scene); else r.compile(groups[k], cam, scene); } catch (e) { /* jeden objekt nesmie zastaviť načítanie */ }
+        await prog(0.35 * (k + 1) / groups.length, `Shadery (${r.info.programs.length})`);
+      }
+    } finally { r.setRenderTarget(prevRT); all.forEach((o, i) => { o.visible = vis[i]; o.frustumCulled = cull[i]; }); }
+    stat.programs = r.info.programs.length; stat.shaderMs = Math.round(performance.now() - t0);
+    // --- 2) textúry
+    const t1 = performance.now(), texs = new Set();
+    scene.traverse((o) => { const m = o.material; if (!m) return; for (const x of Array.isArray(m) ? m : [m]) texOf(x, texs); });
+    let n = 0; const list = [...texs];
+    for (const t of list) {
+      try { if (t.image || t.isRenderTargetTexture) r.initTexture(t); } catch (e) { /* */ }
+      if (++n % 12 === 0 || n === list.length) await prog(0.35 + 0.2 * n / list.length, `Textúry (${n} / ${list.length})`);
+    }
+    stat.textures = list.length; stat.textureMs = Math.round(performance.now() - t1);
+    // --- 3) geometria okolia štartu do GPU (vykreslenie do malého cieľa, po dávkach)
+    const t2 = performance.now();
+    this.initPreloadUploader();
+    const U = this.preUp, p = this.camera.position;
+    const near = U.pending.filter((m) => U.dist2(m, p) < 700 * 700).sort((a, b) => U.dist2(a, p) - U.dist2(b, p));
+    for (let k = 0; k < near.length; k += 40) {
+      U.uploadBatch(near.slice(k, k + 40));
+      await prog(0.55 + 0.45 * Math.min(1, (k + 40) / near.length), `Geometria okolia (${Math.min(near.length, k + 40)} / ${near.length})`);
+    }
+    U.pending = U.pending.filter((m) => !U.done.has(m));
+    stat.meshesNear = near.length; stat.meshesLater = U.pending.length; stat.geometryMs = Math.round(performance.now() - t2);
+    stat.totalMs = Math.round(performance.now() - t0);
+  };
+
+  // nahrávanie geometrie do GPU: objekt sa vykreslí do 4×4 cieľa kamerou, ktorá vidí len vrstvu PRELOAD_LAYER
+  GP.initPreloadUploader = function () {
+    if (this.preUp) return this.preUp;
+    const r = this.renderer, scene = this.scene;
+    const rt = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: true });
+    const cam = this.camera.clone(); cam.layers.set(PRELOAD_LAYER);
+    const lights = []; scene.traverse((o) => { if (o.isLight) lights.push(o); });
+    const done = new WeakSet(), pending = [];
+    const box = new THREE.Sphere(), wp = new THREE.Vector3();
+    scene.traverse((o) => { if ((o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.isPoints || o.isLine) && !o.isSkinnedMesh) pending.push(o); });
+    const U = this.preUp = {
+      pending, done, rt, cam,
+      dist2(m, p) { const g = m.geometry; if (g && !g.boundingSphere && g.attributes && g.attributes.position) g.computeBoundingSphere(); const c = g && g.boundingSphere ? box.copy(g.boundingSphere).applyMatrix4(m.matrixWorld).center : m.getWorldPosition(wp); return c.distanceToSquared(p); },
+      uploadBatch: (list) => {
+        const prevRT = r.getRenderTarget(), auto = r.autoClear, restore = [];
+        // svetlá: len tie, ktoré v hre práve svietia (rovnaký počet = rovnaký shader ako pri bežnom obraze)
+        for (const l of lights) { if (l.parent && effVisible(l)) l.layers.enable(PRELOAD_LAYER); else l.layers.disable(PRELOAD_LAYER); }
+        for (const m of list) { if (done.has(m) || !m.parent) continue; restore.push([m, m.frustumCulled, forceVisible(m)]); m.frustumCulled = false; m.layers.enable(PRELOAD_LAYER); }
+        cam.matrixWorld.copy(this.camera.matrixWorld); cam.matrixWorldInverse.copy(this.camera.matrixWorldInverse); cam.projectionMatrix.copy(this.camera.projectionMatrix);
+        try { r.setRenderTarget(gameTarget(this)); r.autoClear = true; r.render(scene, cam); }
+        catch (e) { /* */ }
+        finally {
+          r.setRenderTarget(prevRT); r.autoClear = auto;
+          for (const [m, fc, back] of restore) { m.layers.disable(PRELOAD_LAYER); m.frustumCulled = fc; back(); done.add(m); }
+        }
+      },
+    };
+    return U;
+  };
+
+  // po štarte: geometria v smere jazdy sa nahrá vopred, po malých dávkach s časovým rozpočtom
+  const _render = GP.render;
+  GP.render = function (...a) {
+    const U = this.preUp;
+    if (U && U.pending.length && this.started && !this.preparingDrive) {
+      const t0 = performance.now();
+      this.preUpT = (this.preUpT || 0) - 1;
+      if (this.preUpT <= 0) {
+        this.preUpT = 15; // poradie sa prepočíta každých ~15 obrazov
+        const p = this.camera.position, ah = viewAhead(4, 220), q = _preQ.set(p.x + ah[0], p.y, p.z + ah[1]);
+        U.pending = U.pending.filter((m) => m.parent && !U.done.has(m));
+        U.pending.sort((a, b) => U.dist2(a, q) - U.dist2(b, q));
+      }
+      // len geometria do 500 m od miesta, kam pohľad o chvíľu dorazí (nie celé mesto naraz – pamäť GPU)
+      const p = this.camera.position, ah = viewAhead(4, 220), q = _preQ.set(p.x + ah[0], p.y, p.z + ah[1]);
+      let k = 0;
+      while (U.pending.length && performance.now() - t0 < 1.5 && k < 24 && U.dist2(U.pending[0], q) < 500 * 500) {
+        const batch = []; while (batch.length < 6 && U.pending.length && U.dist2(U.pending[0], q) < 500 * 500) batch.push(U.pending.shift());
+        k += batch.length; U.uploadBatch(batch);
+      }
+    }
+    return _render.apply(this, a); // hlavný obraz až po nahrávaní (pri kreslení na obrazovku ho prekreslí)
+  };
+  const _preQ = new THREE.Vector3();
+
+  // prednačítanie sa vloží pred prvý obraz s vozidlami a postavami (prepareDrive), priebeh 70–95 %
+  const _prep = GP.prepareDrive;
+  GP.prepareDrive = async function (prog) {
+    await this.preloadGPU((f, label) => prog(70 + 25 * f, label));
+    return _prep.call(this, (p, label) => prog(p === 95 ? 96 : p === 97 ? 98 : p, label));
+  };
+
+  // --- slabší počítač: po štarte sa meria čas obrazu, pri nízkom FPS sa postupne znížia detaily (rozlíšenie nie)
+  const LEVELS = [
+    null,
+    { facade: 32, trees: 62, label: 'nižšie detaily fasád a stromov' },
+    { facade: 22, trees: 46, bloom: false, label: 'bez žiary svetiel, menej detailov' },
+  ];
+  GP.adaptQuality = function (dt) {
+    if (this.testMode || !this.started || this.paused) return;
+    const A = this.adaptQ ||= { t: 0, n: 0, sum: 0, level: 0, wait: 3 };
+    if (A.wait > 0) { A.wait -= dt; return; } // prvé sekundy po štarte sa nerátajú
+    A.t += dt; A.n++; A.sum += dt;
+    if (A.t < 5) return;
+    const avg = A.sum / A.n; A.t = A.n = A.sum = 0;
+    if (avg > 1 / 40 && A.level < LEVELS.length - 1) {
+      const L = LEVELS[++A.level];
+      if (this.facade) { this.facade.R = L.facade; this.facade.dirty = true; }
+      if (this.plots && this.plots.veg) { this.plots.veg.R = L.trees; this.plots.veg.last.set(1e9, 1e9); }
+      if (L.bloom === false && this.bloomPass) this.bloomPass.enabled = false;
+      if (this.hud && this.hud.message) this.hud.message('Grafika: ' + L.label + ' (pre plynulosť)', 3);
+      A.wait = 4;
+    }
+  };
+  const _frame = GP.frame;
+  GP.frame = function (dt) { const r = _frame.call(this, dt); this.adaptQuality(dt); return r; };
+}
+
+// =====================================================================
 //  ŠTART
 // =====================================================================
 window.__booting = true;
@@ -31582,7 +31857,7 @@ let progress=0, previousLoad=0;
 try { previousLoad=Number(localStorage.getItem('city-load-v2')); } catch {}
 const __prog=async (p,label)=>{
   progress=Math.max(progress,Math.min(100,Math.floor(p)));
-  __el('loadbar').style.width=progress+'%';
+  __el('loadbar').style.width=Math.max(progress,Math.min(100,p))+'%'; // plynulý bar aj medzi celými percentami
   __el('loadpct').textContent=progress+' %';
   __el('loadlbl').textContent=label;
   const elapsed=(performance.now()-(window.__lobbyPaused||0))/1000;
@@ -31602,13 +31877,14 @@ try {
   await __prog(9, 'Grafika');
   const __g = new Game();
   __g.fleetWorker=prepareFleet.worker;
-  await __g.boot(__prog);
-  await __prog(86,'Textúry ciest a budov');
+  // stavba mesta 0–60 %, prednačítanie do GPU (shadery, textúry, geometria) 70–95 %
+  await __g.boot((p,label)=>__prog(p*60/86,label));
+  await __prog(61,'Textúry ciest a budov');
   const until=performance.now()+30000;
   while(__g.pbrState==='loading' && performance.now()<until)
     await new Promise(resolve=>setTimeout(resolve,50));
   if(__g.pbrState==='loading')__g.pbrState='error';
-  await __prog(89,'Stromy a mestská zeleň');
+  await __prog(63,'Stromy a mestská zeleň');
   // Priprav aj druhy mimo štartovacej štvrte, bez ich vykresľovania.
   for(const variants of Object.values(__g.plots.veg.geos)){
     for(const geo of variants){
@@ -31617,7 +31893,7 @@ try {
     }
     await new Promise(resolve=>setTimeout(resolve,0));
   }
-  await __g.warmup(__prog);
+  await __g.warmup((p,label)=>__prog(p<=91?65:p<=93?68:p,label));
   window.__game = __g;
   window.__dbg = { physRay, CG, PDATA, THREE, Missile, Car, TrafficDriver, VEG_UNI, VEGT, TERR, ROAD_CLS, RaycastResult: CANNON.RaycastResult, inDistrict, PLAY_BORDER, INF, facStyle, FAC_U, MP, humanMesh, RemotePlayer, mpShotFx };
   __el('start').classList.add('loaded');

@@ -369,3 +369,19 @@ Po prvej spiatočnej ceste sa počty ustálili. Pri každom prejazde sa naplnil 
 Číselné porovnania vyššie boli vykonané pred zlúčením samostatnej zmeny stanice `cfa528a`. V porovnávaných zostavách bola preto rovnaká mapa. Stanica zostáva v odovzdanej verzii.
 
 Kontrola zlúčeného buildu na vysokom profile prešla vrátane nástupu, jazdy a výstupu. Po štarte za 37,44 s mala snímka pešo 538 volaní a 2 371 980 trojuholníkov, po nastúpení 510 volaní a 2 341 606 trojuholníkov. Oba serverové testy prešli aj po zlúčení.
+
+## Stabilita chodníkov a ciest pri pohybe
+
+[Záber pred opravou](merania/povrch-hlinku-pred.jpg) a [po oprave](merania/povrch-hlinku-po.jpg) zachytávajú ulicu A. Hlinku oproti AS z rovnakej kamery pri 1920 × 1080. Východiskom bola verzia `90c27eb`.
+
+Test `node test/street-motion.js` v Chromiu cez SwiftShader porovnáva rovnaké body povrchu po bočnom pohybe kamery o 85 cm. Vzorka sa započíta pri zmene červeného kanála o viac ako 12 z 255. V izolovanej scéne je jeden pás, konštantné osvetlenie a štyri varianty vzoru. Na porovnanie starého shadera možno cez `SURFACES` zadať cestu k pôvodnému súboru `098zz_surfaces.js`.
+
+| Povrch | Vzorky | Zmenené pred opravou | Zmenené po oprave |
+|---|---:|---:|---:|
+| Chodník pri ceste | 50 700 | 15 092 | 7 |
+| Samostatný peší chodník | 50 700 | 14 829 | 6 |
+| Asfalt | 80 592 | 4 791 | 0 |
+
+Pri kontrole geometrie som porovnal pokrytie vnútri každého z 1 023 282 nedegenerovaných trojuholníkov vybraných vrstiev pred orezaním. V každom bol jeden bod s váhami 0,2133, 0,43 a 0,3567. V rámci jednej vrstvy v rovnakej výške malo viacnásobné pokrytie 27 978 vzoriek, po orezaní 0. Všetky kontrolované body ostali pokryté. Test `node test/street-overlap.js` samostatne overuje plochu, orientáciu a interpoláciu atribútov na modelovej križovatke.
+
+Orezanie celej mapy trvalo pri jednom štarte približne 568 ms. Počet trojuholníkov vo vygenerovaných vodorovných vrstvách ulíc vrátane obrubníkov a značenia klesol z 1 885 144 na 1 860 283. Tieto počty zahŕňajú aj plochy mimo záberu. Test nemeria FPS na fyzickej grafickej karte.

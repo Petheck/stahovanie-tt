@@ -401,7 +401,7 @@ class Plots {
   }
   update(dt) {
     if (this.stDirty) { this.stTex.needsUpdate = true; this.stDirty = false; }
-    const fp = game.focusPos, ax = game.world.absX(fp.x), az = game.world.absZ(fp.z);
+    const fp = game.focusPos, ah = viewAhead(.8, 24), ax = game.world.absX(fp.x) + ah[0], az = game.world.absZ(fp.z) + ah[1]; // s predstihom v smere jazdy
     if (Math.hypot(ax - this.lastPos.x, az - this.lastPos.y) > 6) { this.lastPos.set(ax, az); this.refresh(ax, az); }
     // brány: animácia
     for (const g of this.live.values()) {

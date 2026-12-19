@@ -143,8 +143,7 @@ Game.prototype.perfCull = function () {
   const CGr = CityGrass.prototype, _upd = CGr.update, _sq = CGr.setQuality;
   CGr.setQuality = function (...a) {
     const r = _sq.apply(this, a);
-    const RF = this.UF ? this.UF.uR.value : 0, R = this.UF ? this.UF.uRin.value : this.U.uR.value;
-    this.maskS = Math.max(192, Math.ceil((RF || R * 1.45) * 2 + 64)); this.U.uMaskS.value = this.maskS; this.last.set(1e9, 1e9); this.job = null;
+    this.maskS = Math.max(192, Math.ceil(this.U.uR.value * 2 + 64)); this.U.uMaskS.value = this.maskS; this.last.set(1e9, 1e9); this.job = null;
     return r;
   };
   CGr.maskJob = function* (ax, az) {

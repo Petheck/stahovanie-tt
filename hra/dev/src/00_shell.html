@@ -128,7 +128,7 @@
   #weapon { top:44px; transform-origin:top right; transform:scale(.8) }
   #mplist { position:absolute; left:var(--gap); top:var(--mpTop,52px); font-size:12px; line-height:1.4; background:#081421ac; padding:6px 11px; border-radius:8px; min-width:150px; max-width:230px; pointer-events:none; color:#e7f6ff }
   #mplist[hidden] { display:none }
-  #chat { position:absolute; left:var(--gap); bottom:calc(var(--mapSize) + 60px); width:min(clamp(220px,27vw,244px),calc(100vw - 2 * var(--gap))); font:400 11px/14px "Segoe UI",system-ui,sans-serif; color:#f3f3f3; pointer-events:none; z-index:3 }
+  #chat { position:absolute; left:var(--gap); bottom:calc(var(--mapSize) + 86px); width:min(clamp(220px,27vw,244px),calc(100vw - 2 * var(--gap))); font:400 11px/14px "Segoe UI",system-ui,sans-serif; color:#f3f3f3; pointer-events:none; z-index:3 }
   #chat .log { max-height:min(16vh,84px); overflow:hidden; display:flex; flex-direction:column; gap:1px }
   #chat .log > div { flex:none; padding:1px 4px; overflow-wrap:anywhere }
   #chat:not(.open) .log > div { align-self:flex-start; max-width:100%; box-sizing:border-box; background:#111214a6; border-radius:3px }
@@ -439,13 +439,14 @@
         <tr><td>V</td><td>kamera z kokpitu / zvonka</td></tr>
         <tr><td>Stredné tlačidlo</td><td>zvonka vráti kameru za stíhačku, v kokpite podrž na rozhliadanie</td></tr>
         <tr><th colspan="2">VRTUĽNÍKY „BYVOL“ A „OSA“</th></tr>
-        <tr><td>W / S</td><td>let vpred / vzad – len kým držíš, po pustení vrtuľník zabrzdí a visí</td></tr>
-        <tr><td>A / D</td><td>riadenie na zemi, zákruta vo vzduchu</td></tr>
-        <tr><td>↓ / ↑</td><td>stúpanie / klesanie (ako stíhačka: ↓ = hore), po pustení drží výšku</td></tr>
-        <tr><td>← / →</td><td>náklon a let do strany – len kým držíš</td></tr>
-        <tr><td>Shift / Ctrl</td><td>zvislý vzlet / pristátie bez náklonu</td></tr>
+        <tr><td>W / S</td><td>stúpanie / klesanie (len výška)</td></tr>
+        <tr><td>A / D</td><td>otáčanie doľava / doprava okolo vlastnej osi</td></tr>
+        <tr><td>↑ / ↓</td><td>sklon vpred / vzad – let dopredu / dozadu</td></tr>
+        <tr><td>← / →</td><td>náklon doľava / doprava – let do strany</td></tr>
+        <tr><td>Shift / Ctrl</td><td>stúpanie / klesanie (ako W / S)</td></tr>
+        <tr><td colspan="2">všetko platí len kým držíš; po pustení vrtuľník zabrzdí, visí a drží výšku</td></tr>
         <tr><td>R</td><td>brzda na zemi, spomalenie vo vzduchu</td></tr>
-        <tr><td>Q / E</td><td>otáčanie</td></tr>
+        <tr><td>Q / E</td><td>otáčanie (ako A / D)</td></tr>
         <tr><td>T</td><td>Byvol · spustiť magnet / odpojiť auto / navinúť</td></tr>
         <tr><td>J / K</td><td>predĺžiť / skrátiť lano, aj s nákladom</td></tr>
         <tr><td>B</td><td>pohľad pod trup na magnet</td></tr>
