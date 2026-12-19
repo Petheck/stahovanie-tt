@@ -967,7 +967,7 @@ class Game {
     const kp = inp.axis('ArrowDown', 'ArrowUp'), kr = inp.axis('ArrowLeft', 'ArrowRight');
     c.yaw = inp.axis('KeyQ', 'KeyE');
     if (v.type === 'jet') {
-      this.kbPitch = approach(this.kbPitch, -kp, dt * (kp ? 3 : 5));
+      this.kbPitch = approach(this.kbPitch, -kp, dt * (kp ? 7 : 8));
       this.kbRoll = approach(this.kbRoll, kr, dt * (kr ? 4 : 6));
       const st = v.stick;
       if (v.camMode==='cockpit' && this.settings.mouseFlight && !inp.btn(1)) {

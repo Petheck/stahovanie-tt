@@ -65,6 +65,19 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
 
 ## Aktuálne rozšírenia
 
+- **Stíhačka 448 km/h, svižná výškovka, mierne A/D; brzdy o 40 % kratšie (december 2026).** `AIR.vMax` = 448 km/h: ťah sa 14 m/s pred limitom
+  stiahne, nad limitom brzdí odpor `m·min(30, 3·ΔV)` (vodorovne 443 km/h, strmhlavo 445 km/h). Výškovka `effC·46`, tlmenie 10, šípky ↑/↓ nabiehajú 7/s;
+  obmedzovač uhla nábehu `alphaStall − 5°` (pád pri potiahnutí až pri ~8 km/h). A/D: náklon 35°, krídelká max. 45 %, smerovka 0,2.
+  Brzdy (`06_vehicles.js`): brzdy kolies a priľnavosť ostali pôvodné, `BRAKE_ASSIST` 6,5 m/s² (autobus ×0,8) pôsobí v ťažisku proti smeru jazdy,
+  len keď je auto na zemi (krátky lúč z ťažiska; `isInContact` cannon pred krokom sveta ešte nemá) a úmerne nábehu brzdy (0,25 s).
+  Prvá verzia so silnejšími brzdami kolies a väčšou priľnavosťou auto pri brzdení v zákrute cez obrubník prevracala (`car-jump.js`).
+  Podvozok stíhačky: trenie pri brzdení 1,12 (predtým 0,78). Test `dev/test/brake.js` (pomer k pôvodnej dráhe ~0,6): sedan 100 km/h 41,3 → 25,7 m,
+  džíp 38,5 → 22,5 m, autobus 51,5 → 30 m, flotila 40,2 → 23 m; `car-jump.js` očakáva zo 100 km/h 21–28,5 m (predtým 38–45 m).
+  Podvozok stíhačky: trenie podľa rýchlosti `clamp(1,85 − 0,036·|v|; 0,8; 1,6)` (pri vyššej rýchlosti pomáha odpor vzduchu).
+  Priľnavosť áut ×`CAR_GRIP` 1,35 (`gripF/gripR`, flotila `s.grip`, ručná brzda úmerne); `rollInfluence = rollBase / CAR_GRIP`, aby klopný moment
+  ostal pôvodný – bez toho sa auto pri zatáčaní cez obrubník v 180 km/h prevrátilo (`car-jump.js`). Test `dev/test/car-grip.js`: zmena smeru jazdy
+  za 2,5 s plného rejdu z 60 km/h sedan 148° → ~210°, z 90 km/h 98° → ~142°, náklon karosérie do 3°.
+
 - **Letecká technika a tank – svižnejšie ovládanie (december 2026).** Stíhačka (`07_jet.js`): šípky ←/→ už nenastavujú cieľový náklon ±62°
   (`bankAssist`), ale riadia uhlovú rýchlosť okolo pozdĺžnej osi (~240°/s, obrat 360°); `bankAssist` len pre A/D (náklon 70°, `load` + korekcia
   klesania). Kormidlá majú minimálnu účinnosť `effC ≥ 0,45` (predtým ∝ q, pri 80 m/s 28 %), `alphaStall` 30°, obmedzovač uhla nábehu

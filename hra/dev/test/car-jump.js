@@ -172,7 +172,8 @@ function driveRunway(){
         assert(r.peakSlip<control.peakSlip,label);
       }
     }
-    for(const r of brakes)assert(r.dist>38&&r.dist<45,JSON.stringify(r));
+    // brzdná dráha zo 100 km/h skrátená o 40 % (pôvodne 38–45 m)
+    for(const r of brakes)assert(r.dist>21&&r.dist<28.5,JSON.stringify(r));
     const runway=await page.evaluate(driveRunway);
     console.log('Drift na dráhe',runway);
     assert(runway.peak>5&&runway.peak<40&&Math.abs(runway.angle)<3&&runway.rise<.1&&runway.kmh>55);
