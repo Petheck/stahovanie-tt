@@ -67,6 +67,9 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
 
 ## Aktuálne rozšírenia
 
+- **Štart a minimapa (december 2026).** `DISTRICT_SPAWN` (098zz_district.js) = chodník A. Hlinku (-3418,6, -151,1), pohľad na vstupný nápis
+  AS PIEŠČANY (`signQuad 'asp'` v rámci B, s = −1,35, d = 41,12, smer +d); kamera = `DISTRICT_SPAWN[2] + 1,28`. Značka severu „S“ na minimape vypnutá.
+
 - **Vrtuľníky – ovládanie ako stíhačka, držanie klávesov (december 2026).** `fillPlayerCtrl` (10_game.js): pre vrtuľníky `c.pitch = kp`
   (↓ = stúpanie ako potiahnutie v stíhačke). `08_heli.js`: hráčovi ↑/↓ už nenakláňajú nos (`cp` = iba W/S), `hold` platí vždy vo vzduchu –
   bez W/S cyklika brzdí pozdĺžny pohyb, bez ←/→ bočný, takže po pustení klávesov stroj zastaví a visí (výšku drží regulátor zvislej rýchlosti).

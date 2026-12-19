@@ -601,12 +601,7 @@ class Minimap {
     g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = MM_COL.route; g.beginPath(); g.moveTo(0, -6); g.lineTo(3.2, 3.6); g.lineTo(0, 1.6); g.closePath(); g.fill();
     g.restore();
-    // sever
-    g.save(); g.translate(R, R); g.rotate(yaw);
-    g.fillStyle = 'rgba(11,18,20,0.85)'; g.beginPath(); g.arc(0, -R + 26, 8, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#f5c542'; g.font = 'bold 11px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('S', 0, -R + 26.5);
-    g.restore();
+    // značka severu (S) vypnutá na želanie
   }
 }
 

@@ -19,9 +19,9 @@ function districtCompact(im, keepIdx, keepFn = (x, z) => !DISTRICT_OUT(x, z)) {
   if (keep.length) im.computeBoundingSphere();
   return keep.length;
 }
-// štart na autobusovej stanici: južný koniec nástupišťa pod prístreškom, pohľad pozdĺž stanovíšť (sever)
-// (098_border.js ostáva nedotknutý – mení sa len obsah poľa DISTRICT_SPAWN)
-{ const B = STN_DEF.B, s = 1.0, d = 1.0, u = B.u; DISTRICT_SPAWN[0] = B.o[0] + s * u[0] - d * u[1]; DISTRICT_SPAWN[1] = B.o[1] + s * u[1] + d * u[0]; DISTRICT_SPAWN[2] = Math.atan2(-u[0], -u[1]) - 1.28; }
+// štart: chodník na A. Hlinku oproti autobusovej stanici, pohľad na pergolu s nápisom AS PIEŠČANY (podľa záberu hráča)
+// (098_border.js ostáva nedotknutý – mení sa len obsah poľa DISTRICT_SPAWN; kamera = DISTRICT_SPAWN[2] + 1,28)
+{ const x = -3418.64, z = -151.09, fx = 0.16405, fz = -0.98645; DISTRICT_SPAWN[0] = x; DISTRICT_SPAWN[1] = z; DISTRICT_SPAWN[2] = Math.atan2(-fx, -fz) - 1.28; }
 // ---------------------------------------------------------------- vozovka: najhoršia cesta pre bod
 // vráti { d (od osi), hw, fx, fz (päta na osi), li } pre vozovku (cls 1–7, koľaje), do ktorej bod najviac zasahuje, alebo null
 function roadUnder(city, x, z) {
