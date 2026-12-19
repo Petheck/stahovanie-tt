@@ -45,6 +45,14 @@ Po načítaní klikni na **VSTÚPIŤ DO HRY**. Klávesom **P** otvoríš mobil. 
 
 Hosť má lokálny postup v prehliadači pod kľúčom `piescany.city/career/v1`. Ukladá sa zostatok, počet splnených zákaziek, rozpracovaná trasa a garáž. Poloha hráča a stav premávky sa pri načítaní obnovia na východiskové hodnoty.
 
+## Hlasový chat
+
+Mobil (**P**) → **Voice chat**: pozvi hráča online, pozvanému sa ukáže notifikácia **Prijať / Odmietnuť** (platí 30 s).
+Po prijatí vznikne súkromný skupinový hovor (najviac 8 hráčov), ďalších môže pozvať ktorýkoľvek člen. Hovor funguje
+bez ohľadu na vzdialenosť, vozidlo, teleport aj smrť. **Z** zapína a vypína mikrofón (v stíhačke ostáva Z na klapky).
+V mobile je pri každom členovi indikátor reči, stlmenie len pre seba a hlasitosť. Hlas ide priamo medzi hráčmi
+(WebRTC, Opus), nič sa nenahráva. Funguje pri hre cez server (Cloudflare alebo Node), podrobnosti v [NASADENIE.md](NASADENIE.md).
+
 ## Verejná hra na Cloudflare
 
 Najjednoduchšie je nasadiť hru aj so spoločným multiplayerom na Cloudflare Workers (bezplatný plán): pozri [NASADENIE.md](NASADENIE.md).

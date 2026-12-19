@@ -28,10 +28,14 @@ function cityConnect(g,status){
       if(socket.readyState!==WebSocket.OPEN || socket.bufferedAmount>=16384)return false;
       socket.send(JSON.stringify({chat:t}));
       return true;
+    },vc(o){
+      // hlasový chat: pozvánky a signalizácia WebRTC (098zz_voice.js)
+      if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({vc:o}));
     }};
     socket.onmessage=({data})=>{
       if(stopped)return;
       const msg=JSON.parse(data);
+      if(msg.vc){if(typeof voiceMessage==='function')voiceMessage(msg.vc);return;}
       if(g.started&&msg.seat)return seatMessage(g,msg.seat);
       if(g.started&&mpCombatMessage(g,msg))return;
       if(msg.chat){
@@ -60,6 +64,7 @@ function cityConnect(g,status){
     socket.onclose=()=>{
       if(stopped)return;
       chatUnconfirmed();
+      if(typeof voiceReset==='function')voiceReset();
       MP.room=null; MP.me=null;
       g.boarding=null;
       if(g.player.inVehicle?.seated)g.exitVehicle(false);

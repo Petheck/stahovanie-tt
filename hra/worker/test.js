@@ -35,7 +35,7 @@ test('Cloudflare: stránka, súbory, bez účtov, prezývky a dvaja hráči', { 
   // stránka nesie len značku spoločnej miestnosti; účty, heslá a ukladanie na serveri už nie sú
   const html = await (await fetch(origin)).text();
   assert.match(html, /class CityPhone/);
-  assert.deepEqual(JSON.parse(decodeURIComponent(html.match(/name="city-room" content="([^"]+)"/)[1])), { room: 1 });
+  assert.deepEqual(JSON.parse(decodeURIComponent(html.match(/name="city-room" content="([^"]+)"/)[1])), { room: 1, ice: [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }] }); // TURN je bez nastavenia vypnutý
   for (const route of ['/enter', '/login', '/register', '/logout', '/save']) assert.notEqual((await fetch(origin + route, { method: 'POST', headers: { origin }, body: 'name=x' })).status, 200, route);
   for (const route of ['/ucet', '/enter']) assert.notEqual((await fetch(origin + route)).status, 200, route);
 
@@ -147,4 +147,25 @@ test('Cloudflare: stránka, súbory, bez účtov, prezývky a dvaja hráči', { 
   const [again, , available] = await joinRoom(nameA);
   assert.equal(available, nameA);
   again.close();
+
+  // hlasový chat: pozvánka, prijatie, signalizácia len v hovore, veľké SDP, odpojenie ukončí hovor
+  const vcOf = (ws, pred) => new Promise((res) => { const on = (d) => { const m = JSON.parse(d); if (m.vc && pred(m.vc)) { ws.off('message', on); res(m.vc); } }; ws.on('message', on); });
+  const [v1, id1] = await joinRoom('Hlas1'), [v2, id2] = await joinRoom('Hlas2'), [v3, id3] = await joinRoom('Cudzi');
+  const inv = vcOf(v2, (m) => m.a === 'invite');
+  v1.send(JSON.stringify({ vc: { a: 'invite', to: id2 } }));
+  const got = await inv; assert.equal(got.n, 'Hlas1'); assert.equal(got.exp, 30000);
+  const c1 = vcOf(v1, (m) => m.a === 'call'), c2 = vcOf(v2, (m) => m.a === 'call');
+  v2.send(JSON.stringify({ vc: { a: 'accept', id: got.id } }));
+  const [call1, call2] = await Promise.all([c1, c2]);
+  assert.equal(call1.id, call2.id); assert.deepEqual(call1.m.map((m) => m.n).sort(), ['Hlas1', 'Hlas2']);
+  const big = 'a=x'.repeat(2500);   // SDP nad 4 kB musí prejsť
+  const sig = vcOf(v2, (m) => m.a === 'sig');
+  let leaked = false; v3.on('message', (d) => { if (JSON.parse(d).vc?.a === 'sig') leaked = true; });
+  v1.send(JSON.stringify({ vc: { a: 'sig', to: id3, d: { sdp: 'tajné' } } }));
+  v1.send(JSON.stringify({ vc: { a: 'sig', to: id2, d: { sdp: big } } }));
+  assert.equal((await sig).d.sdp, big); assert.equal((await sig).from, id1);
+  const end = vcOf(v2, (m) => m.a === 'call' && m.id === null);
+  v1.close();
+  await end; assert.equal(leaked, false);
+  v2.close(); v3.close();
 });

@@ -1,5 +1,6 @@
 import { Seats } from './seats.js';
 import { collisions, combat, recordMotion } from '../server/combat.js';
+import { Voice } from './voice.js';
 import {createServer} from 'node:http';
 import {readFileSync,createReadStream,existsSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
@@ -46,7 +47,11 @@ const server=createServer(async(req,res)=>{
         return reply(200,gzip?compressed:code,'text/javascript; charset=utf-8');
       }
       if(path==='/' ||path==='/index.html'){
-        const config={user:user?.name||'',save:user?.progress?JSON.parse(user.progress):null};
+        const ice=[{urls:['stun:stun.cloudflare.com:3478','stun:stun.l.google.com:19302']}];
+        // voliteľný vlastný TURN (napr. coturn): TURN_URLS, TURN_USERNAME, TURN_CREDENTIAL
+        const turn=String(process.env.TURN_URLS||'').split(',').map(s=>s.trim()).filter(s=>/^turns?:/.test(s));
+        if(turn.length)ice.push({urls:turn,username:process.env.TURN_USERNAME||'',credential:process.env.TURN_CREDENTIAL||''});
+        const config={user:user?.name||'',save:user?.progress?JSON.parse(user.progress):null,ice};
         const tag='<meta name="city-room" content="'+encodeURIComponent(JSON.stringify(config))+'">';
         return reply(200,shell.replace('<head>','<head>'+tag),'text/html; charset=utf-8');
       }
@@ -109,7 +114,7 @@ const server=createServer(async(req,res)=>{
 
 // Oddelený kanál pre polohu a vizuály. Ekonomika sa medzi hráčmi nezdieľa.
 const cleanNick=n=>String(n||'').replace(/[<>\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g,'').trim().slice(0,16);
-const room=new WebSocketServer({noServer:true,maxPayload:4096});
+const room=new WebSocketServer({noServer:true,maxPayload:16384}); // SDP hlasového chatu môže mať nad 4 kB, ostatné správy obmedzuje obsluha správ
 server.on('upgrade',(req,socket,head)=>{
   const url=new URL(req.url,'http://x');
   if(url.pathname!=='/room'||req.headers.origin!==origin||room.clients.size>=24)return socket.destroy();
@@ -143,15 +148,20 @@ function state(s){
     v:vehicle};
 }
 const seats=new Seats();
+// súkromné hlasové hovory (hra/server/voice.js): pozvánky a signalizácia WebRTC len medzi členmi hovoru
+const clientById=id=>{for(const ws of room.clients)if(ws.id===id&&ws.readyState===1)return ws;};
+const voice=new Voice((id,m)=>{try{clientById(id)?.send(JSON.stringify(m));}catch{}},id=>{const ws=clientById(id);return ws&&String(ws.name||ws.current?.n||'Hráč').slice(0,16);});
+setInterval(()=>voice.tick(),1000).unref();
 function members(){return Array.from(room.clients,ws=>[ws,ws]);}
 room.on('connection',ws=>{
-  ws.on('close',()=>seats.leave(ws,members()));
+  ws.on('close',()=>{seats.leave(ws,members());voice.drop(ws.id);});
   ws.id=randomUUID();ws.alive=true;ws.on('pong',()=>ws.alive=true);
   ws.on('error',()=>ws.terminate());
   ws.send(JSON.stringify({id:ws.id}));
   ws.on('message',(msg,binary)=>{
-    if(binary||msg.length>4096)return;
+    if(binary||msg.length>(String(msg).startsWith('{"vc"')?16384:4096))return;
     let data;try{data=JSON.parse(msg);}catch{ws.close(1007);return;}
+    if(data?.vc)return voice.message(ws.id,data.vc);
     if(data?.seat)return seats.request(ws,ws,data.seat,state,members());
     if(data?.strike||data?.shot)return combat(ws,ws,data,members());
     // chat: rozošle sa hneď všetkým, najviac jedna správa za 0,7 s

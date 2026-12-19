@@ -11,6 +11,8 @@ kapacitu 100 spojení (každý vidí najviac 60 najbližších hráčov do 900 m
 | `hra/worker/index.js` | Worker a Durable Object (rovnaký protokol a kontroly ako `hra/server/server.js`) |
 | `hra/worker/test.js` | test cez `wrangler dev`: stránka, súbory, žiadne účty, prezývky, dvaja hráči |
 | `hra/dev/test/cloudflare-play.js` | celá hra v prehliadači cez Worker: prezývka a postava počas načítania, štart, druhý hráč |
+| `hra/dev/test/voice.js` | hlasový chat: traja hráči v prehliadači, skutočný WebRTC zvuk, pozvánky, stlmenie, odchod |
+| `hra/server/voice.js` | hlasové hovory: pozvánky, členstvo, signalizácia (Worker aj Node), test `voice.test.js` |
 | `hra/.assetsignore` | čo sa z `hra/` nenahráva na web (zdrojáky, server, Worker, dokumentácia) |
 
 ## Jednorazové nastavenie (raz, v prehliadači)
@@ -49,6 +51,32 @@ Prezývku a vzhľad postavy si pamätá prehliadač hráča (localStorage), serv
 - Po vyčerpaní limitu prestane do polnoci (UTC) fungovať spoločná miestnosť, hra pre jedného hráča ostane.
 - Plán **Workers Paid** za 5 USD mesačne zahŕňa viac a ďalšie použitie je lacné (rádovo centy za
   stovky hráčohodín). Kód sa pri prechode nemení.
+
+## Hlasový chat (súkromné hovory cez WebRTC)
+
+V mobile (P) je aplikácia **Voice chat**: pozvánky, skupinový hovor do 8 hráčov, mikrofón (aj kláves **Z**),
+stlmenie a hlasitosť jednotlivých hráčov. Hlas ide **priamo medzi prehliadačmi** členov hovoru (WebRTC, Opus mono
+s DTX, najviac 24 kb/s na spojenie). Cloudflare ho nevidí, neprenáša ani neukladá – Worker/Durable Object len
+pozýva a preposiela krátke signalizačné správy (SDP, ICE) **iba medzi členmi toho istého hovoru**
+(`hra/server/voice.js`, rovnaký kód pre Worker aj Node server).
+
+**Nasadenie:** nič navyše. Stačí nasadiť novú verziu (push do `release`); nič sa nezapína ani neplatí.
+
+**Prevádzkové náklady:**
+- Zvuk nejde cez Cloudflare, takže sa nepočíta do limitov Workerov. Signalizácia je pár desiatok správ
+  na začiatku hovoru a pri pripojení ďalšieho člena – zanedbateľné voči limitu 100 000 požiadaviek denne.
+- STUN servery (`stun.cloudflare.com`, `stun.l.google.com`) sú bezplatné a verejné; len pomôžu prehliadačom
+  zistiť verejnú adresu.
+- Dáta platí každý hráč svojím pripojením: pri hovore s N hráčmi posiela aj prijíma (N−1) prúdov
+  po najviac 24 kb/s, pri tichu oveľa menej (DTX). Pri 8 hráčoch je to rádovo do 170 kb/s tam aj späť.
+
+**Voliteľný TURN server (vypnutý):** asi 10–20 % hráčov za prísnymi sieťami (niektoré firemné siete, mobilní
+operátori s CGNAT) sa bez TURN servera nespojí priamo – v mobile uvidia pri člene stav „nespojený“. TURN
+prenáša zvuk cez server, a preto **stojí peniaze** (platí sa za prenesené dáta) – nezapína sa bez tvojho súhlasu.
+Ak ho budeš chcieť, vo Workeri `piescany` → **Settings → Variables and Secrets** pridaj:
+- `TURN_URLS` – napr. `turn:turn.example.com:3478?transport=udp,turns:turn.example.com:5349` (čiarkou oddelené),
+- `TURN_USERNAME`, `TURN_CREDENTIAL` – prihlasovacie údaje TURN služby (ako Secret).
+Bez týchto premenných hra používa len bezplatné STUN servery. Rovnaké premenné číta aj Node server.
 
 ## Lokálne skúšanie
 

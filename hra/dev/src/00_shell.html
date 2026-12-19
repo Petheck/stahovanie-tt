@@ -148,6 +148,29 @@
   #chat .tip { font-size:10.5px; color:#bbb; margin:3px 3px 0 }
   #chat .tip.warn { color:#ebd6b7 }
   @media (max-height:600px) { body:has(#chat.open) #mplist { visibility:hidden } }
+  #vcHud { position:absolute; right:var(--gap); top:112px; display:flex; align-items:center; gap:6px; padding:5px 10px; border-radius:999px; background:#081421ac; color:#e7f6ff; font:700 12px "Segoe UI",system-ui,sans-serif; border:1px solid #92f2d355 }
+  #vcHud[hidden] { display:none }
+  #vcHud small { font-weight:600; font-size:10px; color:#9fb3c2 }
+  #vcHud.off { border-color:#ec817766 } #vcHud.talk { border-color:#7cfc9a; box-shadow:0 0 10px #7cfc9a88 }
+  #vcToast { position:fixed; z-index:60; top:14px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:10px; max-width:min(560px,94vw); padding:10px 12px; border-radius:16px;
+    background:radial-gradient(ellipse at 100% 0%,#235f6e,transparent 60%),#0b1524f2; border:1px solid #92f2d366; color:#fff; font:600 13px system-ui; box-shadow:0 10px 30px #0008 }
+  #vcToast[hidden] { display:none } #vcToast .ic { font-size:22px } #vcToast small { display:block; font-weight:500; font-size:11px; color:#b9cbd6; margin-top:2px }
+  #vcToast button { border:0; border-radius:10px; padding:9px 12px; font:700 13px system-ui; cursor:pointer; background:#92f2d3; color:#09273a }
+  #vcToast button + button { background:#ffffff1c; color:#fff }
+  body:has(#phone:not(.hidden)) #vcToast { display:none }
+  #phone h3 { font:700 11px system-ui; letter-spacing:.14em; text-transform:uppercase; color:#9fd9e6; margin:16px 4px 2px }
+  #phone .vcRow { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:8px; padding:9px 10px; margin-top:7px; border-radius:14px; background:#ffffff0e; font:600 13px system-ui }
+  #phone .vcRow small { display:block; font-weight:500; font-size:11px; opacity:.65 }
+  #phone .vcRow button { width:auto; margin:0; padding:7px 10px; font-size:12px; border-radius:10px }
+  #phone .vcRow label { grid-column:1/-1; display:flex; align-items:center; gap:8px; font-size:11px; opacity:.85 }
+  #phone .vcRow input[type=range] { flex:1; accent-color:#92f2d3 }
+  #phone .vcDot { width:10px; height:10px; border-radius:50%; background:#ffffff30; transition:background .1s }
+  #phone .talk .vcDot { background:#7cfc9a; box-shadow:0 0 8px #7cfc9a }
+  #phone .vcInv { margin-top:8px; padding:10px; border-radius:14px; background:#92f2d31c; border:1px solid #92f2d355; font:600 13px system-ui }
+  #phone .vcInv div { display:flex; gap:6px } #phone .vcInv button { justify-content:center }
+  #phone .vcYes { background:#92f2d3; color:#09273a } #phone .vcNo { color:#ffb7a4 } #phone .vcMuted b { color:#ffb7a4 }
+  #phone .vcAlert { border-color:#92f2d3; background:#92f2d32a }
+  #phone .vcNote { font-size:11px; opacity:.65 }
   #mplist .h { color:#7fe3ff; font-weight:700; letter-spacing:.1em; font-size:10.5px; margin-bottom:2px }
   #mplist .r { display:flex; justify-content:space-between; gap:12px; white-space:nowrap }
   #mplist .r span:first-child { overflow:hidden; text-overflow:ellipsis }
@@ -268,7 +291,7 @@
 <div id="hud" class="hidden">
   <div id="crosshair" style="display:none"></div>
   <div id="stars" class="shadowtxt"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
-  <div id="hint" class="shadowtxt">P · Mobil　 M · Mapa　 H · Ovládanie　 C · Chat</div>
+  <div id="hint" class="shadowtxt">P · Mobil　 M · Mapa　 H · Ovládanie　 C · Chat　 Z · Mikrofón</div>
   <div id="dispatch"></div>
   <div id="godmode"><b>Smrteľný</b><span>N · nesmrteľnosť</span></div>
   <div id="chat"><div class="log" role="log" aria-live="polite"></div>

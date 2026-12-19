@@ -77,6 +77,13 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
 - **Štart a minimapa (december 2026).** `DISTRICT_SPAWN` (098zz_district.js) = chodník A. Hlinku (-3418,6, -151,1), pohľad na vstupný nápis
   AS PIEŠČANY (`signQuad 'asp'` v rámci B, s = −1,35, d = 41,12, smer +d); kamera = `DISTRICT_SPAWN[2] + 1,28`. Značka severu „S“ na minimape vypnutá.
 
+- **Hlasový chat – súkromné hovory na pozvánku (december 2026).** Server `hra/server/voice.js` (Worker aj Node): pozvánky
+  (30 s, 5 za 15 s, po odmietnutí 20 s pauza, max 3 čakajúce na hráča), hovor max 8, hráč v jednom hovore, signalizácia `{vc:{a:'sig'}}`
+  len medzi členmi, odpojenie = odchod, posledný člen hovor ukončí. Klient `098zz_voice.js`: úplné prepojenie WebRTC (ponuku robí
+  menšie id), Opus mono `usedtx=1;maxaveragebitrate=24000`, mikrofón s AEC/NS/AGC až po povolení, prehrávanie cez `<audio>`,
+  indikátor reči analyzátorom 8×/s mimo herného cyklu. Mobil: aplikácia „Voice chat“ (`CityPhone.render('voice')`), notifikácia
+  `#vcToast`, ikonka `#vcHud`, Z = mikrofón (nie v stíhačke). ICE: STUN zadarmo, TURN len cez `TURN_URLS/TURN_USERNAME/TURN_CREDENTIAL`.
+  Test `test/voice.js` (3 klienti, getStats), `server/voice.test.js`, blok v `worker/test.js`.
 - **Multiplayer HUD, mapa a chat (december 2026, `098r_multiplayer.js`).** Vľavo hore pod vysvetlivkami `#mplist`: ty + 9 najbližších
   (`MP_LIST_MAX`), zvyšok „+N ďalších · M mapa“; `#prompt`/`#dispatch` sa posúvajú o `--mpH`. Na veľkej mape (M) vpravo `#mapPlayers`:
   všetci hráči so vzdialenosťou, klik priblíži a sleduje hráča (`bigmap.follow`), ťahanie mapy sledovanie zruší; pri otvorenej mape

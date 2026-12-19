@@ -1,5 +1,6 @@
 import { Seats } from '../server/seats.js';
 import { collisions, combat, recordMotion } from '../server/combat.js';
+import { Voice } from '../server/voice.js';
 // =====================================================================
 //  PIEŠČANY na Cloudflare Workers (bezplatný plán)
 //
@@ -10,6 +11,7 @@ import { collisions, combat, recordMotion } from '../server/combat.js';
 //           WebSocket (/room). Bez účtov a hesiel: prezývka platí len pre
 //           jedno pripojenie, server ju upraví, ak ju už má iný hráč online.
 //           Chat: {chat:"text"} sa rozošle všetkým ako {chat:{id,n,t}}.
+//           Hlasový chat: {vc:{…}} – pozvánky a signalizácia WebRTC (hra/server/voice.js).
 //
 //  Kontroly stavu hráča sú rovnaké ako v hra/server/server.js (Node).
 //  Až 100 hráčov naraz, každý dostáva len hráčov vo svojom okolí
@@ -22,7 +24,15 @@ const VIEW_M = 900;             // dosah rozosielania polôh
 const VIEW_MAX = 60;            // najviac hráčov v jednej správe
 const TICK_MS = 80;             // rozosielanie stavu (12,5×/s ako na Node serveri)
 const PING_MS = 8000, TIMEOUT_MS = 24000;
-const CONFIG = encodeURIComponent(JSON.stringify({ room: 1 }));
+// Hlasový chat (WebRTC): bezplatné verejné STUN servery. TURN je voliteľný a vypnutý – zapne sa až
+// nastavením premenných TURN_URLS (čiarkou oddelené turn:/turns: adresy), TURN_USERNAME a TURN_CREDENTIAL.
+const STUN = ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'];
+function config(env) {
+  const ice = [{ urls: STUN }];
+  const turn = String(env?.TURN_URLS || '').split(',').map((s) => s.trim()).filter((s) => /^turns?:/.test(s));
+  if (turn.length) ice.push({ urls: turn, username: String(env.TURN_USERNAME || ''), credential: String(env.TURN_CREDENTIAL || '') });
+  return encodeURIComponent(JSON.stringify({ room: 1, ice }));
+}
 
 const SECURITY = { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' };
 const reply = (status, body = '', type = 'text/plain; charset=utf-8', extra = {}) =>
@@ -39,7 +49,7 @@ export default {
       if (!page.ok || !page.body) return page;
       // Stránka má ~13 MB: upraví sa len prvý kúsok (značka za <head>), zvyšok prejde bez spracovania,
       // aby sa požiadavka zmestila do limitu CPU bezplatného plánu.
-      const tag = new TextEncoder().encode('<meta name="city-room" content="' + CONFIG + '">');
+      const tag = new TextEncoder().encode('<meta name="city-room" content="' + config(env) + '">');
       const reader = page.body.getReader(), { value: first } = await reader.read();
       const head = new TextEncoder().encode('<head>'), at = indexOf(first || new Uint8Array(), head);
       const { readable, writable } = new IdentityTransformStream();
@@ -102,6 +112,9 @@ export class Mesto extends DurableObject {
     // staršia verzia mala účty s heslami – už sa nepoužívajú, údaje sa zmažú
     ctx.storage.sql.exec('DROP TABLE IF EXISTS players; DROP TABLE IF EXISTS sessions');
     this.seats = new Seats();
+    // súkromné hlasové hovory: server len pozýva a preposiela signalizáciu medzi členmi hovoru
+    const byId = (id) => { for (const [ws, p] of this.live) if (p.id === id) return [ws, p]; return []; };
+    this.voice = new Voice((id, m) => { const [ws] = byId(id); if (ws) try { ws.send(JSON.stringify(m)); } catch {} }, (id) => byId(id)[1]?.name);
     this.live = new Map();         // WebSocket -> {id, name, last, current, json}
     this.timer = null;
     // po prebudení z hibernácie obnov zoznam spojení (stav polohy pošle klient do sekundy znova)
@@ -137,11 +150,12 @@ export class Mesto extends DurableObject {
   webSocketMessage(ws, msg) {
     const p = this.live.get(ws);
     if (!p) return;
-    if (typeof msg !== 'string' || msg.length > 4096) return;
+    if (typeof msg !== 'string' || msg.length > (msg.startsWith('{"vc"') ? 16384 : 4096)) return;
     const now = Date.now();
     p.seen = now;
     if (msg === "pong") return;
     let data; try { data = JSON.parse(msg); } catch { ws.close(1007, 'chybné údaje'); return; }
+    if (data?.vc) return this.voice.message(p.id, data.vc, now);
     if (data?.seat) return this.seats.request(ws,p,data.seat,state,this.live);
     if (combat(ws,p,data,this.live,now)) return;
     // chat: rozošle sa hneď všetkým (aj odosielateľovi), najviac jedna správa za 0,7 s
@@ -161,6 +175,7 @@ export class Mesto extends DurableObject {
     const peer=this.live.get(ws);
     this.live.delete(ws);
     if(peer)this.seats.leave(peer,this.live);
+    if(peer)this.voice.drop(peer.id);
   }
   webSocketClose(ws) { this.drop(ws); try { ws.close(); } catch {} }
   webSocketError(ws) { this.drop(ws); }
@@ -171,6 +186,7 @@ export class Mesto extends DurableObject {
   tick() {
     if (!this.live.size) { clearInterval(this.timer); this.timer = null; return; }
     const now = Date.now(), all = [];
+    this.voice.tick(now);
     for (const [ws, p] of this.live) {
       if (now - p.seen >= TIMEOUT_MS) {
         this.drop(ws);
