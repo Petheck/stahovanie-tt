@@ -28,7 +28,7 @@ const path = require('path');
   await page.evaluate(() => { const g = window.__game; document.getElementById('pause').classList.add('hidden'); g.paused = false; g.phone.open(); });
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(OUT, 'hud_' + L + '_mobil.png') });
-  await page.evaluate(() => window.__game.phone.choose('shop')); await page.waitForTimeout(150);
+  await page.evaluate(() => window.__game.phone.choose('places')); await page.waitForTimeout(150);
   await page.screenshot({ path: path.join(OUT, 'hud_' + L + '_mobil2.png') });
   console.log('ok', L, errors.filter((e) => !/GPU stall|KHR|willReadFrequently|readback/.test(e)).slice(0, 5).join('\n'));
   await browser.close();

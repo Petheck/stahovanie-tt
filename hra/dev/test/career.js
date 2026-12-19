@@ -31,8 +31,7 @@ test('Mobil nemá garáž ani vlastné auto',()=>{
   const f=load();f.choose('tour');f.choose('garage');
   assert.equal(f.garage,undefined);assert.equal(f.personal,undefined);assert.equal(typeof f.deliver,'undefined');
 });
-test('Bageta lieči bez platenia a uloženie nemá peniaze ani zákazky',()=>{
+test('Mobil nemá servis ani bagetu',()=>{
   const {g,load}=setup();
-  const f=load();f.choose('food');assert.equal(g.player.health,90);
-  f.save();const saved=load();assert.equal(saved.job,undefined);
+  const f=load();f.choose('shop');f.choose('food');assert.equal(g.player.health,55);
 });

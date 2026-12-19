@@ -21290,18 +21290,11 @@ class CityPhone {
     const button=(key,title,detail='',disabled=false)=>'<button data-action="'+key+'" '+(disabled?'disabled':'')+'>'+title+'<b>'+detail+'</b></button>';
     let body='';
     if(section==='home'){
-      body='<h2>Pieščany</h2><p>Navigácia a servis.</p>';
-      body+=button('places','Navigácia','Miesta')+button('shop','Servis','›')+button('radio','Autorádio',['Vypnuté','Váh FM','Pulz 92'][this.station])+button('map','Mapa mesta','›');
+      body='<h2>Pieščany</h2><p>Navigácia, rádio a mapa.</p>';
+      body+=button('places','Navigácia','Miesta')+button('radio','Autorádio',['Vypnuté','Váh FM','Pulz 92'][this.station])+button('map','Mapa mesta','›');
     }else if(section==='places'){
       body='<h2>Navigácia</h2><p>Vyber cieľ pre minimapu.</p>';
       this.places.forEach((place,i)=>{if(place)body+=button('place'+i,place.label,'›');});
-    }else{
-      const v=this.g.player.inVehicle;
-      body='<h2>Servis</h2><p>'+(notice||'Lak a servis sú dostupné v odstavenom Orione. Úprava platí pre toto vozidlo.')+'</p>'+
-        button('food','Bageta · +35 zdravia','',this.g.player.health>=100);
-      const parked=v?.paint && v.body.velocity.length()<1 && !v.destroyed;
-      body+=button('service','Opraviť auto','',!parked||v.health>=v.maxHealth);
-      for(const [key,name] of [['blue','Jazerná modrá'],['red','Vínová'],['gold','Šampanské']])body+=button(key,name,'',!parked);
     }
     if(section!=='home')body+=button('home','‹ Späť');
     this.el.innerHTML='<header>'+(this.temporary?'<span>bez uloženia</span>':'')+'</header>'+body+'<button class="closePhone" data-action="close">Späť do mesta · P</button>';
@@ -21309,23 +21302,12 @@ class CityPhone {
   }
   choose(key){
     const g=this.g;
-    if(['home','places','shop'].includes(key))return this.render(key);
+    if(['home','places'].includes(key))return this.render(key);
     if(key==='radio'){this.station=(this.station+1)%3;return this.render();}
     if(key==='map'||key==='close')return this.close(key==='map');
     if(key.startsWith('place')){
       const p=this.places[Number(key.slice(5))];g.setWaypoint(p.x,p.z,p.label);return this.close();
     }
-    const v=g.player.inVehicle, colors={blue:0x1558ae,red:0x99142e,gold:0xd9b378};
-    if(key==='food'){
-      if(g.player.health>=100)return;
-      g.player.health=Math.min(100,g.player.health+35);
-    }else{
-      if(!v?.paint||v.destroyed||v.body.velocity.length()>=1)return;
-      if(key==='service'&&v.health<v.maxHealth)v.health=v.maxHealth;
-      else if(colors[key]){v.paint.color.setHex(colors[key]);}
-      else return;
-    }
-    this.save();this.render('shop','Hotovo');
   }
   radio(dt){
     if(!this.station || this.g.player.inVehicle?.type!=='car')return;
