@@ -141,6 +141,76 @@
   #phone .closePhone { justify-content:center; background:#92f2d3; color:#09273a; margin-top:15px }
   #phone button:disabled { opacity:.48; cursor:default }
   @media(max-height:540px){#phone{padding:13px} #phone button{padding:8px 11px} #phone header{margin-bottom:7px} #phone h2{font-size:21px} #phone p{margin:4px 0 7px}}
+  /* ---------- HUD 3: tichšie texty, menu pauzy, mobil ---------- */
+  #navinfo { display:none }
+  body:has(#pause:not(.hidden)) :is(#overlay,#hud) { visibility:hidden }
+  #mmdist { position:absolute; left:9px; bottom:6px; font:700 13px "Segoe UI",system-ui,sans-serif; color:#fff; letter-spacing:.02em; text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.8); pointer-events:none }
+  #msg { background:none; border:0; padding:0; border-radius:0; font-weight:600; font-size:clamp(13px,1.25vw,17px); color:#f2f3f4; letter-spacing:.02em;
+    text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 10px rgba(0,0,0,.6); transition:opacity 1.1s ease }
+  #msg b { color:#fff }
+  #hint { background:none; padding:0; border-radius:0; color:rgba(255,255,255,.55); font-size:11.5px; letter-spacing:.04em }
+  #dispatch { background:none; border:0; padding:0; border-radius:0; color:rgba(255,255,255,.82); font-size:12px; text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.7) }
+  #prompt { background:none; border:0; padding:0; text-shadow:0 1px 2px #000,0 0 8px rgba(0,0,0,.7); font-size:13.5px }
+  #prompt b { color:#fff; background:rgba(255,255,255,.14); padding:0 5px; border-radius:3px }
+  #pause { position:fixed; inset:0; z-index:40; display:flex; flex-direction:column; padding:5vh 6vw 4vh; color:#eef0f2;
+    background:linear-gradient(180deg,rgba(4,5,7,.82),rgba(4,5,7,.58) 40%,rgba(4,5,7,.78)); backdrop-filter:blur(2px) }
+  .pmHead { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:1px solid rgba(255,255,255,.14); padding-bottom:12px }
+  .pmTitle { font:800 clamp(24px,3.4vw,40px) "Segoe UI",system-ui,sans-serif; letter-spacing:.12em }
+  .pmTitle small { display:block; font:600 11px "Segoe UI",system-ui,sans-serif; letter-spacing:.34em; color:#9aa0a7; text-transform:uppercase; margin-bottom:2px }
+  .pmTop { font:600 14px "Segoe UI",system-ui,sans-serif; color:#c9cdd2; letter-spacing:.04em }
+  .pmTabs { display:flex; gap:2px; margin:14px 0 12px; flex-wrap:wrap }
+  .pmTabs button { flex:1; min-width:90px; padding:10px 8px; border:0; background:rgba(0,0,0,.45); color:#c4c8cd; font:700 13px "Segoe UI",system-ui,sans-serif; letter-spacing:.12em; text-transform:uppercase; cursor:pointer; border-top:2px solid transparent }
+  .pmTabs button:hover { background:rgba(255,255,255,.1); color:#fff }
+  .pmTabs button.on { background:rgba(255,255,255,.92); color:#111316; border-top-color:#fff }
+  .pmBody { flex:1; overflow:auto; scrollbar-width:thin }
+  .pmBody section { display:none; max-width:980px }
+  .pmBody section.on { display:block }
+  .pmBody section.pmSplit.on { display:grid; grid-template-columns:minmax(200px,300px) 1fr; gap:14px; align-items:start }
+  .pmList { display:flex; flex-direction:column; gap:2px }
+  .pmList button { text-align:left; padding:11px 16px; border:0; background:rgba(0,0,0,.5); color:#e8eaec; font:600 14px "Segoe UI",system-ui,sans-serif; letter-spacing:.03em; cursor:pointer }
+  .pmList button:hover,.pmList button:focus-visible { background:rgba(255,255,255,.92); color:#111316; outline:0 }
+  .pmCard { background:rgba(0,0,0,.5); padding:14px 18px 16px }
+  .pmCard h3,#pause section[data-pane] > h3 { margin:0 0 10px; font:700 12px "Segoe UI",system-ui,sans-serif; letter-spacing:.26em; text-transform:uppercase; color:#9aa0a7 }
+  .pmStats div { display:flex; justify-content:space-between; gap:16px; padding:7px 0; border-bottom:1px solid rgba(255,255,255,.07); font-size:14px }
+  .pmStats span { color:#9ea4ab } .pmStats b { color:#fff; font-weight:600; text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .pmCard p { margin:0 0 10px; font-size:14px } .pmNote { color:#8d939a; font-size:12.5px !important; line-height:1.5 }
+  #pause .row { background:rgba(0,0,0,.5); margin:2px 0; padding:11px 16px; font-size:14px }
+  #pause .row input[type=range] { accent-color:#e9ebee } #pause .row input[type=checkbox] { accent-color:#e9ebee }
+  #pause .row select { background:#111316; border:1px solid rgba(255,255,255,.2) }
+  #pause .cols { background:rgba(0,0,0,.5); padding:4px 16px 14px }
+  #pause table, #help table { border-collapse:collapse; font-size:13.5px }
+  #pause td, #pause th { padding:4px 12px; border-bottom:1px solid rgba(255,255,255,.07); text-align:left; vertical-align:top }
+  #pause th, #help th { color:#9aa0a7 !important; padding-top:14px; font-size:11.5px; letter-spacing:.22em }
+  #pause td:first-child, #help td:first-child { color:#fff !important; white-space:nowrap; font-weight:600 }
+  #pause .cols { display:flex; gap:34px; flex-wrap:wrap }
+  .pmFoot { display:flex; gap:22px; justify-content:flex-end; padding-top:10px; font-size:12px; color:#8d939a; border-top:1px solid rgba(255,255,255,.1) }
+  .pmFoot b { color:#e9ebee; font-weight:700 }
+  @media(max-width:700px){ .pmBody section.pmSplit.on { grid-template-columns:1fr } #pause { padding:3vh 3vw } }
+  #help { background:rgba(4,5,7,.7) } #help .box { background:rgba(8,9,11,.86); border:0; border-radius:0; border-top:2px solid #fff }
+  #help .box h2 { color:#fff; letter-spacing:.2em; font-size:20px } #help .btn { background:#eceef0; color:#111316; border-radius:0 }
+  /* mobil: rám telefónu, čiernobiele rozhranie */
+  #phone { width:min(292px,90vw); height:min(612px,90vh); max-height:none; overflow:visible; padding:0; background:#0c0d0f; border:9px solid #060607; border-radius:46px;
+    box-shadow:0 0 0 2px #3b3d42,0 0 0 3px #15161a,0 24px 70px rgba(0,0,0,.75),inset 0 0 0 1px rgba(255,255,255,.06); color:#eceef0; font:14px -apple-system,"Segoe UI",system-ui,sans-serif }
+  #phone::before { content:""; position:absolute; right:-14px; top:130px; width:4px; height:64px; border-radius:0 3px 3px 0; background:#2e3034 }
+  #phone::after { content:""; position:absolute; left:-14px; top:110px; width:4px; height:40px; border-radius:3px 0 0 3px; background:#2e3034; box-shadow:0 56px 0 #2e3034,0 106px 0 #2e3034 }
+  #phone .island { position:absolute; top:9px; left:50%; width:86px; height:24px; margin-left:-43px; border-radius:14px; background:#000; z-index:2 }
+  #phone .scr { position:absolute; inset:0; border-radius:37px; overflow:auto; padding:44px 16px 26px; background:linear-gradient(180deg,#17181b,#0d0e10 60%); scrollbar-width:none }
+  #phone .scr::-webkit-scrollbar { display:none }
+  #phone .sb { position:absolute; top:13px; left:26px; right:22px; display:flex; justify-content:space-between; align-items:center; font:600 12.5px -apple-system,"Segoe UI",system-ui,sans-serif; color:#f2f3f5 }
+  #phone .sb > span:last-child { display:flex; gap:6px; align-items:center }
+  #phone .sig { display:flex; gap:1.5px; align-items:flex-end; height:10px } #phone .sig s { width:3px; background:#f2f3f5; border-radius:1px }
+  #phone .sig s:nth-child(1){height:4px} #phone .sig s:nth-child(2){height:6px} #phone .sig s:nth-child(3){height:8px} #phone .sig s:nth-child(4){height:10px;opacity:.4}
+  #phone .bat { position:relative; width:22px; height:11px; border:1.2px solid rgba(242,243,245,.6); border-radius:3px; padding:1px }
+  #phone .bat s { display:block; width:70%; height:100%; background:#f2f3f5; border-radius:1px }
+  #phone .wal { display:flex; justify-content:space-between; align-items:baseline; margin:4px 2px 14px; font-size:12px; color:#8e9298 } #phone .wal b { font-size:15px; color:#fff; font-weight:600 }
+  #phone h2 { font-size:26px; font-weight:700; margin:0 2px 4px; letter-spacing:-.02em; color:#fff }
+  #phone p { font-size:13px; color:#9a9ea4; line-height:1.45; margin:4px 2px 12px }
+  #phone button { display:flex; width:100%; margin-top:6px; padding:12px 14px; border:0; border-radius:13px; background:#1e1f22; color:#eceef0; font:500 14px -apple-system,"Segoe UI",system-ui,sans-serif; text-align:left; cursor:pointer; justify-content:space-between; align-items:center; gap:10px }
+  #phone button:hover,#phone button:focus-visible { background:#2b2c30; outline:0 }
+  #phone b, #phone header span { color:#8e9298; font-weight:500 }
+  #phone .closePhone { justify-content:center; background:#eceef0; color:#111214; font-weight:600; margin-top:16px; border-radius:22px }
+  #phone .homebar { width:110px; height:4px; border-radius:3px; background:rgba(255,255,255,.55); margin:18px auto 0 }
+  @media(max-height:540px){ #phone{height:90vh} #phone .scr{padding:38px 12px 16px} #phone button{padding:8px 11px} #phone h2{font-size:21px} }
 </style>
 </head>
 <body>
@@ -159,7 +229,7 @@
   <div id="zone" class="shadowtxt hidden">⚠ ZAKÁZANÁ ZÓNA ⚠</div>
   <div id="msg" class="shadowtxt"></div>
   <div id="prompt" class="shadowtxt hidden"></div>
-  <div id="mmwrap"><canvas id="minimap" width="440" height="440"></canvas><div id="mmglass"></div></div>
+  <div id="mmwrap"><canvas id="minimap" width="440" height="440"></canvas><div id="mmglass"></div><div id="mmdist"></div></div>
   <div id="vehhp" class="shadowtxt hidden">Stav vozidla<div class="bar"><i></i></div></div>
   <div id="bars">
     <div class="bar" id="hpbar"><i></i></div>
@@ -190,26 +260,49 @@
   <div class="tip">Kliknutie · cieľ　 Pravé tlačidlo · zrušiť　 Koliesko · zoom　 Ťahanie · posun　 © prispievatelia OpenStreetMap</div>
 </div>
 
-<div id="pause" class="panel hidden">
-  <div class="box">
-    <h2>PAUZA</h2>
-    <div class="row"><span>Pieščany City – Balanced</span></div>
-    <div class="row"><span>Citlivosť myši</span><input type="range" id="setSens" min="0.2" max="3" step="0.05"></div>
-    <div class="row"><span>Invertovať os Y (lietadlá)</span><input type="checkbox" id="setInv"></div>
-    <div class="row"><span>Stíhačka: myš ovláda knipel</span><input type="checkbox" id="setMouseFly"></div>
-    <div class="row"><span>Hlasitosť</span><input type="range" id="setVol" min="0" max="1" step="0.02"></div>
-    <div class="row"><span>Noc (N) – lampy, osvetlené okná</span><input type="checkbox" id="setNight"></div>
-    <div class="row"><span>Čas dňa <b id="timeLbl"></b></span><input type="range" id="setTime" min="0" max="24" step="0.25"></div>
-    <div class="row"><span>Plynúci čas (1 h = 2 min)</span><input type="checkbox" id="setTimeFlow"></div>
-    <div class="row"><span>Počasie</span><select id="setWeather"><option value="clear">Jasno</option><option value="partly">Polooblačno</option><option value="overcast">Zamračené</option><option value="rain">Dážď</option><option value="fog">Hmla</option></select></div>
-    <div>
-      <button class="btn" id="btnResume">Pokračovať</button>
-      <button class="btn alt" id="btnHelp">Ovládanie (H)</button>
-      <button class="btn alt" id="btnFull">Celá obrazovka</button>
-      <button class="btn alt" id="btnReset">Obnoviť mapu (F9)</button>
-    </div>
-    <p style="font-size:12px;color:#9aa58c;margin:16px 0 0;max-width:460px">Tip: v režime celej obrazovky hra zachytí aj Ctrl+W, inak prehliadač pri Ctrl+W zatvorí kartu. Namiesto Ctrl môžeš všade použiť <b>C</b>.</p>
+<div id="pause" class="hidden">
+  <div class="pmHead"><div class="pmTitle">PIEŠČANY<small>Pauza</small></div><div class="pmTop" id="pmTop"></div></div>
+  <nav class="pmTabs">
+    <button data-tab="hra">Hra</button><button data-tab="mapa">Mapa</button><button data-tab="ovladanie">Ovládanie</button>
+    <button data-tab="nastavenia">Nastavenia</button><button data-tab="svet">Svet</button><button data-tab="zvuk">Zvuk</button>
+  </nav>
+  <div class="pmBody">
+    <section data-pane="hra" class="pmSplit">
+      <div class="pmList">
+        <button id="btnResume">Pokračovať</button>
+        <button id="pmPhone">Mobil</button>
+        <button id="pmMap">Mapa mesta</button>
+        <button id="btnHelp">Ovládanie</button>
+        <button id="btnFull">Celá obrazovka</button>
+        <button id="btnReset">Obnoviť mapu</button>
+      </div>
+      <div class="pmCard"><h3>Prehľad</h3><div id="pmStats" class="pmStats"></div></div>
+    </section>
+    <section data-pane="mapa" class="pmSplit">
+      <div class="pmList">
+        <button id="pmMap2" onclick="document.getElementById('pmMap').click()">Otvoriť mapu (M)</button>
+        <button id="pmClear">Zrušiť cieľ</button>
+      </div>
+      <div class="pmCard"><h3>Aktuálny cieľ</h3><p id="pmWp"></p><p class="pmNote">Na mape klikni na miesto a trasa sa ukáže na minimape. Vzdialenosť do cieľa vidíš v ľavom dolnom rohu minimapy.</p></div>
+    </section>
+    <section data-pane="ovladanie"></section>
+    <section data-pane="nastavenia">
+      <div class="row"><span>Citlivosť myši</span><input type="range" id="setSens" min="0.2" max="3" step="0.05"></div>
+      <div class="row"><span>Invertovať os Y (lietadlá)</span><input type="checkbox" id="setInv"></div>
+      <div class="row"><span>Stíhačka: myš ovláda knipel</span><input type="checkbox" id="setMouseFly"></div>
+      <p class="pmNote">Tip: v režime celej obrazovky hra zachytí aj Ctrl+W, inak prehliadač pri Ctrl+W zatvorí kartu. Namiesto Ctrl môžeš všade použiť <b>C</b>.</p>
+    </section>
+    <section data-pane="svet">
+      <div class="row"><span>Noc (N) – lampy, osvetlené okná</span><input type="checkbox" id="setNight"></div>
+      <div class="row"><span>Čas dňa <b id="timeLbl"></b></span><input type="range" id="setTime" min="0" max="24" step="0.25"></div>
+      <div class="row"><span>Plynúci čas (1 h = 2 min)</span><input type="checkbox" id="setTimeFlow"></div>
+      <div class="row"><span>Počasie</span><select id="setWeather"><option value="clear">Jasno</option><option value="partly">Polooblačno</option><option value="overcast">Zamračené</option><option value="rain">Dážď</option><option value="fog">Hmla</option></select></div>
+    </section>
+    <section data-pane="zvuk">
+      <div class="row"><span>Hlasitosť</span><input type="range" id="setVol" min="0" max="1" step="0.02"></div>
+    </section>
   </div>
+  <div class="pmFoot"><span><b>Esc</b> pokračovať</span><span><b>Q / E</b> kategórie</span><span><b>M</b> mapa</span></div>
 </div>
 
 <div id="help" class="panel hidden">
@@ -284,7 +377,6 @@
         <tr><th colspan="2">OSTATNÉ</th></tr>
         <tr><td>Esc</td><td>pauza a nastavenia</td></tr>
         <tr><td>H</td><td>toto okno</td></tr>
-        <tr><td>F1 alebo `</td><td>debug menu</td></tr>
       </table>
     </div>
     <button class="btn" id="btnHelpClose">Zavrieť</button>
@@ -293,17 +385,6 @@
 
 <div id="dead" class="hidden"><h1>ZABITÝ</h1><p id="deadtxt">Návrat k bráne základne…</p></div>
 
-<div id="debug" class="hidden">
-  <h3>DEBUG (F1)</h3>
-  <div>Spawn pred hráča:</div>
-  <button class="btn alt" data-spawn="car">Džíp</button><button class="btn alt" data-spawn="sedan">Auto</button><button class="btn alt" data-spawn="tank">Tank</button><button class="btn alt" data-spawn="jet">Stíhačka</button><button class="btn alt" data-spawn="heli">Vrtuľník</button><button class="btn alt" data-spawn="attack">Útočný vrt.</button>
-  <label><input type="checkbox" id="dbgNoWanted"> Vypnúť hľadanosť</label>
-  <label><input type="checkbox" id="dbgGod"> Nesmrteľnosť</label>
-  <div>Hľadanosť: <button class="btn alt" data-wanted="0">0</button><button class="btn alt" data-wanted="1">1</button><button class="btn alt" data-wanted="2">2</button><button class="btn alt" data-wanted="3">3</button><button class="btn alt" data-wanted="4">4</button><button class="btn alt" data-wanted="5">5</button></div>
-  <div>Teleport: <button class="btn alt" data-tp="runway">Dráha</button><button class="btn alt" data-tp="gate">Brána</button><button class="btn alt" data-tp="town">Gymnázium</button><button class="btn alt" data-tp="far">5 km ďaleko</button><button class="btn alt" data-tp="air">Vzduch 600 m</button></div>
-  <div>Mapa: <button class="btn alt" id="dbgReset">Obnoviť celú mapu</button></div>
-  <pre id="dbgInfo"></pre>
-</div>
 
 <script>
   setTimeout(function () {

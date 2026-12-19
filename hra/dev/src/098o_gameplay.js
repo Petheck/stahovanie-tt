@@ -108,6 +108,7 @@ Game.prototype.wheelTick = function () {
 }
 // ikony predmetov (vlastné siluety)
 function drawItemIcon(ctx, key, x, y, s, col) {
+  if (drawItemIconHD(ctx, key, x, y, s, col)) return;
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   const P = (pts) => { ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.closePath(); ctx.fill(); };
   if (key === 'pistol') { P([-18, -8, 16, -8, 16, -1, -4, -1, -2, 3, -6, 3, -8, 0, -9, 13, -17, 13, -14, 0, -18, -1]); }

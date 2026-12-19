@@ -19,6 +19,17 @@ const path = require('path');
   for (let i = 0; i < 20; i++) await page.evaluate(() => { const g = window.__game; g.input.dx += 6; g.input.dy -= 4; g.frame(1 / 60); g.input.endFrame && 0; g.render(); g.hud.update && g.hud.update(1 / 60); });
   await page.waitForTimeout(200);
   await page.screenshot({ path: path.join(OUT, 'hud_' + L + '_koleso.png') });
+  // menu pauzy a mobil
+  await page.evaluate(() => { const g = window.__game; g.input.down = () => false; if (g.wheel) g.wheel.open = false; g.frame(1 / 60); g.render(); g.paused = true; document.getElementById('pause').classList.remove('hidden'); });
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: path.join(OUT, 'hud_' + L + '_menu.png') });
+  await page.evaluate(() => document.querySelector('.pmTabs button[data-tab="ovladanie"]').click()); await page.waitForTimeout(150);
+  await page.screenshot({ path: path.join(OUT, 'hud_' + L + '_menu2.png') });
+  await page.evaluate(() => { const g = window.__game; document.getElementById('pause').classList.add('hidden'); g.paused = false; g.phone.open(); });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(OUT, 'hud_' + L + '_mobil.png') });
+  await page.evaluate(() => window.__game.phone.choose('jobs')); await page.waitForTimeout(150);
+  await page.screenshot({ path: path.join(OUT, 'hud_' + L + '_mobil2.png') });
   console.log('ok', L, errors.filter((e) => !/GPU stall|KHR|willReadFrequently|readback/.test(e)).slice(0, 5).join('\n'));
   await browser.close();
 })();

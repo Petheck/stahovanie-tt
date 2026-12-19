@@ -68,36 +68,36 @@ function buildWaypointMarker() {
 // koleso predmetov: tmavé sklo, vybraný diel s tyrkysovým okrajom a žiarou, poradie a náboje
 Game.prototype.drawWheel = function (ctx, W, H) {
   const w = this.wheel, p = this.player, n = ITEM_ORDER.length, cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.31, r0 = R * 0.45, gap = 0.035;
-  const ACC = '#2fe0c8', t = this.time || 0;
+  const ACC = '#f2f4f6', t = this.time || 0;
   ctx.save();
   const vg = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, Math.max(W, H) * 0.7); vg.addColorStop(0, 'rgba(4,8,10,0.25)'); vg.addColorStop(1, 'rgba(4,8,10,0.6)');
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
   // vonkajší tenký prstenec s ryskami
-  ctx.strokeStyle = 'rgba(159,232,255,0.18)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, R * 1.1, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, R * 1.1, 0, Math.PI * 2); ctx.stroke();
   for (let k = 0; k < 60; k++) { const a = k / 60 * Math.PI * 2, l = k % 5 ? 0.025 : 0.05; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * R * 1.1, cy + Math.sin(a) * R * 1.1); ctx.lineTo(cx + Math.cos(a) * R * (1.1 - l), cy + Math.sin(a) * R * (1.1 - l)); ctx.stroke(); }
   for (let i = 0; i < n; i++) {
     const a0 = (i - 0.5) / n * Math.PI * 2 - Math.PI / 2 + gap, a1 = (i + 0.5) / n * Math.PI * 2 - Math.PI / 2 - gap, sel = i === w.sel, Ro = sel ? R * 1.04 : R;
     ctx.beginPath(); ctx.arc(cx, cy, Ro, a0, a1); ctx.arc(cx, cy, r0, a1, a0, true); ctx.closePath();
     const gr = ctx.createRadialGradient(cx, cy, r0, cx, cy, Ro);
-    if (sel) { gr.addColorStop(0, 'rgba(20,52,52,0.92)'); gr.addColorStop(1, 'rgba(30,92,86,0.95)'); } else { gr.addColorStop(0, 'rgba(14,17,20,0.82)'); gr.addColorStop(1, 'rgba(26,31,36,0.86)'); }
+    if (sel) { gr.addColorStop(0, 'rgba(70,74,80,0.9)'); gr.addColorStop(1, 'rgba(112,118,126,0.92)'); } else { gr.addColorStop(0, 'rgba(14,17,20,0.82)'); gr.addColorStop(1, 'rgba(26,31,36,0.86)'); }
     ctx.fillStyle = gr; ctx.fill();
-    ctx.strokeStyle = sel ? 'rgba(47,224,200,0.9)' : 'rgba(255,255,255,0.1)'; ctx.lineWidth = sel ? 2 : 1; ctx.stroke();
+    ctx.strokeStyle = sel ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.1)'; ctx.lineWidth = sel ? 2 : 1; ctx.stroke();
     if (sel) { // svietiaci oblúk na vonkajšom okraji
-      ctx.save(); ctx.shadowColor = ACC; ctx.shadowBlur = 16 + 4 * Math.sin(t * 6); ctx.strokeStyle = ACC; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy, Ro + 5, a0 + 0.02, a1 - 0.02); ctx.stroke(); ctx.restore();
+      ctx.save(); ctx.shadowColor = ACC; ctx.shadowBlur = 10; ctx.strokeStyle = ACC; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy, Ro + 5, a0 + 0.02, a1 - 0.02); ctx.stroke(); ctx.restore();
     }
     const am = (a0 + a1) / 2, ix = cx + Math.cos(am) * (Ro + r0) / 2, iy = cy + Math.sin(am) * (Ro + r0) / 2;
     const key = ITEM_ORDER[i], wp = p.weapons.find((q) => q.key === key), has = !!wp;
     ctx.globalAlpha = has ? 1 : 0.3;
-    drawItemIcon(ctx, key, ix, iy - R * 0.03, R / 135, sel ? '#e9fffb' : '#c9d1d8');
+    drawItemIcon(ctx, key, ix, iy - R * 0.045, R / 86, sel ? '#ffffff' : '#dfe3e7');
     ctx.globalAlpha = 1;
     if (wp && !wp.melee && !wp.item) {
-      ctx.font = `600 ${Math.round(R / 13)}px Segoe UI, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = sel ? ACC : '#8d969f';
-      ctx.fillText(`${wp.ammo} / ${wp.reserve}`, ix, iy + R * 0.16);
+      ctx.font = `600 ${Math.round(R / 13)}px Segoe UI, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = sel ? '#ffffff' : '#9aa1a8';
+      ctx.fillText(`${wp.ammo} / ${wp.reserve}`, ix, iy + R * 0.2);
     }
   }
   // stred: názov, popis a poradie
   ctx.beginPath(); ctx.arc(cx, cy, r0 - 6, 0, Math.PI * 2); ctx.fillStyle = 'rgba(8,11,13,0.9)'; ctx.fill();
-  ctx.strokeStyle = 'rgba(47,224,200,0.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.5; ctx.stroke();
   const key = ITEM_ORDER[w.sel], wp = p.weapons.find((q) => q.key === key);
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff'; ctx.font = `800 ${Math.round(r0 / 4.4)}px Segoe UI, sans-serif`; ctx.fillText(wp ? wp.name : '', cx, cy + 2);

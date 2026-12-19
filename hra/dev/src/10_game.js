@@ -727,7 +727,6 @@ class Game {
     const tf = $('setTimeFlow'); tf.checked = !!s.timeFlow; tf.onchange = () => { this.timeFlow = s.timeFlow = tf.checked; s.save(); };
     const sw = $('setWeather'); sw.value = s.weather || 'clear'; sw.onchange = () => this.setWeather(sw.value);
     $('btnReset').onclick = () => { this.resetMap(); };
-    $('dbgReset').onclick = () => { this.resetMap(); };
     $('btnResume').onclick = () => { this.input.lock(); };
     $('btnHelp').onclick = () => { this.showHelp(true); };
     $('btnHelpClose').onclick = () => { this.showHelp(false); };
@@ -752,19 +751,7 @@ class Game {
       if (e.code === 'KeyM' && (this.overlay === 'map' || !this.overlay)) { e.preventDefault(); this.toggleMap(); }
       if (e.code === 'Escape' && this.overlay === 'map') this.toggleMap(false);
       if (e.code === 'Escape' && this.overlay === 'help') this.showHelp(false);
-      if ((e.code === 'F1' || e.code === 'Backquote') && !this.input.locked) { e.preventDefault(); this.toggleDebug(); }
     });
-    // debug
-    const dbg = $('debug');
-    if (!CITY_AI) {
-      $('dbgNoWanted').closest('label').hidden=true;
-      dbg.querySelector('[data-wanted]').parentElement.hidden=true;
-    }
-    dbg.querySelectorAll('[data-spawn]').forEach((b) => b.onclick = () => this.debugSpawn(b.dataset.spawn));
-    dbg.querySelectorAll('[data-wanted]').forEach((b) => b.onclick = () => { this.wanted.disabled = false; $('dbgNoWanted').checked = false; this.wanted.setLevel(parseInt(b.dataset.wanted, 10)); if (b.dataset.wanted === '0') this.wanted.reset(); });
-    dbg.querySelectorAll('[data-tp]').forEach((b) => b.onclick = () => this.debugTeleport(b.dataset.tp));
-    $('dbgNoWanted').onchange = (e) => { this.wanted.disabled = e.target.checked; };
-    $('dbgGod').onchange = (e) => { this.god = e.target.checked; };
   }
   showHelp(on, keepLock) {
     const el = document.getElementById('help');
@@ -1023,7 +1010,6 @@ class Game {
       if(car.dash)car.dash.panel.visible=car.camMode==='cockpit';
     }
     if (inp.hit('KeyL')&&this.player.weapon.key==='torch') this.toggleFlashlight();
-    if ((inp.hit('F1') || inp.hit('Backquote')) && inp.locked) this.toggleDebug();
     // --- nastupovanie / vystupovanie
     if (!p.dead) {
       if (p.inVehicle) {
