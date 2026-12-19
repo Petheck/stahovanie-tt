@@ -1,1 +1,1 @@
-{"name":"piescany-city","private":true,"type":"module","engines":{"node":">=24"},"scripts":{"start":"node server.js","test":"node --test test.js"},"dependencies":{"ws":"^8.23.3"}}
+{"name":"piescany-city","private":true,"type":"module","engines":{"node":">=24"},"scripts":{"start":"node server.js","test":"node --test test.js combat.test.js seats.test.js"},"dependencies":{"ws":"^8.23.3"}}

@@ -1,0 +1,57 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {Seats} from './seats.js';
+import {collisions,recordMotion} from './combat.js';
+
+const key='-340012:12121';
+function room(){
+  const seats=new Seats(), entries=new Map();
+  const players=Array.from({length:5},(_,id)=>{
+    const peer={id:String(id),current:{p:[0,1,1],w:'fist',n:'Tester'+id},events:[]};
+    const ws={readyState:1,send:raw=>peer.events.push(JSON.parse(raw))};
+    entries.set(ws,peer);
+    return {peer,ws};
+  });
+  const pose=()=>({p:[0,1,0],v:{t:'car',ride:9,q:[0,0,0,1],key,vel:[0,0,0]}});
+  const join=(i,k=key)=>{
+    const {ws,peer}=players[i];
+    seats.request(ws,peer,{key:k,pose:pose()},s=>s,entries);
+    return peer.events.at(-1).seat;
+  };
+  return {seats,join,entries,players,pose};
+}
+
+test('Prvý šoféruje, ďalší traja sedia a piaty musí počkať',()=>{
+  const {seats,join,entries,players,pose}=room();
+  for(let i=0;i<4;i++)assert.equal(join(i).index,i);
+  assert.equal(join(4).reason,'full');
+  const driver=players[0].peer;
+  const next=pose();next.p=[0,1,2];next.v.vel=[0,0,10];
+  seats.update(driver,next,next,recordMotion);
+  const fake=pose();fake.p=[0,1,500];
+  seats.update(players[1].peer,fake,fake,recordMotion);
+  for(const {peer} of players.slice(0,4))assert.deepEqual(peer.current.p,next.p);
+  collisions(entries);
+  for(const {peer} of players)assert(!peer.events.some(e=>e.impact));
+  seats.leave(players[2].peer,entries);
+  assert.equal(join(4).index,3);
+  seats.leave(driver,entries);
+  assert.equal(players[1].peer.events.at(-1).seat.index,0);
+  assert.equal(players[1].peer.current.passenger,null);
+  assert.deepEqual(players[1].peer.velocity,[0,0,10]);
+  seats.leave(players[1].peer,entries,true);
+  for(const {peer} of players.slice(3))assert(peer.events.at(-1).seat.wreck&&!peer.crew);
+  assert.equal(seats.cars.size,0);
+});
+
+test('Vzdialené nastupovanie je odmietnuté a posledný odchod uvoľní auto',()=>{
+  const {seats,join,entries,players}=room();
+  join(0);
+  players[1].peer.current.p=[50,1,1];
+  assert.equal(join(1).reason,'far');
+  assert.equal(join(0).reason,'unavailable');
+  seats.leave(players[0].peer,entries);
+  assert(players[1].peer.events.at(-1).seat.park);
+  assert.equal(seats.cars.size,0);
+  assert.equal(join(2).index,0);
+});

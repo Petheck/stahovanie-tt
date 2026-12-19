@@ -24,10 +24,10 @@ const { WebSocket } = require('../../worker/node_modules/ws');
     const hello = JSON.parse(await new Promise((r) => other.once('message', r)));
     assert.equal(hello.n, 'tester_cf2', 'obsadená prezývka dostane číslo');
     const send = () => other.send(JSON.stringify({ n: 'Druhy', look: 3, w: 'fist', p: [pos[0] + 3, pos[1], pos[2] + 2], y: 0, s: 0, hp: 100 }));
-    const iv = setInterval(send, 100); send();
+    other.on('message', (d) => { if (JSON.parse(d).ping) other.send('pong'); });
+    const iv = globalThis.__iv = setInterval(send, 100); send();
     let seen = 0;
     for (let i = 0; i < 40 && !seen; i++) { await page.waitForTimeout(500); seen = await page.evaluate(() => window.__dbg.MP.peers.size); }
-    clearInterval(iv);
     // chat: C otvorí písanie, hra beží, Enter odošle (druhý hráč dostane správu), odpoveď sa zobrazí, Esc zavrie
     const heard = new Promise((r) => other.on('message', (d) => { const m = JSON.parse(d); if (m.chat) r(m.chat); }));
     await page.keyboard.press('KeyC');
@@ -52,6 +52,7 @@ const { WebSocket } = require('../../worker/node_modules/ws');
     await page.screenshot({ path: require('path').join(__dirname, '../out/cloudflare-play.png') });
     const bad = errors.filter((e) => /pageerror|shader error/i.test(e));
     assert.equal(bad.length, 0, bad.join('\n'));
+    clearInterval(iv);
     console.log('OK');
-  } finally { other?.close(); await browser.close(); }
+  } finally { clearInterval(globalThis.__iv); other?.close(); await browser.close(); }
 })().catch((e) => { console.error(e); process.exitCode = 1; });

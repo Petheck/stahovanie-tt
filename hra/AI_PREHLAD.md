@@ -47,6 +47,8 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
 
 ## Autobusová stanica z A. Hlinku · VERZIA 01
 
+- Tri odstavené autobusy stoja vedľa seba v zadnej časti plochy pri s = 40,5 m. Zábery z hry [cez deň](dev/verzia01/stanica/autobusy.jpg) a [v noci](dev/verzia01/stanica/autobusy-noc.jpg) vytvorí v priečinku hra/dev príkaz `BUSES=1 node test/as-hlinku.js`. Overí aj kolízie všetkých autobusov, medzery medzi nimi a voľný priestor vpredu.
+
 - Predlohou je používateľov pohľad z A. Hlinku z mája 2025. Polohy prvkov a rozmery sú odhadnuté z fotografie v lokálnom rámci `STN_DEF.B`. Herný nápis používa názov Pieščany. Neukladaj sem snímku Street View ako textúru.
 - V `dev/src/098zz_station.js` stavia `busForecourt` dva priechody, bufet, prístrešky, dlažbu, parkovisko a značenie. Nahrádza aj generické objekty 9698 a 9699 vrátane kolízií. Tri autobusy z `busDisplay` sú pevná dekorácia bez simulácie MHD. Šesť miest pre autá využíva `city.bays`.
 - Pri Priore sa výška bicyklov odvíja od miestnej dlažby alebo asfaltu a náklonu. Test `test/bicycle-ground.js` meria dosadnutie všetkých 56 kolies na povrch s toleranciou 3 mm.
@@ -81,6 +83,10 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
   sa kreslí poloha zo siete (`r.target`) každých 250 ms. Chat `#chat` vľavo nad minimapou: C otvorí (hra beží, `overlay='chat'`,
   myš sa uvoľní kvôli ikonke ➤), Enter/➤ odošle, Esc zavrie; zavretý ukazuje správy 10 s, otvorený celú históriu (120, koliesko).
   Server: `{chat:"text"}` → všetkým `{chat:{id,n,t}}`, 160 znakov, 1 správa / 0,7 s (Worker aj Node). C už nie je náhrada za Ctrl.
+  Prezývka má limit 16, správa 160. Formuláru nedávaj triedu `.bar`, tá má výšku 8 px pre zdravie.
+  Klient čaká na vlastnú správu zo servera ako potvrdenie a potom ďalších 700 ms. Pri výpadku nič automaticky neopakuje.
+  Z `hra/dev` spusti `VW=800 VH=450 GAME_URL=http://127.0.0.1:18789/ node test/chat.js` proti lokálnemu Workeru
+  alebo nastav adresu Node servera. Test používa Chromium a druhého hráča cez WebSocket, vrátane obnovy spojenia.
   Nesmrteľnosť `#godmode` je vpravo.
 - **Vrtuľníky – ovládanie ako stíhačka, držanie klávesov (december 2026).** `fillPlayerCtrl` (10_game.js): pre vrtuľníky `c.pitch = kp`
   (↓ = stúpanie ako potiahnutie v stíhačke). `08_heli.js`: hráčovi ↑/↓ už nenakláňajú nos (`cp` = iba W/S), `hold` platí vždy vo vzduchu –

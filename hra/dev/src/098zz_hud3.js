@@ -212,7 +212,7 @@ function pauseMenuInit(g) {
   };
   const relock = (e) => {
     if (!g.started || g.input.locked || g.paused || g.overlay || g.player?.dead || !root.classList.contains('hidden')) return;
-    if (e.type === 'keydown' && e.code === 'Escape') return;
+    if (e.type === 'keydown' && (e.code === 'Escape' || e.code === 'KeyC')) return;
     if (e.type === 'mousedown' && e.target.closest && e.target.closest('#phone,#bigmap,#help,#pause,button,input,select')) return;
     g.input.lock();
   };

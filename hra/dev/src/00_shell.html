@@ -128,21 +128,25 @@
   #weapon { top:44px; transform-origin:top right; transform:scale(.8) }
   #mplist { position:absolute; left:var(--gap); top:var(--mpTop,52px); font-size:12px; line-height:1.4; background:#081421ac; padding:6px 11px; border-radius:8px; min-width:150px; max-width:230px; pointer-events:none; color:#e7f6ff }
   #mplist[hidden] { display:none }
-  #chat { position:absolute; left:var(--gap); bottom:calc(36px + var(--mapSize) + 30px); width:min(420px,42vw); font:500 13px/1.4 "Segoe UI",system-ui,sans-serif; color:#fff; pointer-events:none; z-index:3 }
-  #chat .log { max-height:min(32vh,260px); overflow:hidden; display:flex; flex-direction:column; gap:2px }
-  #chat .log > div { flex:none; background:#000000a0; padding:2px 8px; border-radius:3px; text-shadow:0 1px 2px #000; overflow-wrap:anywhere }
+  #chat { position:absolute; left:var(--gap); bottom:calc(var(--mapSize) + 60px); width:min(clamp(220px,27vw,244px),calc(100vw - 2 * var(--gap))); font:400 11px/14px "Segoe UI",system-ui,sans-serif; color:#f3f3f3; pointer-events:none; z-index:3 }
+  #chat .log { max-height:min(16vh,84px); overflow:hidden; display:flex; flex-direction:column; gap:1px }
+  #chat .log > div { flex:none; padding:1px 4px; overflow-wrap:anywhere }
+  #chat:not(.open) .log > div { align-self:flex-start; max-width:100%; box-sizing:border-box; background:#111214a6; border-radius:3px }
   #chat:not(.open) .log > div.old { display:none }
-  #chat .log b { color:#7fe3ff; margin-right:6px } #chat .log .mine b { color:#defe58 } #chat .log .sys { color:#c9d3da; font-style:italic }
-  #chat.open { pointer-events:auto }
-  #chat.open .log { overflow-y:auto; background:#00000059; border-radius:6px; padding:4px; scrollbar-width:thin }
-  #chat .bar { display:flex; gap:4px; margin-top:4px }
-  #chat .bar[hidden],#chat .tip[hidden] { display:none }
-  #chat input { flex:1; min-width:0; background:#000000c0; color:#fff; border:1px solid #ffffff55; border-radius:4px; padding:7px 9px; font:inherit; outline:none; user-select:text }
-  #chat input:focus { border-color:#defe58 }
-  #chat .bar button { width:40px; border:0; border-radius:4px; background:#defe58; color:#141912; font:700 16px Arial; cursor:pointer }
-  #chat .bar button:hover { background:#fff }
-  #chat .tip { font-size:11px; color:#d6dee4; margin-top:3px; text-shadow:0 1px 2px #000 }
-  #chat .tip b { color:#defe58 }
+  #chat .log b { color:#c6d3df; font-weight:600; margin-right:4px }
+  #chat .log .mine b { color:#dfd3bf }
+  #chat .log .sys { color:#c7c7c7; font-style:italic }
+  #chat.open { pointer-events:auto; background:#141517df; padding:3px; box-sizing:border-box; border-radius:5px }
+  #chat.open .log:not(:empty) { max-height:clamp(36px,calc(100vh - var(--mapSize) - 190px),min(21vh,126px)); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; margin-bottom:2px }
+  #chat form { display:flex; height:26px; border-radius:4px; background:#ffffff0d; box-shadow:inset 0 0 0 1px #ffffff38 }
+  #chat form:focus-within { box-shadow:inset 0 0 0 1px #ffffff65 }
+  #chat form[hidden],#chat .tip[hidden],#chat .tip:not(.warn) { display:none }
+  #chat input { flex:1; min-width:0; background:none; color:#fff; border:0; padding:0 6px; font:inherit; outline:none; user-select:text }
+  #chat input::placeholder { color:#bdbdbd }
+  #chat form button { display:grid; place-items:center; width:26px; padding:0; border:0; border-radius:4px; background:none; color:#ddd; cursor:pointer }
+  #chat form button:hover,#chat form button:focus-visible { background:#ffffff1a; color:white }
+  #chat .tip { font-size:10.5px; color:#bbb; margin:3px 3px 0 }
+  #chat .tip.warn { color:#ebd6b7 }
   @media (max-height:600px) { body:has(#chat.open) #mplist { visibility:hidden } }
   #mplist .h { color:#7fe3ff; font-weight:700; letter-spacing:.1em; font-size:10.5px; margin-bottom:2px }
   #mplist .r { display:flex; justify-content:space-between; gap:12px; white-space:nowrap }
@@ -264,12 +268,12 @@
 <div id="hud" class="hidden">
   <div id="crosshair" style="display:none"></div>
   <div id="stars" class="shadowtxt"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
-  <div id="hint" class="shadowtxt">P · Mobil　 M · Mapa　 H · Ovládanie</div>
+  <div id="hint" class="shadowtxt">P · Mobil　 M · Mapa　 H · Ovládanie　 C · Chat</div>
   <div id="dispatch"></div>
   <div id="godmode"><b>Smrteľný</b><span>N · nesmrteľnosť</span></div>
   <div id="chat"><div class="log" role="log" aria-live="polite"></div>
-    <form class="bar" hidden><input id="chatIn" maxlength="160" autocomplete="off" spellcheck="false" placeholder="Napíš správu…" aria-label="Správa do chatu"><button type="submit" aria-label="Odoslať" title="Odoslať">➤</button></form>
-    <div class="tip" hidden><b>Enter</b> alebo ➤ odoslať · <b>Esc</b> zavrieť · koliesko posúva históriu</div></div>
+    <form hidden><input id="chatIn" title="Enter odošle správu, Esc zavrie chat" maxlength="160" autocomplete="off" spellcheck="false" placeholder="Napíš správu…" aria-label="Správa do chatu"><button type="submit" aria-label="Odoslať" title="Odoslať"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 4l18 8-18 8 3-8zM6 12h15"/></svg></button></form>
+    <div class="tip" role="status" hidden>Enter · odoslať　 Esc · zavrieť</div></div>
   <div id="street" class="shadowtxt"></div>
   <div id="navinfo" class="shadowtxt"></div>
   <div id="zone" class="shadowtxt hidden">⚠ ZAKÁZANÁ ZÓNA ⚠</div>
@@ -368,7 +372,8 @@
         <tr><td>1 / 2</td><td>puška / pištoľ</td></tr>
         <tr><td>Koliesko / Tab</td><td>prepínať zbrane / podržať pre koleso predmetov</td></tr>
         <tr><td>F</td><td>nastúpiť / vystúpiť</td></tr>
-        <tr><td>F pri cudzom aute</td><td>ukradnúť auto (vodiča vyhodí)</td></tr>
+        <tr><td>F pri aute</td><td>prvý šoféruje, ďalší traja sú spolujazdci</td></tr>
+        <tr><td>C</td><td>chat · Enter alebo ➤ odošle správu, Esc zavrie</td></tr>
         <tr><td>M</td><td>mapa – klik nastaví cieľ, trasa na minimape</td></tr>
         <tr><td>F9</td><td>obnoviť celú mapu</td></tr>
         <tr><td>3 / 5</td><td>nôž / prázdne ruky</td></tr>
@@ -398,7 +403,7 @@
         <tr><td>↑ / ↓</td><td>nos dole / hore, pri vzlete drž W + ↓</td></tr>
         <tr><td>← / →</td><td>obrat okolo pozdĺžnej osi (drž = aj 360°), po pustení náklon ostane · A/D mierna zákruta (35°) · max. 448 km/h</td></tr>
         <tr><td>Myš</td><td>zvonka oblet kamery 360°, v kokpite voliteľne knipel</td></tr>
-        <tr><td>Shift / Ctrl (C)</td><td>nastaviť vyšší / nižší ťah motora</td></tr>
+        <tr><td>Shift / Ctrl</td><td>nastaviť vyšší / nižší ťah motora</td></tr>
         <tr><td>Q / E</td><td>smerovka, na zemi predné koleso</td></tr>
         <tr><td>B</td><td>pomalé rolovanie z hangára, vypne sa plynom alebo brzdou</td></tr>
         <tr><td>R</td><td>brzdy kolies / aerodynamická brzda vo vzduchu</td></tr>
@@ -415,7 +420,7 @@
         <tr><td>A / D</td><td>riadenie na zemi, zákruta vo vzduchu</td></tr>
         <tr><td>↓ / ↑</td><td>stúpanie / klesanie (ako stíhačka: ↓ = hore), po pustení drží výšku</td></tr>
         <tr><td>← / →</td><td>náklon a let do strany – len kým držíš</td></tr>
-        <tr><td>Shift / Ctrl (C)</td><td>zvislý vzlet / pristátie bez náklonu</td></tr>
+        <tr><td>Shift / Ctrl</td><td>zvislý vzlet / pristátie bez náklonu</td></tr>
         <tr><td>R</td><td>brzda na zemi, spomalenie vo vzduchu</td></tr>
         <tr><td>Q / E</td><td>otáčanie</td></tr>
         <tr><td>T</td><td>Byvol · spustiť magnet / odpojiť auto / navinúť</td></tr>

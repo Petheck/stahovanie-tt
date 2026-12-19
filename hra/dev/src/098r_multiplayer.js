@@ -16,11 +16,34 @@ function cityConnect(g,status){
       socket.send(data);
       repeated=last===data;
       last=data;sent=now;
-    },chat(t){if(socket.readyState===1)socket.send(JSON.stringify({chat:t}));}};
+    },seat(seat){
+      if(socket.readyState!==WebSocket.OPEN)return false;
+      socket.send(JSON.stringify({seat}));
+      return true;
+    },shot(shot){
+      if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({shot}));
+    },strike(h){
+      if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({strike:h}));
+    },chat(t){
+      if(socket.readyState!==WebSocket.OPEN || socket.bufferedAmount>=16384)return false;
+      socket.send(JSON.stringify({chat:t}));
+      return true;
+    }};
     socket.onmessage=({data})=>{
       if(stopped)return;
       const msg=JSON.parse(data);
-      if(msg.chat){if(g.started)chatAdd(msg.chat.n,msg.chat.t,msg.chat.id===MP.me);return;}
+      if(g.started&&msg.seat)return seatMessage(g,msg.seat);
+      if(g.started&&mpCombatMessage(g,msg))return;
+      if(msg.chat){
+        const mine=msg.chat.id===MP.me;
+        if(mine && CHAT.pending===msg.chat.t){
+          clearTimeout(CHAT.timer);
+          CHAT.pending=null;
+          CHAT.readyAt=performance.now()+700;
+        }
+        if(g.started)chatAdd(msg.chat.n,msg.chat.t,mine);
+        return;
+      }
       // Počas pauzy sa neposielajú polohy, ale spojenie stále žije.
       if(msg.ping && socket.readyState===WebSocket.OPEN)socket.send('pong');
       if(msg.id){MP.me=msg.id;if(msg.n)MP.nick=MP_SAFE(msg.n);MP.room=transport;delay=1500;status('online');return;}
@@ -36,7 +59,10 @@ function cityConnect(g,status){
     };
     socket.onclose=()=>{
       if(stopped)return;
+      chatUnconfirmed();
       MP.room=null; MP.me=null;
+      g.boarding=null;
+      if(g.player.inVehicle?.seated)g.exitVehicle(false);
       g.mpPeers({peers:[],left:[...MP.peers.keys()].map(peer=>({peer}))});
       status('offline');
       retry=setTimeout(connect,delay); delay=Math.min(delay*2,30000);
@@ -56,7 +82,8 @@ function cityConnect(g,status){
 //  prezývka bez ukladania, hráči na mape, avatary s menom, PvP streľba, zabitia
 // =====================================================================
 const MP = { room: null, status: 'offline', nick: '', me: null, peers: new Map(), seq: 0, hits: [], hitId: 0, processed: new Set(), kills: 0, deaths: 0, sendT: 0, shot: null, kb: null, seed: Math.floor(Math.random() * 1e9), deadPrev: false };
-const MP_SAFE = (s) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').slice(0, 16);
+const mpText = (s) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '');
+const MP_SAFE = (s) => mpText(s).slice(0, 16);
 function mpSeeded(seed, fn) { const r = Math.random, m = mulberry32(seed); Math.random = m; try { return fn(); } finally { Math.random = r; } }
 Game.prototype.initMultiplayer = function () {
   MP.nick=MP_SAFE(document.getElementById('nick').value).trim()||'Hráč'+randInt(1000,9999);
@@ -93,12 +120,14 @@ Game.prototype.initMultiplayer = function () {
 };
 // ---------------------------------------------------------------- odosielanie stavu (presence ~15×/s)
 Game.prototype.mpSend = function (dt) {
-  if (!MP.room || !this.started) return;
+  if (!MP.room || !this.started || this.player.inVehicle?.passenger) return;
   MP.sendT -= dt; if (MP.sendT > 0) return; MP.sendT = 0.066;
   const p = this.player, v = p.inVehicle, src = v ? v.renderPos : p.renderPos, R = (x) => Math.round(x * 100) / 100;
   const st = { n: MP.nick, look:selectedLook, punch:p.weapon.key==='fist'?this.vm2.side*this.vm2.swing:0, o: MP.seed, p: [R(this.world.absX(src.x)), R(src.y), R(this.world.absZ(src.z))], y: R(v ? Math.atan2(-v.forward(_v1).x, -v.forward(_v1).z) : this.cameraRig.yaw), pi: R(this.cameraRig.pitch),
     s: R(v ? v.speed : Math.hypot(p.body.velocity.x, p.body.velocity.z)), w: p.weapon.key, hp: Math.round(p.health), dd: p.dead ? 1 : 0, k: MP.kills, d: MP.deaths, kb: MP.kb, hit: MP.hits.slice(-10), sh: MP.shot };
   if (v) { const q = v.renderQuat; st.v = { t: v.type, r: v.variant || '', m:v.spec?.id, c: v.paintIdx || 0, q: [R(q.x), R(q.y), R(q.z), R(q.w)] }; } else st.v = null;
+  if(v?.seated){st.v.key=carKey(v);st.v.health=v.health;}
+  if(v){st.v.ride=v.mpRide;st.v.vel=[R(v.body.velocity.x),R(v.body.velocity.y),R(v.body.velocity.z)];}
   if (v && (v.type==='jet' || v.type==='heli' || v.type==='attack')) {
     st.v.power = R(v.type==='jet' ? v.throttle : v.rpm);
     st.v.gear = R(v.gearPos ?? 1);
@@ -114,13 +143,140 @@ Game.prototype.mpSend = function (dt) {
   MP.room.presence(st).catch(() => {});
 };
 // ---------------------------------------------------------------- príjem
+// Jedno auto má rovnaký kľúč aj pri inom poradí streamovania parkovacích miest.
+const occupiedCars=new Set();
+function bayKey(x,z){return Math.round(x*100)+':'+Math.round(z*100);}
+function carKey(v){return v.sharedKey||bayKey(v.spawn.ax,v.spawn.az);}
+function remoteCar(g,near){
+  if(!MP.room?.seat)return null;
+  const p=g.player.body.position,W=g.world;
+  // Pri dverách obsadeného auta uprednostni spolujazdu pred susedným státím.
+  let dist=near?Math.min(4.2,Math.max(2.4,p.distanceTo(near.body.position))):4.2,best=null;
+  for(const r of MP.peers.values()){
+    if(r.passenger||r.dead||r.veh?.t!=='car'||!r.veh.key)continue;
+    const d=Math.hypot(W.absX(p.x)-r.target.x,p.y-r.target.y,W.absZ(p.z)-r.target.z);
+    if(d<dist){dist=d;best=r;}
+  }
+  return best;
+}
+function requestSeat(g,local,remote){
+  if(g.boarding)return;
+  const key=remote?remote.veh.key:carKey(local);
+  const req={key,action:'join'};
+  if(!remote){
+    const b=local.body,q=b.quaternion;
+    req.pose={p:[g.world.absX(b.position.x),b.position.y,g.world.absZ(b.position.z)],
+      v:{t:'car',r:local.variant,c:local.paintIdx,m:local.spec?.id,q:[q.x,q.y,q.z,q.w],ride:(MP.ride|0)+1}};
+  }
+  g.mpSend(1);
+  if(MP.room.seat(req))g.boarding={key,local};
+}
+function placeCar(g,v,pose,dt){
+  const [x,y,z]=pose.p, W=g.world,b=v.body;
+  const t=dt?1-Math.exp(-18*dt):1;
+  b.position.x+=(W.localX(x)-b.position.x)*t;
+  b.position.y+=(y-b.position.y)*t;
+  b.position.z+=(W.localZ(z)-b.position.z)*t;
+  v.renderQuat.slerp(_q1.fromArray(pose.v.q).normalize(),t);
+  b.quaternion.copy(v.renderQuat);
+  b.velocity.set(...(pose.v.velocity||[0,0,0]));
+  if(Number.isFinite(pose.v.health))v.health=pose.v.health;
+  b.aabbNeedsUpdate=true;
+  v.syncPrev();v.interpolate(1);v.updateWheels();
+}
+function sharedCar(g,key,pose){
+  const [x,z]=key.split(':').map(n=>Number(n)/100);
+  const v=new Car(x,z,0,false,pose.v.r,pose.v.c,pose.v.m);
+  v.sharedKey=key;v.stolen=true;v.parked=true;
+  placeCar(g,v,pose);
+  return v;
+}
+function releaseSeat(g,v){
+  if(!v.seated)return;
+  MP.room?.seat?.({action:'leave',destroyed:v.destroyed});
+  v.seated=false;
+  if(v.passenger)v.remove();
+}
+function seatMessage(g,seat){
+  const p=g.player,req=g.boarding;
+  g.boarding=null;
+  if(seat.reason){
+    g.hud.message(seat.reason==='full'?'Auto je plné (4/4)':'Nastúpenie nie je možné. Príď bližšie.',2);
+    return;
+  }
+  if(seat.park){
+    if(!g.vehicles.some(v=>v.type==='car'&&carKey(v)===seat.key)){
+      const car=sharedCar(g,seat.key,seat.pose);
+      car.ctrl.handbrake=true;
+      g.vehicles.push(car);g.parkedMgr.list.push(car);
+    }
+    return;
+  }
+  let v=p.inVehicle;
+  if(seat.wreck){
+    if(v?.passenger&&carKey(v)===seat.key){
+      const pos=v.renderPos.clone();
+      g.exitVehicle(true);p.die(null);
+      g.effects.explosion(pos,1,true);g.audio.explosion(pos,1);
+    }
+    return;
+  }
+  if(!v){
+    if(!req)return;
+    if(p.dead||req.key!==seat.key||g.overlay){
+      MP.room.seat({action:'leave'});return;
+    }
+    if(seat.index===0&&req.local&&g.vehicles.includes(req.local))v=req.local;
+    else{
+      if(req.local&&g.vehicles.includes(req.local))req.local.remove();
+      v=sharedCar(g,seat.key,seat.pose);
+      if(seat.index===0){g.vehicles.push(v);g.parkedMgr.list.push(v);}
+      else v.vehicle.removeFromWorld(g.physics);
+    }
+    v.seated=true;
+    v.passenger=seat.index!==0;
+    g.enterVehicle(v);
+    if(v.passenger){
+      v.driver=null;
+      const driver=MP.peers.get(seat.driver);
+      if(driver?.vehicle)driver.vehicle.visible=false;
+    }
+  }
+  if(!v.seated||carKey(v)!==seat.key)return;
+  if(seat.index===0&&v.passenger){
+    placeCar(g,v,seat.pose);
+    v.vehicle.addToWorld(g.physics);
+    g.vehicles.push(v);g.parkedMgr.list.push(v);
+    v.passenger=false;v.driver=p;v.body.wakeUp();
+  }
+  v.driverPeer=seat.driver;
+  v.occupants=seat.count;
+  MP.sendT=0;
+  g.hud.message((seat.index?'Spolujazdec':'Vodič')+' · '+seat.count+'/4',2);
+}
+function followDriver(g,v,dt){
+  const driver=MP.peers.get(v.driverPeer);
+  if(driver?.veh?.key===carKey(v)){
+    placeCar(g,v,{p:driver.target.toArray(),v:driver.veh},dt);
+    g.player.body.position.copy(v.body.position);
+  }
+}
 Game.prototype.mpPeers = function (ch) {
+  occupiedCars.clear();
   for (const pe of ch.peers) if (pe.isMe && pe.sameTab) MP.me = pe.peer;
   for (const pe of ch.left) { const r = MP.peers.get(pe.peer); if (r) { if (MP.listed) chatAdd(null, r.nick + ' odišiel z mesta'); r.dispose(); MP.peers.delete(pe.peer); } }
   for (const pe of ch.peers) {
     if (pe.isMe || pe.kind !== 'viewer') continue;
     const pr = pe.presence || {}; if (!pr.p || !Array.isArray(pr.p)) continue;
     let r = MP.peers.get(pe.peer); if (!r) { r = new RemotePlayer(pe.peer, pr); MP.peers.set(pe.peer, r); if (MP.listed) chatAdd(null, r.nick + ' prišiel do mesta'); }
+    if(pr.v?.key){
+      occupiedCars.add(pr.v.key);
+      if(!pr.passenger&&(pr.v.key!==r.veh?.key||r.passenger)){
+        const copy=this.vehicles.find(v=>v.type==='car'&&!v.driver&&!v.carriedBy&&carKey(v)===pr.v.key);
+        if(copy)copy.remove();
+      }
+    }
+    r.passenger=pr.passenger;
     r.apply(pr);
   }
   if (ch.peers.length || ch.left.length) MP.listed = true;
@@ -149,7 +305,7 @@ class RemotePlayer {
     this.strike=Math.abs(punch);this.strikeSide=Math.sign(punch);
     const nick = MP_SAFE(pr.n) || 'Hráč'; if (nick !== this.nick) { this.nick = nick; this.drawLabel(); }
     this.target.set(+pr.p[0] || 0, +pr.p[1] || 0, +pr.p[2] || 0); this.tyaw = +pr.y || 0; this.speed = +pr.s || 0; this.weapon = pr.w; this.hp = +pr.hp || 0; this.k = +pr.k || 0;
-    if (this.first) { this.pos.copy(this.target); this.yaw = this.tyaw; this.first = false; }
+    if (this.first || this.target.distanceToSquared(this.pos)>60*60) { this.pos.copy(this.target); this.yaw = this.tyaw; this.first = false; }
     const dead = !!pr.dd; if (dead !== this.dead) { this.dead = dead; this.drawLabel(); }
     // zabil ma? / zabil som ho?
     const d = +pr.d || 0;
@@ -181,6 +337,11 @@ class RemotePlayer {
     this.yaw = smoothAngle(this.yaw, this.tyaw, 12, dt);
     const lx = W.localX(this.pos.x), lz = W.localZ(this.pos.z);
     const inVeh = !!this.veh;
+    if(this.passenger||this.veh?.key&&game.player.inVehicle?.seated&&this.veh.key===carKey(game.player.inVehicle)){
+      m.root.visible=false;this.label.visible=false;
+      if(this.vehicle)this.vehicle.visible=false;
+      return;
+    }
     m.root.visible = !inVeh;
     if (!inVeh) {
       m.root.position.set(lx, this.pos.y - 0.95, lz); m.root.rotation.set(this.dead ? -Math.PI / 2 : 0, this.yaw, 0);
@@ -198,8 +359,21 @@ class RemotePlayer {
     // vozidlo – len vizuálna kópia
     if (inVeh && this.veh.t === 'car') {
       if (!this.vehicle || this.vehicleKey !== this.veh.r + this.veh.c + ':' + this.veh.m) { this.disposeVehicle(); this.vehicle = mpProxyCar(this.veh.r === 'sedan' ? 'sedan' : 'jeep', this.veh.c | 0, this.veh.m); this.vehicleKey = this.veh.r + this.veh.c + ':' + this.veh.m; }
-      const q = this.veh.q; this.vehicle.position.set(lx, this.pos.y, lz); if (Array.isArray(q)) this.vehicle.quaternion.set(+q[0] || 0, +q[1] || 0, +q[2] || 0, +q[3] || 1).normalize();
+      const q = this.veh.q; this.vehicle.position.set(lx, this.pos.y, lz); if (Array.isArray(q)) this.vehicle.quaternion.fromArray(q).normalize();
       this.vehicle.visible = true;
+    } else if(inVeh && this.veh.t==='tank'){
+      if(this.vehicleKey!=='tank'){
+        this.disposeVehicle();
+        if(!MP_CARS.has('tank')){
+          const model=Object.create(Tank.prototype);
+          model.root=new THREE.Group();
+          model.buildModel();MP_CARS.set('tank',model.root);
+        }
+        this.vehicle=MP_CARS.get('tank').clone();
+        game.scene.add(this.vehicle);this.vehicleKey='tank';
+      }
+      this.vehicle.visible=true;this.vehicle.position.set(lx,this.pos.y,lz);
+      this.vehicle.quaternion.fromArray(this.veh.q).normalize();
     } else if (inVeh && ['heli','attack','jet'].includes(this.veh.t)) {
       if (this.vehicleKey !== this.veh.t) {
         this.disposeVehicle();
@@ -222,20 +396,105 @@ class RemotePlayer {
     this.label.material.map.dispose();
     this.label.material.dispose();
     this.disposeVehicle(); }
-  // zásah lúčom (kapsula postavy / guľa auta) – vráti vzdialenosť a či do hlavy
-  rayHit(o, d, maxD) {
-    if (this.dead) return null;
-    const W = game.world, c = new THREE.Vector3(W.localX(this.pos.x), this.pos.y, W.localZ(this.pos.z));
-    if (this.veh) { const oc = c.clone().sub(o), t = oc.dot(d); if (t < 0 || t > maxD) return null; const dist = oc.addScaledVector(d, -t).length(); return dist < 2.2 ? { t, head: false, veh: true } : null; }
-    const a = new THREE.Vector3(c.x, c.y - 0.75, c.z), b = new THREE.Vector3(c.x, c.y + 0.65, c.z);
-    // najbližšie body dvoch úsečiek
-    const u = d, v = b.clone().sub(a), w0 = o.clone().sub(a), A = 1, B = u.dot(v), C = v.dot(v), D = u.dot(w0), E = v.dot(w0), den = A * C - B * B;
-    let sc = den > 1e-6 ? (B * E - C * D) / den : 0, tc = den > 1e-6 ? (A * E - B * D) / den : 0;
-    sc = clamp(sc, 0, maxD); tc = clamp(tc, 0, 1);
-    const pc = o.clone().addScaledVector(u, sc), qc = a.clone().addScaledVector(v, tc);
-    if (pc.distanceTo(qc) > 0.34) return null;
-    return { t: sc, head: tc > 0.86, veh: false };
+  // Najprv lacný test vzdialenosti. Presný prienik overíme na animovanej
+  // geometrii hráča alebo v lokálnom priestore otočenej karosérie.
+  rayHit(ray,maxD) {
+    if(this.dead||this.passenger)return null;
+    const c=mpCenter.set(game.world.localX(this.pos.x),this.pos.y,game.world.localZ(this.pos.z));
+    const radius=this.veh?9:1.45;
+    if(ray.distanceSqToPoint(c)>radius*radius || c.distanceToSquared(ray.origin)>(maxD+radius)**2)return null;
+    if(!this.veh){
+      const mesh=this.model.skin;
+      if(!mesh)return null;
+      this.model.root.updateMatrixWorld(true);
+      mpCast.ray.copy(ray);mpCast.far=maxD;
+      mpIntersections.length=0;
+      mesh.raycast(mpCast,mpIntersections);
+      let nearest=null;
+      for(const h of mpIntersections)if(!nearest||h.distance<nearest.distance)nearest=h;
+      return nearest?.distance??null;
+    }
+    const hull=mpHull(this.veh);
+    if(!hull)return null;
+    mpInverse.fromArray(this.veh.q).normalize().invert();
+    mpLocalRay.origin.subVectors(ray.origin,c).applyQuaternion(mpInverse);
+    mpLocalRay.direction.copy(ray.direction).applyQuaternion(mpInverse);
+    let best=null;
+    for(const [x,y,z,dy,dz] of hull.boxes){
+      mpBox.min.set(-x,dy-y,dz-z);mpBox.max.set(x,dy+y,dz+z);
+      if(!mpLocalRay.intersectBox(mpBox,mpPoint))continue;
+      const t=mpPoint.distanceTo(mpLocalRay.origin);
+      if(t<=maxD&&(best===null||t<best))best=t;
+    }
+    return best;
   }
+}
+const mpCast=new THREE.Raycaster(),mpIntersections=[],mpRay=new THREE.Ray(),mpLocalRay=new THREE.Ray();
+const mpCenter=new THREE.Vector3(),mpPoint=new THREE.Vector3(),mpBox=new THREE.Box3(),mpInverse=new THREE.Quaternion();
+function mpTrace(from,to,limit,weapon,id){
+  if(!MP.room||!MP.peers.size)return null;
+  mpRay.origin.copy(from);mpRay.direction.subVectors(to,from);
+  let nearest=Math.min(limit,mpRay.direction.length()),target=null;
+  mpRay.direction.normalize();
+  for(const remote of MP.peers.values()){
+    const t=remote.rayHit(mpRay,nearest);
+    if(t!==null&&t<nearest){nearest=t;target=remote;}
+  }
+  if(!target)return null;
+  const point=mpRay.at(nearest,new THREE.Vector3());
+  if(!weapon)return point; // iba zameranie v tretej osobe
+  if(MP.room.strike){
+    MP.room.strike({id,to:target.peer,w:weapon,veh:!!target.veh,ride:target.veh?.ride,
+      at:[game.world.absX(point.x),point.y,game.world.absZ(point.z)]});
+  }else{
+    const w=game.player.weapons.find(w=>w.key===weapon);
+    if(w)MP.hits.push({i:++MP.hitId,to:target.peer,d:w.damage,veh:target.veh?1:0});
+    if(MP.hits.length>12)MP.hits.shift();
+  }
+  return point;
+}
+
+function mpCombatMessage(g,msg){
+  const p=g.player,v=p.inVehicle;
+  if(msg.gunfire){
+    const shot=msg.gunfire,[x,y,z]=shot.origin;
+    const origin=new THREE.Vector3(g.world.localX(x),y,g.world.localZ(z));
+    g.effects.flash(origin,new THREE.Vector3(...shot.dir),.5);
+    g.audio.shot(origin,shot.w);
+  }else if(msg.confirmed){
+    g.hud.hitMarker();
+    if(msg.head)g.audio.ui(1500,.05,'square',.06);
+  }else if(msg.wound){
+    const h=msg.wound;
+    if(!p.dead&&h.veh===!!v&&(!v||h.ride===v.mpRide)){
+      if(v)v.damage(h.damage,null,'pvp');else p.damage(h.damage,null);
+      if(p.dead){
+        MP.kb=h.from;
+        g.hud.message('Zabil ťa <b>'+escHtml(MP.peers.get(h.from)?.nick||'hráč')+'</b>',3);
+      }
+      MP.sendT=0;
+    }
+  }else if(msg.impact){
+    const h=msg.impact;
+    if(v&&!v.destroyed&&v.mpRide===h.ride){
+      if(h.blast){v.health=0;v.explode();}
+      else{
+        const b=v.body,[x,y,z]=h.n,u=b.velocity;
+        const dv=Math.max(0,h.speed-x*u.x-y*u.y-z*u.z);
+        u.x+=x*dv;u.y+=y*dv;u.z+=z*dv;
+        b.position.x+=x*h.shift;b.position.y+=y*h.shift;b.position.z+=z*h.shift;
+        b.aabbNeedsUpdate=true;b.wakeUp();
+        if(dv>2)g.audio.impact(v.renderPos,true);
+      }
+      MP.sendT=0;
+    }
+  }else if(msg.blast){
+    for(const [x,y,z] of msg.blast){
+      const at=new THREE.Vector3(g.world.localX(x),y,g.world.localZ(z));
+      g.effects.explosion(at,1,true);g.audio.explosion(at,1);
+    }
+  }else return false;
+  return true;
 }
 function escHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 const MP_CARS = new Map();
@@ -254,34 +513,15 @@ function mpProxyCar(variant, paint, model = -1) {
 }
 // ---------------------------------------------------------------- moje výstrely: zásah iných hráčov
 {
-  const _fire = Player.prototype.fire;
   const contact=Player.prototype.meleeContact;
   Player.prototype.meleeContact=function(w){
-    contact.call(this,w);reportHit(w);
-  };
-  Player.prototype.fire = function () {
-    if(game.wheel.open)return;
-    const w=this.weapon;
-    _fire.call(this);
-    if(!w.item&&!w.melee)reportHit(w);
-  };
-  function reportHit(w){
-    if (!MP.room) return;
-    const g = game, cam = g.camera, o = cam.position.clone(), d = cam.getWorldDirection(new THREE.Vector3());
-    const range = w.melee ? 1.8 : 400;
-    let best = null;
-    for (const [, r] of MP.peers) { const h = r.rayHit(o, d, range); if (h && (!best || h.t < best.h.t)) best = { r, h }; }
-    let end = o.clone().addScaledVector(d, best ? best.h.t : range);
-    if (best) {
-      const block = physRay(o, end, MASK_WORLD, g.player.inVehicle ? g.player.inVehicle.body : null);
-      if (block && block.dist < best.h.t - 0.3) { best = null; end = block.point.clone(); }
+    if(MP.room&&MP.peers.size){
+      const o=game.camera.position,d=game.camera.getWorldDirection(new THREE.Vector3());
+      const end=o.clone().addScaledVector(d,1.8);
+      const wall=physRay(o,end,MASK_SHOT,this.body);
+      if(mpTrace(o,end,wall?.dist??1.8,w.key))return;
     }
-    if (!w.melee) MP.shot = { q: ++MP.seq, w: w.key, f: [g.world.absX(o.x), Math.round(o.y * 100) / 100, g.world.absZ(o.z)].map((x) => Math.round(x * 100) / 100), t: [g.world.absX(end.x), Math.round(end.y * 100) / 100, g.world.absZ(end.z)].map((x) => Math.round(x * 100) / 100) };
-    if (best) {
-      const dmg = Math.round(w.damage * (best.h.head ? 2.5 : 1));
-      MP.hits.push({ i: ++MP.hitId, to: best.r.peer, d: dmg, veh: best.h.veh ? 1 : 0 }); if (MP.hits.length > 12) MP.hits.shift();
-      g.hud.hitMarker(); if (best.h.head) g.audio.ui(1500, 0.05, 'square', 0.06);
-    }
+    contact.call(this,w);
   };
 }
 // ---------------------------------------------------------------- každý snímok
@@ -463,7 +703,7 @@ class RemoteAircraft {
 //  Esc zavrie. Hra beží ďalej, nič sa nepozastaví. Zavretý chat ukazuje len správy z posledných 10 s,
 //  otvorený celú históriu (posúvanie kolieskom).
 // =====================================================================
-const CHAT = { open: false, max: 120, fade: 10000 };
+const CHAT = { open: false, max: 120, fade: 10000, readyAt: 0, pending: null };
 function chatEls() {
   if (!CHAT.el) { CHAT.el = document.getElementById('chat'); CHAT.log = CHAT.el.querySelector('.log'); CHAT.form = CHAT.el.querySelector('form'); CHAT.input = document.getElementById('chatIn'); CHAT.tip = CHAT.el.querySelector('.tip'); }
   return CHAT;
@@ -481,23 +721,57 @@ function chatOpen(g) {
   const C = chatEls(); if (CHAT.open) return;
   CHAT.open = true; g.overlay = 'chat';
   C.el.classList.add('open'); C.form.hidden = C.tip.hidden = false;
-  g.input.keys.clear(); g.input.mouse = [false, false, false];
+  g.input.keys.clear(); g.input.mouse.fill(false); g.input.endFrame();
   if (g.input.locked) document.exitPointerLock(); // kurzor kvôli ikonke odoslania; hra beží ďalej
-  C.input.value = ''; C.input.focus(); C.log.scrollTop = C.log.scrollHeight;
+  chatHint(); C.input.focus(); C.log.scrollTop = C.log.scrollHeight;
 }
 function chatClose(g, relock) {
   const C = chatEls(); if (!CHAT.open) return;
   CHAT.open = false; if (g.overlay === 'chat') g.overlay = null;
-  C.el.classList.remove('open'); C.form.hidden = C.tip.hidden = true; C.input.blur();
+  C.input.value = ''; C.el.classList.remove('open'); C.form.hidden = C.tip.hidden = true; C.input.blur();
   chatFade(); C.log.scrollTop = C.log.scrollHeight;
   if (relock && navigator.userActivation?.isActive !== false) g.input.lock();
-  else setTimeout(() => { if (g.started && !g.input.locked && !g.paused && !g.overlay) g.hud.message('Klikni myšou a môžeš sa znova rozhliadať', 2.5); }, 250);
+  setTimeout(() => { if (g.started && !g.input.locked && !g.paused && !g.overlay) g.hud.message('Klikni myšou a môžeš sa znova rozhliadať', 2.5); }, 250);
+}
+function chatHint(warning) {
+  const C = chatEls();
+  C.tip.classList.toggle('warn', !!warning);
+  C.tip.textContent = warning || C.instructions;
+}
+function chatUnconfirmed() {
+  const C = CHAT;
+  if (!C.pending) return;
+  clearTimeout(C.timer);
+  // Po výpadku nič neposielaj automaticky. Server už mohol správu prijať.
+  if (!C.input.value) C.input.value = C.pending;
+  C.pending = null;
+  chatAdd(null, 'Server nepotvrdil odoslanie správy. Skontroluj históriu chatu.');
 }
 function chatSend(g) {
-  const C = chatEls(), t = MP_SAFE(C.input.value).trim().slice(0, 160); C.input.value = '';
-  if (!t) return;
-  if (MP.room && MP.room.chat && MP.me) MP.room.chat(t);
-  else { chatAdd(MP.nick || 'Ty', t, true); if (!CHAT.soloNote) { CHAT.soloNote = true; chatAdd(null, 'Nie si pripojený k ostatným hráčom – správu vidíš len ty.'); } }
+  const C = chatEls();
+  if (!C.open) return;
+  const t = mpText(C.input.value).trim().slice(0, C.input.maxLength).replace(/[\uD800-\uDBFF]$/, '');
+  if (!t) { C.input.focus(); return; }
+  if (CITY_HOST) {
+    // Limit servera rátaj od potvrdenia, aby ani pri kolísaní latencie
+    // druhá správa neprišla príliš skoro a nezmizla bez upozornenia.
+    if (C.pending || performance.now() < C.readyAt) {
+      chatHint('Počkaj chvíľu a znova stlač Enter.');
+      C.input.focus();
+      return;
+    }
+    if (!MP.me || !MP.room?.chat(t)) {
+      chatHint('Čakám na spojenie. Správa zostala rozpísaná, skús ju odoslať znova.');
+      C.input.focus();
+      return;
+    }
+    C.pending = t;
+    C.timer = setTimeout(chatUnconfirmed, 8000);
+  } else {
+    chatAdd(MP.nick || 'Ty', t, true);
+    if (!C.soloNote) { C.soloNote = true; chatAdd(null, 'Hráš bez chatového servera. Správy vidíš len ty.'); }
+  }
+  chatClose(g, true);
 }
 function chatFade() {
   const now = performance.now();
@@ -505,17 +779,28 @@ function chatFade() {
 }
 window.addEventListener('city-enter', () => {
   const g = game, C = chatEls();
-  C.form.addEventListener('submit', (e) => { e.preventDefault(); chatSend(g); chatClose(g, true); });
-  C.input.addEventListener('keydown', (e) => {
-    e.stopPropagation(); // písanie nesmie ovládať hru ani menu
-    if (e.code === 'Escape') { e.preventDefault(); chatClose(g, false); }
-  });
+  C.instructions = C.tip.textContent;
+  C.form.addEventListener('submit', (e) => { e.preventDefault(); chatSend(g); });
+  C.input.addEventListener('input', () => { if (C.tip.classList.contains('warn')) chatHint(); });
+  // Klik na históriu alebo plátno nemá odobrať klávesnicu rozpracovanej správe.
+  window.addEventListener('mousedown', (e) => {
+    if (C.open && e.target !== C.input) { e.preventDefault(); C.input.focus(); }
+  }, true);
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyC' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || CHAT.open) return;
+    if (C.open) {
+      e.stopImmediatePropagation();
+      if (e.isComposing) return;
+      if (e.code === 'Escape') { e.preventDefault(); chatClose(g, false); }
+      else if (e.code === 'Tab') {
+        e.preventDefault();
+        (e.target === C.input ? C.form.querySelector('button') : C.input).focus();
+      }
+      return;
+    }
+    if (e.code !== 'KeyC' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!g.started || g.paused || g.overlay || g.mapOpen) return;
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     e.preventDefault(); e.stopImmediatePropagation(); chatOpen(g);
   }, true);
   setInterval(() => { if (!CHAT.open) chatFade(); }, 1000);
-  chatAdd(null, 'Chat: stlač C a píš, Enter odošle, Esc zavrie.');
 }, { once: true });

@@ -1,3 +1,5 @@
+import { Seats } from './seats.js';
+import { collisions, combat, recordMotion } from '../server/combat.js';
 import {createServer} from 'node:http';
 import {readFileSync,createReadStream,existsSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
@@ -106,10 +108,13 @@ const server=createServer(async(req,res)=>{
 });
 
 // Oddelený kanál pre polohu a vizuály. Ekonomika sa medzi hráčmi nezdieľa.
+const cleanNick=n=>String(n||'').replace(/[<>\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g,'').trim().slice(0,16);
 const room=new WebSocketServer({noServer:true,maxPayload:4096});
 server.on('upgrade',(req,socket,head)=>{
-  if(new URL(req.url,'http://x').pathname!=='/room'||req.headers.origin!==origin||room.clients.size>=24)return socket.destroy();
-  const identity=lookup.get(session(req),Date.now())?.name;
+  const url=new URL(req.url,'http://x');
+  if(url.pathname!=='/room'||req.headers.origin!==origin||room.clients.size>=24)return socket.destroy();
+  // Po pripojení alebo obnove môže chat predbehnúť prvú polohu hráča.
+  const identity=lookup.get(session(req),Date.now())?.name || cleanNick(url.searchParams.get('n'));
   room.handleUpgrade(req,socket,head,ws=>{ws.name=identity;room.emit('connection',ws,req);});
 });
 const vector=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<100000);
@@ -122,7 +127,7 @@ function state(s){
   let vehicle=null;
   if(vector(v?.q,4)){
     if(v.t==='car')vehicle=car(v);
-    else if(['jet','heli','attack'].includes(v.t)){
+    else if(['jet','heli','attack','tank'].includes(v.t)){
       vehicle={t:v.t,q:v.q,power:unit(v.power),gear:unit(v.gear)};
       if(v.t==='heli'&&vector(v.hook,3)&&Math.hypot(...v.hook)<=26){
         vehicle.hook=v.hook;
@@ -132,18 +137,23 @@ function state(s){
   }
   const w=['rifle','pistol','knife','vodka','torch','fist'].includes(s.w)?s.w:'fist';
   const punch=w==='fist'&&Number.isFinite(s.punch)?Math.max(-1,Math.min(1,s.punch)):0;
-  return {p:s.p,w,punch,look:Number.isInteger(s.look)&&s.look>=0&&s.look<14?s.look:0,n:String(s.n||'').replace(/[<>\x00-\x1f]/g,'').slice(0,16),o:s.o|0,
+  return {p:s.p,w,punch,look:Number.isInteger(s.look)&&s.look>=0&&s.look<14?s.look:0,n:cleanNick(s.n),o:s.o|0,
     s:Number.isFinite(s.s)?Math.max(0,Math.min(500,s.s)):0,y:Number.isFinite(s.y)?s.y:0,
     dd:s.dd?1:0,hp:Math.max(0,Math.min(100,s.hp|0)),
     v:vehicle};
 }
+const seats=new Seats();
+function members(){return Array.from(room.clients,ws=>[ws,ws]);}
 room.on('connection',ws=>{
+  ws.on('close',()=>seats.leave(ws,members()));
   ws.id=randomUUID();ws.alive=true;ws.on('pong',()=>ws.alive=true);
   ws.on('error',()=>ws.terminate());
   ws.send(JSON.stringify({id:ws.id}));
   ws.on('message',(msg,binary)=>{
     if(binary||msg.length>4096)return;
     let data;try{data=JSON.parse(msg);}catch{ws.close(1007);return;}
+    if(data?.seat)return seats.request(ws,ws,data.seat,state,members());
+    if(data?.strike||data?.shot)return combat(ws,ws,data,members());
     // chat: rozošle sa hneď všetkým, najviac jedna správa za 0,7 s
     if(data&&typeof data.chat==='string'){
       const t=data.chat.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g,'').trim().slice(0,160);
@@ -155,10 +165,13 @@ room.on('connection',ws=>{
     }
     if(Date.now()-(ws.last||0)<45)return;
     ws.last=Date.now();
-    ws.current=state(data);if(ws.current&&ws.name)ws.current.n=ws.name;
+    const next=state(data);
+    if(next&&ws.name)next.n=ws.name;
+    seats.update(ws,next,data,recordMotion);
   });
 });
 setInterval(()=>{
+  collisions(members());
   const players=[];
   for(const ws of room.clients)if(ws.readyState===1&&ws.current)players.push({peer:ws.id,kind:'viewer',presence:ws.current});
   const payload=JSON.stringify({players});

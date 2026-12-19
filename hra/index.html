@@ -174,21 +174,25 @@
   #weapon { top:44px; transform-origin:top right; transform:scale(.8) }
   #mplist { position:absolute; left:var(--gap); top:var(--mpTop,52px); font-size:12px; line-height:1.4; background:#081421ac; padding:6px 11px; border-radius:8px; min-width:150px; max-width:230px; pointer-events:none; color:#e7f6ff }
   #mplist[hidden] { display:none }
-  #chat { position:absolute; left:var(--gap); bottom:calc(36px + var(--mapSize) + 30px); width:min(420px,42vw); font:500 13px/1.4 "Segoe UI",system-ui,sans-serif; color:#fff; pointer-events:none; z-index:3 }
-  #chat .log { max-height:min(32vh,260px); overflow:hidden; display:flex; flex-direction:column; gap:2px }
-  #chat .log > div { flex:none; background:#000000a0; padding:2px 8px; border-radius:3px; text-shadow:0 1px 2px #000; overflow-wrap:anywhere }
+  #chat { position:absolute; left:var(--gap); bottom:calc(var(--mapSize) + 60px); width:min(clamp(220px,27vw,244px),calc(100vw - 2 * var(--gap))); font:400 11px/14px "Segoe UI",system-ui,sans-serif; color:#f3f3f3; pointer-events:none; z-index:3 }
+  #chat .log { max-height:min(16vh,84px); overflow:hidden; display:flex; flex-direction:column; gap:1px }
+  #chat .log > div { flex:none; padding:1px 4px; overflow-wrap:anywhere }
+  #chat:not(.open) .log > div { align-self:flex-start; max-width:100%; box-sizing:border-box; background:#111214a6; border-radius:3px }
   #chat:not(.open) .log > div.old { display:none }
-  #chat .log b { color:#7fe3ff; margin-right:6px } #chat .log .mine b { color:#defe58 } #chat .log .sys { color:#c9d3da; font-style:italic }
-  #chat.open { pointer-events:auto }
-  #chat.open .log { overflow-y:auto; background:#00000059; border-radius:6px; padding:4px; scrollbar-width:thin }
-  #chat .bar { display:flex; gap:4px; margin-top:4px }
-  #chat .bar[hidden],#chat .tip[hidden] { display:none }
-  #chat input { flex:1; min-width:0; background:#000000c0; color:#fff; border:1px solid #ffffff55; border-radius:4px; padding:7px 9px; font:inherit; outline:none; user-select:text }
-  #chat input:focus { border-color:#defe58 }
-  #chat .bar button { width:40px; border:0; border-radius:4px; background:#defe58; color:#141912; font:700 16px Arial; cursor:pointer }
-  #chat .bar button:hover { background:#fff }
-  #chat .tip { font-size:11px; color:#d6dee4; margin-top:3px; text-shadow:0 1px 2px #000 }
-  #chat .tip b { color:#defe58 }
+  #chat .log b { color:#c6d3df; font-weight:600; margin-right:4px }
+  #chat .log .mine b { color:#dfd3bf }
+  #chat .log .sys { color:#c7c7c7; font-style:italic }
+  #chat.open { pointer-events:auto; background:#141517df; padding:3px; box-sizing:border-box; border-radius:5px }
+  #chat.open .log:not(:empty) { max-height:clamp(36px,calc(100vh - var(--mapSize) - 190px),min(21vh,126px)); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; margin-bottom:2px }
+  #chat form { display:flex; height:26px; border-radius:4px; background:#ffffff0d; box-shadow:inset 0 0 0 1px #ffffff38 }
+  #chat form:focus-within { box-shadow:inset 0 0 0 1px #ffffff65 }
+  #chat form[hidden],#chat .tip[hidden],#chat .tip:not(.warn) { display:none }
+  #chat input { flex:1; min-width:0; background:none; color:#fff; border:0; padding:0 6px; font:inherit; outline:none; user-select:text }
+  #chat input::placeholder { color:#bdbdbd }
+  #chat form button { display:grid; place-items:center; width:26px; padding:0; border:0; border-radius:4px; background:none; color:#ddd; cursor:pointer }
+  #chat form button:hover,#chat form button:focus-visible { background:#ffffff1a; color:white }
+  #chat .tip { font-size:10.5px; color:#bbb; margin:3px 3px 0 }
+  #chat .tip.warn { color:#ebd6b7 }
   @media (max-height:600px) { body:has(#chat.open) #mplist { visibility:hidden } }
   #mplist .h { color:#7fe3ff; font-weight:700; letter-spacing:.1em; font-size:10.5px; margin-bottom:2px }
   #mplist .r { display:flex; justify-content:space-between; gap:12px; white-space:nowrap }
@@ -310,12 +314,12 @@
 <div id="hud" class="hidden">
   <div id="crosshair" style="display:none"></div>
   <div id="stars" class="shadowtxt"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
-  <div id="hint" class="shadowtxt">P · Mobil　 M · Mapa　 H · Ovládanie</div>
+  <div id="hint" class="shadowtxt">P · Mobil　 M · Mapa　 H · Ovládanie　 C · Chat</div>
   <div id="dispatch"></div>
   <div id="godmode"><b>Smrteľný</b><span>N · nesmrteľnosť</span></div>
   <div id="chat"><div class="log" role="log" aria-live="polite"></div>
-    <form class="bar" hidden><input id="chatIn" maxlength="160" autocomplete="off" spellcheck="false" placeholder="Napíš správu…" aria-label="Správa do chatu"><button type="submit" aria-label="Odoslať" title="Odoslať">➤</button></form>
-    <div class="tip" hidden><b>Enter</b> alebo ➤ odoslať · <b>Esc</b> zavrieť · koliesko posúva históriu</div></div>
+    <form hidden><input id="chatIn" title="Enter odošle správu, Esc zavrie chat" maxlength="160" autocomplete="off" spellcheck="false" placeholder="Napíš správu…" aria-label="Správa do chatu"><button type="submit" aria-label="Odoslať" title="Odoslať"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 4l18 8-18 8 3-8zM6 12h15"/></svg></button></form>
+    <div class="tip" role="status" hidden>Enter · odoslať　 Esc · zavrieť</div></div>
   <div id="street" class="shadowtxt"></div>
   <div id="navinfo" class="shadowtxt"></div>
   <div id="zone" class="shadowtxt hidden">⚠ ZAKÁZANÁ ZÓNA ⚠</div>
@@ -473,7 +477,8 @@
         <tr><td>1 / 2</td><td>puška / pištoľ</td></tr>
         <tr><td>Koliesko / Tab</td><td>prepínať zbrane / podržať pre koleso predmetov</td></tr>
         <tr><td>F</td><td>nastúpiť / vystúpiť</td></tr>
-        <tr><td>F pri cudzom aute</td><td>ukradnúť auto (vodiča vyhodí)</td></tr>
+        <tr><td>F pri aute</td><td>prvý šoféruje, ďalší traja sú spolujazdci</td></tr>
+        <tr><td>C</td><td>chat · Enter alebo ➤ odošle správu, Esc zavrie</td></tr>
         <tr><td>M</td><td>mapa – klik nastaví cieľ, trasa na minimape</td></tr>
         <tr><td>F9</td><td>obnoviť celú mapu</td></tr>
         <tr><td>3 / 5</td><td>nôž / prázdne ruky</td></tr>
@@ -503,7 +508,7 @@
         <tr><td>↑ / ↓</td><td>nos dole / hore, pri vzlete drž W + ↓</td></tr>
         <tr><td>← / →</td><td>obrat okolo pozdĺžnej osi (drž = aj 360°), po pustení náklon ostane · A/D mierna zákruta (35°) · max. 448 km/h</td></tr>
         <tr><td>Myš</td><td>zvonka oblet kamery 360°, v kokpite voliteľne knipel</td></tr>
-        <tr><td>Shift / Ctrl (C)</td><td>nastaviť vyšší / nižší ťah motora</td></tr>
+        <tr><td>Shift / Ctrl</td><td>nastaviť vyšší / nižší ťah motora</td></tr>
         <tr><td>Q / E</td><td>smerovka, na zemi predné koleso</td></tr>
         <tr><td>B</td><td>pomalé rolovanie z hangára, vypne sa plynom alebo brzdou</td></tr>
         <tr><td>R</td><td>brzdy kolies / aerodynamická brzda vo vzduchu</td></tr>
@@ -520,7 +525,7 @@
         <tr><td>A / D</td><td>riadenie na zemi, zákruta vo vzduchu</td></tr>
         <tr><td>↓ / ↑</td><td>stúpanie / klesanie (ako stíhačka: ↓ = hore), po pustení drží výšku</td></tr>
         <tr><td>← / →</td><td>náklon a let do strany – len kým držíš</td></tr>
-        <tr><td>Shift / Ctrl (C)</td><td>zvislý vzlet / pristátie bez náklonu</td></tr>
+        <tr><td>Shift / Ctrl</td><td>zvislý vzlet / pristátie bez náklonu</td></tr>
         <tr><td>R</td><td>brzda na zemi, spomalenie vo vzduchu</td></tr>
         <tr><td>Q / E</td><td>otáčanie</td></tr>
         <tr><td>T</td><td>Byvol · spustiť magnet / odpojiť auto / navinúť</td></tr>
@@ -3564,6 +3569,12 @@ class Projectiles {
     p.owner = opts.owner || null;
     p.ownerBody = opts.ownerBody || null;
     p.ownerChar = opts.ownerChar || null;
+    p.mpWeapon = kind==='bullet' && p.ownerChar===game.player ? game.player.weapon.key : null;
+    if(p.mpWeapon && MP.room?.shot){
+      p.mpId=++MP.seq;
+      MP.room.shot({id:p.mpId,w:p.mpWeapon,dir:vel.clone().normalize().toArray(),
+        origin:[game.world.absX(pos.x),pos.y,game.world.absZ(pos.z)]});
+    }
     p.tracer = opts.tracer !== undefined ? opts.tracer : true;
     p.grav = opts.grav !== undefined ? opts.grav : (kind === 'bullet' ? 0.3 : 1);
     p.radius = opts.radius || 0; p.impulse = opts.impulse || 0; p.size = opts.size || 1;
@@ -3602,7 +3613,10 @@ class Projectiles {
       const hit = physRay(p.prev, p.pos, MASK_SHOT, p.ownerBody);
       const ch = segCharacterHit(p.prev, p.pos, p.team === 'neutral' ? null : p.team, p.ownerChar);
       let done = false;
-      if (ch && (!hit || ch.point.distanceTo(p.prev) < hit.dist)) {
+      // Použi skutočný úsek dráhy po rozptyle a gravitácii. Kryt zastaví strelu.
+      if (p.mpWeapon && mpTrace(p.prev,p.pos,Math.min(hit?.dist??Infinity,ch?ch.point.distanceTo(p.prev):Infinity),p.mpWeapon,p.mpId)) {
+        done = true;
+      } else if (ch && (!hit || ch.point.distanceTo(p.prev) < hit.dist)) {
         this._hitChar(p, ch); done = true;
       } else if (hit) {
         this._hitBody(p, hit); done = true;
@@ -4153,6 +4167,7 @@ class Player extends Character {
     const ch = segCharacterHit(from, to, 'player', this);
     let target = hit ? hit.point.clone() : to.clone();
     if (ch && (!hit || ch.point.distanceTo(from) < hit.dist)) target = ch.point.clone();
+    target = mpTrace(from,target,400) || target;
     const muzzle = this.model.muzzle.getWorldPosition(new THREE.Vector3());
     // ak je bod za postavou (veľmi blízko), mier rovno od kamery
     const dir = target.sub(muzzle);
@@ -6445,18 +6460,6 @@ class CameraRig {
       cam.up.set(0, 1, 0);
       cam.lookAt(_v4.copy(want).add(f));
       cam.near = 0.1;
-    } else if (v.paint && v.camMode==='cockpit') {
-      this.mode='cockpit';
-      const dash=v.dashboard();
-      dash.panel.visible=true;
-      dash.wheel.rotation.z=v.steerVal*3;
-      dash.needle.rotation.z=2.09-clamp(v.speed*3.6/240,0,1)*4.18;
-      dash.rpm.rotation.z=2.09-clamp(v.rpm/7500,0,1)*4.18;
-      v.look=clamp((v.look||0)-mouseDX,-1.21,1.21);
-      v.tilt=clamp((v.tilt||0)-mouseDY,-.28,.27);
-      cam.position.set(-.34,.602,.115).applyQuaternion(v.renderQuat).add(v.renderPos);
-      cam.quaternion.copy(v.renderQuat); cam.rotateY(v.look); cam.rotateX(-.095+v.tilt);
-      targetFov=74;cam.near=.038;
     } else if (v.type === 'heli' && v.camMode === 'cargo') {
       // Stabilizovaná kamera na spodku trupu. Vrch záberu vždy ukazuje smer nosa.
       this.mode = 'cargo';
@@ -7208,11 +7211,12 @@ class Game {
     };
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === this.canvas;
+      if (locked && this.overlay === 'chat') { document.exitPointerLock(); return; }
       if (locked && this.overlay === 'debug' && performance.now() < (this.noLockUntil || 0)) { document.exitPointerLock(); return; }
       if (locked) { $('pause').classList.add('hidden'); this.paused = false; if (this.overlay === 'help') this.showHelp(false, true); this.audio.setVolume(this.settings.volume); }
       else if (this.started && !this.overlay) { this.paused = true; $('pause').classList.remove('hidden'); this.audio.setVolume(0); }
     });
-    this.canvas.addEventListener('click', () => { if (this.started && !this.input.locked && !this.paused) this.input.lock(); });
+    this.canvas.addEventListener('click', () => { if (this.started && !this.input.locked && !this.paused && this.overlay !== 'chat') this.input.lock(); });
     // klávesy, keď je hra pozastavená (pointer lock uvoľnený)
     window.addEventListener('keydown', (e) => {
       if (!this.started || (this.input.locked && !this.paused)) return;
@@ -7295,6 +7299,8 @@ class Game {
     return best;
   }
   enterVehicle(v) {
+    if(v.type==='car')v.camMode='chase';
+    v.mpRide=MP.ride=(MP.ride|0)+1;
     const p = this.player;
     if (v.traffic) v.traffic.detach();
     if (v===this.phone?.personal && this.waypoint?.label==='Moje auto'){
@@ -7335,12 +7341,13 @@ class Game {
     this.physics.addBody(p.body);
     p.syncPrev(); p.renderPos.copy(pos);
     p.setVisible(true);
+    releaseSeat(this,v);
     this.cameraRig.yaw = Math.atan2(-v.forward(_v1).x, -v.forward(_v1).z);
   }
   // spojité ovládanie vozidla hráčom
   fillPlayerCtrl(dt) {
     const p = this.player, v = p.inVehicle, inp = this.input;
-    if (!v) return;
+    if (!v||v.passenger) return;
     const c = v.ctrl;
     c.hasAim = true; c.aimPoint.copy(this.cameraRig.aimPoint);
     if(v.weapons){
@@ -7440,6 +7447,11 @@ class Game {
       b.aabbNeedsUpdate = true;
     }
     if (this.player.inVehicle) { this.player.body.position.x += dx; this.player.body.position.z += dz; }
+    const passenger=this.player.inVehicle;
+    if(passenger?.passenger){
+      passenger.body.position.x+=dx;passenger.body.position.z+=dz;
+      passenger.shift(dx,dz);
+    }
     this.world.onShift(dx, dz);
     this.base.onShift(dx, dz);
     if (this.city) this.city.onShift();
@@ -7485,31 +7497,33 @@ class Game {
     if (inp.hit('F9')) this.resetMap();
     if (inp.hit('KeyM') && inp.locked) this.toggleMap(true);
     if (inp.hit('KeyN') && !p.dead) this.setGod(!this.god);
-    if (inp.hit('KeyV') && p.inVehicle?.paint) {
-      const car=p.inVehicle;
-      car.camMode=car.camMode==='cockpit'?'chase':'cockpit';
-      car.look=car.tilt=0;
-      if(car.dash)car.dash.panel.visible=car.camMode==='cockpit';
-    }
     if (inp.hit('KeyL')&&this.player.weapon.key==='torch') this.toggleFlashlight();
     // --- nastupovanie / vystupovanie
     if (!p.dead) {
       if (p.inVehicle) {
         if (inp.hit('KeyF')) this.exitVehicle(false);
-        else {
+        else if(!p.inVehicle.passenger) {
           const v = p.inVehicle;
           if (v.handleInput) v.handleInput(inp);
           if ((v.type === 'car' || v.type === 'tank') && v.flipTimer > 3) { this.hud.prompt('<b>[R]</b> Postaviť vozidlo'); if (inp.hit('KeyR')) v.unflip(); }
         }
       } else {
         const nv = this.nearestVehicle();
-        if (nv) {
-          this.hud.prompt(nv.isBus && nv.traffic ? '<b>[F]</b> Uniesť autobus (vodič a cestujúci utečú)' : nv.traffic ? '<b>[F]</b> Ukradnúť auto (vyhodiť vodiča)' : nv.parked && !nv.stolen ? '<b>[F]</b> Ukradnúť zaparkované auto' : `<b>[F]</b> Nastúpiť – ${nv.name}`);
-          if (inp.hit('KeyF')) this.enterVehicle(nv);
+        const remote=remoteCar(this,nv);
+        if(remote){
+          this.hud.prompt('<b>[F]</b> Nastúpiť ako spolujazdec');
+          if(inp.hit('KeyF'))requestSeat(this,null,remote);
+        }else if (nv) {
+          this.hud.prompt(nv.isBus && nv.traffic ? '<b>[F]</b> Uniesť autobus (vodič a cestujúci utečú)' : nv.traffic ? '<b>[F]</b> Ukradnúť auto (vyhodiť vodiča)' : nv.parked && !nv.stolen ? '<b>[F]</b> Nastúpiť ako vodič' : `<b>[F]</b> Nastúpiť – ${nv.name}`);
+          if(inp.hit('KeyF')&&!this.boarding){
+            if(MP.room?.seat&&nv.type==='car'&&!nv.isBus)requestSeat(this,nv,null);
+            else this.enterVehicle(nv);
+          }
         }
       }
     }
-    this.fillPlayerCtrl(dt);
+    if(p.inVehicle?.passenger)followDriver(this,p.inVehicle,dt);
+    else this.fillPlayerCtrl(dt);
     // --- AI rozhodovanie
     for (const s of this.soldiers) s.think(dt);
     if (CITY_AI) { this.civMgr.update(dt); this.trafficMgr.update(dt); }
@@ -11468,7 +11482,7 @@ class ParkedManager {
       const slots=this.sectors.get(i*100003+j);
       if(!slots)continue;
       for(const slot of slots){
-        if(!slot.taken||slot.used||slot.blocked)continue;
+        if(!slot.taken||slot.used||slot.blocked||occupiedCars.has(bayKey(slot.x,slot.z)))continue;
         const d=(slot.x-x)**2+(slot.z-z)**2;
         if(d<155**2&&d>7**2)choices.push({slot,d});
       }
@@ -17693,6 +17707,31 @@ function deadDriverTick(car, dt) {
   };
 }
 
+// Rovnaké rozmery ako v Cannon telách. Polovičné rozmery a lokálny posun Y, Z.
+const mpFleet = [
+  [1.997,1.289,4.446,.699,1340],[2.13,1.431,4.96,.703,1815],
+  [2.227,1.703,5.001,.744,2315],[2.151,1.261,4.492,.711,1539],
+  [2.13,1.496,5.304,.691,2070],[1.994,1.369,4.69,.709,1703],
+  [1.966,1.2,4.424,.661,1580],[2.171,1.807,4.868,.758,2178],
+  [2.109,1.472,4.709,.686,1480]
+].map(([w,h,l,base,mass])=>{
+  const belt=h*.64;
+  return {mass,boxes:[[w*.445,(belt-.13)/2,l/2,(belt+.13)/2-base,0],
+    [w*.36,(h-belt)/2,l*.235,(h+belt)/2-base,.24]]};
+});
+const mpHulls = {
+  sedan:{mass:1350,boxes:[[.88,.4,2.3,-.12,0],[.78,.22,1,.52,.3]]},
+  jeep:{mass:1800,boxes:[[.95,.42,2.15,.25,0],[.85,.35,.9,.95,.35]]},
+  tank:{mass:50000,boxes:[[1.8,.55,4,.2,0],[1.3,.42,1.7,1.17,.3]]},
+  jet:{mass:12000,boxes:[[.85,.72,5.6,0,-1.6],[.6,.4,1.9,.3,5.6],[5.3,.12,1.7,-.1,1.2],[.08,1.2,1.1,1.6,5.8]]},
+  heli:{mass:15000,boxes:[[1.35,1.35,7.2,.1,0],[.8,1,1.3,1.7,5.4]]},
+  attack:{mass:6200,boxes:[[.7,.9,3.4,.1,-.6],[.25,.4,2.8,.5,5.2]]}
+};
+export function mpHull(v){
+  if(v.t==='car')return v.r==='sedan' ? mpFleet[v.m] || mpHulls.sedan : mpHulls.jeep;
+  return mpHulls[v.t];
+}
+
 // Samostatný server je voliteľný. Statická stránka neotvára žiadny socket.
 const CITY_HOST = window.cityAccount;
 function cityConnect(g,status){
@@ -17711,11 +17750,34 @@ function cityConnect(g,status){
       socket.send(data);
       repeated=last===data;
       last=data;sent=now;
-    },chat(t){if(socket.readyState===1)socket.send(JSON.stringify({chat:t}));}};
+    },seat(seat){
+      if(socket.readyState!==WebSocket.OPEN)return false;
+      socket.send(JSON.stringify({seat}));
+      return true;
+    },shot(shot){
+      if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({shot}));
+    },strike(h){
+      if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({strike:h}));
+    },chat(t){
+      if(socket.readyState!==WebSocket.OPEN || socket.bufferedAmount>=16384)return false;
+      socket.send(JSON.stringify({chat:t}));
+      return true;
+    }};
     socket.onmessage=({data})=>{
       if(stopped)return;
       const msg=JSON.parse(data);
-      if(msg.chat){if(g.started)chatAdd(msg.chat.n,msg.chat.t,msg.chat.id===MP.me);return;}
+      if(g.started&&msg.seat)return seatMessage(g,msg.seat);
+      if(g.started&&mpCombatMessage(g,msg))return;
+      if(msg.chat){
+        const mine=msg.chat.id===MP.me;
+        if(mine && CHAT.pending===msg.chat.t){
+          clearTimeout(CHAT.timer);
+          CHAT.pending=null;
+          CHAT.readyAt=performance.now()+700;
+        }
+        if(g.started)chatAdd(msg.chat.n,msg.chat.t,mine);
+        return;
+      }
       // Počas pauzy sa neposielajú polohy, ale spojenie stále žije.
       if(msg.ping && socket.readyState===WebSocket.OPEN)socket.send('pong');
       if(msg.id){MP.me=msg.id;if(msg.n)MP.nick=MP_SAFE(msg.n);MP.room=transport;delay=1500;status('online');return;}
@@ -17731,7 +17793,10 @@ function cityConnect(g,status){
     };
     socket.onclose=()=>{
       if(stopped)return;
+      chatUnconfirmed();
       MP.room=null; MP.me=null;
+      g.boarding=null;
+      if(g.player.inVehicle?.seated)g.exitVehicle(false);
       g.mpPeers({peers:[],left:[...MP.peers.keys()].map(peer=>({peer}))});
       status('offline');
       retry=setTimeout(connect,delay); delay=Math.min(delay*2,30000);
@@ -17751,7 +17816,8 @@ function cityConnect(g,status){
 //  prezývka bez ukladania, hráči na mape, avatary s menom, PvP streľba, zabitia
 // =====================================================================
 const MP = { room: null, status: 'offline', nick: '', me: null, peers: new Map(), seq: 0, hits: [], hitId: 0, processed: new Set(), kills: 0, deaths: 0, sendT: 0, shot: null, kb: null, seed: Math.floor(Math.random() * 1e9), deadPrev: false };
-const MP_SAFE = (s) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').slice(0, 16);
+const mpText = (s) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '');
+const MP_SAFE = (s) => mpText(s).slice(0, 16);
 function mpSeeded(seed, fn) { const r = Math.random, m = mulberry32(seed); Math.random = m; try { return fn(); } finally { Math.random = r; } }
 Game.prototype.initMultiplayer = function () {
   MP.nick=MP_SAFE(document.getElementById('nick').value).trim()||'Hráč'+randInt(1000,9999);
@@ -17788,12 +17854,14 @@ Game.prototype.initMultiplayer = function () {
 };
 // ---------------------------------------------------------------- odosielanie stavu (presence ~15×/s)
 Game.prototype.mpSend = function (dt) {
-  if (!MP.room || !this.started) return;
+  if (!MP.room || !this.started || this.player.inVehicle?.passenger) return;
   MP.sendT -= dt; if (MP.sendT > 0) return; MP.sendT = 0.066;
   const p = this.player, v = p.inVehicle, src = v ? v.renderPos : p.renderPos, R = (x) => Math.round(x * 100) / 100;
   const st = { n: MP.nick, look:selectedLook, punch:p.weapon.key==='fist'?this.vm2.side*this.vm2.swing:0, o: MP.seed, p: [R(this.world.absX(src.x)), R(src.y), R(this.world.absZ(src.z))], y: R(v ? Math.atan2(-v.forward(_v1).x, -v.forward(_v1).z) : this.cameraRig.yaw), pi: R(this.cameraRig.pitch),
     s: R(v ? v.speed : Math.hypot(p.body.velocity.x, p.body.velocity.z)), w: p.weapon.key, hp: Math.round(p.health), dd: p.dead ? 1 : 0, k: MP.kills, d: MP.deaths, kb: MP.kb, hit: MP.hits.slice(-10), sh: MP.shot };
   if (v) { const q = v.renderQuat; st.v = { t: v.type, r: v.variant || '', m:v.spec?.id, c: v.paintIdx || 0, q: [R(q.x), R(q.y), R(q.z), R(q.w)] }; } else st.v = null;
+  if(v?.seated){st.v.key=carKey(v);st.v.health=v.health;}
+  if(v){st.v.ride=v.mpRide;st.v.vel=[R(v.body.velocity.x),R(v.body.velocity.y),R(v.body.velocity.z)];}
   if (v && (v.type==='jet' || v.type==='heli' || v.type==='attack')) {
     st.v.power = R(v.type==='jet' ? v.throttle : v.rpm);
     st.v.gear = R(v.gearPos ?? 1);
@@ -17809,13 +17877,140 @@ Game.prototype.mpSend = function (dt) {
   MP.room.presence(st).catch(() => {});
 };
 // ---------------------------------------------------------------- príjem
+// Jedno auto má rovnaký kľúč aj pri inom poradí streamovania parkovacích miest.
+const occupiedCars=new Set();
+function bayKey(x,z){return Math.round(x*100)+':'+Math.round(z*100);}
+function carKey(v){return v.sharedKey||bayKey(v.spawn.ax,v.spawn.az);}
+function remoteCar(g,near){
+  if(!MP.room?.seat)return null;
+  const p=g.player.body.position,W=g.world;
+  // Pri dverách obsadeného auta uprednostni spolujazdu pred susedným státím.
+  let dist=near?Math.min(4.2,Math.max(2.4,p.distanceTo(near.body.position))):4.2,best=null;
+  for(const r of MP.peers.values()){
+    if(r.passenger||r.dead||r.veh?.t!=='car'||!r.veh.key)continue;
+    const d=Math.hypot(W.absX(p.x)-r.target.x,p.y-r.target.y,W.absZ(p.z)-r.target.z);
+    if(d<dist){dist=d;best=r;}
+  }
+  return best;
+}
+function requestSeat(g,local,remote){
+  if(g.boarding)return;
+  const key=remote?remote.veh.key:carKey(local);
+  const req={key,action:'join'};
+  if(!remote){
+    const b=local.body,q=b.quaternion;
+    req.pose={p:[g.world.absX(b.position.x),b.position.y,g.world.absZ(b.position.z)],
+      v:{t:'car',r:local.variant,c:local.paintIdx,m:local.spec?.id,q:[q.x,q.y,q.z,q.w],ride:(MP.ride|0)+1}};
+  }
+  g.mpSend(1);
+  if(MP.room.seat(req))g.boarding={key,local};
+}
+function placeCar(g,v,pose,dt){
+  const [x,y,z]=pose.p, W=g.world,b=v.body;
+  const t=dt?1-Math.exp(-18*dt):1;
+  b.position.x+=(W.localX(x)-b.position.x)*t;
+  b.position.y+=(y-b.position.y)*t;
+  b.position.z+=(W.localZ(z)-b.position.z)*t;
+  v.renderQuat.slerp(_q1.fromArray(pose.v.q).normalize(),t);
+  b.quaternion.copy(v.renderQuat);
+  b.velocity.set(...(pose.v.velocity||[0,0,0]));
+  if(Number.isFinite(pose.v.health))v.health=pose.v.health;
+  b.aabbNeedsUpdate=true;
+  v.syncPrev();v.interpolate(1);v.updateWheels();
+}
+function sharedCar(g,key,pose){
+  const [x,z]=key.split(':').map(n=>Number(n)/100);
+  const v=new Car(x,z,0,false,pose.v.r,pose.v.c,pose.v.m);
+  v.sharedKey=key;v.stolen=true;v.parked=true;
+  placeCar(g,v,pose);
+  return v;
+}
+function releaseSeat(g,v){
+  if(!v.seated)return;
+  MP.room?.seat?.({action:'leave',destroyed:v.destroyed});
+  v.seated=false;
+  if(v.passenger)v.remove();
+}
+function seatMessage(g,seat){
+  const p=g.player,req=g.boarding;
+  g.boarding=null;
+  if(seat.reason){
+    g.hud.message(seat.reason==='full'?'Auto je plné (4/4)':'Nastúpenie nie je možné. Príď bližšie.',2);
+    return;
+  }
+  if(seat.park){
+    if(!g.vehicles.some(v=>v.type==='car'&&carKey(v)===seat.key)){
+      const car=sharedCar(g,seat.key,seat.pose);
+      car.ctrl.handbrake=true;
+      g.vehicles.push(car);g.parkedMgr.list.push(car);
+    }
+    return;
+  }
+  let v=p.inVehicle;
+  if(seat.wreck){
+    if(v?.passenger&&carKey(v)===seat.key){
+      const pos=v.renderPos.clone();
+      g.exitVehicle(true);p.die(null);
+      g.effects.explosion(pos,1,true);g.audio.explosion(pos,1);
+    }
+    return;
+  }
+  if(!v){
+    if(!req)return;
+    if(p.dead||req.key!==seat.key||g.overlay){
+      MP.room.seat({action:'leave'});return;
+    }
+    if(seat.index===0&&req.local&&g.vehicles.includes(req.local))v=req.local;
+    else{
+      if(req.local&&g.vehicles.includes(req.local))req.local.remove();
+      v=sharedCar(g,seat.key,seat.pose);
+      if(seat.index===0){g.vehicles.push(v);g.parkedMgr.list.push(v);}
+      else v.vehicle.removeFromWorld(g.physics);
+    }
+    v.seated=true;
+    v.passenger=seat.index!==0;
+    g.enterVehicle(v);
+    if(v.passenger){
+      v.driver=null;
+      const driver=MP.peers.get(seat.driver);
+      if(driver?.vehicle)driver.vehicle.visible=false;
+    }
+  }
+  if(!v.seated||carKey(v)!==seat.key)return;
+  if(seat.index===0&&v.passenger){
+    placeCar(g,v,seat.pose);
+    v.vehicle.addToWorld(g.physics);
+    g.vehicles.push(v);g.parkedMgr.list.push(v);
+    v.passenger=false;v.driver=p;v.body.wakeUp();
+  }
+  v.driverPeer=seat.driver;
+  v.occupants=seat.count;
+  MP.sendT=0;
+  g.hud.message((seat.index?'Spolujazdec':'Vodič')+' · '+seat.count+'/4',2);
+}
+function followDriver(g,v,dt){
+  const driver=MP.peers.get(v.driverPeer);
+  if(driver?.veh?.key===carKey(v)){
+    placeCar(g,v,{p:driver.target.toArray(),v:driver.veh},dt);
+    g.player.body.position.copy(v.body.position);
+  }
+}
 Game.prototype.mpPeers = function (ch) {
+  occupiedCars.clear();
   for (const pe of ch.peers) if (pe.isMe && pe.sameTab) MP.me = pe.peer;
   for (const pe of ch.left) { const r = MP.peers.get(pe.peer); if (r) { if (MP.listed) chatAdd(null, r.nick + ' odišiel z mesta'); r.dispose(); MP.peers.delete(pe.peer); } }
   for (const pe of ch.peers) {
     if (pe.isMe || pe.kind !== 'viewer') continue;
     const pr = pe.presence || {}; if (!pr.p || !Array.isArray(pr.p)) continue;
     let r = MP.peers.get(pe.peer); if (!r) { r = new RemotePlayer(pe.peer, pr); MP.peers.set(pe.peer, r); if (MP.listed) chatAdd(null, r.nick + ' prišiel do mesta'); }
+    if(pr.v?.key){
+      occupiedCars.add(pr.v.key);
+      if(!pr.passenger&&(pr.v.key!==r.veh?.key||r.passenger)){
+        const copy=this.vehicles.find(v=>v.type==='car'&&!v.driver&&!v.carriedBy&&carKey(v)===pr.v.key);
+        if(copy)copy.remove();
+      }
+    }
+    r.passenger=pr.passenger;
     r.apply(pr);
   }
   if (ch.peers.length || ch.left.length) MP.listed = true;
@@ -17844,7 +18039,7 @@ class RemotePlayer {
     this.strike=Math.abs(punch);this.strikeSide=Math.sign(punch);
     const nick = MP_SAFE(pr.n) || 'Hráč'; if (nick !== this.nick) { this.nick = nick; this.drawLabel(); }
     this.target.set(+pr.p[0] || 0, +pr.p[1] || 0, +pr.p[2] || 0); this.tyaw = +pr.y || 0; this.speed = +pr.s || 0; this.weapon = pr.w; this.hp = +pr.hp || 0; this.k = +pr.k || 0;
-    if (this.first) { this.pos.copy(this.target); this.yaw = this.tyaw; this.first = false; }
+    if (this.first || this.target.distanceToSquared(this.pos)>60*60) { this.pos.copy(this.target); this.yaw = this.tyaw; this.first = false; }
     const dead = !!pr.dd; if (dead !== this.dead) { this.dead = dead; this.drawLabel(); }
     // zabil ma? / zabil som ho?
     const d = +pr.d || 0;
@@ -17876,6 +18071,11 @@ class RemotePlayer {
     this.yaw = smoothAngle(this.yaw, this.tyaw, 12, dt);
     const lx = W.localX(this.pos.x), lz = W.localZ(this.pos.z);
     const inVeh = !!this.veh;
+    if(this.passenger||this.veh?.key&&game.player.inVehicle?.seated&&this.veh.key===carKey(game.player.inVehicle)){
+      m.root.visible=false;this.label.visible=false;
+      if(this.vehicle)this.vehicle.visible=false;
+      return;
+    }
     m.root.visible = !inVeh;
     if (!inVeh) {
       m.root.position.set(lx, this.pos.y - 0.95, lz); m.root.rotation.set(this.dead ? -Math.PI / 2 : 0, this.yaw, 0);
@@ -17893,8 +18093,21 @@ class RemotePlayer {
     // vozidlo – len vizuálna kópia
     if (inVeh && this.veh.t === 'car') {
       if (!this.vehicle || this.vehicleKey !== this.veh.r + this.veh.c + ':' + this.veh.m) { this.disposeVehicle(); this.vehicle = mpProxyCar(this.veh.r === 'sedan' ? 'sedan' : 'jeep', this.veh.c | 0, this.veh.m); this.vehicleKey = this.veh.r + this.veh.c + ':' + this.veh.m; }
-      const q = this.veh.q; this.vehicle.position.set(lx, this.pos.y, lz); if (Array.isArray(q)) this.vehicle.quaternion.set(+q[0] || 0, +q[1] || 0, +q[2] || 0, +q[3] || 1).normalize();
+      const q = this.veh.q; this.vehicle.position.set(lx, this.pos.y, lz); if (Array.isArray(q)) this.vehicle.quaternion.fromArray(q).normalize();
       this.vehicle.visible = true;
+    } else if(inVeh && this.veh.t==='tank'){
+      if(this.vehicleKey!=='tank'){
+        this.disposeVehicle();
+        if(!MP_CARS.has('tank')){
+          const model=Object.create(Tank.prototype);
+          model.root=new THREE.Group();
+          model.buildModel();MP_CARS.set('tank',model.root);
+        }
+        this.vehicle=MP_CARS.get('tank').clone();
+        game.scene.add(this.vehicle);this.vehicleKey='tank';
+      }
+      this.vehicle.visible=true;this.vehicle.position.set(lx,this.pos.y,lz);
+      this.vehicle.quaternion.fromArray(this.veh.q).normalize();
     } else if (inVeh && ['heli','attack','jet'].includes(this.veh.t)) {
       if (this.vehicleKey !== this.veh.t) {
         this.disposeVehicle();
@@ -17917,20 +18130,105 @@ class RemotePlayer {
     this.label.material.map.dispose();
     this.label.material.dispose();
     this.disposeVehicle(); }
-  // zásah lúčom (kapsula postavy / guľa auta) – vráti vzdialenosť a či do hlavy
-  rayHit(o, d, maxD) {
-    if (this.dead) return null;
-    const W = game.world, c = new THREE.Vector3(W.localX(this.pos.x), this.pos.y, W.localZ(this.pos.z));
-    if (this.veh) { const oc = c.clone().sub(o), t = oc.dot(d); if (t < 0 || t > maxD) return null; const dist = oc.addScaledVector(d, -t).length(); return dist < 2.2 ? { t, head: false, veh: true } : null; }
-    const a = new THREE.Vector3(c.x, c.y - 0.75, c.z), b = new THREE.Vector3(c.x, c.y + 0.65, c.z);
-    // najbližšie body dvoch úsečiek
-    const u = d, v = b.clone().sub(a), w0 = o.clone().sub(a), A = 1, B = u.dot(v), C = v.dot(v), D = u.dot(w0), E = v.dot(w0), den = A * C - B * B;
-    let sc = den > 1e-6 ? (B * E - C * D) / den : 0, tc = den > 1e-6 ? (A * E - B * D) / den : 0;
-    sc = clamp(sc, 0, maxD); tc = clamp(tc, 0, 1);
-    const pc = o.clone().addScaledVector(u, sc), qc = a.clone().addScaledVector(v, tc);
-    if (pc.distanceTo(qc) > 0.34) return null;
-    return { t: sc, head: tc > 0.86, veh: false };
+  // Najprv lacný test vzdialenosti. Presný prienik overíme na animovanej
+  // geometrii hráča alebo v lokálnom priestore otočenej karosérie.
+  rayHit(ray,maxD) {
+    if(this.dead||this.passenger)return null;
+    const c=mpCenter.set(game.world.localX(this.pos.x),this.pos.y,game.world.localZ(this.pos.z));
+    const radius=this.veh?9:1.45;
+    if(ray.distanceSqToPoint(c)>radius*radius || c.distanceToSquared(ray.origin)>(maxD+radius)**2)return null;
+    if(!this.veh){
+      const mesh=this.model.skin;
+      if(!mesh)return null;
+      this.model.root.updateMatrixWorld(true);
+      mpCast.ray.copy(ray);mpCast.far=maxD;
+      mpIntersections.length=0;
+      mesh.raycast(mpCast,mpIntersections);
+      let nearest=null;
+      for(const h of mpIntersections)if(!nearest||h.distance<nearest.distance)nearest=h;
+      return nearest?.distance??null;
+    }
+    const hull=mpHull(this.veh);
+    if(!hull)return null;
+    mpInverse.fromArray(this.veh.q).normalize().invert();
+    mpLocalRay.origin.subVectors(ray.origin,c).applyQuaternion(mpInverse);
+    mpLocalRay.direction.copy(ray.direction).applyQuaternion(mpInverse);
+    let best=null;
+    for(const [x,y,z,dy,dz] of hull.boxes){
+      mpBox.min.set(-x,dy-y,dz-z);mpBox.max.set(x,dy+y,dz+z);
+      if(!mpLocalRay.intersectBox(mpBox,mpPoint))continue;
+      const t=mpPoint.distanceTo(mpLocalRay.origin);
+      if(t<=maxD&&(best===null||t<best))best=t;
+    }
+    return best;
   }
+}
+const mpCast=new THREE.Raycaster(),mpIntersections=[],mpRay=new THREE.Ray(),mpLocalRay=new THREE.Ray();
+const mpCenter=new THREE.Vector3(),mpPoint=new THREE.Vector3(),mpBox=new THREE.Box3(),mpInverse=new THREE.Quaternion();
+function mpTrace(from,to,limit,weapon,id){
+  if(!MP.room||!MP.peers.size)return null;
+  mpRay.origin.copy(from);mpRay.direction.subVectors(to,from);
+  let nearest=Math.min(limit,mpRay.direction.length()),target=null;
+  mpRay.direction.normalize();
+  for(const remote of MP.peers.values()){
+    const t=remote.rayHit(mpRay,nearest);
+    if(t!==null&&t<nearest){nearest=t;target=remote;}
+  }
+  if(!target)return null;
+  const point=mpRay.at(nearest,new THREE.Vector3());
+  if(!weapon)return point; // iba zameranie v tretej osobe
+  if(MP.room.strike){
+    MP.room.strike({id,to:target.peer,w:weapon,veh:!!target.veh,ride:target.veh?.ride,
+      at:[game.world.absX(point.x),point.y,game.world.absZ(point.z)]});
+  }else{
+    const w=game.player.weapons.find(w=>w.key===weapon);
+    if(w)MP.hits.push({i:++MP.hitId,to:target.peer,d:w.damage,veh:target.veh?1:0});
+    if(MP.hits.length>12)MP.hits.shift();
+  }
+  return point;
+}
+
+function mpCombatMessage(g,msg){
+  const p=g.player,v=p.inVehicle;
+  if(msg.gunfire){
+    const shot=msg.gunfire,[x,y,z]=shot.origin;
+    const origin=new THREE.Vector3(g.world.localX(x),y,g.world.localZ(z));
+    g.effects.flash(origin,new THREE.Vector3(...shot.dir),.5);
+    g.audio.shot(origin,shot.w);
+  }else if(msg.confirmed){
+    g.hud.hitMarker();
+    if(msg.head)g.audio.ui(1500,.05,'square',.06);
+  }else if(msg.wound){
+    const h=msg.wound;
+    if(!p.dead&&h.veh===!!v&&(!v||h.ride===v.mpRide)){
+      if(v)v.damage(h.damage,null,'pvp');else p.damage(h.damage,null);
+      if(p.dead){
+        MP.kb=h.from;
+        g.hud.message('Zabil ťa <b>'+escHtml(MP.peers.get(h.from)?.nick||'hráč')+'</b>',3);
+      }
+      MP.sendT=0;
+    }
+  }else if(msg.impact){
+    const h=msg.impact;
+    if(v&&!v.destroyed&&v.mpRide===h.ride){
+      if(h.blast){v.health=0;v.explode();}
+      else{
+        const b=v.body,[x,y,z]=h.n,u=b.velocity;
+        const dv=Math.max(0,h.speed-x*u.x-y*u.y-z*u.z);
+        u.x+=x*dv;u.y+=y*dv;u.z+=z*dv;
+        b.position.x+=x*h.shift;b.position.y+=y*h.shift;b.position.z+=z*h.shift;
+        b.aabbNeedsUpdate=true;b.wakeUp();
+        if(dv>2)g.audio.impact(v.renderPos,true);
+      }
+      MP.sendT=0;
+    }
+  }else if(msg.blast){
+    for(const [x,y,z] of msg.blast){
+      const at=new THREE.Vector3(g.world.localX(x),y,g.world.localZ(z));
+      g.effects.explosion(at,1,true);g.audio.explosion(at,1);
+    }
+  }else return false;
+  return true;
 }
 function escHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 const MP_CARS = new Map();
@@ -17949,34 +18247,15 @@ function mpProxyCar(variant, paint, model = -1) {
 }
 // ---------------------------------------------------------------- moje výstrely: zásah iných hráčov
 {
-  const _fire = Player.prototype.fire;
   const contact=Player.prototype.meleeContact;
   Player.prototype.meleeContact=function(w){
-    contact.call(this,w);reportHit(w);
-  };
-  Player.prototype.fire = function () {
-    if(game.wheel.open)return;
-    const w=this.weapon;
-    _fire.call(this);
-    if(!w.item&&!w.melee)reportHit(w);
-  };
-  function reportHit(w){
-    if (!MP.room) return;
-    const g = game, cam = g.camera, o = cam.position.clone(), d = cam.getWorldDirection(new THREE.Vector3());
-    const range = w.melee ? 1.8 : 400;
-    let best = null;
-    for (const [, r] of MP.peers) { const h = r.rayHit(o, d, range); if (h && (!best || h.t < best.h.t)) best = { r, h }; }
-    let end = o.clone().addScaledVector(d, best ? best.h.t : range);
-    if (best) {
-      const block = physRay(o, end, MASK_WORLD, g.player.inVehicle ? g.player.inVehicle.body : null);
-      if (block && block.dist < best.h.t - 0.3) { best = null; end = block.point.clone(); }
+    if(MP.room&&MP.peers.size){
+      const o=game.camera.position,d=game.camera.getWorldDirection(new THREE.Vector3());
+      const end=o.clone().addScaledVector(d,1.8);
+      const wall=physRay(o,end,MASK_SHOT,this.body);
+      if(mpTrace(o,end,wall?.dist??1.8,w.key))return;
     }
-    if (!w.melee) MP.shot = { q: ++MP.seq, w: w.key, f: [g.world.absX(o.x), Math.round(o.y * 100) / 100, g.world.absZ(o.z)].map((x) => Math.round(x * 100) / 100), t: [g.world.absX(end.x), Math.round(end.y * 100) / 100, g.world.absZ(end.z)].map((x) => Math.round(x * 100) / 100) };
-    if (best) {
-      const dmg = Math.round(w.damage * (best.h.head ? 2.5 : 1));
-      MP.hits.push({ i: ++MP.hitId, to: best.r.peer, d: dmg, veh: best.h.veh ? 1 : 0 }); if (MP.hits.length > 12) MP.hits.shift();
-      g.hud.hitMarker(); if (best.h.head) g.audio.ui(1500, 0.05, 'square', 0.06);
-    }
+    contact.call(this,w);
   };
 }
 // ---------------------------------------------------------------- každý snímok
@@ -18158,7 +18437,7 @@ class RemoteAircraft {
 //  Esc zavrie. Hra beží ďalej, nič sa nepozastaví. Zavretý chat ukazuje len správy z posledných 10 s,
 //  otvorený celú históriu (posúvanie kolieskom).
 // =====================================================================
-const CHAT = { open: false, max: 120, fade: 10000 };
+const CHAT = { open: false, max: 120, fade: 10000, readyAt: 0, pending: null };
 function chatEls() {
   if (!CHAT.el) { CHAT.el = document.getElementById('chat'); CHAT.log = CHAT.el.querySelector('.log'); CHAT.form = CHAT.el.querySelector('form'); CHAT.input = document.getElementById('chatIn'); CHAT.tip = CHAT.el.querySelector('.tip'); }
   return CHAT;
@@ -18176,23 +18455,57 @@ function chatOpen(g) {
   const C = chatEls(); if (CHAT.open) return;
   CHAT.open = true; g.overlay = 'chat';
   C.el.classList.add('open'); C.form.hidden = C.tip.hidden = false;
-  g.input.keys.clear(); g.input.mouse = [false, false, false];
+  g.input.keys.clear(); g.input.mouse.fill(false); g.input.endFrame();
   if (g.input.locked) document.exitPointerLock(); // kurzor kvôli ikonke odoslania; hra beží ďalej
-  C.input.value = ''; C.input.focus(); C.log.scrollTop = C.log.scrollHeight;
+  chatHint(); C.input.focus(); C.log.scrollTop = C.log.scrollHeight;
 }
 function chatClose(g, relock) {
   const C = chatEls(); if (!CHAT.open) return;
   CHAT.open = false; if (g.overlay === 'chat') g.overlay = null;
-  C.el.classList.remove('open'); C.form.hidden = C.tip.hidden = true; C.input.blur();
+  C.input.value = ''; C.el.classList.remove('open'); C.form.hidden = C.tip.hidden = true; C.input.blur();
   chatFade(); C.log.scrollTop = C.log.scrollHeight;
   if (relock && navigator.userActivation?.isActive !== false) g.input.lock();
-  else setTimeout(() => { if (g.started && !g.input.locked && !g.paused && !g.overlay) g.hud.message('Klikni myšou a môžeš sa znova rozhliadať', 2.5); }, 250);
+  setTimeout(() => { if (g.started && !g.input.locked && !g.paused && !g.overlay) g.hud.message('Klikni myšou a môžeš sa znova rozhliadať', 2.5); }, 250);
+}
+function chatHint(warning) {
+  const C = chatEls();
+  C.tip.classList.toggle('warn', !!warning);
+  C.tip.textContent = warning || C.instructions;
+}
+function chatUnconfirmed() {
+  const C = CHAT;
+  if (!C.pending) return;
+  clearTimeout(C.timer);
+  // Po výpadku nič neposielaj automaticky. Server už mohol správu prijať.
+  if (!C.input.value) C.input.value = C.pending;
+  C.pending = null;
+  chatAdd(null, 'Server nepotvrdil odoslanie správy. Skontroluj históriu chatu.');
 }
 function chatSend(g) {
-  const C = chatEls(), t = MP_SAFE(C.input.value).trim().slice(0, 160); C.input.value = '';
-  if (!t) return;
-  if (MP.room && MP.room.chat && MP.me) MP.room.chat(t);
-  else { chatAdd(MP.nick || 'Ty', t, true); if (!CHAT.soloNote) { CHAT.soloNote = true; chatAdd(null, 'Nie si pripojený k ostatným hráčom – správu vidíš len ty.'); } }
+  const C = chatEls();
+  if (!C.open) return;
+  const t = mpText(C.input.value).trim().slice(0, C.input.maxLength).replace(/[\uD800-\uDBFF]$/, '');
+  if (!t) { C.input.focus(); return; }
+  if (CITY_HOST) {
+    // Limit servera rátaj od potvrdenia, aby ani pri kolísaní latencie
+    // druhá správa neprišla príliš skoro a nezmizla bez upozornenia.
+    if (C.pending || performance.now() < C.readyAt) {
+      chatHint('Počkaj chvíľu a znova stlač Enter.');
+      C.input.focus();
+      return;
+    }
+    if (!MP.me || !MP.room?.chat(t)) {
+      chatHint('Čakám na spojenie. Správa zostala rozpísaná, skús ju odoslať znova.');
+      C.input.focus();
+      return;
+    }
+    C.pending = t;
+    C.timer = setTimeout(chatUnconfirmed, 8000);
+  } else {
+    chatAdd(MP.nick || 'Ty', t, true);
+    if (!C.soloNote) { C.soloNote = true; chatAdd(null, 'Hráš bez chatového servera. Správy vidíš len ty.'); }
+  }
+  chatClose(g, true);
 }
 function chatFade() {
   const now = performance.now();
@@ -18200,19 +18513,30 @@ function chatFade() {
 }
 window.addEventListener('city-enter', () => {
   const g = game, C = chatEls();
-  C.form.addEventListener('submit', (e) => { e.preventDefault(); chatSend(g); chatClose(g, true); });
-  C.input.addEventListener('keydown', (e) => {
-    e.stopPropagation(); // písanie nesmie ovládať hru ani menu
-    if (e.code === 'Escape') { e.preventDefault(); chatClose(g, false); }
-  });
+  C.instructions = C.tip.textContent;
+  C.form.addEventListener('submit', (e) => { e.preventDefault(); chatSend(g); });
+  C.input.addEventListener('input', () => { if (C.tip.classList.contains('warn')) chatHint(); });
+  // Klik na históriu alebo plátno nemá odobrať klávesnicu rozpracovanej správe.
+  window.addEventListener('mousedown', (e) => {
+    if (C.open && e.target !== C.input) { e.preventDefault(); C.input.focus(); }
+  }, true);
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyC' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || CHAT.open) return;
+    if (C.open) {
+      e.stopImmediatePropagation();
+      if (e.isComposing) return;
+      if (e.code === 'Escape') { e.preventDefault(); chatClose(g, false); }
+      else if (e.code === 'Tab') {
+        e.preventDefault();
+        (e.target === C.input ? C.form.querySelector('button') : C.input).focus();
+      }
+      return;
+    }
+    if (e.code !== 'KeyC' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!g.started || g.paused || g.overlay || g.mapOpen) return;
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     e.preventDefault(); e.stopImmediatePropagation(); chatOpen(g);
   }, true);
   setInterval(() => { if (!CHAT.open) chatFade(); }, 1000);
-  chatAdd(null, 'Chat: stlač C a píš, Enter odošle, Esc zavrie.');
 }, { once: true });
 
 // Opravy slepých príjazdov V01 podľa pôdorysov. Zmení sa iba pracovná
@@ -26177,6 +26501,81 @@ function stnSignAtlas() {
   return t;
 }
 // ---------------------------------------------------------------- materiály
+// Jediný atlas pre presklenie, interiér a detaily troch odstavených autobusov.
+// Odlesky skla dopĺňa spoločná mapa prostredia stanice.
+function stationBusAtlas(){
+  const c=document.createElement('canvas');c.width=c.height=1024;
+  const g=c.getContext('2d');
+  const rect=(x,y,w,h,color,r=0)=>{
+    g.fillStyle=color;g.beginPath();g.roundRect(x,y,w,h,r);g.fill();
+  };
+  const fade=(y,h,a,b)=>{
+    const f=g.createLinearGradient(0,y,0,y+h);f.addColorStop(0,a);f.addColorStop(1,b);return f;
+  };
+  const line=(x,y,X,Y,w,color)=>{
+    g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.strokeStyle=color;g.lineWidth=w;g.stroke();
+  };
+  const text=(s,x,y,px,color)=>{
+    g.fillStyle=color;g.font='bold '+px+'px Arial';g.textAlign='center';g.fillText(s,x,y);
+  };
+  rect(0,0,1024,1024,'#10151a');
+  // Čelné sklo, miesto vodiča, vnútorné madlá a prístrojová doska.
+  rect(7,7,626,375,fade(7,375,'#253744','#63777c'),34);
+  rect(21,33,598,284,fade(33,284,'#0d1b25','#394149'),19);
+  for(let i=0;i<6;i++)rect(40+96*i,78,79,115,'#425660',5);
+  for(const x of [51,170,295,561])rect(x,39,6,273,'#bf9541',3);
+  rect(420,122,91,150,'#17242b',26);
+  rect(0,292,640,95,'#18262c');
+  rect(330,247,290,61,'#1b262b',17);
+  g.strokeStyle='#0c1317';g.lineWidth=11;g.beginPath();g.ellipse(459,239,57,20,0,0,7);g.stroke();
+  for(let k=0;k<8;k++)rect(355+12*k,270,7,4,k%3?'#689797':'#d99e55');
+  rect(62,222,64,76,'#27383f',7);rect(70,231,48,31,'#587a7c');
+  // Bočné okná a dvere. Rôzne časti atlasu majú rezervu na mipmapy.
+  for(let k=0;k<2;k++){
+    const x=8+k*320;
+    rect(x,398,304,258,fade(398,258,'#263845','#65747c'),13);
+    rect(x,443,304,202,fade(443,202,'#101e28','#2b393e'));
+    for(let i=0;i<3;i++){
+      const u=x+i*106;
+      rect(u+5,463,89,101,'#3b505b',4);
+      rect(u+10,539,76,108,'#192a35',15);
+      rect(u+19,548,58,14,'#49606b',6);
+    }
+    rect(x+(k?65:255),439,6,200,'#c39448');
+    rect(x,434,304,7,'#11191e');
+    rect(x,411,304,4,'#80909a');
+  }
+  rect(651,9,147,639,fade(9,639,'#354958','#151e27'),14);
+  rect(666,87,117,302,'#20313c',7);
+  rect(674,180,6,341,'#c59840');rect(769,179,6,342,'#c59840');
+  rect(654,401,141,7,'#e1ac45');
+  for(let k=0;k<3;k++)rect(658,544+k*29,133,4,'#66757c');
+  // Šikmé odlesky bez priehľadných vrstiev.
+  for(const x of [32,70,383,573,786])line(x,7,x-218,657,36,'rgba(189,216,232,.080)');
+  rect(810,12,206,630,'#1d2226');
+  for(let i=0;i<33;i++)rect(816,22+i*18,194,12,fade(22+i*18,12,'#586065','#0c1012'));
+  // Segmentované svetlomety s chrómovým rámom a smerovkou.
+  rect(5,674,367,126,fade(674,126,'#d7e2e8','#5f6b72'),28);
+  rect(11,680,355,114,'#1b242c',24);
+  for(const x of [78,191]){
+    const f=g.createRadialGradient(x,735,6,x,735,49);
+    for(const [t,col] of [[0,'#e1e6e5'],[.3,'#71808a'],[.63,'#35414a'],[.82,'#e0e9ed'],[1,'#515a63']])f.addColorStop(t,col);
+    rect(x-48,687,96,96,f,48);
+  }
+  rect(257,690,96,88,fade(690,88,'#ffb749','#a0440c'),16);
+  for(let i=0;i<10;i++)rect(261+i*9,699,3,68,'#ed9339');
+  for(const [i,n] of ['PN 218 BC','PN 432 DA','PN 571 BE'].entries()){
+    const y=678+i*78;
+    rect(404,y,316,68,'#f1f0df',6);rect(404,y,33,68,'#19499d',4);
+    text('SK',421,y+54,17,'white');text(n,579,y+51,49,'#15191c');
+  }
+  for(const [k,col] of ['#ee3c29','#ff9d29','#dbdcd7','#b11e18'].entries()){
+    rect(745,680+k*77,111,71,fade(680+k*77,71,col,'#431a1a'),9);
+    for(let i=0;i<5;i++)rect(752,688+k*77+i*11,97,5,col,2);
+  }
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
+  return t;
+}
 function stnMaterials(T) {
   const refl = typeof cityReflection === 'function' ? cityReflection() : null;
   const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: 0.9, metalness: 0 }, o));
@@ -26186,6 +26585,7 @@ function stnMaterials(T) {
     metal: std({ roughness: 0.45, metalness: 0.55, envMap: refl, envMapIntensity: 0.6 }),
     steel: std({ roughness: 0.25, metalness: 0.85, envMap: refl, envMapIntensity: 1.1 }),
     paint: std({ roughness: 0.55 }),
+    bus: std({ map:stationBusAtlas(), roughness:.29, metalness:.16, envMap:refl, envMapIntensity:.46 }),
     glass: std({ color: 0x0f161b, roughness: 0.05, metalness: 0.5, envMap: refl, envMapIntensity: 1.0 }),
     lattice: std({ map: T.lattice, roughness: 0.12, metalness: 0.35, envMap: refl, envMapIntensity: 0.8 }),
     lit: new THREE.MeshStandardMaterial({ color: 0x2a2620, emissive: 0xffc888, emissiveIntensity: 0.55, roughness: 0.2, metalness: 0.2, vertexColors: true }),
@@ -27239,73 +27639,123 @@ Object.assign(StationArea.prototype, {
     this.signQuad(b,'parking',30.23,2.63,46.26,.74,.74,0);
     // Spevnené odstavné plochy medzi vnútornou cestou a nástupišťami.
     floor(-2.6,13.85,48.5,25.85,.059,0x656462,M.concrete);
-    for(const s of [1,15,18,33,47])floor(s,14,s+.11,25,.069,0xdbd6b7,M.paint);
-    this.busDisplay(b,7.8,19.1,0xf0f0ea);
-    this.busDisplay(b,25.4,19.1,0xe2a52c);
-    this.busDisplay(b,40.5,19.1,0x37a6c1);
+    // Tri rovnobežné státia vzadu. Pred čelami zostáva voľný priestor na výjazd.
+    for(let i=0;i<=3;i++){
+      const d=14+i*3.9;
+      floor(32.4,d,47.5,d+.095,.069,0xe3deca,M.paint);
+      if(i<3)this.busDisplay(b,40.5,d+1.995,[0xf2f2ef,0xe6a423,0x30a8bd][i],i);
+    }
+    floor(47.4,14,47.5,25.79,.069,0xe3deca,M.paint);
   },
-  // Statické odstavené autobusy sú súčasťou spoločnej geometrie stanice.
-  busDisplay(b,s,d,col) {
-    const M=this.M,K=0x171e23,G=0x31464f;
+  // Statické modely sa zlúčia s geometriou stanice podľa materiálu.
+  busDisplay(b,s,d,col,id) {
+    const M=this.M,K=0x141b21,trim=0x303940,silver=0xb3bfc4;
+    const accent=[0x287090,0x282e34,0xd4e7e9][id];
     b.push(s,.06,d);
     const box=(x,y,z,w,h,l,c,m=M.paint)=>b.boxc(m,x,y,z,w,h,l,c);
-    // Kontaktný tieň a čierny prah karosérie.
-    b.flat(M.paint,[[-5.93,-1.34],[5.93,-1.34],[5.93,1.34],[-5.93,1.34]],.006,0x262525);
-    box(0,.29,0,11.57,.14,2.39,K);
-    box(0,.91,0,11.72,1.22,2.44,col);
-    box(0,2.08,0,11.8,1.36,2.42,K);
-    box(0,2.87,0,11.76,.22,2.42,col);
-    box(.65,3.075,0,4,.21,1.74,0xcacbc6);
-    for(let i=0;i<9;i++)box(-.95+i*.38,3.19,0,.24,.02,1.35,0x646e6d);
-    for(const dir of [-1,1]){
-      const z=dir*1.225;
-      box(0,1.27,z,11.7,.075,.025,0xd4dedf);
-      box(0,.37,z,11.68,.125,.02,0x373d40);
-      for(let j=0;j<8;j++){
-        const x=-5.14+j*1.465;
-        if(dir===1&&(j===0||j===3||j===6)){
-          for(const a of [-.346,.346]){
-            box(x+a,1.53,z,.672,2.37,.056,K);
-            box(x+a,1.63,z+.035,.565,1.91,.028,G);
-            box(x+a,.81,z+.055,.565,.045,.02,0xd6ac40);
-          }
-        }else{
-          box(x,2.07,z,1.393,1.16,.038,G);
-          box(x,2.41,z+dir*.025,1.39,.033,.014,K);
-          box(x,2.58,z+dir*.025,1.39,.057,.015,0x546771);
-        }
-      }
-      for(const x of [-3.34,3.58]){
-        for(const [r,off,c] of [[.515,0,0x16181a],[.3,.135,0xb7b9b8],[.16,.16,0x48494a]]){
-          b.add(M.paint,new THREE.CylinderGeometry(r,r,r>.5?.34:.049,16).rotateX(Math.PI/2).translate(x,.515,dir*(1.135+off)),c,0);
-        }
-      }
-      box(-5.91,1.95,dir*.54,.044,1.22,1.026,G);
-      box(-5.91,1.28,dir*.54,.06,.32,1.08,K);
-      b.tube(M.paint,-5.95,1.36,dir*.13,-5.95,1.61,dir*.86,.019,0x0e1012);
-      b.tube(M.paint,-5.95,1.52,dir*.55,-5.95,1.69,dir*.98,.026,0x0e1012);
-      box(-5.87,.42,dir*.565,.075,.078,1.13,K);
-      box(-5.91,.79,dir*.78,.035,.126,.22,0xc0c9d1);
-      box(-5.91,.79,dir*1.07,.04,.11,.09,0xdf8723);
-      for(let j=0;j<4;j++)box(5.09,.77+j*.086,z,.96,.04,.036,K);
-      for(let j=0;j<6;j++)box(-4.4+j*1.68,.74,z,.16,.05,.023,0xd99634);
-      for(const x of [-3.34,3.58]){
-        for(let i=0;i<8;i++){
-          const a=Math.PI*i/4;
-          box(x+.219*Math.cos(a),.515+.219*Math.sin(a),dir*1.302,.047,.047,.03,K);
-        }
-      }
-      box(-5.86,.75,dir*.93,.08,.19,.39,0xd0d5cc);
-      box(5.86,.84,dir*1.08,.06,.65,.15,0xc33324);
-      b.tube(M.paint,-5.35,2.53,z,-5.96,2.49,dir*1.47,.038,K);
-      box(-5.96,2.31,dir*1.47,.11,.41,.19,K);
+    const panel=(x,y,z,w,h,ang,u,v,du,dv,flip=false)=>{
+      const geo=new THREE.PlaneGeometry(w,h),uv=geo.attributes.uv;
+      for(let i=0;i<4;i++)uv.setXY(i,(u+1+(flip?1-uv.getX(i):uv.getX(i))*(du-2))/1024,1-(v+1+(1-uv.getY(i))*(dv-2))/1024);
+      b.push(x,y,z,ang);b.add(M.bus,geo,0xffffff,0);b.pop();
+    };
+    const front=-Math.PI/2,back=-front;
+    b.flat(M.paint,[[-5.9,-1.29],[5.9,-1.29],[5.9,1.29],[-5.9,1.29]],.005,0x292827);
+    box(0,.35,0,11.44,.31,1.78,K);
+    // Karoséria so zaoblenými rohmi a výrezmi na pneumatiky.
+    const shell=new THREE.Shape();
+    shell.moveTo(-5.84,.32);
+    for(const x of [-3.34,3.58]){
+      shell.lineTo(x-.57,.32);shell.lineTo(x-.57,.51);
+      shell.absarc(x,.51,.57,Math.PI,0,true);shell.lineTo(x+.57,.32);
     }
-    for(let i=0;i<5;i++)box(5.87,1.36+i*.1,0,.04,.055,1.77,K);
-    box(-5.89,.57,0,.04,.12,.55,0xdad7ca);
-    for(let i=0;i<4;i++)box(-5.885,.74+i*.065,0,.04,.036,1.18,K);
-    box(-5.918,.93,0,.03,.096,.23,0xb1babf);
-    this.signQuad(b,'busAS',-5.944,2.595,0,1.76,.265,-Math.PI/2);
-    b.coll(-5.87,.27,-1.23,5.87,2.98,1.23);
+    shell.lineTo(5.8,.32);shell.quadraticCurveTo(5.89,.32,5.89,.52);
+    shell.lineTo(5.89,2.77);shell.quadraticCurveTo(5.89,2.96,5.68,2.96);
+    shell.lineTo(-5.64,2.96);shell.quadraticCurveTo(-5.86,2.96,-5.86,2.74);
+    shell.lineTo(-5.91,1.06);shell.lineTo(-5.91,.54);shell.closePath();
+    const skin=new THREE.ExtrudeGeometry(shell,{depth:2.33,curveSegments:7,bevelSegments:2,bevelThickness:.045,bevelSize:.034});
+    b.add(M.paint,skin.translate(0,0,-1.165),col,0);
+    // Klimatizácia a dvojica strešných prielezov.
+    box(.6,3.08,0,3.8,.19,1.78,0xcacbc6);
+    for(const x of [-3.55,4.35]){
+      box(x,3,0,.92,.07,1.05,trim);box(x,3.06,0,.86,.06,.98,0xdadcd9);
+    }
+    for(let i=0;i<13;i++)box(-1+i*.265,3.18,0,.16,.018,1.39,trim);
+    box(-5.914,1.93,0,.072,1.84,2.32,K);
+    panel(-5.955,1.795,0,2.246,1.346,front,3,3,633,382);
+    this.signQuad(b,'busAS',-5.958,2.65,0,1.94,.294,front);
+    box(-5.93,.44,0,.115,.155,2.25,trim);
+    box(-5.946,.91,0,.05,.083,2.21,accent);
+    box(-5.952,.711,0,.062,.27,1.06,K);
+    for(let i=0;i<4;i++)box(-5.991,.62+i*.06,0,.019,.016,1.04,silver,M.metal);
+    box(-6,.72,0,.036,.16,.24,trim);
+    box(-6.026,.722,0,.024,.044,.18,silver);
+    // Zadná maska, servisný otvor motora, EČV a tretie brzdové svetlo.
+    box(5.932,2.07,0,.04,1.42,2.28,K);
+    panel(5.957,2.15,0,2.12,1.04,back,8,399,304,257);
+    panel(5.936,1.025,0,1.76,.55,back,812,14,202,624);
+    box(5.95,.43,0,.09,.19,2.26,trim);
+    box(5.95,2.809,0,.033,.055,.69,0xb42520);
+    for(const [x,y,a] of [[-5.995,.454,front],[5.943,.63,back]])
+      panel(x,y,0,.53,.115,a,404,678+id*78,316,68);
+    for(const dir of [-1,1]){
+      const z=dir*1.215,angle=dir===1?0:Math.PI;
+      box(0,2.069,z,11.58,1.408,.022,K);
+      box(0,1.258,z,11.57,.14,.026,accent);
+      box(0,1.137,z,11.57,.032,.024,trim);
+      for(let j=0;j<8;j++){
+        const x=-5.04+j*1.44;
+        if(dir===-1&&[0,3,7].includes(j)){
+          box(x,1.533,z,1.399,2.428,.052,K);
+          for(const a of [-.331,.331]){
+            panel(x+a,1.56,dir*1.247,.586,2.155,angle,651,9,147,639,a<0);
+            box(x+a,.386,dir*1.247,.619,.037,.019,silver);
+          }
+          box(x+.716,1.08,dir*1.255,.057,.086,.02,0xc99528);
+        }else{
+          panel(x,2.073,dir*1.232,1.376,1.224,angle,8+(j%2)*320,398,304,258);
+          if(![1,6].includes(j)){
+            box(x+.705,.725,z,.012,.751,.014,trim);
+            box(x,.419,z,1.397,.092,.03,trim);
+            box(x,1.015,z,.138,.035,.025,trim);
+            box(x,.654,z,.117,.05,.03,0xeb9834);
+          }
+        }
+      }
+      if(dir===1)panel(5.04,.8,1.239,1.25,.592,angle,810,12,206,630);
+      for(const x of [-3.34,3.58]){
+        const cylinder=(r,width,offset,color,mat=M.paint,segments=24)=>{
+          const geo=new THREE.CylinderGeometry(r,r,width,segments).rotateX(Math.PI/2);
+          b.add(mat,geo.translate(x,.512,dir*offset),color,0);
+        };
+        cylinder(.555,.09,.981,0x090b0e);
+        cylinder(.51,.32,1.091,0x181a1d);
+        cylinder(.447,.022,1.25,0x242629);
+        cylinder(.312,.044,1.264,silver,M.metal);
+        cylinder(.277,.02,1.284,0x76828b);
+        cylinder(.16,.069,1.293,silver,M.metal);
+        cylinder(.108,.077,1.304,trim);
+        const arch=new THREE.TorusGeometry(.579,.024,5,20,Math.PI);
+        b.add(M.paint,arch.translate(x,.512,dir*1.215),trim,0);
+        for(let i=0;i<10;i++){
+          const a=Math.PI*i/5;
+          for(const [r,rad,depth,c] of [[.224,.035,1.297,K],[.13,.014,1.33,trim]]){
+            const cap=new THREE.CircleGeometry(rad,8).rotateY(dir<0?Math.PI:0);
+            b.add(M.paint,cap.translate(x+r*Math.cos(a),.512+r*Math.sin(a),dir*depth),c,0);
+          }
+        }
+      }
+      box(-5.954,.709,dir*.866,.065,.246,.602,K);
+      panel(-5.99,.715,dir*.866,.589,.21,front,5,674,367,126,dir<0);
+      panel(5.948,1.016,dir*1.049,.19,.749,back,745,680,111,302);
+      b.tube(M.paint,-5.97,1.144,dir*.17,-5.97,1.48,dir*.85,.016,K);
+      b.tube(M.paint,-5.98,1.32,dir*.5,-5.98,1.58,dir*1.01,.024,K);
+      b.tube(M.paint,-5.44,2.65,z,-5.999,2.649,dir*1.48,.036,K);
+      b.tube(M.paint,-5.999,2.649,dir*1.48,-6.038,2.36,dir*1.48,.03,K);
+      box(-6.04,2.29,dir*1.48,.119,.436,.198,K);
+      box(-5.977,2.29,dir*1.48,.012,.379,.162,silver,M.steel);
+      for(const x of [-5.59,5.58])box(x,2.838,z,.136,.049,.028,0xdd8e23);
+    }
+    b.coll(-5.94,.27,-1.24,5.94,3,1.24);
     b.pop();
   },
   // pergola: biele stĺpy v dvoch radoch (sF predný, sB zadný), lamely, tmavá strecha, tabuľa nástupišťa na prednom nosníku
@@ -28931,7 +29381,7 @@ function pauseMenuInit(g) {
   };
   const relock = (e) => {
     if (!g.started || g.input.locked || g.paused || g.overlay || g.player?.dead || !root.classList.contains('hidden')) return;
-    if (e.type === 'keydown' && e.code === 'Escape') return;
+    if (e.type === 'keydown' && (e.code === 'Escape' || e.code === 'KeyC')) return;
     if (e.type === 'mousedown' && e.target.closest && e.target.closest('#phone,#bigmap,#help,#pause,button,input,select')) return;
     g.input.lock();
   };

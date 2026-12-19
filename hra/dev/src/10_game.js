@@ -47,18 +47,6 @@ class CameraRig {
       cam.up.set(0, 1, 0);
       cam.lookAt(_v4.copy(want).add(f));
       cam.near = 0.1;
-    } else if (v.paint && v.camMode==='cockpit') {
-      this.mode='cockpit';
-      const dash=v.dashboard();
-      dash.panel.visible=true;
-      dash.wheel.rotation.z=v.steerVal*3;
-      dash.needle.rotation.z=2.09-clamp(v.speed*3.6/240,0,1)*4.18;
-      dash.rpm.rotation.z=2.09-clamp(v.rpm/7500,0,1)*4.18;
-      v.look=clamp((v.look||0)-mouseDX,-1.21,1.21);
-      v.tilt=clamp((v.tilt||0)-mouseDY,-.28,.27);
-      cam.position.set(-.34,.602,.115).applyQuaternion(v.renderQuat).add(v.renderPos);
-      cam.quaternion.copy(v.renderQuat); cam.rotateY(v.look); cam.rotateX(-.095+v.tilt);
-      targetFov=74;cam.near=.038;
     } else if (v.type === 'heli' && v.camMode === 'cargo') {
       // Stabilizovaná kamera na spodku trupu. Vrch záberu vždy ukazuje smer nosa.
       this.mode = 'cargo';
@@ -810,11 +798,12 @@ class Game {
     };
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === this.canvas;
+      if (locked && this.overlay === 'chat') { document.exitPointerLock(); return; }
       if (locked && this.overlay === 'debug' && performance.now() < (this.noLockUntil || 0)) { document.exitPointerLock(); return; }
       if (locked) { $('pause').classList.add('hidden'); this.paused = false; if (this.overlay === 'help') this.showHelp(false, true); this.audio.setVolume(this.settings.volume); }
       else if (this.started && !this.overlay) { this.paused = true; $('pause').classList.remove('hidden'); this.audio.setVolume(0); }
     });
-    this.canvas.addEventListener('click', () => { if (this.started && !this.input.locked && !this.paused) this.input.lock(); });
+    this.canvas.addEventListener('click', () => { if (this.started && !this.input.locked && !this.paused && this.overlay !== 'chat') this.input.lock(); });
     // klávesy, keď je hra pozastavená (pointer lock uvoľnený)
     window.addEventListener('keydown', (e) => {
       if (!this.started || (this.input.locked && !this.paused)) return;
@@ -897,6 +886,8 @@ class Game {
     return best;
   }
   enterVehicle(v) {
+    if(v.type==='car')v.camMode='chase';
+    v.mpRide=MP.ride=(MP.ride|0)+1;
     const p = this.player;
     if (v.traffic) v.traffic.detach();
     if (v===this.phone?.personal && this.waypoint?.label==='Moje auto'){
@@ -937,12 +928,13 @@ class Game {
     this.physics.addBody(p.body);
     p.syncPrev(); p.renderPos.copy(pos);
     p.setVisible(true);
+    releaseSeat(this,v);
     this.cameraRig.yaw = Math.atan2(-v.forward(_v1).x, -v.forward(_v1).z);
   }
   // spojité ovládanie vozidla hráčom
   fillPlayerCtrl(dt) {
     const p = this.player, v = p.inVehicle, inp = this.input;
-    if (!v) return;
+    if (!v||v.passenger) return;
     const c = v.ctrl;
     c.hasAim = true; c.aimPoint.copy(this.cameraRig.aimPoint);
     if(v.weapons){
@@ -1042,6 +1034,11 @@ class Game {
       b.aabbNeedsUpdate = true;
     }
     if (this.player.inVehicle) { this.player.body.position.x += dx; this.player.body.position.z += dz; }
+    const passenger=this.player.inVehicle;
+    if(passenger?.passenger){
+      passenger.body.position.x+=dx;passenger.body.position.z+=dz;
+      passenger.shift(dx,dz);
+    }
     this.world.onShift(dx, dz);
     this.base.onShift(dx, dz);
     if (this.city) this.city.onShift();
@@ -1087,31 +1084,33 @@ class Game {
     if (inp.hit('F9')) this.resetMap();
     if (inp.hit('KeyM') && inp.locked) this.toggleMap(true);
     if (inp.hit('KeyN') && !p.dead) this.setGod(!this.god);
-    if (inp.hit('KeyV') && p.inVehicle?.paint) {
-      const car=p.inVehicle;
-      car.camMode=car.camMode==='cockpit'?'chase':'cockpit';
-      car.look=car.tilt=0;
-      if(car.dash)car.dash.panel.visible=car.camMode==='cockpit';
-    }
     if (inp.hit('KeyL')&&this.player.weapon.key==='torch') this.toggleFlashlight();
     // --- nastupovanie / vystupovanie
     if (!p.dead) {
       if (p.inVehicle) {
         if (inp.hit('KeyF')) this.exitVehicle(false);
-        else {
+        else if(!p.inVehicle.passenger) {
           const v = p.inVehicle;
           if (v.handleInput) v.handleInput(inp);
           if ((v.type === 'car' || v.type === 'tank') && v.flipTimer > 3) { this.hud.prompt('<b>[R]</b> Postaviť vozidlo'); if (inp.hit('KeyR')) v.unflip(); }
         }
       } else {
         const nv = this.nearestVehicle();
-        if (nv) {
-          this.hud.prompt(nv.isBus && nv.traffic ? '<b>[F]</b> Uniesť autobus (vodič a cestujúci utečú)' : nv.traffic ? '<b>[F]</b> Ukradnúť auto (vyhodiť vodiča)' : nv.parked && !nv.stolen ? '<b>[F]</b> Ukradnúť zaparkované auto' : `<b>[F]</b> Nastúpiť – ${nv.name}`);
-          if (inp.hit('KeyF')) this.enterVehicle(nv);
+        const remote=remoteCar(this,nv);
+        if(remote){
+          this.hud.prompt('<b>[F]</b> Nastúpiť ako spolujazdec');
+          if(inp.hit('KeyF'))requestSeat(this,null,remote);
+        }else if (nv) {
+          this.hud.prompt(nv.isBus && nv.traffic ? '<b>[F]</b> Uniesť autobus (vodič a cestujúci utečú)' : nv.traffic ? '<b>[F]</b> Ukradnúť auto (vyhodiť vodiča)' : nv.parked && !nv.stolen ? '<b>[F]</b> Nastúpiť ako vodič' : `<b>[F]</b> Nastúpiť – ${nv.name}`);
+          if(inp.hit('KeyF')&&!this.boarding){
+            if(MP.room?.seat&&nv.type==='car'&&!nv.isBus)requestSeat(this,nv,null);
+            else this.enterVehicle(nv);
+          }
         }
       }
     }
-    this.fillPlayerCtrl(dt);
+    if(p.inVehicle?.passenger)followDriver(this,p.inVehicle,dt);
+    else this.fillPlayerCtrl(dt);
     // --- AI rozhodovanie
     for (const s of this.soldiers) s.think(dt);
     if (CITY_AI) { this.civMgr.update(dt); this.trafficMgr.update(dt); }

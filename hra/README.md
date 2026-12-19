@@ -41,7 +41,7 @@ Po načítaní klikni na **VSTÚPIŤ DO HRY**. Klávesom **P** otvoríš mobil. 
 - **Obchod a servis** umožňujú doplniť zdravie a odolnosť alebo zmeniť lak odstaveného Orionu. Servis obnoví odolnosť po zásahoch.
 - **Garáž** má jedno miesto. Orion GT stojí 60 €, Tour 75 €. Po kúpe vystúp a pri bežnej ulici vyber Pristaviť auto. Keď už je v meste, môžeš ho nájsť na mape. Kúpené vozidlo a jeho lak zostávajú v uloženom postupe.
 - **Autorádio** prepína medzi dvoma krátkymi pôvodnými syntetickými slučkami. Počuť ho počas jazdy.
-- **F** slúži na nastúpenie a vystúpenie. **V** v Orione zapne alebo vypne kameru vodiča. **H** otvorí pomoc, **Esc** nastavenia, **M** mapu a **L** baterku.
+- **F** slúži na nastúpenie a vystúpenie. Autá používajú iba vonkajšiu kameru. V lietadlách a vrtuľníkoch môžeš naďalej meniť pohľad klávesom **V**. **H** otvorí pomoc, **Esc** nastavenia, **M** mapu a **L** baterku.
 
 Hosť má lokálny postup v prehliadači pod kľúčom `piescany.city/career/v1`. Ukladá sa zostatok, počet splnených zákaziek, rozpracovaná trasa a garáž. Poloha hráča a stav premávky sa pri načítaní obnovia na východiskové hodnoty.
 
@@ -63,9 +63,21 @@ Otvor [lokálnu hru](http://127.0.0.1:8118/). Hra sa k nemu pripája bez účtu,
 
 Server počúva na 127.0.0.1. Port nastavuje `PORT`, povolenú adresu `ORIGIN`. Pri nasadení na doménu použiješ HTTPS reverzný proxy s podporou WebSocket na ceste `/room` a rovnakú verejnú adresu v `ORIGIN`. Po zostavení hry reštartuj proces, pretože HTML číta pri spustení.
 
-V jednej miestnosti sa môže vidieť najviac 24 klientov. Zdieľajú polohy, mená, vzhľady postáv, pohyb, autá, stíhačky a vrtuľníky. Ostatní vidia aj vysunutý magnet a zavesené auto. Fyzika nákladu, premávka, polícia, poškodenie a zákazky bežia lokálne. V tomto režime nie je sieťové PvP ani hlas. Server prijíma postup z klienta a neoveruje splnenie úloh. Ide o vývojovú verziu pre dôveryhodných testerov. Prezývka v hre nie je doklad totožnosti. Pri súčasnom hraní na viacerých zariadeniach vyhráva posledný zápis. Pred verejnou súťažou treba presunúť rozhodovanie o odmenách na server.
+V jednej miestnosti sa môže vidieť najviac 24 klientov. Zdieľajú polohy, mená, vzhľady postáv, pohyb, autá, stíhačky a vrtuľníky. Ostatní vidia aj vysunutý magnet a zavesené auto. Fyzika nákladu, premávka, polícia, poškodenie a zákazky bežia lokálne. Hlasový chat nie je k dispozícii. Server prijíma postup z klienta a neoveruje splnenie úloh. Ide o vývojovú verziu pre dôveryhodných testerov. Prezývka v hre nie je doklad totožnosti. Pri súčasnom hraní na viacerých zariadeniach vyhráva posledný zápis. Pred verejnou súťažou treba presunúť rozhodovanie o odmenách na server.
+
+## Spoločná jazda v aute
+
+Stlač **F** pri aute. Prvý hráč šoféruje, ďalší traja nastúpia ako spolujazdci. **F** slúži aj na samostatné vystúpenie. Po vystúpení alebo odpojení vodiča prevezme volant najdlhšie sediaci spolujazdec. Ak auto vybuchne, výbuch zasiahne celú posádku. Pravidlá platia na Node a Cloudflare serveri s modulom `server/seats.js`.
+
+## Zásahy a zrážky v multiplayeri
+
+Pri streľbe z pušky a pištole sa strela testuje proti animovanému modelu postavy a krytu. Zásah hlavy má násobok 2,5. Vo vozidle schytá zásah vozidlo. Server kontroluje zbraň, kadenciu, smer, dosah a cieľ. Výpočet krytu a zdravia zostáva na klientoch, takže upraveným klientom nemožno úplne dôverovať.
+
+Node aj Cloudflare vyhodnocujú zrážky ovládaných vozidiel medzi sieťovými snímkami. Pri vzájomnej rýchlosti v smere nárazu aspoň 32 m/s (115,2 km/h) a potvrdenom priblížení vybuchnú obe vozidlá. Pri slabšom kontakte si odovzdajú impulz podľa hmotnosti. Na serveri treba nasadiť aj zdieľané súbory `server/combat.js` a `dev/src/098r_bounds.mjs`.
 
 ## Testy
+
+V priečinku `hra/dev` spusti proti lokálnemu Node serveru `GAME_URL=http://127.0.0.1:8118/ node test/combat.js`. Test používa Chromium a druhého klienta cez WebSocket.
 
 `node test/cityplay.js` v priečinku `hra/dev` spustí Chromium pomocou Playwrightu. Overí mobil, simulované doručenie, nákup a pristavenie kombi, prepnutie kamery a chôdzu. Predpokladá nainštalovaný Playwright, Chromium a závislosti z `dev/package.json`. Premenné `CHROMIUM`, `GAME_MODULES`, `GAME_URL` a `SHOTS` voliteľne určia cestu k prehliadaču, knižniciam, statickej hre a výstupným záberom. Test používa nový hosťovský kontext.
 
@@ -246,9 +258,9 @@ otáčanie vrtuľníka.
 - **Sokol**. **B** zapne pomalé rolovanie z hangára. Na dráhe vysuň klapky cez **Z**
   a drž **W**. Pri výzve na zdvihnutie nosa pridaj **↓**. Po vzlete zasuň podvozok
   cez **G** a klapky cez **Z**. Vo vzduchu po pustení W zostane nastavený ťah,
-  **S** uberie plyn a otvorí vzdušnú brzdu. **Shift/C** naďalej upravuje ťah.
+  **S** uberie plyn a otvorí vzdušnú brzdu. **Shift/Ctrl** naďalej upravuje ťah.
   Pri priblížení ukazujú dve biele a dve červené svetlá správny uhol zostupu.
-- **Byvol a Osa**. Na zvislý vzlet drž **Shift**, na pristátie **C**. Pri uvoľnení
+- **Byvol a Osa**. Na zvislý vzlet drž **Shift**, na pristátie **Ctrl**. Pri uvoľnení
   týchto klávesov aj šípok asistent stabilizuje výšku. Vo vzduchu **W/S** letí
   vpred a vzad, **↑/↓** zároveň mení sklon a výšku. **R** tlmí vodorovný pohyb.
 - **Magnet Byvola**. Nad prázdnym autom stlač **B** na pohľad pod trup a **T** na spustenie
@@ -266,8 +278,9 @@ Oba testy zachovávajú hranicu V01. Samostatné merania `jet.js` a `jet2.js` ju
 dlhých manévrov dočasne vypínajú a pred pristátím ju obnovia.
 
 ## Poznámky k ovládaniu
-- Namiesto **Ctrl** funguje všade aj **C** – Ctrl+W by v prehliadači zatvorilo kartu
-  (v režime celej obrazovky z menu pauzy hra Ctrl+W zachytí).
+- **C** otvorí chat. **Enter** alebo tlačidlo **➤** odošle správu do spoločnej miestnosti. **Esc** zavrie chat bez odoslania. Kolieskom prejdeš históriu. Hra pri písaní pokračuje.
+- Správa môže mať najviac 160 znakov. Ak píšeš príliš rýchlo alebo sa obnovuje spojenie, správa zostane v poli. Po chvíli ju odošli znova. Na samostatnej statickej stránke bez servera vidíš svoje správy iba ty.
+- **Ctrl+W** môže mimo režimu celej obrazovky zavrieť kartu prehliadača.
 - Pešo prepína koliesko pušku, pištoľ, nôž a prázdne ruky v oboch smeroch. Podržaním **Tab** otvoríš celé koleso predmetov.
 - V stíhačke myš zvonka otáča kameru o 360°. Kliknutie kolieskom vráti pohľad za lietadlo. V kokpite je riadenie myšou voliteľné, podržaním kolieska sa rozhliadaš.
 - **Vrtuľníky Byvol a Osa** sa ovládajú ako stíhačka: **W/S** let dopredu/dozadu, **↓/↑** stúpanie/klesanie (↓ = hore), **←/→** náklon do strany,

@@ -560,7 +560,7 @@ class ParkedManager {
       const slots=this.sectors.get(i*100003+j);
       if(!slots)continue;
       for(const slot of slots){
-        if(!slot.taken||slot.used||slot.blocked)continue;
+        if(!slot.taken||slot.used||slot.blocked||occupiedCars.has(bayKey(slot.x,slot.z)))continue;
         const d=(slot.x-x)**2+(slot.z-z)**2;
         if(d<155**2&&d>7**2)choices.push({slot,d});
       }

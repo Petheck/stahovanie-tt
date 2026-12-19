@@ -1,3 +1,5 @@
+import { Seats } from '../server/seats.js';
+import { collisions, combat, recordMotion } from '../server/combat.js';
 // =====================================================================
 //  PIEŠČANY na Cloudflare Workers (bezplatný plán)
 //
@@ -77,7 +79,7 @@ function state(s) {
   let vehicle = null;
   if (vector(v?.q, 4)) {
     if (v.t === 'car') vehicle = car(v);
-    else if (['jet', 'heli', 'attack'].includes(v.t)) {
+    else if (['jet', 'heli', 'attack', 'tank'].includes(v.t)) {
       vehicle = { t: v.t, q: v.q, power: unit(v.power), gear: unit(v.gear) };
       if (v.t === 'heli' && vector(v.hook, 3) && Math.hypot(...v.hook) <= 26) {
         vehicle.hook = v.hook;
@@ -99,6 +101,7 @@ export class Mesto extends DurableObject {
     super(ctx, env);
     // staršia verzia mala účty s heslami – už sa nepoužívajú, údaje sa zmažú
     ctx.storage.sql.exec('DROP TABLE IF EXISTS players; DROP TABLE IF EXISTS sessions');
+    this.seats = new Seats();
     this.live = new Map();         // WebSocket -> {id, name, last, current, json}
     this.timer = null;
     // po prebudení z hibernácie obnov zoznam spojení (stav polohy pošle klient do sekundy znova)
@@ -139,6 +142,8 @@ export class Mesto extends DurableObject {
     p.seen = now;
     if (msg === "pong") return;
     let data; try { data = JSON.parse(msg); } catch { ws.close(1007, 'chybné údaje'); return; }
+    if (data?.seat) return this.seats.request(ws,p,data.seat,state,this.live);
+    if (combat(ws,p,data,this.live,now)) return;
     // chat: rozošle sa hneď všetkým (aj odosielateľovi), najviac jedna správa za 0,7 s
     if (data && typeof data.chat === 'string') {
       const t = cleanText(data.chat, 160); if (!t || now - (p.lastChat || 0) < 700) return; p.lastChat = now;
@@ -147,13 +152,18 @@ export class Mesto extends DurableObject {
       return;
     }
     if (now - p.last < 45) return; p.last = now;
-    p.current = state(data);
-    if (p.current) p.current.n = p.name;
-    p.json = p.current ? JSON.stringify({ peer: p.id, kind: 'viewer', presence: p.current }) : '';
+    const next=state(data);
+    if(next)next.n=p.name;
+    this.seats.update(p,next,data,recordMotion);
     this.startTimer();
   }
-  webSocketClose(ws) { this.live.delete(ws); try { ws.close(); } catch {} }
-  webSocketError(ws) { this.live.delete(ws); }
+  drop(ws) {
+    const peer=this.live.get(ws);
+    this.live.delete(ws);
+    if(peer)this.seats.leave(peer,this.live);
+  }
+  webSocketClose(ws) { this.drop(ws); try { ws.close(); } catch {} }
+  webSocketError(ws) { this.drop(ws); }
   startTimer() {
     if (this.timer) return;
     this.timer = setInterval(() => this.tick(), TICK_MS);
@@ -163,10 +173,11 @@ export class Mesto extends DurableObject {
     const now = Date.now(), all = [];
     for (const [ws, p] of this.live) {
       if (now - p.seen >= TIMEOUT_MS) {
-        this.live.delete(ws);
+        this.drop(ws);
         try { ws.close(4000, 'timeout'); } catch {}
       } else if (p.current) all.push(p);
     }
+    collisions(this.live,now);
     for (const [ws, me] of this.live) {
       let list = all;
       // len hráči v okolí (pri malom počte vidí každý každého)
@@ -178,7 +189,7 @@ export class Mesto extends DurableObject {
       // Živý hráč v pauze odpovie aj bez zmeny polohy.
       const ping = now - Math.max(me.seen, me.ping) >= PING_MS;
       if (ping) me.ping = now;
-      try { ws.send((ping ? '{"ping":true,"players":[' : '{"players":[') + list.map((o) => o.json).join(',') + ']}'); } catch { this.live.delete(ws); }
+      try { ws.send((ping ? '{"ping":true,"players":[' : '{"players":[') + list.map((o) => o.json).join(',') + ']}'); } catch { this.drop(ws); }
     }
   }
 }
