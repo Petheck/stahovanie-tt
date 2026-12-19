@@ -1,9 +1,6 @@
 // ---------------------------------------------------------------- Piešťany – stavba a napojenie
 Base.prototype.buildPiestany = function () {
   this.city = new City(this);
-  // krátke napojenie brány na skutočnú prístupovú cestu (od Žilinskej cesty)
-  { const x1 = GATE_W.x + 2, z1 = GATE_W.z, x2 = GATE_W.x - 36, z2 = GATE_W.z - 11, len = Math.hypot(x2 - x1, z2 - z1);
-    this.surface(MAT.asphalt, (x1 + x2) / 2, (z1 + z2) / 2, len, 11, 0.029, 8, Math.atan2(-(z2 - z1), x2 - x1)); }
 };
 // procedurálne kríky/balvany len mimo hraníc mapy
 World.prototype._isBaseArea = function (ax, az) {
@@ -729,7 +726,7 @@ Game.prototype.updateRoute = function (force) {
       return;
     }
   }
-  const sIn = inBaseAbs(ax, az), tIn = inBaseAbs(w.x, w.z), gO = gateXY(0, 34);
+  const sIn = inBaseAbs(ax, az), tIn = inBaseAbs(w.x, w.z), gO = gateXY(0, 20);
   let r;
   if (sIn && tIn) r = airfieldRoute(ax, az, w.x, w.z);
   else {
@@ -791,7 +788,15 @@ class BigMap {
       this.cx += x0 - x1; this.cz += z0 - z1; this.draw();
     }, { passive: false });
     document.getElementById('mapClose').onclick = () => game.toggleMap(false);
-    document.getElementById('mapBase').onclick = () => { game.setWaypoint(-180, -64, AIRFIELD_NAME+' · hangáre'); this.draw(); };
+    document.getElementById('mapBase').onclick = () => { game.setWaypoint(FIELD_GOALS.jet.x,FIELD_GOALS.jet.z,AIRFIELD_NAME+' · stíhačky'); this.draw(); };
+    this.destinations=this.el.querySelectorAll('[data-field]');
+    for(const button of this.destinations)button.onclick=()=>{
+      const p=FIELD_GOALS[button.dataset.field];
+      game.setWaypoint(p.x,p.z,p.label);
+      this.draw();
+    };
+    const xs=PLAY_BORDER.map(p=>p[0]),zs=PLAY_BORDER.map(p=>p[1]);
+    this.bounds={x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)};
     document.getElementById('mapStation').onclick = () => {game.setWaypoint(-3481,-170,'Železničná stanica');this.draw();};
     document.getElementById('mapOverview').onclick = () => this.overview();
     document.getElementById('mapClear').onclick = () => { game.clearWaypoint(); this.draw(); };
@@ -800,8 +805,10 @@ class BigMap {
   }
   overview(){
     const w=this.cv.clientWidth,h=this.cv.clientHeight;
-    this.fitScale=Math.max(.035,Math.min((h-(w<=850?144:112))/4423,(w-90)/1200));
-    this.s=this.fitScale;this.cx=-1380;this.cz=146;this.drag=null;
+    const {x0,x1,z0,z1}=this.bounds;
+    const top=w<=850?this.el.querySelector('.mapTools').offsetHeight+24:56;
+    this.fitScale=Math.max(.035,Math.min((h-top-56)/(x1-x0),(w-90)/(z1-z0)));
+    this.s=this.fitScale;this.cx=(x0+x1)/2+(top-56)/(2*this.s);this.cz=(z0+z1)/2;this.drag=null;
     this.draw();
   }
   // sever (skutočný) hore: herné +x je sever, +z východ
@@ -811,7 +818,12 @@ class BigMap {
   draw() {
     const cv = this.cv, W = cv.width = cv.clientWidth, H = cv.height = cv.clientHeight, g = this.g, s = this.s, mm = this.mm;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    this.cx=clamp(this.cx,-3592,831);this.cz=clamp(this.cz,-528,825);
+    const {x0,x1,z0,z1}=this.bounds;
+    this.cx=clamp(this.cx,x0,x1);this.cz=clamp(this.cz,z0,z1);
+    for(const button of this.destinations){
+      const p=FIELD_GOALS[button.dataset.field];
+      button.setAttribute('aria-pressed',String(game.waypoint?.x===p.x && game.waypoint.z===p.z));
+    }
     document.getElementById('mapClear').disabled=!game.waypoint;
     g.fillStyle='#000';g.fillRect(0,0,W,H);
     g.save();
@@ -849,12 +861,12 @@ class BigMap {
         g.strokeRect(r.x-r.sx/2,r.z-r.sz/2,r.sx,r.sz);continue;
       }
       g.save();g.translate(r.x,r.z);g.rotate(-r.rot);
-      g.fillStyle=({road:'#a1a6a9',runway:'#a9afb3',taxi:'#80878b',apron:'#565d61',hangar:'#7f888c'})[r.type]||'#484d51';
+      g.fillStyle=({road:'#a1a6a9',runway:'#a9afb3',taxi:'#80878b',apron:'#565d61',hangar:'#7f888c',helipad:'#303337',aircraft:'#b1b8bf'})[r.type]||'#484d51';
       g.fillRect(-r.sx/2,-r.sz/2,r.sx,r.sz);g.restore();
     }
     g.strokeStyle='#22272c';g.lineWidth=Math.max(2,lw(.9));g.setLineDash([26,19]);
-    g.beginPath();g.moveTo(-700,-250);g.lineTo(700,-250);g.stroke();g.setLineDash([]);
-    g.beginPath();g.moveTo(-830,317.5);g.lineTo(-800,330);g.strokeStyle='#a1a6a9';g.lineWidth=Math.max(9,lw(1));g.stroke();
+    g.beginPath();g.moveTo(RUNWAY.x0,RUNWAY.z);g.lineTo(RUNWAY.x1,RUNWAY.z);g.stroke();g.setLineDash([]);
+
     g.strokeStyle='#d5e1e6';g.lineWidth=lw(1.7);g.stroke(path);
     // trasa
     const r = game.route;
@@ -871,10 +883,29 @@ class BigMap {
       g.beginPath();g.arc(px,py,3,0,Math.PI*2);g.stroke();g.fill();
       g.strokeText(name,px+side*9,py+4);g.fillText(name,px+side*9,py+4);
     };
-    label(460,45,AIRFIELD_NAME);
+    label(-610,180,AIRFIELD_NAME);
+    if(s>.54){
+      // Označenia zostanú čitateľné aj pri otočení súradníc sveta na sever.
+      g.save();g.textAlign='center';g.textBaseline='middle';
+      g.font='bold '+clamp(13*s,9,16)+'px Arial';
+      for(const [x,z] of PADS){
+        const [u,v]=this.toScreen(x,z);
+        g.strokeStyle='#c9d0d5';g.lineWidth=1;
+        g.beginPath();g.arc(u,v,11.5*s,0,Math.PI*2);g.stroke();
+        g.fillStyle='#e5edf1';g.fillText('H',u,v);
+      }
+      g.fillStyle='#131b22';
+      for(const [i,[x,z]] of FLIGHT_LINE.entries())g.fillText('A'+(i+1),...this.toScreen(x,z));
+      for(const [i,[x,z]] of SERVICE_LINE.entries())g.fillText('B'+(i+1),...this.toScreen(x,z));
+      g.restore();
+      label(ARMOUR[0][0],73,FIELD_GOALS.tanks.label,-1);
+      label(PADS[1][0],16,FIELD_GOALS.heli.label,-1);
+      label(FLIGHT_LINE[0][0],308,FIELD_GOALS.jet.label);
+      label(...FREIGHT,FIELD_GOALS.cargo.label);
+    }
     label(-3406,-220,'STANICA',-1);
     if(s>.4){
-      label(-800,330,'Vrátnica');label(310,-85,'Heliport');
+      label(GATE_W.x,GATE_W.z,'Vrátnica',-1);
       label(-3124,165,'Mojmírova');label(-2105,379,'Jánošíkova');
       label(-2476,612,'Kláštorská');label(-2881,485,'Žilinská cesta');
     }

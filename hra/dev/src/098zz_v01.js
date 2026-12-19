@@ -6,7 +6,7 @@
 //  Všetko je statické, zlúčené do 2 volaní kreslenia a postavené raz pri načítaní.
 // =====================================================================
 const V01 = {
-  inArea(x, z) { return x < -825 && inDistrict(x, z); },
+  inArea(x, z) { return !inBaseAbs(x,z) && inDistrict(x, z); },
 };
 
 // križovatky pomenovaných ulíc v oblasti: bod + smery a šírky ulíc, ktoré z neho vychádzajú

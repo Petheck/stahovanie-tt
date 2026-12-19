@@ -2,6 +2,7 @@
 
 > **[VERZIA 01 · Stanica – Letisko](../VERZIA01.md)** je aktuálna hrateľná mapa.
 > Detaily dopĺňame iba vo vyznačenej časti Piešťan vrátane základne. Staršie opisy celého mesta sú technický kontext.
+> **Letisko V01 po presune** má bránu na (−1420, 180) a dráhu 01/19 dlhú 1 020 m medzi dvoma radmi stojísk. Pri vjazde sú vľavo tanky a vrtuľníky, vpravo stíhačky a náklad. [Schéma a súradnice](../VERZIA01.md#orientácia-v-areáli) platia aj pre mapu M a telefón. Obe nové vetvy Letiskovej, výnimky pôdorysov a navigáciu v areáli nájdeš v `dev/src/03_airfield.js`. Rozsah kontroluj cez `PLAY_BORDER` a `BASE`.
 
 [Optimalizácia fyziky a vykresľovania](dev/OPTIMALIZACIA.md) · [Merania](dev/MERANIA.md)
 
@@ -212,7 +213,7 @@ a `node --check`.
   - **Alokácie**: v horúcich funkciách (lúče, kolízie, culling) nevytváraj closure, objektové literály ani
     `new Vector3` – použi zdieľané objekty a skalárny stav v `Float64Array` (`City._rs`, `OccCuller.s`).
     Meranie `test/allocprof.js` (kB na snímku pri chôdzi a jazde, počet nových shaderov; `TRACE=meno`).
-- **Verzia 01 – detaily oblasti (`098zz_v01.js`, december 2026)**, len vnútri `PLAY_BORDER` a mimo letiska (`x < -825`):
+- **Verzia 01 – detaily oblasti (`098zz_v01.js`, december 2026)**, len vnútri `PLAY_BORDER` a mimo letiska (`!inBaseAbs(x,z)`):
   - Tabule s názvami ulíc na križovatkách pomenovaných ulíc (názvy z mapových dát, modrá tabuľa je odhad), 2 volania kreslenia.
   - Pri vrátach a bránkach pozemkov (098d) vjazd z dlažby k ceste, smetné nádoby a poštová schránka (dlaždice 200 m v `game.infra.tiles`).
   - Bankomaty zo skutočných polôh (`INF.ATM`) zabudované do najbližšej steny.

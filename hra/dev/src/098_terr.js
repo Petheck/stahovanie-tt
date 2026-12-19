@@ -18,10 +18,10 @@ const TERR = {
     // Celá základňa leží v jemnom rastri. Vonku plynule obnov pôvodný sklon.
     const {x0,z0,nx,nz,s,h}=this.F;
     for(let j=0;j<nz;j++){
-      const dz=Math.abs(z0+(j+.5)*s)-BASE.maxZ;
+      const z=z0+(j+.5)*s,dz=Math.max(BASE.minZ-z,z-BASE.maxZ);
       if(dz>s+48)continue;
       for(let i=0;i<nx;i++){
-        const dx=Math.abs(x0+(i+.5)*s)-BASE.maxX;
+        const x=x0+(i+.5)*s,dx=Math.max(BASE.minX-x,x-BASE.maxX);
         const t=Math.max(0,(Math.max(dx,dz)-s)/48);
         if(t<1)h[j*nx+i]*=t*t*(3-2*t);
       }
@@ -150,7 +150,18 @@ Game.prototype.initTerrain = function () {
   TERR.buildBridgeIndex(this.city);
   // zem (nekonečná rovina) a ploché vrstvy sa nekreslia tam, kde je svah/breh/kopec
   TERR.patchFlat(this.world.ground.material, 'vAbs + uOrigin');
-  TERR.patchFlat(this.city.mats.green);
+  // Pôvodný polygón lúky má rovnaký polygonOffset ako letisková plocha.
+  // Pri pohľade z lietadla prekryl aj celú dráhu. Orež len túto vrstvu.
+  const grass=this.city.mats.green;
+  TERR.patchFlat(grass);
+  const terrainGreen=grass.onBeforeCompile;
+  grass.onBeforeCompile=(sh,r)=>{
+    terrainGreen.call(grass,sh,r);
+    sh.fragmentShader=sh.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+      vec2 fieldXZ=vTerAbs+uTerOrg;
+      if(fieldXZ.x>${BASE.minX.toFixed(1)} && fieldXZ.x<${BASE.maxX.toFixed(1)}
+        && fieldXZ.y>${BASE.minZ.toFixed(1)} && fieldXZ.y<${BASE.maxZ.toFixed(1)}) discard;`);
+  };
   // voda: odlesky lámp nesmú vytvoriť extrémne jasné body (štvorcové „žiary“ z bloomu)
   const water=this.city.mats.water, previous=water.onBeforeCompile;
   water.roughness=.155;

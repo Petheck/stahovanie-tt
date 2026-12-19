@@ -434,9 +434,9 @@ class City {
     const pick = (r, table) => { let acc = 0; for (const [sp, w] of table) { acc += w; if (r < acc) return sp; } return table[0][0]; };
     const WILD = [['spruce', 0.25], ['pine', 0.12], ['round', 0.25], ['maple', 0.15], ['birch', 0.1], ['lime', 0.08], ['poplar', 0.05]];
     const GARDEN = [['fruit', 0.4], ['birch', 0.12], ['spruce', 0.2], ['round', 0.18], ['maple', 0.1]];
-    for (let i = 0; i < t.length; i += 2) this.vegItems.push(t[i] / 2, t[i + 1] / 2, pick(hash01(i, 77), WILD), 0.85 + hash01(i, 78) * 0.6);
+    for (let i = 0; i < t.length; i += 2) if(!inBaseAbs(t[i]/2,t[i+1]/2)) this.vegItems.push(t[i] / 2, t[i + 1] / 2, pick(hash01(i, 77), WILD), 0.85 + hash01(i, 78) * 0.6);
     for (let i = 0; i < this.n; i++) {
-      if (this.cls[i] !== 0 || hash01(i, 9) > 0.5) continue;
+      if (inBaseAbs(this.bx[i],this.bz[i]) || this.cls[i] !== 0 || hash01(i, 9) > 0.5) continue;
       const c = Math.cos(this.ba[i]), s = Math.sin(this.ba[i]), sg = hash01(i, 3) < 0.5 ? -1 : 1;
       const lz = sg * (this.bd[i] / 2 + 3.5 + hash01(i, 4) * 3), lx = (hash01(i, 5) - 0.5) * this.bw[i];
       const x = this.bx[i] + lx * c - lz * s, z = this.bz[i] + lx * s + lz * c;
@@ -515,6 +515,8 @@ class City {
     let o = 0;
     for (let i = 0; i < n; i++) {
       this.bx[i] = d[o] / 2; this.bz[i] = d[o + 1] / 2; this.bw[i] = Math.max(2, d[o + 2] / 10); this.bd[i] = Math.max(2, d[o + 3] / 10);
+      const newPad=FIELD_REHOUSING.get(i);
+      if(newPad){ this.bx[i]=newPad[0]; this.bz[i]=newPad[1]; }
       this.ba[i] = d[o + 4] / 1000; this.bh[i] = Math.max(2.4, d[o + 5] / 10); this.cls[i] = d[o + 6]; this.roof[i] = d[o + 7];
       const fc = d[o + 8], rc = d[o + 9], nr = d[o + 10]; o += 11;
       this.ringOff[i] = o; this.ringN[i] = nr;

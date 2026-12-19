@@ -1,7 +1,7 @@
 const {open}=require('./run');
 const assert=require('node:assert/strict');
 (async()=>{
-  const {browser,page,errors}=await open({w:1600,h:960,before:async p=>p.on('pageerror',e=>console.log(e.stack))});
+  const {browser,page,errors}=await open({w:1920,h:1080,before:async p=>p.on('pageerror',e=>console.log(e.stack))});
   const shot=async name=>{if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+name+'.png'});};
   try{
     await page.evaluate(()=>{window.g=window.__game;g.testMode=true;});
@@ -18,12 +18,34 @@ const assert=require('node:assert/strict');
     await shot('oblast');
     await page.setViewportSize({width:800,height:450});
     await page.waitForTimeout(150);await shot('mensia');
-    await page.setViewportSize({width:1600,height:960});
+    await page.setViewportSize({width:1920,height:1080});
     await page.waitForTimeout(150);
     await page.click('#mapBase');
     console.log('route',await page.evaluate(()=>[g.route?.length,g.route?.slice(0,8),g.route?.slice(-10)]));
     assert.ok(await page.evaluate(()=>g.route.length>30 && g.route.every((v,i,a)=>i%2 || g.playBorder.inside(v,a[i+1]))));
     await shot('navigacia');
+    for(const key of ['tanks','heli','jet','cargo']){
+      await page.click('[data-field="'+key+'"]');
+      const info=await page.evaluate(()=>{
+        const r=g.route;
+        return [g.waypoint.label,r.length,r.every((v,i)=>i%2 || g.playBorder.inside(v,r[i+1])),
+          r.some((v,i)=>i%2===0 && v===-1420 && r[i+1]===180),r.slice(-8)];
+      });
+      console.log(key,info);assert.ok(info[1]>30 && info[2] && info[3]);
+    }
+    const links=await page.evaluate(()=>g.city.lines.flatMap((l,i)=>{
+      if(l.name!=='Letisková'||l.pts.length!==50)return [];
+      const a=g.nav.ends[i*2],b=g.nav.ends[i*2+1];
+      const route=g.nav.route(l.pts[0],l.pts[1],-1440,180);
+      return [[a,b,g.nav.adj[a]?.length/3,g.nav.adj[b]?.length/3,route?.length]];
+    }));
+    console.log('Letisková',links);
+    assert.equal(links.length,2);
+    for(const [a,b,n,m,r] of links)assert.ok(a>=0 && b>=0 && n>=2 && m>=3 && r>=50);
+    await page.click('[data-field="tanks"]');
+    await page.evaluate(()=>{g.bigmap.cx=-895;g.bigmap.cz=180;g.bigmap.s=.62;g.bigmap.draw();});
+    await shot('zakladna');
+    await page.click('#mapOverview');
     await page.click('#mapClear');
     const [x,y]=await page.evaluate(()=>g.bigmap.toScreen(-3124,165));
     await page.mouse.move(x,y);
@@ -37,7 +59,7 @@ const assert=require('node:assert/strict');
     await page.mouse.move(900,480);await page.mouse.down();await page.mouse.move(965,480);await page.mouse.up();
     assert.ok(await page.evaluate(()=>!g.waypoint));
     await page.click('#mapOverview');
-    await page.mouse.click(1250,520);
+    await page.mouse.click(1540,520);
     assert.ok(await page.evaluate(()=>!g.waypoint));
     await page.click('#mapClose');
     const check=await page.evaluate(()=>{
@@ -46,7 +68,7 @@ const assert=require('node:assert/strict');
         b.position.set(g.world.localX(x),y,g.world.localZ(z));b.velocity.setZero();b.aabbNeedsUpdate=true;g.player.syncPrev();
       };
       const tests=[];
-      for(const [x,z,y] of [[-3610,550,1],[-3000,620,1],[840,0,180],[-3200,-390,1]]){
+      for(const [x,z,y] of [[-3610,550,1],[-3000,620,1],[840,0,180],[0,0,180],[-740,540,2],[-3200,-390,1]]){
         place(x,z,y);B.update(1/60);
         tests.push(B.inside(g.world.absX(b.position.x),g.world.absZ(b.position.z)));
       }

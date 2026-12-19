@@ -12,8 +12,12 @@ City.prototype.buildRoadsGen = function* (group) {
     const pts = new Float32Array(n * 2);
     for (let k = 0; k < n * 2; k++) pts[k] = r[i + k] / 2;
     i += n * 2;
+    // Starý vjazd a poľné cesty na mieste novej plochy.
+    if(!PDATA.names[name] && (cls===7||cls===10) &&
+       (inBaseAbs(pts[0],pts[1]) || inBaseAbs(pts[pts.length-2],pts[pts.length-1])))continue;
     this.lines.push({ cls, name: PDATA.names[name] || '', flags, pts });
   }
+  airportApproaches(this.lines);
   inferSidewalks(this.lines);
   this.mats.centre = streetFinish(new THREE.MeshStandardMaterial({roughness:.8}), 'centre');
   for (const L of this.lines) if (centreStreet(L)) L.apron = centreApron(L);

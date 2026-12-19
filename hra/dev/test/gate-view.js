@@ -6,10 +6,10 @@ const assert=require('node:assert/strict');
     await page.evaluate(()=>{window.g=window.__game;g.testMode=true;});
     await page.click('#startbtn');
     for(const [name,x,z,tx,tz,pitch] of [
-      ['vstup',-833,320,-800,330,.068],['vratnica',-813,327,-798,331,.13],
-      ['plocha',-213,-131,-185,-40,.06],['draha',-695,-250,-550,-250,-.03],
-      ['stojisko',490,-127,490,-103,.04],['sever',607,-115,607,-61,.09],
-      ['prah',648,-250,510,-250,0]
+      ['vstup',-1452,178,-1420,180,.068],['vratnica',-1433,177,-1418,181,.13],
+      ['plocha',-1378,214,-1356,244,.06],['draha',-1290,180,-920,180,-.03],
+      ['stojisko',-976,219,-976,243,.04],['sever',-854,244,-854,296,.09],
+      ['prah',-316,180,-510,180,0]
     ]){
       const state=await page.evaluate(([x,z,tx,tz,pitch])=>{
         const b=g.player.body;

@@ -207,7 +207,7 @@ Game.prototype.perfCull = function () {
       c.restore();
     }
     if (Math.abs(ax - PRIOR.ox) < S + 120 && Math.abs(az - PRIOR.oz) < S + 120) priorGrassMask(c, X, Z, k);
-    c.fillRect(X(-700), Z(-420), 1400 * k, 840 * k);
+    this.maskAirport(c,X,Z,k);
     yield;
     this.maskTex.needsUpdate = true; this.U.uMaskC.value.set(ax, az);
   };

@@ -12,8 +12,8 @@ class CityPhone {
       {label:'Autobusová stanica',x:-3372,z:-145},
       {label:'Jánošíkova',x:-2105,z:379},
       {label:'Kláštorská',x:-2476,z:612},
-      {label:AIRFIELD_NAME+' · brána',x:GATE_W.x-36,z:GATE_W.z-11},
-      {label:'Hangáre · Sokol',x:-180,z:-64},{label:'Heliport · Byvol',x:250,z:-65}
+      {label:AIRFIELD_NAME+' · brána',x:GATE_ABS.x,z:GATE_ABS.z},
+      FIELD_GOALS.jet,FIELD_GOALS.heli,FIELD_GOALS.tanks,FIELD_GOALS.cargo
     ];
     this.jobs=[
       {name:'Nočný kuriér',msg:'Vyzdvihni zásielku na železničnej stanici a doruč ju na Mojmírovu.',route:[0,1],pay:24},

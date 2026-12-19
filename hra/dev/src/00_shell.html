@@ -63,11 +63,16 @@
   #bigmap .mapTools .btn { margin:0; padding:11px 14px; font:600 13px Arial; text-align:left; color:#e4e9ec; background:#14191def; border:0; border-radius:1px; box-shadow:none; text-transform:none; letter-spacing:.02em }
   #bigmap .mapTools .btn:disabled { opacity:.48; cursor:default }
   #bigmap .mapTools .btn:hover,#bigmap .mapTools .btn:focus-visible { background:#ebf0f4;color:#121719 }
+  #bigmap .mapDestinations { display:grid; grid-template-columns:1fr 1fr; gap:3px }
+  #bigmap .mapDestinations .btn { font-size:12px; padding:10px 6px; color:#f0d496 }
+  #bigmap .mapDestinations .btn:nth-child(even) { text-align:right }
+  #bigmap .mapDestinations .btn[aria-pressed=true] { background:#623486; color:#fff }
   #bigmap .mapTools #mapClear { color:#d5a5ff }
   #bigmap .mapTools #mapClear:hover { color:#68289e }
   #bigmap .tip { position:absolute; bottom:10px; left:50%; transform:translateX(-50%); font:12px Arial; color:#bfcbd2; background:#030405da; padding:6px; text-align:center; width:max-content; max-width:94%; pointer-events:none }
   @media(max-width:850px),(max-height:460px){
     #bigmap .mapTools { left:8px;right:8px;top:8px;width:auto; display:flex; flex-wrap:wrap }
+    #bigmap .mapDestinations { display:contents }
     #bigmap .mapTools b{display:none} #bigmap .mapTools .btn{font-size:11px;padding:7px}
     #bigmap .tip{font-size:10px}
   }
@@ -163,6 +168,12 @@
     <button class="btn" id="mapMe">Moja poloha</button>
     <button class="btn" id="mapStation">Železničná stanica</button>
     <button class="btn" id="mapBase">Vojenská základňa</button>
+    <div class="mapDestinations" role="group" aria-label="Ciele od vrátnice">
+      <button class="btn" data-field="tanks">← Tanky</button>
+      <button class="btn" data-field="jet">Stíhačky →</button>
+      <button class="btn" data-field="heli">← Vrtuľníky</button>
+      <button class="btn" data-field="cargo">Náklad →</button>
+    </div>
     <button class="btn" id="mapClear">Zrušiť cieľ</button>
     <button class="btn" id="mapClose">Zavrieť (M)</button>
   </div>
