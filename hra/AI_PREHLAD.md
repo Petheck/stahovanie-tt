@@ -32,6 +32,15 @@ Meranie spúšťaj z `dev` pri bežiacom HTTP serveri v priečinku hra. Nastav G
 
 ## Aktuálne rozšírenia
 
+- **Voľné odbočky vo V01.** `098s_clearance.js` koriguje vybrané obslužné príjazdy podľa pôvodných súradníc ešte pred vytvorením uzlov a GPS.
+  Dočasný index `city.roadSpace` zahŕňa jazdné pásy, polkruhové ukončenia, oblúky križovatiek a parkovacie zálivy.
+  Pri osádzaní objektu kontroluj celý pôdorys funkciou `blocked`, dlhé ploty rozdeľ cez `outside`. Index sa po `initTown` uvoľní.
+  Zábradlie aj jeho fyzika používajú rovnaké úseky v `city.railSegs`.
+  [Zábery, merania a testy](dev/merania/CESTY.md) zahŕňajú aj jazdu v pravom pruhu Kláštorskej.
+- **Detail statických sektorov.** `BALANCED.detail` určuje minimálny dosah 365 m pre LOD 0 budov, značenie, chodníky, ploty, lampy a mobiliár.
+  `streetView` zohľadňuje aj pohyb na 0,75 s dopredu. Pri zmene mierky `view` sa toto minimum nenásobí.
+  Dodatočné blízke 3D diely fasád majú vlastný okruh 45 m. Jednoduché domy v pozadí pri hranici používajú okná zo shaderu.
+
 - **Svetelná mriežka lámp (december 2026)** – `dev/src/01b_lampgrid.js`. Všetky pouličné lampy (≈ 435 vo V01 + svetlá centra) svietia v shaderi
   na každú vzdialenosť, bez presúvania obmedzeného počtu svetiel Three.js za kamerou (to spôsobovalo rozsvecovanie a zhasínanie plôch
   počas jazdy). Mriežka 16 m v absolútnych súradniciach sa zostaví raz pri prvom `lifeTick`. Bunka má zoznam lámp, ktorých dosah ju zasahuje
@@ -160,6 +169,7 @@ a `node --check`.
 | `098p_facade.js` | **3D stavebnica fasád** v okolí kamery (prompt `BUDOVY_HYPERREALIZMUS.md`): okná s ostením, šambránou, rámom a sklom s izbou za oknom (interior mapping, záclony, odraz), balkóny so zábradliami a obsahom, vchody (portál, strieška, dvere, číslo, zvončeky), výklady s markízami, mriežky, klimatizácie, satelity, káble, skrinky, bleskozvody, rímsy, sokel, zvody; typológia budov `facStyle` (A–G), pravidlo balkónov `facBalMask`, hash `facHash` (JS = GLSL), svetlo ďalších 16 lámp na fasádach `FAC_U`, svetelná hmla `FacHalos` |
 | `098q_damage.js` | zásahy vozidiel zbraňami, kolízne telesá stromov |
 | `098r_multiplayer.js` | multiplayer cez `claude.use('room')` (presence) |
+| `098s_clearance.js` | Priestorové testy vozoviek, opravy príjazdov, prepojenie profilov zábradlia |
 | `098s_roads.js` | **cesty**: križovatky so zaoblenými rohmi, súvislé pásy, chodníky s obrubníkmi, vodorovné značenie, prispôsobenie terénu |
 | `098t_street.js` | fyzické obrubníky (12 cm), dopravné značky (zvaliteľné) |
 | `098u_bus.js` | MHD: model midibusu, 11 reálnych liniek, cestovný poriadok ≤ 240 s, stanica so stojiskami, nástup/výstup, únos |
