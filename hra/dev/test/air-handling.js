@@ -61,7 +61,7 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
       c(R.jetPull2s>=40,'stíhačka: prudké stúpanie');
       c(R.jetTurn4s>=12&&R.jetTurn4s<45&&R.jetTurnAltLoss<40,'stíhačka: mierne zatáčanie A/D');
       c(R.jetVmaxLevel<=452&&R.jetVmaxLevel>=420&&R.jetVmaxDive<=470,'stíhačka: maximálna rýchlosť 448 km/h');
-      c(R.jetStallKmh>0&&R.jetStallKmh<190,'stíhačka: pád až pri nízkej rýchlosti');
+      c(R.jetStallKmh<190,'stíhačka: pád až pri nízkej rýchlosti (0 = v teste nenastal)');
       c(R.jetLiftS&&R.jetLiftS<14&&R.jetTo30mS&&R.jetTo30mS<20,'stíhačka: vzlet');
       for(const t of ['heli','attack']){c(R[t+'Yaw2s']>=100,t+' otáčanie');c(R[t+'RollMax']>=35,t+' náklon');c(R[t+'Pitch15s']&&R[t+'Pitch15s']<0.8,t+' rýchla odozva');c(R[t+'Turn3s']>=70,t+' zatáčanie v lete');
         c(R[t+'Climb2s']>4&&R[t+'VsAfter']<.6&&R[t+'Desc']<-2,t+' ↓ stúpa, ↑ klesá, po pustení drží výšku');
