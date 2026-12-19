@@ -9,7 +9,7 @@ function setup(){
   const empty=()=>{};
   const element={addEventListener:empty,classList:{add:empty,remove:empty}};
   const CityPhone=vm.runInNewContext(source+'\nCityPhone',{
-    CITY_HOST:null,selectedLook:0,GATE_W:{x:-800,z:330},window:{addEventListener:empty},
+    CITY_HOST:null,AIRFIELD_NAME:'Letisko',FIELD_GOALS:{},GATE_ABS:{x:0,z:0},selectedLook:0,GATE_W:{x:-800,z:330},window:{addEventListener:empty},
     localStorage:{getItem:()=>stored,setItem:(key,v)=>{stored=v;}},
     document:{getElementById:()=>element}
   });
@@ -26,21 +26,15 @@ function setup(){
   }
   return {g,arrive,load:()=>new CityPhone(g)};
 }
-test('Taxi vyžaduje auto a zastavenie. Úloha pokračuje po načítaní a odmena sa pripíše raz.',()=>{
-  const {g,arrive,load}=setup();
-  let f=load();f.choose('job1');arrive(f);assert.equal(f.step,0);
-  g.player.inVehicle={type:'car',body:g.player.body};
-  arrive(f,30);assert.equal(f.step,0);
-  arrive(f);assert.equal(f.step,1);
-  f=load();assert.equal(f.step,1);arrive(f);
-  f.tick(3);assert.equal(load().wallet,72);assert.equal(load().done,1);
+test('Garáž je zadarmo, auto sa uloží a dá sa vrátiť',()=>{
+  const {g,load}=setup();
+  const f=load();assert.equal(f.wallet,undefined);assert.equal(f.jobs,undefined);
+  f.choose('tour');assert.equal(load().garage.index,3);
+  f.choose('sell');assert.ok(!load().garage);
+  f.choose('gt');assert.equal(load().garage.index,1);
 });
-test('Nákup, predaj, jedlo a zrušenie zákazky zachovajú správny zostatok',()=>{
-  const {g,arrive,load}=setup();
-  const f=load();f.choose('gt');assert.ok(!f.garage);
-  f.choose('job0');arrive(f);f.choose('cancel');assert.equal(load().wallet,30);
-  f.choose('job2');arrive(f);arrive(f);arrive(f);
-  f.choose('tour');assert.equal(load().garage.index,3);assert.equal(load().wallet,10);
-  f.choose('food');assert.equal(g.player.health,90);
-  f.choose('sell');f.choose('sell');assert.equal(load().wallet,50);assert.ok(!load().garage);
+test('Bageta lieči bez platenia a uloženie nemá peniaze ani zákazky',()=>{
+  const {g,load}=setup();
+  const f=load();f.choose('food');assert.equal(g.player.health,90);
+  f.save();const saved=load();assert.equal(saved.job,undefined);
 });
