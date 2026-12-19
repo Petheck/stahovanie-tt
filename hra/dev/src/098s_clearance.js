@@ -153,3 +153,48 @@ class RoadSpace {
     if(pos<len)emit(x+ux*pos,z+uz*pos,X,Z);
   }
 }
+
+// Len zostávajúce diely krátkych mostov vo V01. Zrovnaj susedné konce
+// v oblúkoch a znovu skontroluj oba diely. Osamelý diel nie je zvodidlo.
+function linkBridgeRails(rails, space, out) {
+  const edges = [];
+  for (const a of rails) {
+    for (const b of rails) {
+      if (a === b || a.next || b.prev || a.foot !== b.foot) continue;
+      if (Math.hypot(a.u-b.x,a.v-b.z) > .85) continue;
+      if ((a.u-a.x)*(b.u-b.x)+(a.v-a.z)*(b.v-b.z) <= 0) continue;
+      const x = (a.u+b.x)/2, z = (a.v+b.z)/2, pad = a.foot ? 3.5 : .34;
+      if (space.blocked(a.x,a.z,pad,x,z) || space.blocked(x,z,pad,b.u,b.v)) continue;
+      a.u = b.x = x;
+      a.v = b.z = z;
+      a.next = b.prev = true;
+    }
+  }
+  for (const a of rails) {
+    if (!a.prev && !a.next) continue;
+    out.push(a.x,a.z,a.u,a.v);
+    edges.push(a);
+  }
+  return edges;
+}
+
+// Uzatvorené oceľové profily v jednej geometrii vrátane koncových
+// stĺpikov. Pôvodný jednostranný pás pri pohľade pozdĺž mosta mizol.
+function bridgeRailGeometry(edges, pos) {
+  for (const {x,z,u,v,next} of edges) {
+    const len=Math.hypot(u-x,v-z), dx=(u-x)/len, dz=(v-z)/len;
+    const beam=(a,b,y,h,w)=>{
+      const point=(t,r,H)=>[x+dx*t-dz*r,H,z+dz*t+dx*r];
+      const p=[point(a,-w,y),point(b,-w,y),point(b,w,y),point(a,w,y),
+        point(a,-w,h),point(b,-w,h),point(b,w,h),point(a,w,h)];
+      const face=(i,j,k,l)=>pos.push(...p[i],...p[j],...p[k],...p[i],...p[k],...p[l]);
+      face(0,1,2,3); face(4,7,6,5);
+      for(let i=0;i<4;i++){const j=(i+1)%4;face(i,i+4,j+4,j);}
+    };
+    beam(0,len,1.02,1.1,.048);
+    beam(0,len,.49,.55,.033);
+    const n=Math.ceil(len/2);
+    for(let i=0;i<n;i++)beam(i*len/n-.04,i*len/n+.04,0,1.02,.04);
+    if(!next)beam(len-.04,len+.04,0,1.02,.04);
+  }
+}

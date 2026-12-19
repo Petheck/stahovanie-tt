@@ -204,7 +204,9 @@ City.prototype.buildRoadsGen = function* (group) {
   // ------------------------------------------------ mriežka úsekov (test „bod leží na inej ceste")
   const SG = 16, sgrid = new Map(), sk = (ix, iz) => ix * 100003 + iz;
   this.lines.forEach((L, li) => {
-    const c = ROAD_CLS[L.cls]; if (!c || c.m !== 'asphalt') return;
+    // Aj poľná cesta môže mať výjazd na asfalt (Žilinská pri letisku).
+    // Cez jej ústie nesmie pokračovať obrubník, parkovanie ani plná čiara.
+    const c = ROAD_CLS[L.cls]; if (!c || (c.m !== 'asphalt' && L.cls !== 11)) return;
     const p = L.pts, hw = c.w / 2, n = p.length / 2;
     for (let k = 0; k < n - 1; k++) {
       const x1 = p[k * 2], z1 = p[k * 2 + 1], x2 = p[k * 2 + 2], z2 = p[k * 2 + 3], e = hw + WALK_W + 1;
@@ -691,7 +693,7 @@ City.prototype.buildRoadsGen = function* (group) {
   // zábradlia / zvodidlá mostov: kúsky ≤ 4 m, vynechané tie, ktoré by stáli na inej vozovke
   // (súbežné pásy diaľnice, napojenia chodníkov) – inak by auto narazilo do zábradlia uprostred cesty
   const space=this.roadSpace=new RoadSpace(this.lines,junc,this.bays);
-  const segs = [];
+  const segs = [], localRails = [];
   for (let i = 0; i < rails.length; i += 5) {
     const x1 = rails[i], z1 = rails[i + 1], x2 = rails[i + 2], z2 = rails[i + 3], li = rails[i + 4], len = Math.hypot(x2 - x1, z2 - z1), m = Math.max(1, Math.ceil(len / 4));
     const points = this.lines[li].pts;
@@ -707,7 +709,7 @@ City.prototype.buildRoadsGen = function* (group) {
         if(!space.cuts(mx,mz,mx,mz,7,'crossing',true).length && TERR.h(mx,mz)>-.4)continue;
         if(space.blocked(ax,az,foot?3.5:.34,bx,bz))continue;
         if(!foot && TERR.h(mx,mz)<-.4)continue;
-        segs.push(ax,az,bx,bz);
+        localRails.push({x:ax,z:az,u:bx,v:bz,foot});
         continue;
       }
       let ok = true;
@@ -718,10 +720,13 @@ City.prototype.buildRoadsGen = function* (group) {
       if (ok) segs.push(ax, az, bx, bz);
     }
   }
+  const outerLength = segs.length;
+  const edges = linkBridgeRails(localRails,space,segs);
   this.railSegs = new Float32Array(segs);
   if (segs.length) {
     const pos = [];
-    for (let i = 0; i < segs.length; i += 4) {
+    bridgeRailGeometry(edges,pos);
+    for (let i = 0; i < outerLength; i += 4) {
       const x1 = segs[i], z1 = segs[i + 1], x2 = segs[i + 2], z2 = segs[i + 3];
       for (const [ya, yb] of [[0.95, 1.1], [0.45, 0.55]]) pos.push(x1, ya, z1, x2, ya, z2, x2, yb, z2, x1, ya, z1, x2, yb, z2, x1, yb, z1);
       const len = Math.hypot(x2 - x1, z2 - z1);

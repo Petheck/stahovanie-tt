@@ -7,10 +7,10 @@ function survey() {
   const g=window.__game, c=g.city, o=g.colliders, fences=g.plots.secs;
   const {inDistrict,ROAD_CLS}=window.__dbg;
   const segments=[], counts={}, conflicts={}, examples=[];
-  let roads=0;
+  let roads=0,tracks=0;
   for (const {pts:p,cls,name} of c.lines) {
-    if (cls<1 || cls>7 || !p.some((x,i)=>i%2===0 && inDistrict(x,p[i+1]))) continue;
-    roads++;
+    if ((cls!==11 && (cls<1 || cls>7)) || !p.some((x,i)=>i%2===0 && inDistrict(x,p[i+1]))) continue;
+    if(cls===11) tracks++; else roads++;
     const h=ROAD_CLS[cls].w/2;
     for (let i=2;i<p.length;i+=2) {
       const [x,z,u,v]=p.slice(i-2,i+2);
@@ -81,23 +81,28 @@ function survey() {
   }
   const kerbs=g.kerbs.boxes;
   for(let i=0;i<kerbs.length;i+=5)if(inDistrict(kerbs[i],kerbs[i+1]))box('kerb',...kerbs.subarray(i,i+5));
-  return {roads,segments:segments.length,counts,conflicts,examples};
+  return {roads,tracks,segments:segments.length,counts,conflicts,examples};
 }
 
 // Pravý pruh na Kláštorskej. Auto umiestnime iba na začiatku,
 // potom 3 sekundy beží rovnaká fyzika a ovládanie ako pri jazde.
 function drive() {
-  const g=window.__game, car=g.vehicles.find(v=>v.parked && v.spec);
+  const g=window.__game,len=Math.hypot(29,73),dx=-29/len,dz=-73/len;
+  const x=-2135+dx*8-dz*2.15,z=-47+dz*8+dx*2.15;
+  // Rovnaký Mercedes aj pri inom poradí náhodne zaparkovaných vozidiel.
+  const car=new window.__dbg.Car(x,z,Math.atan2(-dx,-dz),false,'sedan',0,4);
+  g.vehicles.push(car);
   g.god=true;
   g.enterVehicle(car);
-  const b=car.body,len=Math.hypot(29,73),dx=-29/len,dz=-73/len;
-  const x=-2135+dx*8-dz*2.15,z=-47+dz*8+dx*2.15;
+  const b=car.body;
   b.position.set(g.world.localX(x),window.__dbg.TERR.hObj(x,z)+car.spec.base+.04,g.world.localZ(z));
   b.quaternion.setFromEuler(0,Math.atan2(-dx,-dz),0);
   b.velocity.set(dx*12,0,dz*12);
   b.angularVelocity.setZero();
   b.aabbNeedsUpdate=true;
   b.wakeUp();
+  car.syncPrev();
+  g.input.enabled=true;
   g.input.keys.add('KeyW');
   const contacts=new Set();
   for(let i=0;i<180;i++){
@@ -110,7 +115,7 @@ function drive() {
   }
   g.input.keys.delete('KeyW');
   const u=g.world.absX(b.position.x)-x,v=g.world.absZ(b.position.z)-z;
-  return {advance:dx*u+dz*v,side:dx*v-dz*u,contacts:[...contacts],driving:g.player.inVehicle===car};
+  return {car:car.name,advance:dx*u+dz*v,side:dx*v-dz*u,contacts:[...contacts],driving:g.player.inVehicle===car};
 }
 
 function visibility() {
@@ -142,7 +147,10 @@ function visibility() {
 }
 
 (async()=>{
-  const {browser,page,errors}=await open({w:1920,h:1080});
+  const {browser,page,errors}=await open({w:1920,h:1080,before:async page=>{
+    if(process.env.GAME_URL && process.env.HTML)
+      await page.route(process.env.GAME_URL,r=>r.fulfill({path:process.env.HTML,contentType:'text/html'}));
+  }});
   try {
     page.setDefaultTimeout(180000);
     await page.evaluate(()=>{window.__game.testMode=true;});
@@ -154,7 +162,7 @@ function visibility() {
     console.log(trip,detail);
     assert(!errors.some(x=>/pageerror|shader error/i.test(x)),errors.join('\n'));
     if(process.env.REPORT_ONLY)return;
-    assert(result.roads>=686 && result.counts.fence>8500 && result.counts.rail>0);
+    assert(result.roads>=686 && result.tracks>=9 && result.counts.fence>8500 && result.counts.rail>0);
     assert.deepEqual(result.conflicts,{});
     assert(trip.driving && trip.advance>32 && Math.abs(trip.side)<1);
     assert.deepEqual(trip.contacts,[]);

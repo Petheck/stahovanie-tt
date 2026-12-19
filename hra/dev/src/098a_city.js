@@ -480,8 +480,21 @@ class City {
           const x = x1 + ux * t + nx * (hw + 1.5), z = z1 + uz * t + nz * (hw + 1.5);
           // rameno (lokálne +z) smeruje k ceste, teda proti normále
           const rr = this.nearestRoad(x, z, 12, 1, 30), onRd = rr && rr.li !== LI && rr.d < ROAD_CLS[this.lines[rr.li].cls].w / 2 + 0.35; // nie na inej vozovke (križovatky)
-          if (!onRd && !this.occupied(x,z,.8) && !mapped.some(([X,Z])=>Math.hypot(X-x,Z-z)<9))
-            lamp(x,z,Math.atan2(-nx,-nz));
+          if (!onRd && !this.occupied(x,z,.8) && !mapped.some(([X,Z])=>Math.hypot(X-x,Z-z)<9)) {
+            const rot = Math.atan2(-nx,-nz);
+            if (!inDistrict(x,z) || !this.roadSpace.blocked(x,z,.35)) lamp(x,z,rot);
+            else {
+              // Parkovací záliv alebo hrdlo odbočky. Posuň stĺp aj svetlo
+              // naraz ešte pred vytvorením matíc, mriežky a kolízií.
+              for (const [out,along] of [[1.75,0],[0,3],[0,-3],[1.75,3],[1.75,-3]]) {
+                if (t+along<0 || t+along>len) continue;
+                const X=x+nx*out+ux*along, Z=z+nz*out+uz*along;
+                if (!inDistrict(X,Z) || this.roadSpace.blocked(X,Z,.35) || this.occupied(X,Z,.8)) continue;
+                lamp(X,Z,rot);
+                break;
+              }
+            }
+          }
           next += gap; side = -side;
         }
         acc += len;
