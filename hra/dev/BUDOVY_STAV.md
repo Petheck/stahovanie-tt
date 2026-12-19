@@ -114,3 +114,65 @@ V noci z ulice sú nové strechy menej nápadné (tmavá krytina proti oblohe, p
 - **Kláštorská:** Kostol sv. Štefana zo všetkých strán vrátane veže, domy pozdĺž ulice.
 - **Jánošíkova:** domy pozdĺž ulice (najmä dlhé nízke steny pri ceste).
 Ideálne cez deň z chodníka: celé priečelie každého domu a niekoľko širších záberov ulice, s číslom domu, ak je vidieť.
+
+## Žilinská cesta podľa záberov Street View (19. 12. 2026)
+
+Zdroj: 19 záberov Street View od používateľa (5/2025 – 8/2026) od križovatky s A. Hlinku po letisko. Zábery slúžili len ako predloha,
+v repozitári nie sú (obrázky Google sa ďalej nešíria). Modul `dev/src/098zz_v01zilinska.js` (za `098zz_v01budovy.js`), tabuľka `ZIL.fix`.
+Polohy a pôdorysy budov sú z mapových dát a nemenia sa. Za behu sa opravujú údaje, ktoré zábery jednoznačne vyvracajú.
+
+### Opravy chybných údajov (overené zábermi)
+| budova | v dátach | podľa záberu | záber |
+|---|---|---|---|
+| 8425 (Versi, Z-Box, COOP Jednota) | bytovka 19 m | prízemná obchodná budova, modrosivá, hnedá krytina | 9, 10 |
+| 8291 (v areáli cintorína) | bytovka 16 m | na záberoch nie je, nízka budova 5,5 m (výška odhad) | 11, 12 |
+| 3623 (predajňa dverí a podláh, Z-Box) | bytovka 16 m | dvojpodlažná predajňa | 15 |
+| 3679 (hala pri múzeu) | bytovka 37 m | dlhá sivá hala 9 m s plochou strechou | 16 |
+| 3627 (Hostinec) | 6,5 m | prízemný s valbou | 14 |
+| 8443 (Aquacentrum) | valba zmenená na sedlo (sused) | valbová strecha z červenej škridly | 7, 8 |
+| 3682 (TiLES) | valbová strecha | rovná strecha | 15 |
+
+### Čo pribudlo
+| miesto | čo | záber | stav |
+|---|---|---|---|
+| Kocka (6632) | mätovozelená fasáda, výklady bez markíz, vyššia kocka s nápismi KOCKA | 1, 2 | farba a nápis overené, poloha a rozmer kocky odhad |
+| vežiaky 6625, 6626 | lososovo-béžový bližší, svetlozelený vzdialenejší | 1 | overené |
+| bytovky 6631, 6633 | lososové | 3 | overené |
+| Lidl | pylón s logom na rohu križovatky | 1 | overené, presná poloha odhad |
+| Billa (6629) | sivý plášť bez okien, 2 tmavé panely, bronzový prístrešok s nápismi BILLA v JZ rohu, presklený vstup, pylón, kontajnery | 3, 4 | overené, rozmery prístrešku odhad |
+| Emaila (6782) | biela, červený pás „EMAILA FARBY · LAKY · FASÁDY“, 2 oblúkové priesvitné strieška, výklady, nízka sivá strecha | 6 | overené |
+| Aquacentrum (8443), Inštalatérske centrum (8623) | biela s červenou valbou, modrý pylón AQUACENTRUM, tabuľa AK ČERPADLÁ; biela hala s modrou plechovou strechou, tabule | 7, 8 | overené, poloha pylónu odhad |
+| Kozmetika (8426) | ružová, tmavá valba, tmavá strieška s nápisom KOZMETIKA | 9 | priradenie budovy pravdepodobné |
+| Versi (8425) | modrosivá prízemná budova, hnedá krytina, tabuľa „versi“ | 10 | overené |
+| 8427 | biely dom s oranžovou škridlou | 10 | priradenie pravdepodobné |
+| cintorín | biely múr so sivou krycou doskou po hranici cintorína z dát, brána s dvoma piliermi, strieškami, lampášmi, pamätnými tabuľkami a kovanými krídlami | 11, 12 | vzhľad overený, poloha brány odhad (pri juhu, oproti Kamenárstvu) |
+| Pod Párovcami | okrový dom, sivý Hostinec s červeným nápisom, lososová poschodová budova, krémová bytovka, betónový plot | 14 | overené, plot v dátach chýba (poloha odhad) |
+| 3623, 3682, 3681 | predajňa „DVERE · PODLAHY · TAPETY · TERASY“, TiLES (oranžovočervená, čierny plagát), béžovosivý vežiak, plachta GARCO na múriku | 15 | overené, poloha múrika odhad |
+| pri hale a múzeu | ploty z mapových dát vykreslené ako betónové panelové (nový typ `F_PANEL` v `098d_plots.js`) | 16, 17, 18 | overené |
+| pamätník | pylón s krížom na štrkovej ploche, tri stožiare, čierny panelový plot (v parčíku z dát) | 17 | vzhľad overený, poloha v parčíku a rozmer odhad |
+
+### Merania (rovnaké miesta a náhoda, 800 × 450, SwiftShader)
+`LABEL=pred|po ONLY=zil_... node test/budovy-v01.js`, porovnanie v noci: [7_zilinska.jpg](verzia01/budovy/7_zilinska.jpg).
+
+| miesto | draw cally pred → po | trojuholníky pred → po |
+|---|---|---|
+| zilinska | 265 → 268 | 735 → 732 tis. (-0.4 %) |
+| zilinska_zapad | 262 → 266 | 731 → 736 tis. (+0.7 %) |
+| zil_kocka | 247 → 248 | 678 → 678 tis. (+0.1 %) |
+| zil_billa | 268 → 272 | 760 → 754 tis. (-0.8 %) |
+| zil_emaila | 231 → 236 | 610 → 612 tis. (+0.4 %) |
+| zil_aqua | 302 → 306 | 909 → 923 tis. (+1.5 %) |
+| zil_versi | 244 → 238 | 796 → 672 tis. (-15.5 %) |
+| zil_cintorin | 303 → 306 | 684 → 688 tis. (+0.6 %) |
+| zil_hostinec | 315 → 318 | 824 → 822 tis. (-0.3 %) |
+| zil_muzeum | 428 → 399 | 1027 → 643 tis. (-37.3 %) |
+
+Tabule sú jedno volanie kreslenia pre svietiace a jedno pre nesvietiace, ostatné objekty ulice sú jedna zostava po materiáloch.
+Výrazný pokles trojuholníkov pri Versi a pri múzeu spôsobilo odstránenie chybne vysokých „bytoviek“ z dát.
+
+### Čo ostáva a prečo
+- Zábery 18 a 19 (parkovisko a odbočka na letisko) sú v oblasti VOJENSKEJ ZÁKLADNE, ktorá je zámerne prestavaná pre hru, nemenené.
+- Pletivo pred Emailou je v dátach, ale leží na vozovke, hra ho odreže. Medzi cestou a budovou je podľa dát len 2,4 m, na zábere je tam parkovisko.
+  Polohu budovy ani cesty nemeníme, preto plot chýba.
+- Tabule ostatných podnikov („COOP Jednota“, „Stav Design“, „Rybárstvo na Vŕšku“, „Z-Box“) sú z mapových dát, na záberoch sme ich neoverili.
+- Budovy, ktoré na záberoch nie sú (zadné rady domov), ostali bez zmeny.

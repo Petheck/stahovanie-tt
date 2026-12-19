@@ -104,6 +104,11 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
   (`City.buildSimple`, bez okien, detailov, veží, AO a fasádnej stavebnice); vypnuté sú tam stromy, výsadba, záhrady a ploty, lampy,
   body infraštruktúry okrem elektrického vedenia, značky, tabule obchodov, doplnky centra (Aupark, Teplická, Winterova) a parkovanie áut.
   Cesty, koľaje, mosty, voda a zeleň ostávajú. Spawn je na autobusovej stanici (mení sa obsah `DISTRICT_SPAWN`, `098_border.js` ostáva).
+- **Žilinská cesta podľa Street View (december 2026)** – `098zz_v01zilinska.js`: tabuľka `ZIL.fix` (farby, krytiny, opravené výšky a druhy
+  budov, ktoré zábery vyvracajú, napr. 8425 a 3679), tabule podnikov v atlase `ZIL_SIGNS` (svietia), prístrešky Billa a Emaila, pylóny Lidl,
+  Billa a Aquacentrum, múr a brána cintorína, pamätník s krížom. Ploty z mapových dát dostávajú typ podľa záberov cez `v01FenceType`
+  (nový typ `F_PANEL` = betónový panelový plot v `098d_plots.js`), chýbajúce ploty cez `v01ExtraFences`. Presné farby z fotiek idú cez
+  `city.fcRaw` a `city.rcRaw` (bez zosvetlenia `soften`), `noAwn` vypne markízy stavebnice. Zoznam overené vs. odhad: `dev/BUDOVY_STAV.md`.
 - **V01 · budovy podľa skutočnosti (december 2026)** – `098zz_v01budovy.js`: krížové valbové strechy členitých rodinných domov
   (rozklad pôdorysu na maximálne obdĺžniky, valba s rovnakým sklonom nad každým, úžľabia z prieniku), ručný tehlový model Starej
   elektrárne (9670, 9671) s oblúkovými oknami, farby a strechy domov oproti parku podľa fotky 11 (`V01_BUDOVY.fix`). Overené vs. odhad,
