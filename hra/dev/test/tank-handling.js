@@ -71,11 +71,11 @@ const SHOTS=process.env.SHOTS||'';
     if(!measureOnly){
       const c=(ok,n)=>{if(!ok)throw Error(n+' '+JSON.stringify(out));};
       c(out.turnSlipPct<4&&out.turnLatMax<0.6,'bočný sklz pri zatáčaní');
-      c(out.coastTime<4&&out.coastDist<25,'dobeh po pustení plynu');
+      c(out.coastTime<4&&out.coastDist<32,'dobeh po pustení plynu');
       c(out.afterTurnDeg<6,'dotáčanie po pustení');
       c(out.pivotDrift<0.6&&out.pivotDeg4s>60&&out.pivotAfterDeg<8,'otáčanie na mieste');
       c(out.slopeFwd<0.15&&out.slopeSide<0.15,'svah');
-      c(out.vmax>45&&out.vmax<70&&out.t0to30>3,'zrýchlenie ťažkého tanku');
+      c(out.vmax>58&&out.vmax<72&&out.t0to30>1.8&&out.t0to30<3.2,'zrýchlenie tanku');
       c(out.space===1&&out.lmb===1&&out.lmbMg>=2,'streľba medzerník / ľavé tlačidlo');
       c(out.scopeOn&&out.scopeFov<30&&out.scopeShot===1&&out.scopeYawErrDeg<0.5&&out.scopeMissM<Math.max(3,out.aimDist*0.01)&&out.scopeOff&&out.fovAfter>60,'periskop');
     }
