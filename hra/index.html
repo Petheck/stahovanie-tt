@@ -22202,17 +22202,39 @@ function streetFinish(m,kind) {
   m.customProgramCacheKey=()=> 'post-rain-'+kind;
   m.onBeforeCompile=sh=>{
     Object.assign(sh.uniforms,streetUniforms);
-    const vars='varying vec3 vStreet; varying vec2 vWear; varying vec3 vPaving;\n';
+    // Všetky vrcholy pásu majú rovnaký kľúč. Perspektívna interpolácia
+    // aj tak mení posledné bity a stHash potom pre každý pixel vyberá inú
+    // dlaždicu či záplatu. Plynule sa má meniť iba hĺbka výtlku.
+    const vars=`
+      varying vec3 vStreet, vPaving;
+      varying float vPit;
+      #if __VERSION__ >= 300
+        flat varying float vBlock;
+      #else
+        varying float vBlock;
+      #endif
+    `;
     sh.vertexShader=vars+`attribute vec3 rd; attribute vec2 wear;\n`+
       sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        vStreet=position; vWear=wear; vPaving=rd;`);
+        vStreet=position; vPit=wear.y; vPaving=rd;
+        #if __VERSION__ >= 300
+          vBlock=wear.x;
+        #else
+          vBlock=floor(1024.*wear.x+.5);
+        #endif
+      `);
     sh.fragmentShader=(kind==='path'?'#define FOOTPATH\n':'')+vars+`
       uniform sampler2D uAge, uFault, uFaultN, uStone, uStoneN;
       uniform float uScan, uWet;
       float stHash(float t){return fract(sin(t*37.41+4.1)*1781.713);}
     `+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
       vec2 p = vStreet.xz;
-      float ac=vPaving.x, al=vPaving.y, hw=vPaving.z, seed=vWear.x;
+      float ac=vPaving.x, al=vPaving.y, hw=vPaving.z;
+      #if __VERSION__ >= 300
+        float seed=vBlock;
+      #else
+        float seed=floor(vBlock+.5)/1024.;
+      #endif
       float aa=clamp(length(fwidth(p))*.47,.002,.081);
       vec3 grit=texture2D(uAge,p/4.3).rgb;
       float reliefNoise=texture2D(uAge,p/19.73).r;
@@ -22225,8 +22247,8 @@ function streetFinish(m,kind) {
       scan=mix(vec3(dot(scan,vec3(.28,.57,.15))),scan,.23)*${road?'.64':'1.19'};
       ${road?roadFinish:kind==='dirt'?dirtFinish:kind==='centre'?centrePaving:pavementFinish}
       float fracture=max(grit.b,texture2D(uAge,p.yx/9.81).b*broken);
-      float pit=smoothstep(.02,.38,vWear.y);
-      float floorWet=smoothstep(.78,.93,vWear.y);
+      float pit=smoothstep(.02,.38,vPit);
+      float floorWet=smoothstep(.78,.93,vPit);
       float puddle=max(smoothstep(.586,.618,basin+uWet*.077),floorWet);
       float damp=smoothstep(.43,.64,basin+uWet*.115);
       diffuseColor.rgb*=max(.10,(.71+.57*reliefNoise)*(.71+.58*grit.g)*(1.-.87*fracture));
