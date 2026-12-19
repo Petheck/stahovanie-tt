@@ -1,5 +1,8 @@
 # PIEŠČANY – prehľad projektu pre AI / vývojára
 
+> **[VERZIA 01 · Stanica – Letisko](../VERZIA01.md)** je aktuálna hrateľná mapa.
+> Detaily dopĺňame iba vo vyznačenej časti Piešťan vrátane základne. Staršie opisy celého mesta sú technický kontext.
+
 [Optimalizácia fyziky a vykresľovania](dev/OPTIMALIZACIA.md) · [Merania](dev/MERANIA.md)
 
 ## Režim bez NPC
@@ -70,7 +73,7 @@ Meranie spúšťaj z `dev` pri bežiacom HTTP serveri v priečinku hra. Nastav G
 ## 2. Záväzné pravidlá od používateľa (dodržiavať vždy)
 1. **Nezačínať odznova, nesťahovať znova geodáta, nevytvárať novú mapu.** Existujúca mapa a dáta
    (`PDATA` v `098_pdata.js`, `PLAY_BORDER`, `TDATA`) sa nemenia v polohe, mierke, geometrii ani rozložení.
-2. **Google dáta nesťahovať, nekopírovať, neextrahovať** (ani Google 3D Tiles/Street View/Maps). Modely
+2. Dáta z Google Maps a snímky zo Street View môžeš používať v súlade s podmienkami Googlu. Modely
    tvoriť vlastné podľa dostupných referencií.
 3. **Neplatiť** za assety bez súhlasu. Preferovať **CC0** (ambientCG, Poly Haven, Kenney, Quaternius).
 4. **Nekonštatovať „hotovo“ bez reálneho otestovania** (headless Playwright – pozri kap. 6).
@@ -108,7 +111,7 @@ a `node --check`.
 | `00_shell.html` | HTML, CSS, HUD, obrazovka načítania (%), importmap |
 | `01_core.js` | konštanty, kolízne skupiny `CG`, vstup, zvuk (WebAudio syntéza), pomocné funkcie |
 | `02_world.js` | scéna, svetlá (slnko/mesiac), obloha, zem (nekonečná rovina), **plávajúci počiatok** |
-| `03_base.js`, `03_airfield.js` | letecká základňa Kobalt, hangáre podľa `FLIGHT_LINE`, geometria, povrchy, svetlá a trasy v areáli |
+| `03_base.js`, `03_airfield.js`, `03_campus.js` | VOJENSKÁ ZÁKLADŇA PIEŠČANY, hangáre podľa `FLIGHT_LINE`, geometria, povrchy, svetlá a trasy v areáli |
 | `07_jet.js`, `08_heli.js` | letová fyzika, podvozok, regulácia kolektívu, magnet Byvola. Test cez `node test/airfield.js` |
 | `04_effects.js` | častice, výbuchy, stopovky, **`physRay`** (všetky lúče hry, budovy analyticky, terén analyticky) |
 | `05_character.js` | postavy (fyzika = 3 gule), hráč, zbrane |
@@ -148,7 +151,7 @@ a `node --check`.
 
 ## 4. Kľúčové technické princípy
 - **Súradnice**: herné metre, os x/z, mapa otočená o 13,9° (dráha letiska = os). Prevod GPS ↔ hra v `tools/data/proj.py`
-  (pozor: export pridáva `SHIFT = 140` k z). `PDATA.spawn` je štart hráča.
+  (pozor: export pridáva `SHIFT = 140` k z). Vo verzii 01 určuje štart hráča `DISTRICT_SPAWN` v `098_border.js`.
 - **Plávajúci počiatok**: scéna a fyzika sa posúvajú s hráčom; statická geometria je v `game.base.group`
   v absolútnych súradniciach, fyzikálne telesá v lokálnych (`game.world.localX/absX`). Pri posune sa posúvajú
   všetky telesá (`shiftOrigin`).

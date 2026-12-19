@@ -1,5 +1,8 @@
 # PIEŠČANY – 3D akčná hra v prehliadači (multiplayer)
 
+> **[VERZIA 01 · Stanica – Letisko](../VERZIA01.md)** je aktuálna hrateľná mapa.
+> Detaily dopĺňame iba vo vyznačenej časti Piešťan vrátane základne. Staršie opisy celého mesta sú technický kontext.
+
 Hra je `index.html` (HTML + CSS + JS + komprimované mapové dáta) a priečinok `tex/` s fotografickými
 PBR textúrami (CC0, ambientCG a Poly Haven). Knižnice `three@0.160.0` a `cannon-es@0.20.0` sa načítajú cez importmap
 z `cdn.jsdelivr.net`, takže pri prvom spustení treba internet.
@@ -144,7 +147,7 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
   v skutočnosti ústi prístupová cesta od Žilinskej cesty (juhozápadný roh areálu).
   Nad oboma pruhmi je spoločná strecha s označením vstupu a výjazdu. Závory za
   vrátnicou sa zdvihnú pri priblížení. Zelené svetlá signalizujú zdvihnuté ramená.
-  Na základni Kobalt je 1 400 m dlhá dráha 01/19. V štyroch otvorených hangároch stoja stíhačky
+  Na základni Pieščany je 1 400 m dlhá dráha 01/19. V štyroch otvorených hangároch stoja stíhačky
   Sokol. Pred tromi hlavnými hangármi sú vyznačené stojiská s oblúkmi k rolovacej dráhe.
   Na plochách H1 a H3 sú nákladné Byvoly, na H2 je ľahká Osa.
   Prvý vstup do areálu alebo prelet do výšky 120 m privolá hliadku a znamená najmenej jednu
@@ -219,7 +222,7 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 - Pred vstupom do hry sa pripraví okolie, vozidlá, postavy a shadery. Priebeh ukazuje aktuálnu činnosť.
 - Merania a ich obmedzenia sú v [dev/MERANIA.md](dev/MERANIA.md).
 
-## Lietanie na základni Kobalt
+## Lietanie na základni Pieščany
 
 V telefóne (**P → Navigácia**) vyber bránu, hangáre alebo heliport. **M → Navigovať na základňu**
 vedie cez kontrolné stanovište pred hangáre. Nastupuješ cez **F**, kameru prepínaš cez **V**.
@@ -265,7 +268,7 @@ Nastavenia citlivosti, ovládania a zvuku zostávajú v pauze. Staršie voľby g
 
 Spoločný obrys pre mapu, minimapu, hráča a navigáciu je v `dev/src/098_border.js`.
 Južná časť vychádza z náčrtu pri stanici. Severné pokračovanie za hranicou náčrtu
-zahŕňa cestu k vrátnici aj celú hernú základňu Kobalt. Táto úprava obmedzuje
+zahŕňa cestu k vrátnici aj celú hernú základňu Pieščany. Táto úprava obmedzuje
 pohyb a zobrazenie mapy, dáta zvyšku mesta sú stále súčasťou hry.
 Test pri lokálnom HTTP serveri spusti v `hra/dev` pomocou
 `GAME_URL=http://127.0.0.1:3001/ SHOTS=out/oblast node test/district.js`.
