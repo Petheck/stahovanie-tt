@@ -20,7 +20,7 @@
 
 **Presnú hernú hranicu určuje [PLAY_BORDER](hra/dev/src/098_border.js).** Nákres od autora slúžil ako predloha. Na severe pokračuje obrys mimo pôvodného záberu tak, aby sa zmestil areál a príjazd. Ide o herné vymedzenie, nie o geodetické hranice. Staršie dáta celého mesta sa naďalej načítavajú. Ich prítomnosť v 3D svete ani v testoch nerozširuje zadanie.
 
-Pred modelovaním skontroluj polohu cez `inDistrict(x, z)` v absolútnych herných metroch. Pri objekte na okraji over aj rohy pôdorysu, vstupy a celú príjazdovú cestu. Pre lokálnu polohu objektu používaj `game.world.absX(p.x)` a `game.world.absZ(p.z)`. Počiatok sveta sa počas jazdy posúva. Os +x vedie pozdĺž dráhy na sever, +z na východ. Štart je na autobusovej stanici pod prístreškom (okolo (-3407, -207), nastavuje [098zz_district.js](hra/dev/src/098zz_district.js)), brána na (-1420, 180). Mimo hranice sa kreslia len jednoduché tvary budov a infraštruktúra (cesty, koľaje, mosty, voda, elektrické vedenie), bez áut, stromov a mobiliáru.
+Pred modelovaním skontroluj polohu cez `inDistrict(x, z)` v absolútnych herných metroch. Pri objekte na okraji over aj rohy pôdorysu, vstupy a celú príjazdovú cestu. Pre lokálnu polohu objektu používaj `game.world.absX(p.x)` a `game.world.absZ(p.z)`. Počiatok sveta sa počas jazdy posúva. Os +x vedie pozdĺž dráhy na sever, +z na východ. Štart je na chodníku ulice A. Hlinku oproti autobusovej stanici s pohľadom na nápis AS PIEŠČANY (-3418,6, -151,1), nastavuje [098zz_district.js](hra/dev/src/098zz_district.js), brána na (-1420, 180). Mimo hranice sa kreslia len jednoduché tvary budov a infraštruktúra (cesty, koľaje, mosty, voda, elektrické vedenie), bez áut, stromov a mobiliáru.
 
 ## Čo má ďalšia AI vylepšovať
 

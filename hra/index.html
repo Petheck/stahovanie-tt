@@ -6999,12 +6999,7 @@ class Minimap {
     g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = MM_COL.route; g.beginPath(); g.moveTo(0, -6); g.lineTo(3.2, 3.6); g.lineTo(0, 1.6); g.closePath(); g.fill();
     g.restore();
-    // sever
-    g.save(); g.translate(R, R); g.rotate(yaw);
-    g.fillStyle = 'rgba(11,18,20,0.85)'; g.beginPath(); g.arc(0, -R + 26, 8, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#f5c542'; g.font = 'bold 11px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('S', 0, -R + 26.5);
-    g.restore();
+    // značka severu (S) vypnutá na želanie
   }
 }
 
@@ -30274,9 +30269,9 @@ function districtCompact(im, keepIdx, keepFn = (x, z) => !DISTRICT_OUT(x, z)) {
   if (keep.length) im.computeBoundingSphere();
   return keep.length;
 }
-// štart na autobusovej stanici: južný koniec nástupišťa pod prístreškom, pohľad pozdĺž stanovíšť (sever)
-// (098_border.js ostáva nedotknutý – mení sa len obsah poľa DISTRICT_SPAWN)
-{ const B = STN_DEF.B, s = 1.0, d = 1.0, u = B.u; DISTRICT_SPAWN[0] = B.o[0] + s * u[0] - d * u[1]; DISTRICT_SPAWN[1] = B.o[1] + s * u[1] + d * u[0]; DISTRICT_SPAWN[2] = Math.atan2(-u[0], -u[1]) - 1.28; }
+// štart: chodník na A. Hlinku oproti autobusovej stanici, pohľad na pergolu s nápisom AS PIEŠČANY (podľa záberu hráča)
+// (098_border.js ostáva nedotknutý – mení sa len obsah poľa DISTRICT_SPAWN; kamera = DISTRICT_SPAWN[2] + 1,28)
+{ const x = -3418.64, z = -151.09, fx = 0.16405, fz = -0.98645; DISTRICT_SPAWN[0] = x; DISTRICT_SPAWN[1] = z; DISTRICT_SPAWN[2] = Math.atan2(-fx, -fz) - 1.28; }
 // ---------------------------------------------------------------- vozovka: najhoršia cesta pre bod
 // vráti { d (od osi), hw, fx, fz (päta na osi), li } pre vozovku (cls 1–7, koľaje), do ktorej bod najviac zasahuje, alebo null
 function roadUnder(city, x, z) {
