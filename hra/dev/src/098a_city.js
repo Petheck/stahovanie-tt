@@ -728,6 +728,42 @@ class City {
             vec3 bulb=mix(vec3(1.,.51,.22),vec3(.56,.78,1.),smoothstep(.65,.94,room));
             nightGlow = bulb * shade * (.29 + .59 * rnd) * win * pgl * (1.0 - clamp(bars, 0.0, 1.0)) * lit * uNight * (kind < 1.5 ? 1.0 : 0.35);
           }
+          // garáž: plechové lemovanie strechy a výklopná brána (farba podľa majiteľa, rebrovanie, hrdza pri zemi)
+          float tyG = floor(vSty.r * 255.0 + 0.5);
+          if (kind == 3.0 && tyG == 6.0 && eave < 4.0 && L > 1.0) {
+            float fl2 = abox(0.0, 1e4, y, eave - 0.2, eave + 0.1, du, dy);
+            col = mix(col, vec3(0.33, 0.34, 0.35) * (0.9 + 0.2 * step(0.5, fract(u * 0.5))), fl2);
+            col *= 1.0 - 0.35 * smoothstep(0.06 + dy, 0.0, abs(y - eave + 0.22)); // tieň pod lemovaním
+            float stain = texture2D(uAge, vec2(u / 1.3, y / 9.0) + bh2(vec2(vBid, 3.0))).r;
+            col *= 1.0 - 0.18 * smoothstep(0.55, 0.75, stain) * smoothstep(eave - 1.6, eave - 0.2, y);
+          }
+          if (kind == 3.0 && vDr.y < -1.5 && vDr.x >= 0.0) {
+            // kôlňa: drevené laťové dvere; dielňa/sklad: plechové dvojkrídlové dvere
+            bool shop = vDr.y < -2.5; float hb = bh2(vec2(vBid, 9.0));
+            float dwh = shop ? min(1.25, L * 0.4) : 0.46, dht = min(shop ? 2.5 : 1.95, eave - 0.3), dd = u - clamp(vDr.x, dwh + 0.25, L - dwh - 0.25);
+            float dr = abox(dd, dwh, y, 0.03, dht, du, dy), fr = abox(dd, dwh + 0.06, y, 0.0, dht + 0.06, du, dy);
+            vec3 wc = shop ? (hb < 0.5 ? vec3(0.4, 0.42, 0.43) : vec3(0.22, 0.3, 0.36)) : (hb < 0.5 ? vec3(0.33, 0.22, 0.13) : vec3(0.42, 0.34, 0.24));
+            float pl = shop ? 0.9 + 0.1 * smoothstep(0.3, 0.7, abs(fract(dd / 0.11) - 0.5) * 2.0) : 0.8 + 0.2 * smoothstep(0.0, 0.1, abs(fract(dd / 0.13) - 0.5));
+            vec3 dcol = wc * pl * (0.9 + 0.2 * texture2D(uAge, vec2(dd, y) / 1.9 + hb).r);
+            if (shop) dcol *= 1.0 - 0.5 * smoothstep(0.02 + du, 0.0, abs(dd));
+            else dcol *= 1.0 - 0.35 * abox(dd, dwh, y, 0.42, 0.52, du, dy) - 0.35 * abox(dd, dwh, y, 1.45, 1.55, du, dy); // priečne laty
+            col = mix(col, vec3(0.24, 0.23, 0.22), clamp(fr - dr, 0.0, 1.0)); col = mix(col, dcol, dr);
+            col = mix(col, vec3(0.1), abox(dd - (shop ? 0.12 : dwh - 0.1), 0.03, y, 0.95, 1.08, du, dy) * dr);
+          } else
+          if (kind == 3.0 && vDr.y < -0.5 && vDr.x >= 0.0) {
+            float gw = min(1.2, L * 0.5 - 0.32), gh = min(2.05, eave - 0.45), dd = u - vDr.x;
+            float hb = bh2(vec2(vBid, 7.0));
+            vec3 gc = hb < 0.2 ? vec3(0.36, 0.23, 0.13) : hb < 0.38 ? vec3(0.17, 0.3, 0.2) : hb < 0.55 ? vec3(0.5, 0.51, 0.5) : hb < 0.7 ? vec3(0.19, 0.28, 0.42) : hb < 0.84 ? vec3(0.78, 0.77, 0.72) : vec3(0.45, 0.2, 0.13);
+            float gate = abox(dd, gw, y, 0.04, gh, du, dy), frm = abox(dd, gw + 0.07, y, 0.0, gh + 0.07, du, dy);
+            float rib = 0.88 + 0.12 * smoothstep(0.3, 0.7, abs(fract(dd / 0.16) - 0.5) * 2.0);
+            float rust = texture2D(uAge, vec2(dd / 1.7, y / 2.3) + hb).g;
+            vec3 gcol = gc * rib * (0.92 + 0.12 * smoothstep(gh, 0.2, y));
+            gcol = mix(gcol, vec3(0.32, 0.17, 0.08), smoothstep(0.5, 0.8, rust * 0.9 + 0.35 * smoothstep(0.6, 0.05, y)) * 0.75);
+            float handle = abox(dd, 0.09, y, 0.98, 1.04, du, dy);
+            col = mix(col, vec3(0.22, 0.22, 0.23), clamp(frm - gate, 0.0, 1.0));
+            col = mix(col, gcol, gate); col = mix(col, vec3(0.12), handle * gate);
+            col *= 1.0 - 0.3 * gate * smoothstep(0.05 + dy, 0.0, abs(y - gh + 0.03)); // horná hrana brány
+          } else
           // dvere (vchod do budovy): rám, krídlo/sklo, svetlo nad vchodom
           if (kind < 4.5 && vDr.x >= 0.0) {
             float dd = vDr.y > 0.5 ? mod(u - vDr.x + vDr.y * 0.5, vDr.y) - vDr.y * 0.5 : u - vDr.x;
@@ -940,6 +976,9 @@ class City {
         const nx = (z2 - z1) / len * sgn, nz = -(x2 - x1) / len * sgn;
         const door = ri === 0 && doors ? doors.get(k) : null, hasDoor = !!door;
         G.wl = len; G.wh = h; G.d0 = hasDoor ? door.u0 : -1; G.ds = hasDoor ? door.sp : 0;
+        if (ri === 0 && this.garOf) { const gk = this.garOf.get(i);
+          if (gk === k) { G.d0 = len / 2; G.ds = -1; } // garážová brána
+          else if (gk < 0 && (-gk - 1) % 1000 === k) { G.d0 = len * (0.3 + 0.4 * hash01(i, 77)); G.ds = gk <= -1000 ? -3 : -2; } } // dvere kôlne / dielne
         const bm = ri === 0 && len >= 1.8 ? facBalMask(this, i, ri, k, len, door) : 0; G.bm = bm;
         G.face([[x1, 0, z1, 0], [x2, 0, z2, len], [x2, top, z2, len], [x1, top, z1, 0]], [nx, 0, nz], fcol, kind, i);
         G.wl = 0; G.wh = 0; G.d0 = -1; G.ds = 0; G.bm = 0;
@@ -1150,6 +1189,38 @@ class City {
       if (this.doorOf.has(i) || !ok(i) || this.bw[i] * this.bd[i] < 30) continue;
       const r = this.nearestRoad(this.bx[i], this.bz[i], 6, 2, 70);
       if (r) tryDoor(i, r.x, r.z, 1e9);
+    }
+    this.computeGarages();
+  }
+  // garáže (cls 4 s pôdorysom garážového boxu ~3×6 m): výklopná brána na kratšej stene bližšie k ceste
+  computeGarages() {
+    this.garOf = new Map();
+    for (let i = 0; i < this.n; i++) {
+      if (this.cls[i] !== 4) continue;
+      const S = Math.min(this.bw[i], this.bd[i]), Lg = Math.max(this.bw[i], this.bd[i]);
+      const R = this.rings(i)[0]; if (!R) continue; const m = R.length / 2;
+      if (S < 2.4 || S > 4.9 || Lg < 4.4 || Lg > 9.5 || this.bh[i] > 3.6) { // kôlňa / dielňa: dvere na stene k ceste
+        let bk = -1, bd2 = 1e9;
+        for (let k = 0; k < m; k++) {
+          const k2 = (k + 1) % m, x1 = R[k * 2], z1 = R[k * 2 + 1], x2 = R[k2 * 2], z2 = R[k2 * 2 + 1], l = Math.hypot(x2 - x1, z2 - z1); if (l < 1.8) continue;
+          const r = this.nearestRoad((x1 + x2) / 2, (z1 + z2) / 2, 9, 1, 45), d = (r ? r.d : 99) + hash01(i, 71 + k) * 0.01;
+          if (d < bd2) { bd2 = d; bk = k; }
+        }
+        if (bk >= 0) this.garOf.set(i, -(bk + 1) - (this.bw[i] * this.bd[i] >= 60 ? 1000 : 0));
+        continue;
+      }
+      let best = -1, bd = 1e9;
+      for (let k = 0; k < m; k++) {
+        const k2 = (k + 1) % m, x1 = R[k * 2], z1 = R[k * 2 + 1], x2 = R[k2 * 2], z2 = R[k2 * 2 + 1], l = Math.hypot(x2 - x1, z2 - z1);
+        if (l < 2.4 || l > S + 0.6) continue;
+        const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2, r = this.nearestRoad(mx, mz, 9, 1, 45);
+        const d = (r ? r.d : 99) + hash01(i, 61 + k) * 0.01;
+        // stena prilepená k inej garáži nemôže mať bránu
+        let blocked = false; const ox = mx + (z2 - z1) / l * 0.6, oz = mz - (x2 - x1) / l * 0.6, ix = mx - (z2 - z1) / l * 0.6, iz = mz + (x2 - x1) / l * 0.6;
+        this.near(mx, mz, 6, (j) => { if (j !== i && (this.dist2D(j, ox, oz) < 0.3 || this.dist2D(j, ix, iz) < 0.3)) blocked = true; });
+        if (!blocked && d < bd) { bd = d; best = k; }
+      }
+      if (best >= 0) this.garOf.set(i, best);
     }
   }
   setFlat(i) { this.roof[i] = 0; this.rh[i] = 0; this.colH[i] = this.curH[i] = this.bh[i]; }
