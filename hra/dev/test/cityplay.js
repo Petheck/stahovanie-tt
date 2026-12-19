@@ -44,17 +44,18 @@ const path=require('node:path');
       g.player.body.position.set(g.world.localX(-3574),1,g.world.localZ(1243));
       framesFor(5);
     });
-    await page.keyboard.press('p');
-    for(const action of ['garage','tour','deliver'])await page.click('[data-action="'+action+'"]');
+    assert.equal(await page.evaluate(()=>{g.phone.open();const r=!!document.querySelector('#phone [data-action="garage"]');g.phone.close();return r;}),false);
     await resume();
-    const garage=await page.evaluate(()=>{
-      const f=g.phone;
-      g.player.body.position.set(g.world.localX(-3574),1,g.world.localZ(1243));
-
-      return [f.garage.index,f.personal?.name];
+    // Auto pre test jazdy pristavíme priamo (garáž v mobile už nie je).
+    await page.evaluate(()=>{
+      g.input.keys.clear();
+      const x=-3574+6,z=1243;
+      const car=new __dbg.Car(x,z,Math.atan2(121,-65.5),false,'sedan',3);
+      g.vehicles.push(car);g.phone.personal=car;
     });
+    const garage=await page.evaluate(()=>g.phone.personal?.name);
     console.log(garage);
-    assert.deepEqual(garage,[3,'ORION TOUR']);
+    assert.equal(garage,'ORION TOUR');
     await page.evaluate(()=>{
       const v=g.phone.personal;
       g.enterVehicle(v);g.hud.msgT=.05;

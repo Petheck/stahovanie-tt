@@ -21217,7 +21217,6 @@ class CityPhone {
     this.station=0;
     try {
       const data=CITY_HOST?.user ? CITY_HOST.save : JSON.parse(localStorage.getItem(CITY_SAVE));
-      if(data && [1,3].includes(data.garage?.index) && Number.isInteger(data.garage.color))this.garage=data.garage;
     } catch { this.temporary=true; }
     this.el.addEventListener('click',e=>{
       const b=e.target.closest('button');
@@ -21261,7 +21260,7 @@ class CityPhone {
       if(Math.abs(p.body.position.y-.9)<.35 && Math.abs(TERR.h(x,z))<.25 && !g.city.occupied(x,z,.5))
         this.place=[x,z,g.cameraRig.yaw];
     }
-    const body=JSON.stringify({owner:CITY_HOST?.user,look:selectedLook,place:this.place,wallet:0,garage:this.garage,done:0,step:0});
+    const body=JSON.stringify({owner:CITY_HOST?.user,look:selectedLook,place:this.place,wallet:0,done:0,step:0});
     if(CITY_HOST?.user){
       this.pending=(this.pending||Promise.resolve()).then(async()=>{
         const r=await fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true});
@@ -21291,15 +21290,8 @@ class CityPhone {
     const button=(key,title,detail='',disabled=false)=>'<button data-action="'+key+'" '+(disabled?'disabled':'')+'>'+title+'<b>'+detail+'</b></button>';
     let body='';
     if(section==='home'){
-      body='<h2>Pieščany</h2><p>Navigácia, garáž a servis.</p>';
-      body+=button('places','Navigácia','Miesta')+button('shop','Servis','›')+button('garage','Garáž',this.garage?'1 auto':'Vybrať auto')+button('radio','Autorádio',['Vypnuté','Váh FM','Pulz 92'][this.station])+button('map','Mapa mesta','›');
-    }else if(section==='garage'){
-      body='<h2>Garáž</h2><p>'+(notice||'Jedno miesto. Lak vlastného auta sa ukladá.')+'</p>';
-      if(this.garage){
-        const active=this.personal && this.g.vehicles.includes(this.personal) && !this.personal.destroyed;
-        body+=button('deliver',active?'Nájsť moje auto':'Pristaviť auto',this.garage.index===3?'Tour':'GT',!!this.g.player.inVehicle);
-        body+=button('sell','Vrátiť auto','',!!this.g.player.inVehicle);
-      }else body+=button('gt','Orion GT','›')+button('tour','Orion Tour','›');
+      body='<h2>Pieščany</h2><p>Navigácia a servis.</p>';
+      body+=button('places','Navigácia','Miesta')+button('shop','Servis','›')+button('radio','Autorádio',['Vypnuté','Váh FM','Pulz 92'][this.station])+button('map','Mapa mesta','›');
     }else if(section==='places'){
       body='<h2>Navigácia</h2><p>Vyber cieľ pre minimapu.</p>';
       this.places.forEach((place,i)=>{if(place)body+=button('place'+i,place.label,'›');});
@@ -21317,17 +21309,8 @@ class CityPhone {
   }
   choose(key){
     const g=this.g;
-    if(['home','places','shop','garage'].includes(key))return this.render(key);
+    if(['home','places','shop'].includes(key))return this.render(key);
     if(key==='radio'){this.station=(this.station+1)%3;return this.render();}
-    if(key==='deliver')return this.deliver();
-    if(key==='sell'&&this.garage&&!g.player.inVehicle){
-      if(this.personal && g.vehicles.includes(this.personal))this.personal.remove();
-      this.personal=this.garage=null;this.save();return this.render('garage');
-    }
-    if((key==='gt'||key==='tour')&&!this.garage){
-      this.garage={index:key==='gt'?1:3,color:key==='gt'?0x497eab:0x9b373b};
-      this.save();return this.render('garage');
-    }
     if(key==='map'||key==='close')return this.close(key==='map');
     if(key.startsWith('place')){
       const p=this.places[Number(key.slice(5))];g.setWaypoint(p.x,p.z,p.label);return this.close();
@@ -21339,40 +21322,10 @@ class CityPhone {
     }else{
       if(!v?.paint||v.destroyed||v.body.velocity.length()>=1)return;
       if(key==='service'&&v.health<v.maxHealth)v.health=v.maxHealth;
-      else if(colors[key]){v.paint.color.setHex(colors[key]);if(v===this.personal)this.garage.color=colors[key];}
+      else if(colors[key]){v.paint.color.setHex(colors[key]);}
       else return;
     }
     this.save();this.render('shop','Hotovo');
-  }
-  // Výdaj auta na najbližšom voľnom úseku vozovky, vždy mimo hráča.
-  deliver(){
-    const g=this.g, p=g.player.body.position;
-    if(!this.garage || g.player.inVehicle)return;
-    const old=this.personal;
-    if(old && g.vehicles.includes(old) && !old.destroyed){
-      g.setWaypoint(g.world.absX(old.body.position.x),g.world.absZ(old.body.position.z),'Moje auto');
-      this.close();return;
-    }
-    const ax=g.world.absX(p.x),az=g.world.absZ(p.z);
-    for(let i=0;i<32;i++){
-      const a=i*2.4,r=12+i;
-      const road=g.city.nearestRoad(ax+r*Math.cos(a),az+r*Math.sin(a),6,4,16);
-      if(!road || Math.hypot(ax-road.x,az-road.z)<8)continue;
-      const line=g.city.lines[road.li],q=line.pts,j=road.seg*2;
-      if(line.flags&2)continue;
-      const dx=q[j+2]-q[j],dz=q[j+3]-q[j+1],len=Math.hypot(dx,dz);
-      if(len*Math.min(road.t,1-road.t)<3)continue;
-      const offset=ROAD_CLS[line.cls].w*.25/len;
-      const x=road.x-dz*offset,z=road.z+dx*offset;
-      if(g.city.occupied(x,z,2.4)||Math.abs(TERR.h(x,z))>.3)continue;
-      const lx=g.world.localX(x),lz=g.world.localZ(z);
-      if([...g.vehicles,...g.civilians].some(v=>Math.hypot(v.body.position.x-lx,v.body.position.z-lz)<7))continue;
-      const car=new Car(x,z,Math.atan2(-dx,-dz),false,'sedan',this.garage.index);
-      car.paint.color.setHex(this.garage.color);car.ctrl.handbrake=true;
-      g.vehicles.push(car);this.personal=car;
-      g.setWaypoint(x,z,'Moje auto');this.close();return;
-    }
-    this.render('garage','Nenašlo sa miesto. Skús to pri dlhšej ulici.');
   }
   radio(dt){
     if(!this.station || this.g.player.inVehicle?.type!=='car')return;
