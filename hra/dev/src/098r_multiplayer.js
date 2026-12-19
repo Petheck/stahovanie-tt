@@ -285,9 +285,9 @@ Game.prototype.mpTick = function (dt) {
     if (!MP.peers.size) return;
     const g = this.ctx, R = 100, z = this.zoom, fp = game.focusPos, ax = game.world.absX(fp.x), az = game.world.absZ(fp.z);
     const cf = game.camera.getWorldDirection(_v1), yaw = Math.atan2(-cf.x, -cf.z), c = Math.cos(yaw), s = Math.sin(yaw);
-    g.save(); g.beginPath(); g.arc(R, R, R, 0, Math.PI * 2); g.clip();
+    g.save();
     for (const [, r] of MP.peers) {
-      const dx = r.pos.x - ax, dz = r.pos.z - az; let x = (dx * c - dz * s) * z, y = (dx * s + dz * c) * z; const d = Math.hypot(x, y);
+      const dx = r.pos.x - ax, dz = r.pos.z - az; let x = (dx * c - dz * s) * z, y = (dx * s + dz * c) * z; const d = Math.max(Math.abs(x), Math.abs(y));
       if (d > R - 7) { x *= (R - 7) / d; y *= (R - 7) / d; }
       g.fillStyle = r.dead ? '#888' : '#36d1ff'; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.beginPath(); g.arc(R + x, R + y, 4.5, 0, Math.PI * 2); g.fill(); g.stroke();
       g.font = 'bold 10px Segoe UI, sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(r.nick, R + x, R + y - 7); g.fillStyle = '#bff2ff'; g.fillText(r.nick, R + x, R + y - 7);

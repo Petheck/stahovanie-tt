@@ -147,7 +147,7 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
   v skutočnosti ústi prístupová cesta od Žilinskej cesty (juhozápadný roh areálu).
   Nad oboma pruhmi je spoločná strecha s označením vstupu a výjazdu. Závory za
   vrátnicou sa zdvihnú pri priblížení. Zelené svetlá signalizujú zdvihnuté ramená.
-  Na základni Pieščany je 1 400 m dlhá dráha 01/19. V štyroch otvorených hangároch stoja stíhačky
+  Na základni Pieščany je 1 020 m dlhá dráha 01/19. V štyroch otvorených hangároch stoja stíhačky
   Sokol. Pred tromi hlavnými hangármi sú vyznačené stojiská s oblúkmi k rolovacej dráhe.
   Na plochách H1 a H3 sú nákladné Byvoly, na H2 je ľahká Osa.
   Prvý vstup do areálu alebo prelet do výšky 120 m privolá hliadku a znamená najmenej jednu
@@ -230,19 +230,19 @@ V telefóne (**P → Navigácia**) vyber bránu, hangáre alebo heliport. **M �
 vedie cez kontrolné stanovište pred hangáre. Nastupuješ cez **F**, kameru prepínaš cez **V**.
 
 Vpravo dole vidíš rýchlosť v km/h. Na zemi **W** zrýchľuje, **S** brzdí a po zastavení
-cúva, **A/D** riadi smer. **Space** zabrzdí aj pásy tanku. V lietadle a vrtuľníku môžeš
+cúva, **A/D** riadi smer. **R** brzdí tank, stíhačku a vrtuľníky. V aute ostáva ručná brzda na **Space**. V lietadle a vrtuľníku môžeš
 držať WASD spolu so šípkami. **A/D** vo vzduchu zatáča jemne, **←/→** nakláňa stroj
-do ostrej zákruty. **↑** zdvihne nos, **↓** ho sklopí. **Q/E** ovláda smerovku alebo
+do ostrej zákruty. V stíhačke **↓** zdvihne nos a **↑** ho sklopí. **Q/E** ovláda smerovku alebo
 otáčanie vrtuľníka.
 
 - **Sokol**. **B** zapne pomalé rolovanie z hangára. Na dráhe vysuň klapky cez **Z**
-  a drž **W**. Pri výzve na zdvihnutie nosa pridaj **↑**. Po vzlete zasuň podvozok
+  a drž **W**. Pri výzve na zdvihnutie nosa pridaj **↓**. Po vzlete zasuň podvozok
   cez **G** a klapky cez **Z**. Vo vzduchu po pustení W zostane nastavený ťah,
   **S** uberie plyn a otvorí vzdušnú brzdu. **Shift/C** naďalej upravuje ťah.
   Pri priblížení ukazujú dve biele a dve červené svetlá správny uhol zostupu.
 - **Byvol a Osa**. Na zvislý vzlet drž **Shift**, na pristátie **C**. Pri uvoľnení
   týchto klávesov aj šípok asistent stabilizuje výšku. Vo vzduchu **W/S** letí
-  vpred a vzad, **↑/↓** zároveň mení sklon a výšku. **Space** tlmí vodorovný pohyb.
+  vpred a vzad, **↑/↓** zároveň mení sklon a výšku. **R** tlmí vodorovný pohyb.
 - **Magnet Byvola**. Nad prázdnym autom stlač **B** na pohľad pod trup a **T** na spustenie
   magnetu. Modrý kruh označuje strechu. Približuj sa pomaly, najlepšie z výšky 10 až 16 m.
   Magnet zachytáva neobsadené autá do 2,8 t. **J** predlžuje lano, **K** ho skracuje.
@@ -260,7 +260,13 @@ dlhých manévrov dočasne vypínajú a pred pristátím ju obnovia.
 ## Poznámky k ovládaniu
 - Namiesto **Ctrl** funguje všade aj **C** – Ctrl+W by v prehliadači zatvorilo kartu
   (v režime celej obrazovky z menu pauzy hra Ctrl+W zachytí).
-- Stíhačka: myš ovláda knipel (dá sa vypnúť v nastaveniach), stredné tlačidlo = rozhliadanie.
+- Pešo prepína koliesko pušku, pištoľ, nôž a prázdne ruky v oboch smeroch. Podržaním **Tab** otvoríš celé koleso predmetov.
+- V stíhačke myš zvonka otáča kameru o 360°. Kliknutie kolieskom vráti pohľad za lietadlo. V kokpite je riadenie myšou voliteľné, podržaním kolieska sa rozhliadaš.
+- Na Sokole, Ose a Byvole prepína koliesko v oboch smeroch guľomet, navádzanú raketu a neriadenú raketu. V tanku vyberáš guľomet alebo kanón.
+- **Space** odpáli vybranú zbraň. Pri držaní strieľa guľomet dávkou, rakety majú spoločnú dvojsekundovú prestávku a kanón tanku sa nabíja tri sekundy. Prepnutie zbrane prestávku neskráti.
+- V režime navádzania raketa bez zámku okamžite vyletí podľa zameriavača. Po **ZAMERANÉ** ďalšia raketa sleduje cieľ. Neriadená vždy letí podľa značky nosa. Zvolenú zbraň a čas do ďalšej strely vidíš hore na obrazovke.
+- Náboje a rakety sú neobmedzené. Prestávky medzi výstrelmi aj počet tepelných rušičiek zostávajú zachované.
+- `node test/armament.js` v priečinku `dev` overí výber zbraní, kameru a streľbu.
 
 ## Pieščany City – Balanced
 

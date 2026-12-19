@@ -143,6 +143,23 @@ class Settings {
 class Input {
   constructor(canvas) {
     this.canvas = canvas;
+    this.scrollSteps=0;
+    let remainder=0,lastWheel=-Infinity;
+    document.addEventListener('wheel',e=>{
+      if(!this.locked || !this.enabled || !game.started || game.paused || game.mapOpen ||
+          game.overlay || game.player.dead || game.wheel?.open || this.down('Tab') || !e.deltaY)return;
+      e.preventDefault();
+      // Jemné pohyby touchpadu spoj do krokov, klasický zárez reaguje hneď.
+      if(e.timeStamp-lastWheel>160 || remainder*e.deltaY<0)remainder=0;
+      lastWheel=e.timeStamp;
+      if(e.deltaMode || Math.abs(e.deltaY)>=32){
+        this.scrollSteps+=Math.sign(e.deltaY);remainder=0;
+      }else{
+        remainder+=e.deltaY;
+        const steps=Math.trunc(remainder/48);
+        this.scrollSteps+=steps;remainder-=steps*48;
+      }
+    },{passive:false});
     this.keys = new Set();
     this.hits = new Set();
     this.mouse = [false, false, false];
@@ -173,7 +190,7 @@ class Input {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === canvas;
-      if (!this.locked) { this.mouse = [false, false, false]; this.keys.clear(); }
+      if (!this.locked) { this.scrollSteps=0; remainder=0; this.mouse = [false, false, false]; this.keys.clear(); }
     });
   }
   lock() {
@@ -189,7 +206,7 @@ class Input {
   get shift() { return this.down('ShiftLeft') || this.down('ShiftRight'); }
   get ctrl() { return this.down('ControlLeft') || this.down('ControlRight') || this.down('KeyC'); }
   axis(neg, pos) { return (this.down(pos) ? 1 : 0) - (this.down(neg) ? 1 : 0); }
-  endFrame() { this.hits.clear(); this.mouseHits.fill(false); this.dx = 0; this.dy = 0; }
+  endFrame() { this.scrollSteps=0; this.hits.clear(); this.mouseHits.fill(false); this.dx = 0; this.dy = 0; }
 }
 
 // =====================================================================

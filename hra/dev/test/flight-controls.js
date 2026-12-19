@@ -40,16 +40,16 @@ async function exerciseControls() {
     step(60,'KeyW'); stats.forward=b.velocity.x;
     step(30,'KeyW','KeyD'); stats.right=attitude().yaw;
     step(130,'KeyS'); stats.reverse=b.velocity.x;
-    step(45,'Space'); stats.stop=b.velocity.length();
+    step(45,'KeyR'); stats.stop=b.velocity.length();
     check(stats.forward>1 && stats.right>.01,'rozjazd a zatáčanie');
     check(stats.reverse<-.5 && stats.stop<.5,'cúvanie a brzda');
     if (!tank) {
       place(true); step(23,'KeyW','KeyD'); stats.gentle=attitude();
-      place(true); step(23,'KeyW','KeyD','ArrowRight','ArrowUp'); stats.sharp=attitude();
+      place(true); step(23,'KeyW','KeyD','ArrowRight',jet?'ArrowDown':'ArrowUp'); stats.sharp=attitude();
       check(v.ctrl.throttle===1 && v.ctrl.steer===1 && v.ctrl.roll===1 && Math.abs(v.ctrl.pitch)===1,'súčasné vstupy');
       check(stats.gentle.roll>0 && stats.gentle.roll<20 && stats.gentle.yaw>0,'jemné zatáčanie');
       check(stats.sharp.pitch>1 && stats.sharp.roll>stats.gentle.roll+5,'ostrý náklon a stúpanie');
-      place(true); step(23,'KeyS','KeyA','ArrowLeft','ArrowDown'); stats.down=attitude();
+      place(true); step(23,'KeyS','KeyA','ArrowLeft',jet?'ArrowUp':'ArrowDown'); stats.down=attitude();
       check(stats.down.pitch < -1 && stats.down.roll < -5,'klesanie doľava');
       if (jet) {
         check(b.velocity.x>0 && b.velocity.x<120,'vzdušná brzda');
@@ -59,7 +59,7 @@ async function exerciseControls() {
       } else {
         place(false); step(90,'ArrowUp'); stats.lift=v.radarAlt;
         check(stats.lift>3,'vzlet šípkou');
-        step(120,'Space'); step(240,'KeyC','Space');
+        step(120,'KeyR'); step(240,'KeyC','KeyR');
         stats.landed=v.radarAlt;
         check(stats.landed<.05 && Math.abs(b.velocity.y)<.2,'pristátie');
         step(50,'KeyW'); check(b.velocity.length()>2 && v.radarAlt<.1,'pojazd po pristátí');

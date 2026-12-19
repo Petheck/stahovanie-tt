@@ -20,7 +20,7 @@ class CameraRig {
     const v = p.inVehicle;
     const mouseDX = inp.dx * sens, mouseDY = inp.dy * sens;
     let mouseToCam = true;
-    if (v && v.type === 'jet' && g.settings.mouseFlight && !inp.btn(1)) mouseToCam = false;
+    if (v && v.type === 'jet' && v.camMode==='cockpit' && g.settings.mouseFlight && !inp.btn(1)) mouseToCam = false;
     if (mouseToCam && (Math.abs(inp.dx) + Math.abs(inp.dy) > 0)) this.lastMouseT = g.time;
     // spätný ráz
     const kick = this.kickV; this.kickV = 0;
@@ -70,12 +70,17 @@ class CameraRig {
     } else if (v.type === 'jet' && v.camMode === 'chase') {
       this.mode = 'air';
       this.smoothQ.slerp(v.renderQuat, 1 - Math.exp(-5 * dt));
-      this.updateFreelook(dt, mouseToCam, mouseDX, mouseDY);
+      if(inp.btnHit(1)){
+        this.flYaw=this.flPitch=0;
+      }else{
+        this.flYaw=(this.flYaw-mouseDX)%(Math.PI*2);
+        this.flPitch=clamp(this.flPitch-mouseDY,-1.23,1.23);
+      }
       const off = _v1.set(0, 3.6, 17.5).applyEuler(_e1.set(this.flPitch, this.flYaw, 0, 'YXZ')).applyQuaternion(this.smoothQ);
       cam.position.copy(v.renderPos).add(off);
       if (cam.position.y < 0.6) cam.position.y = 0.6;
       cam.up.set(0, 1, 0).applyQuaternion(this.smoothQ);
-      cam.lookAt(_v2.set(0, 1.4, -10).applyQuaternion(this.smoothQ).add(v.renderPos));
+      cam.lookAt(_v2.set(0,1.4,-10).applyEuler(_e1.set(this.flPitch,this.flYaw,0,'YXZ')).applyQuaternion(this.smoothQ).add(v.renderPos));
       targetFov = 72 + clamp((v.speed - 150) / 200, 0, 1) * 8;
       cam.near = 0.5;
     } else if ((v.type === 'jet' || v.type === 'heli' || v.type === 'attack') && v.camMode === 'cockpit') {
@@ -182,7 +187,7 @@ class HUD {
       this.set('wvis', this.el.weapon.style, 'display', 'block');
       const wp = p.weapon;
       this.set('wname', this.el.wname, 'textContent', wp.name + (wp.reloading > 0 ? ' – NABÍJAM' : ''));
-      if (!wp.item && !wp.melee) this.set('wammo', this.el.wammo, 'innerHTML', `${wp.ammo} <small>/ ${wp.reserve}</small>`);
+      if (!wp.item && !wp.melee) this.set('wammo', this.el.wammo, 'innerHTML', '∞');
       this.set('vehvis', this.el.veh, 'className', 'shadowtxt hidden');
       this.set('vehhpvis', this.el.vehhp, 'className', 'shadowtxt hidden');
     } else {
@@ -225,7 +230,28 @@ class HUD {
     if (v && !v.destroyed) {
       if (v.type === 'jet') lockState = this.drawJetHUD(ctx, v, W, H);
       else if (v.type === 'tank') this.drawTankHUD(ctx, v);
-      else if (v.type === 'heli' || v.type === 'attack') this.drawHeliHUD(ctx, v, W, H);
+      else if (v.type === 'heli' || v.type === 'attack') {
+        this.drawHeliHUD(ctx,v,W,H);
+        if(v.weaponIndex!==0 && !v.hasGuidance){
+          const point={};
+          if(this.project(v.sightPoint(_v3),point)){
+            ctx.strokeStyle='#7dff9a';ctx.strokeRect(point.x-6,point.y-6,12,12);
+          }
+        }
+        lockState=this.drawLock(ctx,v);
+      }
+      if(v.weapons){
+        const wait=v.reloadLeft;
+        const status=wait>0?'NABÍJAM '+(Math.ceil(wait*10)/10).toFixed(1)+' s':
+          v.guided&&!v.hasGuidance?'PRIAMY VÝSTREL':'PRIPRAVENÉ';
+        ctx.save();ctx.translate(W/2,48);
+        ctx.fillStyle='rgba(8,15,20,.84)';ctx.fillRect(-163,-18,326,36);
+        ctx.font='bold 14px Arial';ctx.textAlign='left';ctx.fillStyle='#fff';
+        ctx.fillText(v.weaponLabel+' ∞',-151,5);
+        ctx.textAlign='right';ctx.fillStyle=wait>0?'#ffcd70':'#83f8bd';
+        ctx.fillText(status,151,5);
+        ctx.fillRect(-163,16,326*(1-wait/(v.type==='tank'?3:2)),2);ctx.restore();
+      }
     }
     if (incoming) {
       lockState = 3;
@@ -235,7 +261,7 @@ class HUD {
   }
   drawTankHUD(ctx, t) {
     const o = {};
-    if (t.hasImpact && this.project(t.impact, o)) {
+    if (t.weaponIndex===1 && t.hasImpact && this.project(t.impact, o)) {
       ctx.strokeStyle = t.reload <= 0 ? '#7dff9a' : '#ffcc55'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(o.x, o.y, 9, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(o.x - 16, o.y); ctx.lineTo(o.x - 5, o.y); ctx.moveTo(o.x + 5, o.y); ctx.lineTo(o.x + 16, o.y); ctx.moveTo(o.x, o.y + 5); ctx.lineTo(o.x, o.y + 16); ctx.stroke();
@@ -293,7 +319,7 @@ class HUD {
     const fwd = _v1.set(0, 0, -1).applyQuaternion(q);
     const o = {};
     // os lietadla
-    const nose = _v2.copy(j.renderPos).addScaledVector(fwd, 2000);
+    const nose = j.sightPoint(_v2);
     let bx = W / 2, by = H / 2;
     if (this.project(nose, o)) {
       bx = o.x; by = o.y;
@@ -349,7 +375,7 @@ class HUD {
     ctx.fillText(`POD ${j.gearPos > 0.98 ? 'VON' : j.gearPos < 0.02 ? 'ZAS' : '...'}  KL ${Math.round(j.flaps * 100)}%`, lx, ly + 60);
     ctx.textAlign = 'right';
     const rx = W / 2 + 330;
-    ctx.fillText(`KANÓN ${j.ammo}`, rx, ly); ctx.fillText(`STRELY ${j.missiles}`, rx, ly + 20); ctx.fillText(`RUŠIČKY ${j.flares}`, rx, ly + 40);
+    ctx.fillText(j.weaponLabel.toUpperCase()+' ∞',rx,ly+20); ctx.fillText(`RUŠIČKY ${j.flares}`, rx, ly + 40);
     // kurz
     const hdg = ((Math.atan2(fwd.x, -fwd.z) / DEG) + 360) % 360;
     ctx.textAlign = 'center'; ctx.font = 'bold 16px Consolas, monospace';
@@ -362,7 +388,7 @@ class HUD {
       ctx.fillText(String(((hv % 360) + 360) % 360 / 10 | 0), W / 2 + off, H / 2 - 200);
     }
     // knipel (myš)
-    if (game.settings.mouseFlight) {
+    if (j.camMode==='cockpit' && game.settings.mouseFlight) {
       const sx = W / 2 + j.stick.r * 60, sy = H / 2 + 150 - j.stick.p * 60;
       ctx.strokeStyle = 'rgba(125,255,154,0.35)'; ctx.strokeRect(W / 2 - 60, H / 2 + 90, 120, 120);
       ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.stroke();
@@ -376,9 +402,13 @@ class HUD {
     const agl = j.body.position.y;
     if (j.airborne && agl < 150 && (vs < -4 || (j.gearPos < 0.5 && agl < 60)) && blink) { ctx.fillStyle = '#ffb02f'; ctx.fillText('NÍZKA VÝŠKA', W / 2, warnY); }
     ctx.fillStyle = col;
-    // zameranie
+    return this.drawLock(ctx,j);
+  }
+  drawLock(ctx,j){
+    const o={},col='#7dff9a';
+    ctx.textAlign='center';
     let state = 0;
-    if (j.lockTarget && !j.lockTarget.destroyed && j.missiles > 0) {
+    if (j.guided && j.lockTarget && !j.lockTarget.destroyed) {
       const tp = j.lockTarget.getAimPos(_v5);
       if (this.project(tp, o)) {
         const d = tp.distanceTo(j.renderPos);
@@ -400,6 +430,8 @@ class HUD {
 // =====================================================================
 //  MINIMAPA
 // =====================================================================
+// farby minimapy (nočná paleta hry)
+const MM_COL = { bg: '#1c2127', out: '#07090b', green: '#1f2b20', water: '#24506e', bld: '#363d46', foot: '#4a525c', minor: '#8d959f', major: '#d4d9de', rail: '#4c4640', border: '#9fe8ff', route: '#2fe0c8' };
 class Minimap {
   constructor(base) {
     this.cv = document.getElementById('minimap');
@@ -444,10 +476,10 @@ class Minimap {
     const z = this.zoom;
     const cf = game.camera.getWorldDirection(_v1);
     const yaw = Math.atan2(-cf.x, -cf.z);
+    const k2 = this.cv.width / S; g.setTransform(k2, 0, 0, k2, 0, 0); // ostrá mapa na väčšom plátne (súradnice ostávajú 200 × 200)
     g.save();
     g.clearRect(0, 0, S, S);
-    g.beginPath(); g.arc(R, R, R, 0, Math.PI * 2); g.clip();
-    g.fillStyle = '#4b5d36'; g.fillRect(0, 0, S, S);
+    g.fillStyle = MM_COL.bg; g.fillRect(0, 0, S, S);
     g.translate(R, R); g.rotate(yaw); g.scale(z, z); g.translate(-ax, -az);
     // mriežka 500 m pre orientáciu
     const span = R / z * 1.5;
@@ -459,9 +491,9 @@ class Minimap {
     g.stroke();
     // prístupová cesta von zo základne
     if(this.borderPath){
-      g.fillStyle='#040507';g.fillRect(ax-span,az-span,2*span,2*span);
+      g.fillStyle=MM_COL.out;g.fillRect(ax-span,az-span,2*span,2*span);
       g.clip(this.borderPath);
-      g.fillStyle='#4b5d36';g.fillRect(ax-span,az-span,2*span,2*span);
+      g.fillStyle=MM_COL.bg;g.fillRect(ax-span,az-span,2*span,2*span);
     }
     this.drawCity && this.drawCity(g, ax, az, span, z);
     this.drawRoute && this.drawRoute(g, z);
@@ -500,29 +532,34 @@ class Minimap {
       const dx = (game.world.absX(u.v.renderPos.x) - ax), dz = (game.world.absZ(u.v.renderPos.z) - az);
       const c = Math.cos(yaw), s = Math.sin(yaw);
       let x = (dx * c - dz * s) * z, y = (dx * s + dz * c) * z;
-      const d = Math.hypot(x, y);
+      const d = Math.max(Math.abs(x), Math.abs(y));
       if (d > R - 8) { x *= (R - 8) / d; y *= (R - 8) / d; g.fillStyle = '#ff3b2f'; g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill(); }
     }
     // cieľ navigácie (na okraji, ak je ďaleko)
     if (game.waypoint) {
       const dx = game.waypoint.x - ax, dz = game.waypoint.z - az, c = Math.cos(yaw), s = Math.sin(yaw);
-      let x = (dx * c - dz * s) * z, y = (dx * s + dz * c) * z; const d = Math.hypot(x, y);
-      if (d > R - 9) { x *= (R - 9) / d; y *= (R - 9) / d; }
-      g.fillStyle = '#c45cff'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 5.5, 0, Math.PI * 2); g.fill(); g.stroke();
+      let x = (dx * c - dz * s) * z, y = (dx * s + dz * c) * z; const d = Math.max(Math.abs(x), Math.abs(y) * 1.15);
+      if (d > R - 10) { x *= (R - 10) / d; y *= (R - 10) / d; }
+      // značka cieľa: kosoštvorec s vlajočkou (vlastný symbol)
+      g.save(); g.translate(x, y); g.fillStyle = MM_COL.route; g.strokeStyle = '#0b1214'; g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(0, -7); g.lineTo(6, 0); g.lineTo(0, 7); g.lineTo(-6, 0); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#0b1214'; g.fillRect(-1, -3.5, 1.4, 6); g.beginPath(); g.moveTo(0.4, -3.5); g.lineTo(3.4, -2.2); g.lineTo(0.4, -0.9); g.fill(); g.restore();
     }
     // hráč – šípka
     const pf = v ? v.forward(_v2) : _v2.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
     const pyaw = Math.atan2(-pf.x, -pf.z);
     g.rotate(yaw - pyaw);
-    g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1.5;
-    g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 7); g.lineTo(0, 3); g.lineTo(-6, 7); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(0, 3, 9, 9, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#f4f7fa'; g.strokeStyle = '#0b1214'; g.lineWidth = 1.8;
+    g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = MM_COL.route; g.beginPath(); g.moveTo(0, -6); g.lineTo(3.2, 3.6); g.lineTo(0, 1.6); g.closePath(); g.fill();
     g.restore();
     // sever
     g.save(); g.translate(R, R); g.rotate(yaw);
-    g.fillStyle = '#f5c542'; g.font = 'bold 13px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('S', 0, -R + 10);
+    g.fillStyle = 'rgba(11,18,20,0.85)'; g.beginPath(); g.arc(0, -R + 26, 8, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#f5c542'; g.font = 'bold 11px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('S', 0, -R + 26.5);
     g.restore();
-    g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 2; g.beginPath(); g.arc(R, R, R - 1, 0, Math.PI * 2); g.stroke();
   }
 }
 
@@ -720,7 +757,6 @@ class Game {
     const tf = $('setTimeFlow'); tf.checked = !!s.timeFlow; tf.onchange = () => { this.timeFlow = s.timeFlow = tf.checked; s.save(); };
     const sw = $('setWeather'); sw.value = s.weather || 'clear'; sw.onchange = () => this.setWeather(sw.value);
     $('btnReset').onclick = () => { this.resetMap(); };
-    $('dbgReset').onclick = () => { this.resetMap(); };
     $('btnResume').onclick = () => { this.input.lock(); };
     $('btnHelp').onclick = () => { this.showHelp(true); };
     $('btnHelpClose').onclick = () => { this.showHelp(false); };
@@ -745,19 +781,7 @@ class Game {
       if (e.code === 'KeyM' && (this.overlay === 'map' || !this.overlay)) { e.preventDefault(); this.toggleMap(); }
       if (e.code === 'Escape' && this.overlay === 'map') this.toggleMap(false);
       if (e.code === 'Escape' && this.overlay === 'help') this.showHelp(false);
-      if ((e.code === 'F1' || e.code === 'Backquote') && !this.input.locked) { e.preventDefault(); this.toggleDebug(); }
     });
-    // debug
-    const dbg = $('debug');
-    if (!CITY_AI) {
-      $('dbgNoWanted').closest('label').hidden=true;
-      dbg.querySelector('[data-wanted]').parentElement.hidden=true;
-    }
-    dbg.querySelectorAll('[data-spawn]').forEach((b) => b.onclick = () => this.debugSpawn(b.dataset.spawn));
-    dbg.querySelectorAll('[data-wanted]').forEach((b) => b.onclick = () => { this.wanted.disabled = false; $('dbgNoWanted').checked = false; this.wanted.setLevel(parseInt(b.dataset.wanted, 10)); if (b.dataset.wanted === '0') this.wanted.reset(); });
-    dbg.querySelectorAll('[data-tp]').forEach((b) => b.onclick = () => this.debugTeleport(b.dataset.tp));
-    $('dbgNoWanted').onchange = (e) => { this.wanted.disabled = e.target.checked; };
-    $('dbgGod').onchange = (e) => { this.god = e.target.checked; };
   }
   showHelp(on, keepLock) {
     const el = document.getElementById('help');
@@ -845,6 +869,7 @@ class Game {
     v.ctrl.collective = null;
     this.kbPitch = this.kbRoll = 0;
     if (v.stick) v.stick.p = v.stick.r = 0;
+    if(v.resetLock)v.resetLock();
     if (v.type === 'jet' && v.airborne === false) v.throttle = 0;
     this.cameraRig.onEnterVehicle(v);
     if (CITY_AI) this.wanted.onVehicleEntered(v);
@@ -877,8 +902,17 @@ class Game {
     if (!v) return;
     const c = v.ctrl;
     c.hasAim = true; c.aimPoint.copy(this.cameraRig.aimPoint);
-    c.fire = inp.btn(0); c.fire2 = inp.btn(2);
-    c.brake = inp.down('Space'); c.handbrake = inp.down('Space');
+    if(v.weapons){
+      if(inp.scrollSteps)v.selectWeapon(inp.scrollSteps);
+      // hit zachytí aj krátke stlačenie medzi dvoma snímkami.
+      const trigger=inp.down('Space') || inp.hit('Space');
+      c.fire=trigger && v.weaponIndex!==0;
+      c.fire2=trigger && v.weaponIndex===0;
+      c.brake=c.handbrake=inp.down('KeyR');
+    }else{
+      c.fire=inp.btn(0);c.fire2=inp.btn(2);
+      c.brake=c.handbrake=inp.down('Space');
+    }
     c.thrUp = inp.shift; c.thrDown = inp.ctrl;
     c.collective = null;
     c.throttle = inp.axis('KeyS', 'KeyW'); c.steer = inp.axis('KeyA', 'KeyD');
@@ -886,10 +920,10 @@ class Game {
     const kp = inp.axis('ArrowDown', 'ArrowUp'), kr = inp.axis('ArrowLeft', 'ArrowRight');
     c.yaw = inp.axis('KeyQ', 'KeyE');
     if (v.type === 'jet') {
-      this.kbPitch = approach(this.kbPitch, kp, dt * (kp ? 3 : 5));
+      this.kbPitch = approach(this.kbPitch, -kp, dt * (kp ? 3 : 5));
       this.kbRoll = approach(this.kbRoll, kr, dt * (kr ? 4 : 6));
       const st = v.stick;
-      if (this.settings.mouseFlight && !inp.btn(1)) {
+      if (v.camMode==='cockpit' && this.settings.mouseFlight && !inp.btn(1)) {
         const k = 0.0035 * this.settings.sens;
         st.p = clamp(st.p + inp.dy * k * (this.settings.invertY ? 1 : -1), -1, 1);
         st.r = clamp(st.r + inp.dx * k, -1, 1);
@@ -900,7 +934,6 @@ class Game {
       c.pitch = clamp(this.kbPitch + st.p, -1, 1);
       c.bank = this.kbRoll;
       c.roll = clamp(c.bank + st.r, -1, 1);
-      c.fire2 = false;
     } else {
       c.pitch = -kp; c.roll = kr;
     }
@@ -1016,7 +1049,6 @@ class Game {
       if(car.dash)car.dash.panel.visible=car.camMode==='cockpit';
     }
     if (inp.hit('KeyL')&&this.player.weapon.key==='torch') this.toggleFlashlight();
-    if ((inp.hit('F1') || inp.hit('Backquote')) && inp.locked) this.toggleDebug();
     // --- nastupovanie / vystupovanie
     if (!p.dead) {
       if (p.inVehicle) {

@@ -69,7 +69,7 @@ const { open } = require('./run.js');
       const contact = J.gear.some((gg) => gg.contact);
       if (contact && !touch) { touch = { vy: vy.toFixed(2), v: b.velocity.length().toFixed(1), x: g.world.absX(b.position.x).toFixed(0) }; }
       if (!touch) { J.stick.p = Math.max(-1, Math.min(1, J.stick.p * 0 + 0.25 * (target - vy) + 0.05)); J.throttle = Math.max(0.1, Math.min(0.9, 0.4 + 0.05 * (72 - b.velocity.length()))); T.step(1); }
-      else { J.stick.p = 0; J.throttle = 0; T.step(1, ['Space']); }
+      else { J.stick.p = 0; J.throttle = 0; T.step(1, ['KeyR']); }
       if (i % 120 === 0) log.push([h.toFixed(1), vy.toFixed(1), b.velocity.length().toFixed(0), (J.alpha * 57.3).toFixed(0)].join('/'));
       if (touch && b.velocity.length() < 0.3) break;
     }

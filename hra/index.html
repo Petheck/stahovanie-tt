@@ -157,6 +157,16 @@
   #street,#navinfo { left:calc(var(--mapSize) + var(--gap) + 14px); right:auto; text-align:left; width:min(45vw,380px); overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
   #street { bottom:21px; font-size:14px; letter-spacing:.04em }
   #navinfo { bottom:43px; color:#96ffe5 }
+  /* Minimapa: obdĺžnikový rám, mapa v perspektíve (naklonená dopredu), sklo s jemným leskom */
+  #hud { --mapW:calc(var(--mapSize) * 1.42) }
+  #mmwrap { position:absolute; left:var(--gap); bottom:36px; width:var(--mapW); height:var(--mapSize); overflow:hidden; border-radius:9px; background:#1c2127;
+    box-shadow:0 0 0 1px rgba(159,232,255,.28), 0 0 0 3px rgba(8,11,13,.85), 0 8px 22px rgba(0,0,0,.65); perspective:calc(var(--mapSize) * 2.4); }
+  #mmwrap #minimap { position:absolute; left:50%; top:auto; bottom:calc(var(--mapSize) * -0.62); right:auto; width:calc(var(--mapW) * 1.34); height:calc(var(--mapW) * 1.34);
+    margin-left:calc(var(--mapW) * -0.67); border:0; border-radius:0; box-shadow:none; filter:none; transform:rotateX(46deg); transform-origin:50% 50%; }
+  #mmglass { position:absolute; inset:0; pointer-events:none; border-radius:9px;
+    background:linear-gradient(180deg, rgba(10,14,17,.72) 0%, rgba(10,14,17,0) 34%), linear-gradient(0deg, rgba(10,14,17,.35), rgba(10,14,17,0) 22%); }
+  #bars { width:var(--mapW) }
+  #street,#navinfo { left:calc(var(--mapW) + var(--gap) + 14px) }
   #msg { bottom:24%; font-size:clamp(13px,1.3vw,18px); width:max-content; max-width:42vw; border:1px solid #ffffff20; border-radius:12px; background:#0b1524dd; padding:9px 16px }
   #hint { top:16px; left:var(--gap); font-size:12px; background:#081421ac; padding:7px 12px; border-radius:8px; color:#e7f6ff }
   #prompt { top:58px; left:var(--gap); font-size:13px }
@@ -177,6 +187,77 @@
   #phone .closePhone { justify-content:center; background:#92f2d3; color:#09273a; margin-top:15px }
   #phone button:disabled { opacity:.48; cursor:default }
   @media(max-height:540px){#phone{padding:13px} #phone button{padding:8px 11px} #phone header{margin-bottom:7px} #phone h2{font-size:21px} #phone p{margin:4px 0 7px}}
+  /* ---------- HUD 3: tichšie texty, menu pauzy, mobil ---------- */
+  #navinfo { display:none }
+  #stars { display:none !important }
+  body:has(#pause:not(.hidden)) :is(#overlay,#hud) { visibility:hidden }
+  #mmdist { position:absolute; left:9px; bottom:6px; font:700 13px "Segoe UI",system-ui,sans-serif; color:#fff; letter-spacing:.02em; text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.8); pointer-events:none }
+  #msg { background:none; border:0; padding:0; border-radius:0; font-weight:600; font-size:clamp(13px,1.25vw,17px); color:#f2f3f4; letter-spacing:.02em;
+    text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 10px rgba(0,0,0,.6); transition:opacity 1.1s ease }
+  #msg b { color:#fff }
+  #hint { background:none; padding:0; border-radius:0; color:rgba(255,255,255,.55); font-size:11.5px; letter-spacing:.04em }
+  #dispatch { background:none; border:0; padding:0; border-radius:0; color:rgba(255,255,255,.82); font-size:12px; text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.7) }
+  #prompt { background:none; border:0; padding:0; text-shadow:0 1px 2px #000,0 0 8px rgba(0,0,0,.7); font-size:13.5px }
+  #prompt b { color:#fff; background:rgba(255,255,255,.14); padding:0 5px; border-radius:3px }
+  #pause { position:fixed; inset:0; z-index:40; display:flex; flex-direction:column; padding:5vh 6vw 4vh; color:#eef0f2;
+    background:linear-gradient(180deg,rgba(4,5,7,.82),rgba(4,5,7,.58) 40%,rgba(4,5,7,.78)); backdrop-filter:blur(2px) }
+  .pmHead { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:1px solid rgba(255,255,255,.14); padding-bottom:12px }
+  .pmTitle { font:800 clamp(24px,3.4vw,40px) "Segoe UI",system-ui,sans-serif; letter-spacing:.12em }
+  .pmTitle small { display:block; font:600 11px "Segoe UI",system-ui,sans-serif; letter-spacing:.34em; color:#9aa0a7; text-transform:uppercase; margin-bottom:2px }
+  .pmTop { font:600 14px "Segoe UI",system-ui,sans-serif; color:#c9cdd2; letter-spacing:.04em }
+  .pmTabs { display:flex; gap:2px; margin:14px 0 12px; flex-wrap:wrap }
+  .pmTabs button { flex:1; min-width:90px; padding:10px 8px; border:0; background:rgba(0,0,0,.45); color:#c4c8cd; font:700 13px "Segoe UI",system-ui,sans-serif; letter-spacing:.12em; text-transform:uppercase; cursor:pointer; border-top:2px solid transparent }
+  .pmTabs button:hover { background:rgba(255,255,255,.1); color:#fff }
+  .pmTabs button.on { background:rgba(255,255,255,.92); color:#111316; border-top-color:#fff }
+  .pmBody { flex:1; overflow:auto; scrollbar-width:thin }
+  .pmBody section { display:none; max-width:980px }
+  .pmBody section.on { display:block }
+  .pmBody section.pmSplit.on { display:grid; grid-template-columns:minmax(200px,300px) 1fr; gap:14px; align-items:start }
+  .pmList { display:flex; flex-direction:column; gap:2px }
+  .pmList button { text-align:left; padding:11px 16px; border:0; background:rgba(0,0,0,.5); color:#e8eaec; font:600 14px "Segoe UI",system-ui,sans-serif; letter-spacing:.03em; cursor:pointer }
+  .pmList button:hover,.pmList button:focus-visible { background:rgba(255,255,255,.92); color:#111316; outline:0 }
+  .pmCard { background:rgba(0,0,0,.5); padding:14px 18px 16px }
+  .pmCard h3,#pause section[data-pane] > h3 { margin:0 0 10px; font:700 12px "Segoe UI",system-ui,sans-serif; letter-spacing:.26em; text-transform:uppercase; color:#9aa0a7 }
+  .pmStats div { display:flex; justify-content:space-between; gap:16px; padding:7px 0; border-bottom:1px solid rgba(255,255,255,.07); font-size:14px }
+  .pmStats span { color:#9ea4ab } .pmStats b { color:#fff; font-weight:600; text-align:right; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .pmCard p { margin:0 0 10px; font-size:14px } .pmNote { color:#8d939a; font-size:12.5px !important; line-height:1.5 }
+  #pause .row { background:rgba(0,0,0,.5); margin:2px 0; padding:11px 16px; font-size:14px }
+  #pause .row input[type=range] { accent-color:#e9ebee } #pause .row input[type=checkbox] { accent-color:#e9ebee }
+  #pause .row select { background:#111316; border:1px solid rgba(255,255,255,.2) }
+  #pause .cols { background:rgba(0,0,0,.5); padding:4px 16px 14px }
+  #pause table, #help table { border-collapse:collapse; font-size:13.5px }
+  #pause td, #pause th { padding:4px 12px; border-bottom:1px solid rgba(255,255,255,.07); text-align:left; vertical-align:top }
+  #pause th, #help th { color:#9aa0a7 !important; padding-top:14px; font-size:11.5px; letter-spacing:.22em }
+  #pause td:first-child, #help td:first-child { color:#fff !important; white-space:nowrap; font-weight:600 }
+  #pause .cols { display:flex; gap:34px; flex-wrap:wrap }
+  .pmFoot { display:flex; gap:22px; justify-content:flex-end; padding-top:10px; font-size:12px; color:#8d939a; border-top:1px solid rgba(255,255,255,.1) }
+  .pmFoot b { color:#e9ebee; font-weight:700 }
+  @media(max-width:700px){ .pmBody section.pmSplit.on { grid-template-columns:1fr } #pause { padding:3vh 3vw } }
+  #help { background:rgba(4,5,7,.7) } #help .box { background:rgba(8,9,11,.86); border:0; border-radius:0; border-top:2px solid #fff }
+  #help .box h2 { color:#fff; letter-spacing:.2em; font-size:20px } #help .btn { background:#eceef0; color:#111316; border-radius:0 }
+  /* mobil: rám telefónu, čiernobiele rozhranie */
+  #phone { width:min(292px,90vw); height:min(612px,90vh); max-height:none; overflow:visible; padding:0; background:#0c0d0f; border:9px solid #060607; border-radius:46px;
+    box-shadow:0 0 0 2px #3b3d42,0 0 0 3px #15161a,0 24px 70px rgba(0,0,0,.75),inset 0 0 0 1px rgba(255,255,255,.06); color:#eceef0; font:14px -apple-system,"Segoe UI",system-ui,sans-serif }
+  #phone::before { content:""; position:absolute; right:-14px; top:130px; width:4px; height:64px; border-radius:0 3px 3px 0; background:#2e3034 }
+  #phone::after { content:""; position:absolute; left:-14px; top:110px; width:4px; height:40px; border-radius:3px 0 0 3px; background:#2e3034; box-shadow:0 56px 0 #2e3034,0 106px 0 #2e3034 }
+  #phone .island { position:absolute; top:9px; left:50%; width:86px; height:24px; margin-left:-43px; border-radius:14px; background:#000; z-index:2 }
+  #phone .scr { position:absolute; inset:0; border-radius:37px; overflow:auto; padding:44px 16px 26px; background:linear-gradient(180deg,#17181b,#0d0e10 60%); scrollbar-width:none }
+  #phone .scr::-webkit-scrollbar { display:none }
+  #phone .sb { position:absolute; top:13px; left:26px; right:22px; display:flex; justify-content:space-between; align-items:center; font:600 12.5px -apple-system,"Segoe UI",system-ui,sans-serif; color:#f2f3f5 }
+  #phone .sb > span:last-child { display:flex; gap:6px; align-items:center }
+  #phone .sig { display:flex; gap:1.5px; align-items:flex-end; height:10px } #phone .sig s { width:3px; background:#f2f3f5; border-radius:1px }
+  #phone .sig s:nth-child(1){height:4px} #phone .sig s:nth-child(2){height:6px} #phone .sig s:nth-child(3){height:8px} #phone .sig s:nth-child(4){height:10px;opacity:.4}
+  #phone .bat { position:relative; width:22px; height:11px; border:1.2px solid rgba(242,243,245,.6); border-radius:3px; padding:1px }
+  #phone .bat s { display:block; width:70%; height:100%; background:#f2f3f5; border-radius:1px }
+  #phone .wal { display:flex; justify-content:space-between; align-items:baseline; margin:4px 2px 14px; font-size:12px; color:#8e9298 } #phone .wal b { font-size:15px; color:#fff; font-weight:600 }
+  #phone h2 { font-size:26px; font-weight:700; margin:0 2px 4px; letter-spacing:-.02em; color:#fff }
+  #phone p { font-size:13px; color:#9a9ea4; line-height:1.45; margin:4px 2px 12px }
+  #phone button { display:flex; width:100%; margin-top:6px; padding:12px 14px; border:0; border-radius:13px; background:#1e1f22; color:#eceef0; font:500 14px -apple-system,"Segoe UI",system-ui,sans-serif; text-align:left; cursor:pointer; justify-content:space-between; align-items:center; gap:10px }
+  #phone button:hover,#phone button:focus-visible { background:#2b2c30; outline:0 }
+  #phone b, #phone header span { color:#8e9298; font-weight:500 }
+  #phone .closePhone { justify-content:center; background:#eceef0; color:#111214; font-weight:600; margin-top:16px; border-radius:22px }
+  #phone .homebar { width:110px; height:4px; border-radius:3px; background:rgba(255,255,255,.55); margin:18px auto 0 }
+  @media(max-height:540px){ #phone{height:90vh} #phone .scr{padding:38px 12px 16px} #phone button{padding:8px 11px} #phone h2{font-size:21px} }
 </style>
 </head>
 <body>
@@ -195,7 +276,7 @@
   <div id="zone" class="shadowtxt hidden">⚠ ZAKÁZANÁ ZÓNA ⚠</div>
   <div id="msg" class="shadowtxt"></div>
   <div id="prompt" class="shadowtxt hidden"></div>
-  <canvas id="minimap" width="200" height="200"></canvas>
+  <div id="mmwrap"><canvas id="minimap" width="440" height="440"></canvas><div id="mmglass"></div><div id="mmdist"></div></div>
   <div id="vehhp" class="shadowtxt hidden">Stav vozidla<div class="bar"><i></i></div></div>
   <div id="bars">
     <div class="bar" id="hpbar"><i></i></div>
@@ -317,26 +398,49 @@
   <div class="tip">Kliknutie · cieľ　 Pravé tlačidlo · zrušiť　 Koliesko · zoom　 Ťahanie · posun　 © prispievatelia OpenStreetMap</div>
 </div>
 
-<div id="pause" class="panel hidden">
-  <div class="box">
-    <h2>PAUZA</h2>
-    <div class="row"><span>Pieščany City – Balanced</span></div>
-    <div class="row"><span>Citlivosť myši</span><input type="range" id="setSens" min="0.2" max="3" step="0.05"></div>
-    <div class="row"><span>Invertovať os Y (lietadlá)</span><input type="checkbox" id="setInv"></div>
-    <div class="row"><span>Stíhačka: myš ovláda knipel</span><input type="checkbox" id="setMouseFly"></div>
-    <div class="row"><span>Hlasitosť</span><input type="range" id="setVol" min="0" max="1" step="0.02"></div>
-    <div class="row"><span>Noc (N) – lampy, osvetlené okná</span><input type="checkbox" id="setNight"></div>
-    <div class="row"><span>Čas dňa <b id="timeLbl"></b></span><input type="range" id="setTime" min="0" max="24" step="0.25"></div>
-    <div class="row"><span>Plynúci čas (1 h = 2 min)</span><input type="checkbox" id="setTimeFlow"></div>
-    <div class="row"><span>Počasie</span><select id="setWeather"><option value="clear">Jasno</option><option value="partly">Polooblačno</option><option value="overcast">Zamračené</option><option value="rain">Dážď</option><option value="fog">Hmla</option></select></div>
-    <div>
-      <button class="btn" id="btnResume">Pokračovať</button>
-      <button class="btn alt" id="btnHelp">Ovládanie (H)</button>
-      <button class="btn alt" id="btnFull">Celá obrazovka</button>
-      <button class="btn alt" id="btnReset">Obnoviť mapu (F9)</button>
-    </div>
-    <p style="font-size:12px;color:#9aa58c;margin:16px 0 0;max-width:460px">Tip: v režime celej obrazovky hra zachytí aj Ctrl+W, inak prehliadač pri Ctrl+W zatvorí kartu. Namiesto Ctrl môžeš všade použiť <b>C</b>.</p>
+<div id="pause" class="hidden">
+  <div class="pmHead"><div class="pmTitle">PIEŠČANY<small>Pauza</small></div><div class="pmTop" id="pmTop"></div></div>
+  <nav class="pmTabs">
+    <button data-tab="hra">Hra</button><button data-tab="mapa">Mapa</button><button data-tab="ovladanie">Ovládanie</button>
+    <button data-tab="nastavenia">Nastavenia</button><button data-tab="svet">Svet</button><button data-tab="zvuk">Zvuk</button>
+  </nav>
+  <div class="pmBody">
+    <section data-pane="hra" class="pmSplit">
+      <div class="pmList">
+        <button id="btnResume">Pokračovať</button>
+        <button id="pmPhone">Mobil</button>
+        <button id="pmMap">Mapa mesta</button>
+        <button id="btnHelp">Ovládanie</button>
+        <button id="btnFull">Celá obrazovka</button>
+        <button id="btnReset">Obnoviť mapu</button>
+      </div>
+      <div class="pmCard"><h3>Prehľad</h3><div id="pmStats" class="pmStats"></div></div>
+    </section>
+    <section data-pane="mapa" class="pmSplit">
+      <div class="pmList">
+        <button id="pmMap2" onclick="document.getElementById('pmMap').click()">Otvoriť mapu (M)</button>
+        <button id="pmClear">Zrušiť cieľ</button>
+      </div>
+      <div class="pmCard"><h3>Aktuálny cieľ</h3><p id="pmWp"></p><p class="pmNote">Na mape klikni na miesto a trasa sa ukáže na minimape. Vzdialenosť do cieľa vidíš v ľavom dolnom rohu minimapy.</p></div>
+    </section>
+    <section data-pane="ovladanie"></section>
+    <section data-pane="nastavenia">
+      <div class="row"><span>Citlivosť myši</span><input type="range" id="setSens" min="0.2" max="3" step="0.05"></div>
+      <div class="row"><span>Invertovať os Y (lietadlá)</span><input type="checkbox" id="setInv"></div>
+      <div class="row"><span>Myš ovláda knipel v kokpite</span><input type="checkbox" id="setMouseFly"></div>
+      <p class="pmNote">Tip: v režime celej obrazovky hra zachytí aj Ctrl+W, inak prehliadač pri Ctrl+W zatvorí kartu. Namiesto Ctrl môžeš všade použiť <b>C</b>.</p>
+    </section>
+    <section data-pane="svet">
+      <div class="row"><span>Noc (N) – lampy, osvetlené okná</span><input type="checkbox" id="setNight"></div>
+      <div class="row"><span>Čas dňa <b id="timeLbl"></b></span><input type="range" id="setTime" min="0" max="24" step="0.25"></div>
+      <div class="row"><span>Plynúci čas (1 h = 2 min)</span><input type="checkbox" id="setTimeFlow"></div>
+      <div class="row"><span>Počasie</span><select id="setWeather"><option value="clear">Jasno</option><option value="partly">Polooblačno</option><option value="overcast">Zamračené</option><option value="rain">Dážď</option><option value="fog">Hmla</option></select></div>
+    </section>
+    <section data-pane="zvuk">
+      <div class="row"><span>Hlasitosť</span><input type="range" id="setVol" min="0" max="1" step="0.02"></div>
+    </section>
   </div>
+  <div class="pmFoot"><span><b>Esc</b> pokračovať</span><span><b>Q / E</b> kategórie</span><span><b>M</b> mapa</span></div>
 </div>
 
 <div id="help" class="panel hidden">
@@ -351,8 +455,9 @@
         <tr><td>Myš</td><td>rozhliadanie</td></tr>
         <tr><td>Pravé tlačidlo</td><td>mierenie</td></tr>
         <tr><td>Ľavé tlačidlo</td><td>streľba, úder alebo použitie predmetu</td></tr>
-        <tr><td>R</td><td>nabiť</td></tr>
+        <tr><td>∞</td><td>neobmedzená munícia</td></tr>
         <tr><td>1 / 2</td><td>puška / pištoľ</td></tr>
+        <tr><td>Koliesko / Tab</td><td>prepínať zbrane / podržať pre koleso predmetov</td></tr>
         <tr><td>F</td><td>nastúpiť / vystúpiť</td></tr>
         <tr><td>F pri cudzom aute</td><td>ukradnúť auto (vodiča vyhodí)</td></tr>
         <tr><td>M</td><td>mapa – klik nastaví cieľ, trasa na minimape</td></tr>
@@ -371,47 +476,49 @@
         <tr><th colspan="2">TANK „MEDVEĎ“</th></tr>
         <tr><td>W / S</td><td>vpred / vzad</td></tr>
         <tr><td>A / D</td><td>otáčanie (aj na mieste)</td></tr>
-        <tr><td>Space</td><td>brzda oboch pásov</td></tr>
+        <tr><td>R</td><td>brzda oboch pásov</td></tr>
         <tr><td>Myš</td><td>mierenie veže</td></tr>
-        <tr><td>Ľavé tlačidlo</td><td>hlavný kanón (nabíjanie 3 s)</td></tr>
-        <tr><td>Pravé tlačidlo</td><td>koaxiálny guľomet</td></tr>
+        <tr><td>Koliesko</td><td>guľomet / kanón</td></tr>
+        <tr><td>Space</td><td>streľba · kanón sa nabíja 3 s</td></tr>
       </table>
       <table>
         <tr><th colspan="2">STÍHAČKA „SOKOL“</th></tr>
         <tr><td>W / S</td><td>plyn / brzda, na dráhe po zastavení cúvanie</td></tr>
         <tr><td>A / D</td><td>riadenie na dráhe, jemná zákruta vo vzduchu</td></tr>
-        <tr><td>↑ / ↓</td><td>nos hore / dole, pri vzlete drž W + ↑</td></tr>
+        <tr><td>↑ / ↓</td><td>nos dole / hore, pri vzlete drž W + ↓</td></tr>
         <tr><td>← / →</td><td>ostrý náklon vľavo / vpravo, funguje spolu s WASD</td></tr>
-        <tr><td>Myš</td><td>ručné ovládanie výškovky a krídeliek</td></tr>
+        <tr><td>Myš</td><td>zvonka oblet kamery 360°, v kokpite voliteľne knipel</td></tr>
         <tr><td>Shift / Ctrl (C)</td><td>nastaviť vyšší / nižší ťah motora</td></tr>
         <tr><td>Q / E</td><td>smerovka, na zemi predné koleso</td></tr>
         <tr><td>B</td><td>pomalé rolovanie z hangára, vypne sa plynom alebo brzdou</td></tr>
-        <tr><td>Space</td><td>brzdy kolies / aerodynamická brzda vo vzduchu</td></tr>
+        <tr><td>R</td><td>brzdy kolies / aerodynamická brzda vo vzduchu</td></tr>
         <tr><td>G</td><td>podvozok</td></tr>
         <tr><td>Z</td><td>klapky</td></tr>
-        <tr><td>Ľavé tlačidlo</td><td>kanón</td></tr>
-        <tr><td>Pravé tlačidlo</td><td>riadená strela (zamerať a pustiť)</td></tr>
+        <tr><td>Koliesko</td><td>guľomet / navádzaná raketa / neriadená raketa</td></tr>
+        <tr><td>Space</td><td>streľba · drž pre dávku alebo ďalšiu raketu po 2 s</td></tr>
+        <tr><td>Navádzanie</td><td>bez zámku letí raketa podľa zameriavača, po ZAMERANÉ sleduje cieľ</td></tr>
         <tr><td>X</td><td>tepelné rušičky</td></tr>
         <tr><td>V</td><td>kamera z kokpitu / zvonka</td></tr>
-        <tr><td>Stredné tlačidlo</td><td>držať = rozhliadanie myšou</td></tr>
+        <tr><td>Stredné tlačidlo</td><td>zvonka vráti kameru za stíhačku, v kokpite podrž na rozhliadanie</td></tr>
         <tr><th colspan="2">VRTUĽNÍKY „BYVOL“ A „OSA“</th></tr>
         <tr><td>W / S</td><td>pohyb vpred / vzad na zemi aj vo vzduchu</td></tr>
         <tr><td>A / D</td><td>riadenie na zemi, jemná zákruta vo vzduchu</td></tr>
         <tr><td>↑ / ↓</td><td>nos hore a stúpanie / nos dole a klesanie</td></tr>
         <tr><td>← / →</td><td>ostrý náklon vľavo / vpravo</td></tr>
         <tr><td>Shift / Ctrl (C)</td><td>zvislý vzlet / pristátie bez náklonu</td></tr>
-        <tr><td>Space</td><td>brzda na zemi, spomalenie vo vzduchu</td></tr>
+        <tr><td>R</td><td>brzda na zemi, spomalenie vo vzduchu</td></tr>
         <tr><td>Q / E</td><td>otáčanie</td></tr>
         <tr><td>T</td><td>Byvol · spustiť magnet / odpojiť auto / navinúť</td></tr>
         <tr><td>J / K</td><td>predĺžiť / skrátiť lano, aj s nákladom</td></tr>
         <tr><td>B</td><td>pohľad pod trup na magnet</td></tr>
-        <tr><td>Ľavé tlačidlo</td><td>salva rakiet</td></tr>
+        <tr><td>Koliesko</td><td>guľomet / navádzaná raketa / neriadená raketa</td></tr>
+        <tr><td>Space</td><td>streľba · drž pre dávku alebo ďalšiu raketu po 2 s</td></tr>
+        <tr><td>Navádzanie</td><td>bez zámku letí raketa podľa zameriavača, po ZAMERANÉ sleduje cieľ</td></tr>
         <tr><td>X</td><td>tepelné rušičky</td></tr>
         <tr><td>V</td><td>kamera z kabíny / zvonka</td></tr>
         <tr><th colspan="2">OSTATNÉ</th></tr>
         <tr><td>Esc</td><td>pauza a nastavenia</td></tr>
         <tr><td>H</td><td>toto okno</td></tr>
-        <tr><td>F1 alebo `</td><td>debug menu</td></tr>
       </table>
     </div>
     <button class="btn" id="btnHelpClose">Zavrieť</button>
@@ -420,17 +527,6 @@
 
 <div id="dead" class="hidden"><h1>ZABITÝ</h1><p id="deadtxt">Návrat k bráne základne…</p></div>
 
-<div id="debug" class="hidden">
-  <h3>DEBUG (F1)</h3>
-  <div>Spawn pred hráča:</div>
-  <button class="btn alt" data-spawn="car">Džíp</button><button class="btn alt" data-spawn="sedan">Auto</button><button class="btn alt" data-spawn="tank">Tank</button><button class="btn alt" data-spawn="jet">Stíhačka</button><button class="btn alt" data-spawn="heli">Vrtuľník</button><button class="btn alt" data-spawn="attack">Útočný vrt.</button>
-  <label><input type="checkbox" id="dbgNoWanted"> Vypnúť hľadanosť</label>
-  <label><input type="checkbox" id="dbgGod"> Nesmrteľnosť</label>
-  <div>Hľadanosť: <button class="btn alt" data-wanted="0">0</button><button class="btn alt" data-wanted="1">1</button><button class="btn alt" data-wanted="2">2</button><button class="btn alt" data-wanted="3">3</button><button class="btn alt" data-wanted="4">4</button><button class="btn alt" data-wanted="5">5</button></div>
-  <div>Teleport: <button class="btn alt" data-tp="runway">Dráha</button><button class="btn alt" data-tp="gate">Brána</button><button class="btn alt" data-tp="town">Gymnázium</button><button class="btn alt" data-tp="far">5 km ďaleko</button><button class="btn alt" data-tp="air">Vzduch 600 m</button></div>
-  <div>Mapa: <button class="btn alt" id="dbgReset">Obnoviť celú mapu</button></div>
-  <pre id="dbgInfo"></pre>
-</div>
 
 <script>
   setTimeout(function () {
@@ -595,6 +691,23 @@ class Settings {
 class Input {
   constructor(canvas) {
     this.canvas = canvas;
+    this.scrollSteps=0;
+    let remainder=0,lastWheel=-Infinity;
+    document.addEventListener('wheel',e=>{
+      if(!this.locked || !this.enabled || !game.started || game.paused || game.mapOpen ||
+          game.overlay || game.player.dead || game.wheel?.open || this.down('Tab') || !e.deltaY)return;
+      e.preventDefault();
+      // Jemné pohyby touchpadu spoj do krokov, klasický zárez reaguje hneď.
+      if(e.timeStamp-lastWheel>160 || remainder*e.deltaY<0)remainder=0;
+      lastWheel=e.timeStamp;
+      if(e.deltaMode || Math.abs(e.deltaY)>=32){
+        this.scrollSteps+=Math.sign(e.deltaY);remainder=0;
+      }else{
+        remainder+=e.deltaY;
+        const steps=Math.trunc(remainder/48);
+        this.scrollSteps+=steps;remainder-=steps*48;
+      }
+    },{passive:false});
     this.keys = new Set();
     this.hits = new Set();
     this.mouse = [false, false, false];
@@ -625,7 +738,7 @@ class Input {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === canvas;
-      if (!this.locked) { this.mouse = [false, false, false]; this.keys.clear(); }
+      if (!this.locked) { this.scrollSteps=0; remainder=0; this.mouse = [false, false, false]; this.keys.clear(); }
     });
   }
   lock() {
@@ -641,7 +754,7 @@ class Input {
   get shift() { return this.down('ShiftLeft') || this.down('ShiftRight'); }
   get ctrl() { return this.down('ControlLeft') || this.down('ControlRight') || this.down('KeyC'); }
   axis(neg, pos) { return (this.down(pos) ? 1 : 0) - (this.down(neg) ? 1 : 0); }
-  endFrame() { this.hits.clear(); this.mouseHits.fill(false); this.dx = 0; this.dy = 0; }
+  endFrame() { this.scrollSteps=0; this.hits.clear(); this.mouseHits.fill(false); this.dx = 0; this.dy = 0; }
 }
 
 // =====================================================================
@@ -3825,11 +3938,11 @@ class Player extends Character {
       if (w.canFire()) this.fire();
       else if (w.ammo <= 0 && w.reloading <= 0 && inp.btnHit(0)) { if (w.reserve > 0) w.reload(); else game.audio.ui(200, 0.05, 'square', 0.05); }
     }
-    // zbieranie munície z padlých nepriateľov
+    // zbieranie ochrany z padlých nepriateľov
     for (const c of game.characters) {
       if (c.dead && c.enemy && !c.civ && !c.looted && c.body.position.distanceTo(this.body.position) < 2.2) {
-        c.looted = true; this.weapons[0].reserve += 30; this.weapons[1].reserve += 12; this.armor = Math.min(100, this.armor + 10);
-        game.hud.message('+30 nábojov, +10 vesta', 1.5); game.audio.ui(880, 0.08, 'triangle', 0.1);
+        c.looted = true; this.armor = Math.min(100, this.armor + 10);
+        game.hud.message('+10 vesta', 1.5); game.audio.ui(880, 0.08, 'triangle', 0.1);
       }
     }
     // pomalá regenerácia zdravia
@@ -3842,7 +3955,7 @@ class Player extends Character {
   }
   fire() {
     const w = this.weapon;
-    w.ammo--; w.cooldown = w.interval;
+    w.cooldown = w.interval;
     this.lastShotTime = game.time;
     const cam = game.camera;
     // cieľový bod = to, na čo mieri stred obrazovky
@@ -3894,7 +4007,19 @@ function makeCtrl() {
     pitch: 0, roll: 0, bank: 0, yaw: 0, thrUp: false, thrDown: false, collective: null, freelook: false };
 }
 
+const AIR_WEAPONS=['Guľomet','Navádzaná raketa','Neriadená raketa'];
+const TANK_WEAPONS=['Guľomet','Kanón'];
+
 class Vehicle {
+  selectWeapon(steps){
+    const n=this.weapons.length;
+    this.weaponIndex=((this.weaponIndex+steps)%n+n)%n;
+    if(this.resetLock)this.resetLock();
+    game.audio.click();
+  }
+  get weaponLabel(){return this.weapons[this.weaponIndex];}
+  get reloadLeft(){return this.weaponIndex===0?0:Math.max(0,this.type==='tank'?this.reload:this.missileCooldown);}
+
   constructor(type, ax, az, rot, respawnable) {
     this.type = type; this.name = VEH_NAMES[type];
     this.isVehicle = true;
@@ -3903,6 +4028,8 @@ class Vehicle {
     this.destroyed = false; this.wreckTime = 0; this.burnTimer = 0;
     this.driver = null; this.ai = null;
     this.ctrl = makeCtrl();
+    this.weapons=type==='tank'?TANK_WEAPONS:null;
+    this.weaponIndex=0;
     this.prevPos = new THREE.Vector3(); this.prevQuat = new THREE.Quaternion();
     this.renderPos = new THREE.Vector3(); this.renderQuat = new THREE.Quaternion();
     this.root = new THREE.Group();
@@ -4571,7 +4698,7 @@ class Tank extends Vehicle {
     const kmh = Math.round(this.speed * 3.6);
     const rl = clamp(1 - this.reload / 3, 0, 1);
     let s = `<div class="vname">${this.name}</div><div style="font-size:30px;font-weight:700">${kmh} <small style="font-size:15px">km/h</small></div>`;
-    s += `Kanón: <span class="gauge"><i style="width:${rl * 100}%;background:${rl >= 1 ? '#6fdc5c' : '#f5c542'}"></i></span> ${rl >= 1 ? '<b>PRIPRAVENÝ</b>' : 'nabíja…'}`;
+    s += `Kanón ∞ <span class="gauge"><i style="width:${rl * 100}%;background:${rl >= 1 ? '#6fdc5c' : '#f5c542'}"></i></span> ${rl >= 1 ? '<b>PRIPRAVENÝ</b>' : 'nabíja…'}`;
     s += `<br>Veža: ${Math.round(((-this.turretYaw / DEG) % 360 + 360) % 360)}° &nbsp; Elevácia: ${(this.gunPitch / DEG).toFixed(1)}°`;
     return s;
   }
@@ -4595,7 +4722,68 @@ const _jv = new THREE.Vector3(), _jF = new THREE.Vector3(), _jw = new THREE.Vect
 const _cw = new CANNON.Vec3(), _cr = new CANNON.Vec3(), _cpv = new CANNON.Vec3(), _cF = new CANNON.Vec3();
 const _jgF = new CANNON.Vec3(), _jgR = new CANNON.Vec3(), _jgU = new CANNON.Vec3(), _jgFw = new CANNON.Vec3(), _jgRt = new CANNON.Vec3();
 
-class Jet extends Vehicle {
+class Aircraft extends Vehicle {
+  constructor(...args){
+    super(...args);
+    this.weapons=AIR_WEAPONS;
+    this.missileCooldown=0;
+    this.missileSide=1;
+    this.resetLock();
+  }
+  get guided(){return this.weaponIndex===1;}
+  get hasGuidance(){return this.guided && this.locked && !!this.lockTarget && !this.lockTarget.destroyed;}
+  resetLock(){this.lockTarget=null;this.lockTime=0;this.locked=false;}
+  updateMissiles(dt){
+    this.missileCooldown=Math.max(0,this.missileCooldown-dt);
+    if(this.driver!==game.player)return;
+    if(this.guided)this.updateLock(dt);
+    if(this.ctrl.fire)this.launchMissile();
+  }
+  launchMissile() {
+    if(this.missileCooldown>0)return;
+    if(this.driver===game.player && this.weaponIndex===0)return;
+    this.missileCooldown=2;
+    this.missileSide=-this.missileSide;
+    const p=(this.rocketPods?_v1.copy(this.rocketPods[this.missileSide>0?1:0]):
+      _v1.set(this.missileSide*3.6,-.5,1.2)).applyQuaternion(this.renderQuat).add(this.renderPos);
+    if(this.driver===game.player && !this.hasGuidance){
+      // Rovnaký bod ako značka osi v leteckom HUD. Pohľad kamery je nezávislý.
+      const velocity=this.sightPoint(_v2).sub(p).setLength(520);
+      game.projectiles.spawn('rocket',p,velocity,{damage:200,radius:7,impulse:14000,size:.9,
+        team:this.team,owner:this.driver,ownerBody:this.body,grav:0,life:7,tracer:false});
+      game.audio.whoosh(p,1.6,1);
+      if(this.driver===game.player)game.wanted.onPlayerShot(p);
+      return;
+    }
+    const v = _v2.set(0, -3, -25).applyQuaternion(this.renderQuat).add(tv(this.body.velocity, _v3));
+    const target = this.locked && this.lockTarget ? this.lockTarget : null;
+    game.projectiles.fireMissile(p, v, target, this.team, this.driver, this.body);
+    if (this.driver === game.player) game.wanted.onPlayerShot(p);
+  }
+  // zameriavanie cieľa v kuželi pred lietadlom
+  sightPoint(out){return out.set(0,0,-2000).applyQuaternion(this.renderQuat).add(this.renderPos);}
+  updateLock(dt) {
+    const fwd = _v1.set(0, 0, -1).applyQuaternion(this.renderQuat);
+    let best = null, bestA = 22 * DEG;
+    for (const v of game.vehicles) {
+      if (v === this || v === this.cargo || v.destroyed) continue;
+      const tp = v.getAimPos(_v2).sub(this.renderPos);
+      const d = tp.length();
+      if (d < 150 || d > 4500) continue;
+      const a = Math.acos(clamp(tp.dot(fwd) / d, -1, 1));
+      // preferuj nepriateľov
+      const ang = v.ai ? a * 0.6 : a;
+      if (ang < bestA) { bestA = ang; best = v; }
+    }
+    if (best !== this.lockTarget) { this.lockTarget = best; this.lockTime = 0; this.locked = false; }
+    if (best) {
+      this.lockTime += dt;
+      if (!this.locked && this.lockTime > 1.5) { this.locked = true; }
+    }
+  }
+}
+
+class Jet extends Aircraft {
   constructor(ax, az, rot, respawnable = true, enemy = false) {
     super('jet', ax, az, rot, respawnable);
     this.enemyModel = enemy;
@@ -4608,8 +4796,7 @@ class Jet extends Vehicle {
     this.alpha = 0; this.beta = 0; this.gLoad = 1; this.alphaTrim = 0; this.stalled = false;
     this.lastVel = new THREE.Vector3(); this.airborne = false;
     this.gunCooldown = 0; this.ammo = 600; this.missiles = 6; this.flares = 40; this.flareQueue = 0; this.flareTimer = 0;
-    this.missileCooldown = 0; this.missileSide = 1;
-    this.lockTarget = null; this.lockTime = 0; this.locked = false;
+    this.tracerPhase=false;
     this.camMode = 'chase';
     this.stick = { p: 0, r: 0 };
     this.bankAssist = this.pedal = false; this.aileron = 0;
@@ -4871,16 +5058,18 @@ class Jet extends Vehicle {
     // dym z motora pri plnom ťahu nízko
     // zbrane a ovládanie (len hráč – AI nastavuje priamo ctrl)
     const c = this.ctrl;
-    this.gunCooldown -= dt; this.missileCooldown -= dt; this.flareTimer -= dt;
-    if (this.driver && c.fire && this.gunCooldown <= 0 && this.ammo > 0) {
-      this.gunCooldown = 1 / 18; this.ammo--;
+    this.gunCooldown -= dt; this.updateMissiles(dt); this.flareTimer -= dt;
+    if (this.driver && (this.driver===game.player ? c.fire2 : c.fire) && this.gunCooldown <= 0) {
+      const cannon=!!this.ai;
+      this.gunCooldown = cannon?1/18:1/25;
+      this.tracerPhase=!this.tracerPhase;
       const mp = this.gunMuzzle.getWorldPosition(new THREE.Vector3());
       const dir = _v2.set(0, 0.008, -1).normalize().applyQuaternion(this.renderQuat);
       applySpread(dir, (this.ai ? this.ai.spread : 0.25) * DEG);
       const vel = dir.multiplyScalar(1050).add(tv(this.body.velocity, _v4));
-      game.projectiles.spawn('bullet', mp, vel, { damage: 34, team: this.team, owner: this.driver, ownerBody: this.body, tracer: this.ammo % 2 === 0, thick: 0.09, grav: 0.2, life: 2.2 });
+      game.projectiles.spawn('bullet', mp, vel, { damage: cannon?34:18, team: this.team, owner: this.driver, ownerBody: this.body, tracer: this.tracerPhase, thick: cannon ? .09 : .055, grav: 0.2, life: 2.2 });
       game.effects.flash(mp, _v4.set(0, 0, -1).applyQuaternion(this.renderQuat), 0.9);
-      game.audio.shot(mp, 'heavy');
+      game.audio.shot(mp, cannon?'heavy':'rifle');
       if (this.driver === game.player) game.wanted.onPlayerShot(mp);
     }
     if (this.flareQueue > 0 && this.flareTimer <= 0 && this.flares > 0) {
@@ -4889,7 +5078,6 @@ class Jet extends Vehicle {
       const v = _v2.set(rand(-1, 1) * 18, -10, 12).applyQuaternion(this.renderQuat).add(tv(this.body.velocity, _v3).multiplyScalar(0.9));
       game.projectiles.dropFlare(p, v, this.team);
     }
-    if (this.driver === game.player) this.updateLock(dt);
     this.updateEngineSound(clamp(this.thrust / AIR.thrustDry, 0, 1) * 0.8 + 0.2, this.throttle, ab);
   }
   // ovládanie viazané na udalosti (hráč)
@@ -4904,51 +5092,23 @@ class Jet extends Vehicle {
     }
     if (inp.hit('KeyZ')) { this.flapsTarget = this.flapsTarget > 0.5 ? 0 : 1; game.hud.message(this.flapsTarget ? 'Klapky VYSUNUTÉ' : 'Klapky ZASUNUTÉ', 1.2); }
     if (inp.hit('KeyX')) this.flareQueue += 4;
-    if (inp.hit('KeyV')) this.camMode = this.camMode === 'chase' ? 'cockpit' : 'chase';
-    if (inp.btnHit(2)) this.launchMissile();
-  }
-  launchMissile() {
-    if (this.missiles <= 0 || this.missileCooldown > 0) return;
-    this.missiles--; this.missileCooldown = 0.7;
-    this.missileSide = -this.missileSide;
-    const p = _v1.set(this.missileSide * 3.6, -0.5, 1.2).applyQuaternion(this.renderQuat).add(this.renderPos);
-    const v = _v2.set(0, -3, -25).applyQuaternion(this.renderQuat).add(tv(this.body.velocity, _v3));
-    const target = this.locked && this.lockTarget ? this.lockTarget : null;
-    game.projectiles.fireMissile(p, v, target, this.team, this.driver, this.body);
-    if (this.missiles < this.pylonMeshes.length) this.pylonMeshes[this.missiles].visible = false;
-    if (this.driver === game.player) game.wanted.onPlayerShot(p);
-  }
-  // zameriavanie cieľa v kuželi pred lietadlom
-  updateLock(dt) {
-    const fwd = _v1.set(0, 0, -1).applyQuaternion(this.renderQuat);
-    let best = null, bestA = 22 * DEG;
-    for (const v of game.vehicles) {
-      if (v === this || v.destroyed) continue;
-      const tp = v.getAimPos(_v2).sub(this.renderPos);
-      const d = tp.length();
-      if (d < 150 || d > 4500) continue;
-      const a = Math.acos(clamp(tp.dot(fwd) / d, -1, 1));
-      // preferuj nepriateľov
-      const ang = v.ai ? a * 0.6 : a;
-      if (ang < bestA) { bestA = ang; best = v; }
-    }
-    if (best !== this.lockTarget) { this.lockTarget = best; this.lockTime = 0; this.locked = false; }
-    if (best && this.missiles > 0) {
-      this.lockTime += dt;
-      if (!this.locked && this.lockTime > 1.5) { this.locked = true; }
+    if (inp.hit('KeyV')) {
+      this.camMode=this.camMode==='chase'?'cockpit':'chase';
+      this.stick.p=this.stick.r=0;
+      game.cameraRig.flPitch=game.cameraRig.flYaw=0;
     }
   }
   hudInfo() {
     let s = `<div class="vname">${this.name}</div>`;
     s += `Plyn: <span class="gauge"><i style="width:${this.throttle * 100}%;background:${this.throttle > 0.9 ? '#ff8a3a' : '#f5c542'}"></i></span> ${Math.round(this.throttle * 100)} %${this.throttle > 0.9 ? ' <b style="color:#ff8a3a">PS</b>' : ''}`;
     s += `<br>Podvozok: <b>${this.gearPos > 0.98 ? 'VON' : this.gearPos < 0.02 ? 'ZASUNUTÝ' : 'POHYB'}</b> &nbsp; Klapky: <b>${Math.round(this.flaps * 100)} %</b>`;
-    s += `<br>Kanón: ${this.ammo} &nbsp; Strely: ${this.missiles} &nbsp; Rušičky: ${this.flares}`;
+    s += `<br>${this.weaponLabel} ∞ &nbsp; Rušičky: ${this.flares}`;
     if (this.gear.some(g => g.contact)) {
       const z = game.world.absZ(this.body.position.z);
       if (Math.abs(z-RUNWAY.z)<RUNWAY.w/2 && game.world.absX(this.body.position.x)>=RUNWAY.x0 && game.world.absX(this.body.position.x)<=RUNWAY.x1) {
         const vr = Math.ceil(3.6 * Math.sqrt(2*AIR.mass*GRAVITY / (1.225*AIR.S*(AIR.CL0+AIR.CLa*11*DEG+AIR.CLflaps*this.flaps))) * 1.1);
-        s += `<br>Vzlet · Z klapky · ${this.speed*3.6 >= vr ? '<b>↑ ZDVIHNI NOS</b>' : 'rotácia pri '+vr+' km/h'}`;
-      } else if (this.speed<13) s += this.taxi ? '<br><b>ROLOVANIE</b> · A / D smer · Space brzda' : '<br>W / S · vpred / vzad · A / D · smer · B · rolovanie';
+        s += `<br>Vzlet · Z klapky · ${this.speed*3.6 >= vr ? '<b>↓ ZDVIHNI NOS</b>' : 'rotácia pri '+vr+' km/h'}`;
+      } else if (this.speed<13) s += this.taxi ? '<br><b>ROLOVANIE</b> · A / D smer · R brzda' : '<br>W / S · vpred / vzad · A / D · smer · B · rolovanie';
       if (this.ctrl.brake) s += '<br><span class="warn">BRZDY</span>';
       else if (this.ctrl.throttle < 0) s += this.forward(_v1).dot(this.body.velocity) > .25 ? '<br>BRZDY' : '<br>CÚVANIE';
     } else if (this.ctrl.brake || this.ctrl.throttle < 0) s += '<br>VZDUŠNÁ BRZDA';
@@ -4959,7 +5119,7 @@ class Jet extends Vehicle {
     this.bankAssist = this.pedal = false; this.aileron = 0;
     this.taxi = false; this.noseSteer = 0; this.alphaTrim = 0;
     this.throttle = 0; this.thrust = 0; this.gearDown = true; this.gearPos = 1; this.flaps = 0; this.flapsTarget = 0;
-    this.ammo = 600; this.missiles = 6; this.flares = 40; this.lockTarget = null; this.locked = false;
+    this.ammo = 600; this.missiles = 6; this.flares = 40; this.resetLock(); this.missileCooldown=0;
     for (const m of this.pylonMeshes) m.visible = true;
     this.lastVel.set(0, 0, 0);
   }
@@ -4977,7 +5137,7 @@ const HELI_CFG = {
 const WINCH = { max: 22, minLoaded: 4, limit: 2800, speed: 4 };
 const _hq = new THREE.Quaternion(), _hqi = new THREE.Quaternion();
 
-class Helicopter extends Vehicle {
+class Helicopter extends Aircraft {
   constructor(ax, az, rot, respawnable = true, variant = 'heli') {
     super(variant, ax, az, rot, respawnable);
     this.variant = variant;
@@ -5347,10 +5507,11 @@ class Helicopter extends Vehicle {
       game.effects.dust(_v1.set(this.renderPos.x, 0, this.renderPos.z), this.cfg.rotorR * 1.6, s * 2.2, dt);
     }
     const c = this.ctrl;
+    this.updateMissiles(dt);
     this.rocketCooldown -= dt; this.gunCooldown -= dt; this.flareTimer -= dt;
-    if (this.driver && c.fire && this.rocketCooldown <= 0 && this.rockets > 0) this.fireRockets();
-    if (this.variant === 'attack' && this.driver && c.fire2 && this.gunCooldown <= 0) this.fireChin();
-    if (this.variant === 'attack' && this.driver && c.hasAim) {
+    if (this.driver && this.driver!==game.player && c.fire && this.rocketCooldown <= 0 && this.rockets > 0) this.fireRockets();
+    if (this.driver && c.fire2 && this.gunCooldown <= 0) this.fireChin();
+    if (this.driver && c.hasAim) {
       const inv = _q1.copy(this.renderQuat).invert();
       const d = _v2.subVectors(c.aimPoint, this.chin.getWorldPosition(_v1)).applyQuaternion(inv);
       this.chinYaw = smoothAngle(this.chinYaw, clamp(Math.atan2(-d.x, -d.z), -1.4, 1.4), 6, dt);
@@ -5368,7 +5529,6 @@ class Helicopter extends Vehicle {
     this.rocketCooldown = 0.32;
     for (const pod of this.rocketPods) {
       if (this.rockets <= 0) break;
-      this.rockets--;
       const p = _v1.copy(pod).applyQuaternion(this.renderQuat).add(this.renderPos);
       const dir = _v2.set(0, -0.035, -1).normalize().applyQuaternion(this.renderQuat);
       if (this.ai && this.ctrl.hasAim) dir.copy(this.ctrl.aimPoint).sub(p).normalize();
@@ -5404,10 +5564,11 @@ class Helicopter extends Vehicle {
         if (car) s += `<br>${car.name} · magnet od strechy ${car.hookPoint(_v3).distanceTo(this.hook).toFixed(1)} m`;
       }
     }
-    s += `<br>Rakety: ${this.rockets} &nbsp; Rušičky: ${this.flares}`;
+    s += `<br>${this.weaponLabel} ∞ &nbsp; Rušičky: ${this.flares}`;
     return s;
   }
   onRespawn() {
+    this.resetLock();this.missileCooldown=0;
     if (this.cargo) this.release();
     this.camMode='chase'; this.winchAxis=0; this.winchTarget=0; this.tension=0;
     this.rpm = 0; this.collective = 0; this.rockets = this.cfg.rockets; this.flares = 30; this.winch = 'stowed'; this.cargo = null; this.cableLen = 0; }
@@ -5984,7 +6145,7 @@ class CameraRig {
     const v = p.inVehicle;
     const mouseDX = inp.dx * sens, mouseDY = inp.dy * sens;
     let mouseToCam = true;
-    if (v && v.type === 'jet' && g.settings.mouseFlight && !inp.btn(1)) mouseToCam = false;
+    if (v && v.type === 'jet' && v.camMode==='cockpit' && g.settings.mouseFlight && !inp.btn(1)) mouseToCam = false;
     if (mouseToCam && (Math.abs(inp.dx) + Math.abs(inp.dy) > 0)) this.lastMouseT = g.time;
     // spätný ráz
     const kick = this.kickV; this.kickV = 0;
@@ -6034,12 +6195,17 @@ class CameraRig {
     } else if (v.type === 'jet' && v.camMode === 'chase') {
       this.mode = 'air';
       this.smoothQ.slerp(v.renderQuat, 1 - Math.exp(-5 * dt));
-      this.updateFreelook(dt, mouseToCam, mouseDX, mouseDY);
+      if(inp.btnHit(1)){
+        this.flYaw=this.flPitch=0;
+      }else{
+        this.flYaw=(this.flYaw-mouseDX)%(Math.PI*2);
+        this.flPitch=clamp(this.flPitch-mouseDY,-1.23,1.23);
+      }
       const off = _v1.set(0, 3.6, 17.5).applyEuler(_e1.set(this.flPitch, this.flYaw, 0, 'YXZ')).applyQuaternion(this.smoothQ);
       cam.position.copy(v.renderPos).add(off);
       if (cam.position.y < 0.6) cam.position.y = 0.6;
       cam.up.set(0, 1, 0).applyQuaternion(this.smoothQ);
-      cam.lookAt(_v2.set(0, 1.4, -10).applyQuaternion(this.smoothQ).add(v.renderPos));
+      cam.lookAt(_v2.set(0,1.4,-10).applyEuler(_e1.set(this.flPitch,this.flYaw,0,'YXZ')).applyQuaternion(this.smoothQ).add(v.renderPos));
       targetFov = 72 + clamp((v.speed - 150) / 200, 0, 1) * 8;
       cam.near = 0.5;
     } else if ((v.type === 'jet' || v.type === 'heli' || v.type === 'attack') && v.camMode === 'cockpit') {
@@ -6146,7 +6312,7 @@ class HUD {
       this.set('wvis', this.el.weapon.style, 'display', 'block');
       const wp = p.weapon;
       this.set('wname', this.el.wname, 'textContent', wp.name + (wp.reloading > 0 ? ' – NABÍJAM' : ''));
-      if (!wp.item && !wp.melee) this.set('wammo', this.el.wammo, 'innerHTML', `${wp.ammo} <small>/ ${wp.reserve}</small>`);
+      if (!wp.item && !wp.melee) this.set('wammo', this.el.wammo, 'innerHTML', '∞');
       this.set('vehvis', this.el.veh, 'className', 'shadowtxt hidden');
       this.set('vehhpvis', this.el.vehhp, 'className', 'shadowtxt hidden');
     } else {
@@ -6189,7 +6355,28 @@ class HUD {
     if (v && !v.destroyed) {
       if (v.type === 'jet') lockState = this.drawJetHUD(ctx, v, W, H);
       else if (v.type === 'tank') this.drawTankHUD(ctx, v);
-      else if (v.type === 'heli' || v.type === 'attack') this.drawHeliHUD(ctx, v, W, H);
+      else if (v.type === 'heli' || v.type === 'attack') {
+        this.drawHeliHUD(ctx,v,W,H);
+        if(v.weaponIndex!==0 && !v.hasGuidance){
+          const point={};
+          if(this.project(v.sightPoint(_v3),point)){
+            ctx.strokeStyle='#7dff9a';ctx.strokeRect(point.x-6,point.y-6,12,12);
+          }
+        }
+        lockState=this.drawLock(ctx,v);
+      }
+      if(v.weapons){
+        const wait=v.reloadLeft;
+        const status=wait>0?'NABÍJAM '+(Math.ceil(wait*10)/10).toFixed(1)+' s':
+          v.guided&&!v.hasGuidance?'PRIAMY VÝSTREL':'PRIPRAVENÉ';
+        ctx.save();ctx.translate(W/2,48);
+        ctx.fillStyle='rgba(8,15,20,.84)';ctx.fillRect(-163,-18,326,36);
+        ctx.font='bold 14px Arial';ctx.textAlign='left';ctx.fillStyle='#fff';
+        ctx.fillText(v.weaponLabel+' ∞',-151,5);
+        ctx.textAlign='right';ctx.fillStyle=wait>0?'#ffcd70':'#83f8bd';
+        ctx.fillText(status,151,5);
+        ctx.fillRect(-163,16,326*(1-wait/(v.type==='tank'?3:2)),2);ctx.restore();
+      }
     }
     if (incoming) {
       lockState = 3;
@@ -6199,7 +6386,7 @@ class HUD {
   }
   drawTankHUD(ctx, t) {
     const o = {};
-    if (t.hasImpact && this.project(t.impact, o)) {
+    if (t.weaponIndex===1 && t.hasImpact && this.project(t.impact, o)) {
       ctx.strokeStyle = t.reload <= 0 ? '#7dff9a' : '#ffcc55'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(o.x, o.y, 9, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(o.x - 16, o.y); ctx.lineTo(o.x - 5, o.y); ctx.moveTo(o.x + 5, o.y); ctx.lineTo(o.x + 16, o.y); ctx.moveTo(o.x, o.y + 5); ctx.lineTo(o.x, o.y + 16); ctx.stroke();
@@ -6257,7 +6444,7 @@ class HUD {
     const fwd = _v1.set(0, 0, -1).applyQuaternion(q);
     const o = {};
     // os lietadla
-    const nose = _v2.copy(j.renderPos).addScaledVector(fwd, 2000);
+    const nose = j.sightPoint(_v2);
     let bx = W / 2, by = H / 2;
     if (this.project(nose, o)) {
       bx = o.x; by = o.y;
@@ -6313,7 +6500,7 @@ class HUD {
     ctx.fillText(`POD ${j.gearPos > 0.98 ? 'VON' : j.gearPos < 0.02 ? 'ZAS' : '...'}  KL ${Math.round(j.flaps * 100)}%`, lx, ly + 60);
     ctx.textAlign = 'right';
     const rx = W / 2 + 330;
-    ctx.fillText(`KANÓN ${j.ammo}`, rx, ly); ctx.fillText(`STRELY ${j.missiles}`, rx, ly + 20); ctx.fillText(`RUŠIČKY ${j.flares}`, rx, ly + 40);
+    ctx.fillText(j.weaponLabel.toUpperCase()+' ∞',rx,ly+20); ctx.fillText(`RUŠIČKY ${j.flares}`, rx, ly + 40);
     // kurz
     const hdg = ((Math.atan2(fwd.x, -fwd.z) / DEG) + 360) % 360;
     ctx.textAlign = 'center'; ctx.font = 'bold 16px Consolas, monospace';
@@ -6326,7 +6513,7 @@ class HUD {
       ctx.fillText(String(((hv % 360) + 360) % 360 / 10 | 0), W / 2 + off, H / 2 - 200);
     }
     // knipel (myš)
-    if (game.settings.mouseFlight) {
+    if (j.camMode==='cockpit' && game.settings.mouseFlight) {
       const sx = W / 2 + j.stick.r * 60, sy = H / 2 + 150 - j.stick.p * 60;
       ctx.strokeStyle = 'rgba(125,255,154,0.35)'; ctx.strokeRect(W / 2 - 60, H / 2 + 90, 120, 120);
       ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.stroke();
@@ -6340,9 +6527,13 @@ class HUD {
     const agl = j.body.position.y;
     if (j.airborne && agl < 150 && (vs < -4 || (j.gearPos < 0.5 && agl < 60)) && blink) { ctx.fillStyle = '#ffb02f'; ctx.fillText('NÍZKA VÝŠKA', W / 2, warnY); }
     ctx.fillStyle = col;
-    // zameranie
+    return this.drawLock(ctx,j);
+  }
+  drawLock(ctx,j){
+    const o={},col='#7dff9a';
+    ctx.textAlign='center';
     let state = 0;
-    if (j.lockTarget && !j.lockTarget.destroyed && j.missiles > 0) {
+    if (j.guided && j.lockTarget && !j.lockTarget.destroyed) {
       const tp = j.lockTarget.getAimPos(_v5);
       if (this.project(tp, o)) {
         const d = tp.distanceTo(j.renderPos);
@@ -6364,6 +6555,8 @@ class HUD {
 // =====================================================================
 //  MINIMAPA
 // =====================================================================
+// farby minimapy (nočná paleta hry)
+const MM_COL = { bg: '#1c2127', out: '#07090b', green: '#1f2b20', water: '#24506e', bld: '#363d46', foot: '#4a525c', minor: '#8d959f', major: '#d4d9de', rail: '#4c4640', border: '#9fe8ff', route: '#2fe0c8' };
 class Minimap {
   constructor(base) {
     this.cv = document.getElementById('minimap');
@@ -6408,10 +6601,10 @@ class Minimap {
     const z = this.zoom;
     const cf = game.camera.getWorldDirection(_v1);
     const yaw = Math.atan2(-cf.x, -cf.z);
+    const k2 = this.cv.width / S; g.setTransform(k2, 0, 0, k2, 0, 0); // ostrá mapa na väčšom plátne (súradnice ostávajú 200 × 200)
     g.save();
     g.clearRect(0, 0, S, S);
-    g.beginPath(); g.arc(R, R, R, 0, Math.PI * 2); g.clip();
-    g.fillStyle = '#4b5d36'; g.fillRect(0, 0, S, S);
+    g.fillStyle = MM_COL.bg; g.fillRect(0, 0, S, S);
     g.translate(R, R); g.rotate(yaw); g.scale(z, z); g.translate(-ax, -az);
     // mriežka 500 m pre orientáciu
     const span = R / z * 1.5;
@@ -6423,9 +6616,9 @@ class Minimap {
     g.stroke();
     // prístupová cesta von zo základne
     if(this.borderPath){
-      g.fillStyle='#040507';g.fillRect(ax-span,az-span,2*span,2*span);
+      g.fillStyle=MM_COL.out;g.fillRect(ax-span,az-span,2*span,2*span);
       g.clip(this.borderPath);
-      g.fillStyle='#4b5d36';g.fillRect(ax-span,az-span,2*span,2*span);
+      g.fillStyle=MM_COL.bg;g.fillRect(ax-span,az-span,2*span,2*span);
     }
     this.drawCity && this.drawCity(g, ax, az, span, z);
     this.drawRoute && this.drawRoute(g, z);
@@ -6464,29 +6657,34 @@ class Minimap {
       const dx = (game.world.absX(u.v.renderPos.x) - ax), dz = (game.world.absZ(u.v.renderPos.z) - az);
       const c = Math.cos(yaw), s = Math.sin(yaw);
       let x = (dx * c - dz * s) * z, y = (dx * s + dz * c) * z;
-      const d = Math.hypot(x, y);
+      const d = Math.max(Math.abs(x), Math.abs(y));
       if (d > R - 8) { x *= (R - 8) / d; y *= (R - 8) / d; g.fillStyle = '#ff3b2f'; g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill(); }
     }
     // cieľ navigácie (na okraji, ak je ďaleko)
     if (game.waypoint) {
       const dx = game.waypoint.x - ax, dz = game.waypoint.z - az, c = Math.cos(yaw), s = Math.sin(yaw);
-      let x = (dx * c - dz * s) * z, y = (dx * s + dz * c) * z; const d = Math.hypot(x, y);
-      if (d > R - 9) { x *= (R - 9) / d; y *= (R - 9) / d; }
-      g.fillStyle = '#c45cff'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 5.5, 0, Math.PI * 2); g.fill(); g.stroke();
+      let x = (dx * c - dz * s) * z, y = (dx * s + dz * c) * z; const d = Math.max(Math.abs(x), Math.abs(y) * 1.15);
+      if (d > R - 10) { x *= (R - 10) / d; y *= (R - 10) / d; }
+      // značka cieľa: kosoštvorec s vlajočkou (vlastný symbol)
+      g.save(); g.translate(x, y); g.fillStyle = MM_COL.route; g.strokeStyle = '#0b1214'; g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(0, -7); g.lineTo(6, 0); g.lineTo(0, 7); g.lineTo(-6, 0); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#0b1214'; g.fillRect(-1, -3.5, 1.4, 6); g.beginPath(); g.moveTo(0.4, -3.5); g.lineTo(3.4, -2.2); g.lineTo(0.4, -0.9); g.fill(); g.restore();
     }
     // hráč – šípka
     const pf = v ? v.forward(_v2) : _v2.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
     const pyaw = Math.atan2(-pf.x, -pf.z);
     g.rotate(yaw - pyaw);
-    g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1.5;
-    g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 7); g.lineTo(0, 3); g.lineTo(-6, 7); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(0, 3, 9, 9, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#f4f7fa'; g.strokeStyle = '#0b1214'; g.lineWidth = 1.8;
+    g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = MM_COL.route; g.beginPath(); g.moveTo(0, -6); g.lineTo(3.2, 3.6); g.lineTo(0, 1.6); g.closePath(); g.fill();
     g.restore();
     // sever
     g.save(); g.translate(R, R); g.rotate(yaw);
-    g.fillStyle = '#f5c542'; g.font = 'bold 13px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('S', 0, -R + 10);
+    g.fillStyle = 'rgba(11,18,20,0.85)'; g.beginPath(); g.arc(0, -R + 26, 8, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#f5c542'; g.font = 'bold 11px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('S', 0, -R + 26.5);
     g.restore();
-    g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 2; g.beginPath(); g.arc(R, R, R - 1, 0, Math.PI * 2); g.stroke();
   }
 }
 
@@ -6684,7 +6882,6 @@ class Game {
     const tf = $('setTimeFlow'); tf.checked = !!s.timeFlow; tf.onchange = () => { this.timeFlow = s.timeFlow = tf.checked; s.save(); };
     const sw = $('setWeather'); sw.value = s.weather || 'clear'; sw.onchange = () => this.setWeather(sw.value);
     $('btnReset').onclick = () => { this.resetMap(); };
-    $('dbgReset').onclick = () => { this.resetMap(); };
     $('btnResume').onclick = () => { this.input.lock(); };
     $('btnHelp').onclick = () => { this.showHelp(true); };
     $('btnHelpClose').onclick = () => { this.showHelp(false); };
@@ -6709,19 +6906,7 @@ class Game {
       if (e.code === 'KeyM' && (this.overlay === 'map' || !this.overlay)) { e.preventDefault(); this.toggleMap(); }
       if (e.code === 'Escape' && this.overlay === 'map') this.toggleMap(false);
       if (e.code === 'Escape' && this.overlay === 'help') this.showHelp(false);
-      if ((e.code === 'F1' || e.code === 'Backquote') && !this.input.locked) { e.preventDefault(); this.toggleDebug(); }
     });
-    // debug
-    const dbg = $('debug');
-    if (!CITY_AI) {
-      $('dbgNoWanted').closest('label').hidden=true;
-      dbg.querySelector('[data-wanted]').parentElement.hidden=true;
-    }
-    dbg.querySelectorAll('[data-spawn]').forEach((b) => b.onclick = () => this.debugSpawn(b.dataset.spawn));
-    dbg.querySelectorAll('[data-wanted]').forEach((b) => b.onclick = () => { this.wanted.disabled = false; $('dbgNoWanted').checked = false; this.wanted.setLevel(parseInt(b.dataset.wanted, 10)); if (b.dataset.wanted === '0') this.wanted.reset(); });
-    dbg.querySelectorAll('[data-tp]').forEach((b) => b.onclick = () => this.debugTeleport(b.dataset.tp));
-    $('dbgNoWanted').onchange = (e) => { this.wanted.disabled = e.target.checked; };
-    $('dbgGod').onchange = (e) => { this.god = e.target.checked; };
   }
   showHelp(on, keepLock) {
     const el = document.getElementById('help');
@@ -6809,6 +6994,7 @@ class Game {
     v.ctrl.collective = null;
     this.kbPitch = this.kbRoll = 0;
     if (v.stick) v.stick.p = v.stick.r = 0;
+    if(v.resetLock)v.resetLock();
     if (v.type === 'jet' && v.airborne === false) v.throttle = 0;
     this.cameraRig.onEnterVehicle(v);
     if (CITY_AI) this.wanted.onVehicleEntered(v);
@@ -6841,8 +7027,17 @@ class Game {
     if (!v) return;
     const c = v.ctrl;
     c.hasAim = true; c.aimPoint.copy(this.cameraRig.aimPoint);
-    c.fire = inp.btn(0); c.fire2 = inp.btn(2);
-    c.brake = inp.down('Space'); c.handbrake = inp.down('Space');
+    if(v.weapons){
+      if(inp.scrollSteps)v.selectWeapon(inp.scrollSteps);
+      // hit zachytí aj krátke stlačenie medzi dvoma snímkami.
+      const trigger=inp.down('Space') || inp.hit('Space');
+      c.fire=trigger && v.weaponIndex!==0;
+      c.fire2=trigger && v.weaponIndex===0;
+      c.brake=c.handbrake=inp.down('KeyR');
+    }else{
+      c.fire=inp.btn(0);c.fire2=inp.btn(2);
+      c.brake=c.handbrake=inp.down('Space');
+    }
     c.thrUp = inp.shift; c.thrDown = inp.ctrl;
     c.collective = null;
     c.throttle = inp.axis('KeyS', 'KeyW'); c.steer = inp.axis('KeyA', 'KeyD');
@@ -6850,10 +7045,10 @@ class Game {
     const kp = inp.axis('ArrowDown', 'ArrowUp'), kr = inp.axis('ArrowLeft', 'ArrowRight');
     c.yaw = inp.axis('KeyQ', 'KeyE');
     if (v.type === 'jet') {
-      this.kbPitch = approach(this.kbPitch, kp, dt * (kp ? 3 : 5));
+      this.kbPitch = approach(this.kbPitch, -kp, dt * (kp ? 3 : 5));
       this.kbRoll = approach(this.kbRoll, kr, dt * (kr ? 4 : 6));
       const st = v.stick;
-      if (this.settings.mouseFlight && !inp.btn(1)) {
+      if (v.camMode==='cockpit' && this.settings.mouseFlight && !inp.btn(1)) {
         const k = 0.0035 * this.settings.sens;
         st.p = clamp(st.p + inp.dy * k * (this.settings.invertY ? 1 : -1), -1, 1);
         st.r = clamp(st.r + inp.dx * k, -1, 1);
@@ -6864,7 +7059,6 @@ class Game {
       c.pitch = clamp(this.kbPitch + st.p, -1, 1);
       c.bank = this.kbRoll;
       c.roll = clamp(c.bank + st.r, -1, 1);
-      c.fire2 = false;
     } else {
       c.pitch = -kp; c.roll = kr;
     }
@@ -6980,7 +7174,6 @@ class Game {
       if(car.dash)car.dash.panel.visible=car.camMode==='cockpit';
     }
     if (inp.hit('KeyL')&&this.player.weapon.key==='torch') this.toggleFlashlight();
-    if ((inp.hit('F1') || inp.hit('Backquote')) && inp.locked) this.toggleDebug();
     // --- nastupovanie / vystupovanie
     if (!p.dead) {
       if (p.inVehicle) {
@@ -7671,6 +7864,12 @@ Helicopter.prototype.buildTransport = function () {
   }
   this.winchAttach = new THREE.Vector3(0, -1.65, 0);
   this.rocketPods = [new THREE.Vector3(-2.1, -0.75, -2.5), new THREE.Vector3(2.1, -0.75, -2.5)];
+  this.chin=new THREE.Group();
+  this.chin.position.set(0,-1.15,-5.95);R.add(this.chin);
+  A(new THREE.SphereGeometry(.26,10,7),MAT.metalDark,0,0,0,0,0,0,this.chin);
+  A(new THREE.CylinderGeometry(.055,.055,1.5,8),MAT.gun,0,0,-.8,Math.PI/2,0,0,this.chin);
+  this.chinMuzzle=new THREE.Object3D();this.chinMuzzle.position.z=-1.55;
+  this.chin.add(this.chinMuzzle);this.chinYaw=this.chinPitch=0;
   this.seatOffset = new THREE.Vector3(0, 0.9, -6.3);
   mergeChildrenByMaterial(R);
   for (const r of this.rotors) mergeChildrenByMaterial(r.spin);
@@ -10905,18 +11104,18 @@ Minimap.prototype.drawCity = function (g, ax, az, span, z) {
 };
 Minimap.prototype.paintCity = function (g, ax, az, span, z) {
   if (!this.cityTiles) return;
-  g.fillStyle = '#41552f'; g.fill(this.greenPath, 'evenodd');
-  g.fillStyle = '#4f86ad'; g.fill(this.waterPath, 'evenodd');
+  g.fillStyle = MM_COL.green; g.fill(this.greenPath, 'evenodd');
+  g.fillStyle = MM_COL.water; g.fill(this.waterPath, 'evenodd');
   const T = this.tileSize, vis = this.cityTiles.filter((t) => t.x + T > ax - span && t.x < ax + span && t.z + T > az - span && t.z < az + span);
   g.lineCap = 'round';
-  if (z > 0.3) { g.fillStyle = '#b8ad98'; for (const t of vis) g.fill(t.bld, 'evenodd'); }
+  if (z > 0.3) { g.fillStyle = MM_COL.bld; for (const t of vis) g.fill(t.bld, 'evenodd'); }
   const lw = (m, px) => Math.max(m, px / z);
-  g.strokeStyle = '#5a5248'; g.lineWidth = lw(3, 1); for (const t of vis) g.stroke(t.rail);
-  g.strokeStyle = '#4f86ad'; g.lineWidth = lw(3, 1); for (const t of vis) g.stroke(t.water);
-  if (z > 0.5) { g.strokeStyle = '#9b9280'; g.lineWidth = lw(2, 0.8); for (const t of vis) g.stroke(t.foot); }
-  g.strokeStyle = '#d8d4cc'; g.lineWidth = lw(6, 1.5); for (const t of vis) g.stroke(t.minor);
-  g.strokeStyle = '#f2c24e'; g.lineWidth = lw(10, 2.5); for (const t of vis) g.stroke(t.major);
-  g.strokeStyle = '#d7e3ed'; g.lineWidth = lw(2, 1); g.stroke(this.borderPath);
+  g.strokeStyle = MM_COL.rail; g.lineWidth = lw(3, 1); for (const t of vis) g.stroke(t.rail);
+  g.strokeStyle = MM_COL.water; g.lineWidth = lw(3, 1); for (const t of vis) g.stroke(t.water);
+  if (z > 0.5) { g.strokeStyle = MM_COL.foot; g.lineWidth = lw(2, 0.8); for (const t of vis) g.stroke(t.foot); }
+  g.strokeStyle = MM_COL.minor; g.lineWidth = lw(6, 1.5); for (const t of vis) g.stroke(t.minor);
+  g.strokeStyle = MM_COL.major; g.lineWidth = lw(10, 2.5); for (const t of vis) g.stroke(t.major);
+  g.strokeStyle = MM_COL.border; g.lineWidth = lw(2, 1); g.stroke(this.borderPath);
 };
 // ---------------------------------------------------------------- zaparkované autá (dajú sa ukradnúť)
 class ParkedManager {
@@ -11139,8 +11338,9 @@ Minimap.prototype.drawRoute = function (g, z) {
     this.routePath.moveTo(r[0],r[1]);
     for (let k=2;k<r.length;k+=2) this.routePath.lineTo(r[k],r[k+1]);
   }
-  g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 7 / z; g.stroke(this.routePath);
-  g.strokeStyle = '#c45cff'; g.lineWidth = 4.5 / z; g.stroke(this.routePath);
+  g.strokeStyle = 'rgba(47,224,200,0.22)'; g.lineWidth = 13 / z; g.stroke(this.routePath); // žiara
+  g.strokeStyle = 'rgba(5,10,12,0.75)'; g.lineWidth = 8 / z; g.stroke(this.routePath);
+  g.strokeStyle = MM_COL.route; g.lineWidth = 5 / z; g.stroke(this.routePath);
 };
 
 // ---------------------------------------------------------------- veľká mapa (M) – výber cieľa
@@ -15637,6 +15837,7 @@ const HANDS=(()=>{
 
 // =====================================================================
 // Prvá osoba, koleso a predmety v rukách.
+const QUICK_WEAPONS=['rifle','pistol','knife','fist'];
 const ITEM_ORDER=['pistol','rifle','knife','vodka','torch','fist'];
 Game.prototype.initGameplay = function () {
   const p = this.player;
@@ -15727,6 +15928,13 @@ Game.prototype.itemTick = function (dt) {
 Game.prototype.wheelTick = function () {
   const W = this.wheel, inp = this.input, p = this.player;
   const can = !p.inVehicle && !p.dead && this.started;
+  if(can && inp.scrollSteps && !W.open && !inp.down('Tab')){
+    const n=QUICK_WEAPONS.length, i=QUICK_WEAPONS.indexOf(p.weapon.key);
+    const start=i<0?(inp.scrollSteps>0?-1:0):i;
+    const key=QUICK_WEAPONS[((start+inp.scrollSteps)%n+n)%n];
+    const idx=p.weapons.findIndex(w=>w.key===key);
+    if(idx>=0 && idx!==p.wi){p.wi=idx; this.vm2.equipT=.35; this.audio.click();}
+  }
   if (can && inp.down('Tab')) {
     if (!W.open) { W.open = true; W.vx = 0; W.vy = 0; W.sel = ITEM_ORDER.indexOf(p.weapon.key); this.audio.ui(700, 0.04, 'sine', 0.05); }
     W.vx += inp.dx; W.vy += inp.dy; const L = Math.hypot(W.vx, W.vy);
@@ -15745,6 +15953,7 @@ Game.prototype.wheelTick = function () {
 }
 // ikony predmetov (vlastné siluety)
 function drawItemIcon(ctx, key, x, y, s, col) {
+  if (drawItemIconHD(ctx, key, x, y, s, col)) return;
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   const P = (pts) => { ctx.beginPath(); ctx.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]); ctx.closePath(); ctx.fill(); };
   if (key === 'pistol') { P([-18, -8, 16, -8, 16, -1, -4, -1, -2, 3, -6, 3, -8, 0, -9, 13, -17, 13, -14, 0, -18, -1]); }
@@ -15767,7 +15976,7 @@ Game.prototype.drawWheel = function (ctx, W, H) {
     const am = (a0 + a1) / 2, ix = cx + Math.cos(am) * (R + r0) / 2, iy = cy + Math.sin(am) * (R + r0) / 2;
     const key = ITEM_ORDER[i], wp = p.weapons.find((q) => q.key === key);
     drawItemIcon(ctx, key, ix, iy - 4, R / 150, sel ? '#15171b' : '#e9ecef');
-    if (wp && !wp.melee && !wp.item) { ctx.font = `600 ${Math.round(R / 13)}px Segoe UI, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = sel ? '#15171b' : '#aab0b8'; ctx.fillText(`${wp.ammo} / ${wp.reserve}`, ix, iy + R * 0.16); }
+    if (wp && !wp.melee && !wp.item) { ctx.font = `600 ${Math.round(R / 13)}px Segoe UI, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = sel ? '#15171b' : '#aab0b8'; ctx.fillText('∞', ix, iy + R * 0.16); }
   }
   // stred: názov vybraného
   ctx.beginPath(); ctx.arc(cx, cy, r0 - 6, 0, Math.PI * 2); ctx.fillStyle = 'rgba(10,11,14,0.85)'; ctx.fill();
@@ -17237,9 +17446,9 @@ Game.prototype.mpTick = function (dt) {
     if (!MP.peers.size) return;
     const g = this.ctx, R = 100, z = this.zoom, fp = game.focusPos, ax = game.world.absX(fp.x), az = game.world.absZ(fp.z);
     const cf = game.camera.getWorldDirection(_v1), yaw = Math.atan2(-cf.x, -cf.z), c = Math.cos(yaw), s = Math.sin(yaw);
-    g.save(); g.beginPath(); g.arc(R, R, R, 0, Math.PI * 2); g.clip();
+    g.save();
     for (const [, r] of MP.peers) {
-      const dx = r.pos.x - ax, dz = r.pos.z - az; let x = (dx * c - dz * s) * z, y = (dx * s + dz * c) * z; const d = Math.hypot(x, y);
+      const dx = r.pos.x - ax, dz = r.pos.z - az; let x = (dx * c - dz * s) * z, y = (dx * s + dz * c) * z; const d = Math.max(Math.abs(x), Math.abs(y));
       if (d > R - 7) { x *= (R - 7) / d; y *= (R - 7) / d; }
       g.fillStyle = r.dead ? '#888' : '#36d1ff'; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.beginPath(); g.arc(R + x, R + y, 4.5, 0, Math.PI * 2); g.fill(); g.stroke();
       g.font = 'bold 10px Segoe UI, sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(r.nick, R + x, R + y - 7); g.fillStyle = '#bff2ff'; g.fillText(r.nick, R + x, R + y - 7);
@@ -27205,6 +27414,349 @@ function auparkPaving(G,w){
         [0,1,0],j===4?0x817969:[0xc4baa7,0xb2aa9c,0xbab5a8][(i+j*2)%3],K_PLAIN,w.id);
     }
   }
+}
+
+// =====================================================================
+//  HUD 2: značka cieľa v 3D a koleso predmetov vo vlastnom štýle hry
+//  (tyrkysový akcent ako trasa na minimape, tmavé sklo)
+// =====================================================================
+const HUD_ACC = 0x2fe0c8;
+
+// značka cieľa: svietiaci valec pri zemi s bežiacimi pásmi, prstenec na zemi, šípka nad ním a slabý lúč do diaľky
+function buildWaypointMarker() {
+  const root = new THREE.Group(); root.name = 'waypointMarker';
+  const U = { uT: { value: 0 }, uC: { value: new THREE.Color(HUD_ACC) } };
+  const wall = new THREE.ShaderMaterial({
+    uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float uT; uniform vec3 uC; varying vec2 vUv;
+      void main(){
+        float h = vUv.y;
+        float fade = pow(1.0 - h, 1.6);                                 // nahor slabne
+        float band = smoothstep(0.0, 0.08, fract(h * 3.0 - uT * 0.6)) * (1.0 - smoothstep(0.08, 0.3, fract(h * 3.0 - uT * 0.6)));
+        float rim = smoothstep(0.06, 0.0, h);                            // jasnejší okraj pri zemi
+        float a = fade * (0.42 + 0.5 * band) + rim * 0.7;
+        gl_FragColor = vec4(uC * a, a);
+      }`,
+  });
+  const cyl = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 4.4, 48, 1, true).translate(0, 2.2, 0), wall); root.add(cyl);
+  // prstenec na zemi: 12 oblúčikov, ktoré sa otáčajú
+  const ringM = new THREE.MeshBasicMaterial({ color: HUD_ACC, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
+  const ring = new THREE.Group(); ring.position.y = 0.06;
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; const s = new THREE.Mesh(new THREE.RingGeometry(2.85, 3.15, 6, 1, a, Math.PI * 2 / 12 * 0.62), ringM); s.rotation.x = -Math.PI / 2; ring.add(s); }
+  root.add(ring);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(2.6, 48), new THREE.MeshBasicMaterial({ color: HUD_ACC, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  disc.rotation.x = -Math.PI / 2; disc.position.y = 0.05; root.add(disc);
+  // šípka nad značkou (dvojitý chevron), vždy natočená ku kamere
+  const sh = new THREE.Shape(); sh.moveTo(-0.7, 0.55); sh.lineTo(0, -0.15); sh.lineTo(0.7, 0.55); sh.lineTo(0.7, 0.2); sh.lineTo(0, -0.5); sh.lineTo(-0.7, 0.2); sh.closePath();
+  const chevG = new THREE.ShapeGeometry(sh), chevM = new THREE.MeshBasicMaterial({ color: 0xe9fffb, transparent: true, opacity: 0.95, depthWrite: false, fog: false, side: THREE.DoubleSide });
+  const chev = new THREE.Group(); const c1 = new THREE.Mesh(chevG, chevM), c2 = new THREE.Mesh(chevG, chevM.clone()); c2.material.color.setHex(HUD_ACC); c2.position.y = 0.55; c2.scale.setScalar(0.8);
+  chev.add(c1, c2); chev.position.y = 6.4; chev.scale.setScalar(1.3); root.add(chev);
+  // slabý lúč do diaľky
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 140, 8, 1, true).translate(0, 74, 0), new THREE.MeshBasicMaterial({ color: HUD_ACC, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide }));
+  root.add(beam);
+  for (const m of [cyl, disc, beam]) m.renderOrder = 3;
+  root.userData = { U, ring, chev, beam, noOcc: true };
+  root.traverse((o) => { o.userData.noOcc = true; o.frustumCulled = false; });
+  return root;
+}
+
+{
+  const _sw = Game.prototype.setWaypoint;
+  Game.prototype.setWaypoint = function (x, z, label) {
+    _sw.call(this, x, z, label);
+    if (this.wpBeam && !this.wpBeam.userData.ring) { this.scene.remove(this.wpBeam); this.wpBeam = buildWaypointMarker(); this.scene.add(this.wpBeam); this.wpBeam.visible = !!this.waypoint; }
+  };
+  const _nt = Game.prototype.navTick;
+  Game.prototype.navTick = function (dt) {
+    _nt.call(this, dt);
+    const M = this.wpBeam, w = this.waypoint; if (!M || !w || !M.userData.ring) return;
+    const y = typeof TERR !== 'undefined' && TERR.ready ? TERR.h(w.x, w.z) : 0;
+    M.position.set(this.world.localX(w.x), y, this.world.localZ(w.z));
+    const t = (M.userData.U.uT.value += dt);
+    M.userData.ring.rotation.y = t * 0.5;
+    const ch = M.userData.chev; ch.position.y = 6.4 + Math.sin(t * 2.2) * 0.35;
+    const c = this.camera.position; ch.rotation.y = Math.atan2(c.x - M.position.x, c.z - M.position.z);
+    // zblízka lúč zmizne, aby nezakrýval výhľad
+    const d = Math.hypot(c.x - M.position.x, c.z - M.position.z);
+    M.userData.beam.material.opacity = 0.16 * clamp((d - 25) / 60, 0, 1);
+  };
+}
+
+// koleso predmetov: tmavé sklo, vybraný diel s tyrkysovým okrajom a žiarou, poradie a náboje
+Game.prototype.drawWheel = function (ctx, W, H) {
+  const w = this.wheel, p = this.player, n = ITEM_ORDER.length, cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.31, r0 = R * 0.45, gap = 0.035;
+  const ACC = '#f2f4f6', t = this.time || 0;
+  ctx.save();
+  const vg = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, Math.max(W, H) * 0.7); vg.addColorStop(0, 'rgba(4,8,10,0.25)'); vg.addColorStop(1, 'rgba(4,8,10,0.6)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  // vonkajší tenký prstenec s ryskami
+  ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, R * 1.1, 0, Math.PI * 2); ctx.stroke();
+  for (let k = 0; k < 60; k++) { const a = k / 60 * Math.PI * 2, l = k % 5 ? 0.025 : 0.05; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * R * 1.1, cy + Math.sin(a) * R * 1.1); ctx.lineTo(cx + Math.cos(a) * R * (1.1 - l), cy + Math.sin(a) * R * (1.1 - l)); ctx.stroke(); }
+  for (let i = 0; i < n; i++) {
+    const a0 = (i - 0.5) / n * Math.PI * 2 - Math.PI / 2 + gap, a1 = (i + 0.5) / n * Math.PI * 2 - Math.PI / 2 - gap, sel = i === w.sel, Ro = sel ? R * 1.04 : R;
+    ctx.beginPath(); ctx.arc(cx, cy, Ro, a0, a1); ctx.arc(cx, cy, r0, a1, a0, true); ctx.closePath();
+    const gr = ctx.createRadialGradient(cx, cy, r0, cx, cy, Ro);
+    if (sel) { gr.addColorStop(0, 'rgba(70,74,80,0.9)'); gr.addColorStop(1, 'rgba(112,118,126,0.92)'); } else { gr.addColorStop(0, 'rgba(14,17,20,0.82)'); gr.addColorStop(1, 'rgba(26,31,36,0.86)'); }
+    ctx.fillStyle = gr; ctx.fill();
+    ctx.strokeStyle = sel ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.1)'; ctx.lineWidth = sel ? 2 : 1; ctx.stroke();
+    if (sel) { // svietiaci oblúk na vonkajšom okraji
+      ctx.save(); ctx.shadowColor = ACC; ctx.shadowBlur = 10; ctx.strokeStyle = ACC; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, cy, Ro + 5, a0 + 0.02, a1 - 0.02); ctx.stroke(); ctx.restore();
+    }
+    const am = (a0 + a1) / 2, ix = cx + Math.cos(am) * (Ro + r0) / 2, iy = cy + Math.sin(am) * (Ro + r0) / 2;
+    const key = ITEM_ORDER[i], wp = p.weapons.find((q) => q.key === key), has = !!wp;
+    ctx.globalAlpha = has ? 1 : 0.3;
+    drawItemIcon(ctx, key, ix, iy - R * 0.045, R / 86, sel ? '#ffffff' : '#dfe3e7');
+    ctx.globalAlpha = 1;
+    if (wp && !wp.melee && !wp.item) {
+      ctx.font = `600 ${Math.round(R / 13)}px Segoe UI, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = sel ? '#ffffff' : '#9aa1a8';
+      ctx.fillText('∞', ix, iy + R * 0.2);
+    }
+  }
+  // stred: názov, popis a poradie
+  ctx.beginPath(); ctx.arc(cx, cy, r0 - 6, 0, Math.PI * 2); ctx.fillStyle = 'rgba(8,11,13,0.9)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.5; ctx.stroke();
+  const key = ITEM_ORDER[w.sel], wp = p.weapons.find((q) => q.key === key);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff'; ctx.font = `800 ${Math.round(r0 / 4.4)}px Segoe UI, sans-serif`; ctx.fillText(wp ? wp.name : '', cx, cy + 2);
+  const sub = { pistol: 'pištoľ', rifle: 'automatická puška', knife: 'nôž', vodka: 'napiť sa', torch: 'svetlo (L)', fist: 'voľné ruky' }[key] || '';
+  ctx.font = `500 ${Math.round(r0 / 7.5)}px Segoe UI, sans-serif`; ctx.fillStyle = '#9aa3ab'; ctx.fillText(sub, cx, cy + r0 / 3.4);
+  ctx.font = `700 ${Math.round(r0 / 7.5)}px Segoe UI, sans-serif`; ctx.fillStyle = ACC; ctx.fillText(`${(w.sel >= 0 ? w.sel : 0) + 1} / ${n}`, cx, cy - r0 / 3.1);
+  ctx.font = `500 ${Math.round(R / 16)}px Segoe UI, sans-serif`; ctx.fillStyle = 'rgba(220,230,235,0.75)'; ctx.fillText('pusti Tab = vybrať', cx, cy + R * 1.24);
+  ctx.restore();
+};
+
+// HUD 3: detailné biele ikony predmetov, vzdialenosť cieľa v minimape, menu pauzy s kategóriami a mobil v ráme.
+// ---------------------------------------------------------------- ikony predmetov
+// Kreslíme vo väčšom priestore (320 × 160, stred 0,0) a výsledok kešujeme ako obrázok v 4-násobnom rozlíšení.
+const ICON_HD = new Map();
+function iconHDPaint(c, key) {
+  const P = (pts) => { c.beginPath(); c.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.closePath(); c.fill(); };
+  const R = (x, y, w, h, r = 0) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
+  const tone = (a) => { c.globalAlpha = a; };
+  // „vyrezanie“ – tenké medzery medzi dielmi, cez ktoré presvitá pozadie
+  const cut = (fn) => { c.save(); c.globalCompositeOperation = 'destination-out'; c.globalAlpha = 1; c.strokeStyle = '#000'; c.fillStyle = '#000'; fn(); c.restore(); };
+  const L = (x1, y1, x2, y2, w = 2) => { c.lineWidth = w; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  if (key === 'pistol') {
+    // rám a rukoväť (o tón tmavšie), záver navrchu
+    tone(0.82);
+    c.beginPath(); c.moveTo(-88, -24); c.lineTo(100, -24); c.lineTo(100, -10); c.lineTo(34, -10); c.lineTo(22, -4); c.lineTo(-30, -4);
+    c.quadraticCurveTo(-38, 26, -46, 64); c.lineTo(-96, 64); c.quadraticCurveTo(-92, 30, -84, 2); c.quadraticCurveTo(-96, -6, -88, -24); c.closePath(); c.fill();
+    // lúčik spúšte
+    c.lineWidth = 7; c.strokeStyle = c.fillStyle; c.beginPath(); c.moveTo(-26, -6); c.quadraticCurveTo(-26, 22, 0, 22); c.quadraticCurveTo(16, 22, 18, -6); c.stroke();
+    c.beginPath(); c.moveTo(-6, -6); c.lineTo(0, -6); c.quadraticCurveTo(-2, 6, -8, 13); c.lineTo(-11, 11); c.quadraticCurveTo(-6, 4, -6, -6); c.fill(); // spúšť
+    tone(1);
+    R(-94, -56, 198, 32, 4); // záver
+    P([88, -60, 96, -60, 98, -56, 86, -56]); // mieridlo vpredu
+    R(-90, -62, 14, 7, 2); // zadné mieridlo
+    R(-92, 50, 48, 14, 3); // pätka zásobníka
+    cut(() => {
+      for (let i = 0; i < 7; i++) L(-86 + i * 5.5, -52, -86 + i * 5.5, -28, 2.2); // drážky na závere
+      c.fillRect(-18, -54, 44, 9); // výhozné okienko
+      L(-94, -24, 104, -24, 2.4); // spoj záveru a rámu
+      L(40, -17, 96, -17, 1.6); // lišta
+      L(-92, 50, -46, 50, 2); // pätka
+      for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { c.beginPath(); c.arc(-82 + x * 9 - y * 1.5, 8 + y * 10, 1.6, 0, 7); c.fill(); } // zdrsnenie rukoväte
+      c.beginPath(); c.arc(-4, -36, 3, 0, 7); c.fill(); // čap
+    });
+  } else if (key === 'rifle') {
+    // pažba a predpažbie (drevo – tmavší tón)
+    tone(0.74);
+    c.beginPath(); c.moveTo(-82, -10); c.lineTo(-150, 6); c.lineTo(-152, 34); c.lineTo(-142, 36); c.lineTo(-80, 10); c.closePath(); c.fill();
+    R(22, -14, 58, 20, 5); // spodné predpažbie
+    R(22, -27, 56, 11, 4); // horné predpažbie s plynovou trubicou
+    P([-58, 6, -40, 6, -46, 48, -64, 46]); // rukoväť
+    tone(1);
+    // telo zbrane s krytom
+    c.beginPath(); c.moveTo(-84, -18); c.quadraticCurveTo(-80, -26, -60, -26); c.lineTo(20, -26); c.lineTo(22, 6); c.lineTo(-84, 8); c.closePath(); c.fill();
+    R(78, -14, 64, 8, 2); // hlaveň
+    R(80, -26, 40, 6, 2); // plynová trubica
+    P([116, -34, 124, -34, 126, -6, 114, -6]); // predné mieridlo
+    R(134, -17, 20, 13, 2); // úsťová brzda
+    R(14, -33, 14, 8, 2); // zadné mieridlo
+    // zakrivený zásobník
+    c.beginPath(); c.moveTo(-10, 6); c.lineTo(16, 6); c.quadraticCurveTo(26, 36, 42, 60); c.lineTo(18, 70); c.quadraticCurveTo(2, 42, -10, 6); c.closePath(); c.fill();
+    // lúčik
+    c.lineWidth = 5; c.strokeStyle = c.fillStyle; c.beginPath(); c.moveTo(-40, 6); c.quadraticCurveTo(-38, 22, -22, 22); c.lineTo(-14, 8); c.stroke();
+    P([-30, 6, -26, 6, -30, 16, -33, 16]);
+    cut(() => {
+      L(-84, -16, 20, -16, 2); // kryt / telo
+      c.fillRect(-20, -14, 30, 6); // okienko na nábojnice
+      L(-60, -6, -24, -6, 1.6); // páka poistky
+      for (let i = 0; i < 3; i++) { c.beginPath(); c.roundRect(32 + i * 15, -9, 9, 4, 2); c.fill(); } // vetracie otvory
+      L(-120, 8, -88, 0, 1.6); // spoj pažby
+      for (let i = 0; i < 4; i++) L(2 + i * 6.5, 14 + i * 13, 22 + i * 7.5, 12 + i * 12, 1.6); // rebrá zásobníka
+      L(138, -14, 138, -6, 1.8); L(144, -14, 144, -6, 1.8); // brzda
+    });
+  } else if (key === 'knife') {
+    c.save(); c.rotate(-0.38);
+    tone(0.78);
+    // rukoväť s priehlbinami na prsty
+    c.beginPath(); c.moveTo(-34, -14); c.lineTo(-118, -14); c.quadraticCurveTo(-134, -10, -132, 2); c.quadraticCurveTo(-134, 14, -118, 16);
+    c.quadraticCurveTo(-106, 20, -98, 14); c.quadraticCurveTo(-90, 20, -80, 14); c.quadraticCurveTo(-70, 20, -60, 14); c.quadraticCurveTo(-48, 20, -34, 14); c.closePath(); c.fill();
+    tone(1);
+    R(-38, -26, 10, 52, 3); // záštita
+    R(-138, -10, 10, 20, 4); // hlavica
+    // čepeľ s „clip point“ hrotom
+    c.beginPath(); c.moveTo(-28, -14); c.lineTo(78, -14); c.lineTo(132, -2); c.quadraticCurveTo(96, 18, 40, 18); c.lineTo(-28, 16); c.closePath(); c.fill();
+    cut(() => {
+      L(-18, 0, 74, 0, 2.2); // žliabok
+      for (let i = 0; i < 8; i++) { c.beginPath(); c.moveTo(-18 + i * 9, -14); c.lineTo(-13.5 + i * 9, -9); c.lineTo(-9 + i * 9, -14); c.fill(); } // pílka na chrbte
+      for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(-110 + i * 26, 1, 2.4, 0, 7); c.fill(); } // nity
+      L(78, -14, 128, -3, 1.5);
+    });
+    c.restore();
+  } else if (key === 'vodka') {
+    c.save(); c.scale(1.05, 1.05);
+    tone(0.88);
+    // fľaša: hrdlo, ramená, telo
+    c.beginPath(); c.moveTo(-9, -58); c.lineTo(9, -58); c.lineTo(10, -36); c.quadraticCurveTo(26, -26, 27, -6); c.lineTo(27, 62); c.quadraticCurveTo(27, 72, 17, 72);
+    c.lineTo(-17, 72); c.quadraticCurveTo(-27, 72, -27, 62); c.lineTo(-27, -6); c.quadraticCurveTo(-26, -26, -10, -36); c.closePath(); c.fill();
+    tone(1);
+    R(-11, -76, 22, 19, 3); // uzáver
+    R(-24, 2, 48, 46, 3); // etiketa
+    R(-15, -22, 30, 13, 6); // malá etiketa na ramenách
+    cut(() => {
+      for (let i = 0; i < 6; i++) L(-8 + i * 3.2, -73, -8 + i * 3.2, -60, 1.4); // drážky uzáveru
+      L(-10, -57, 10, -57, 2);
+      L(-16, 12, 16, 12, 3); // „nápis“
+      L(-11, 21, 11, 21, 1.6); L(-14, 27, 14, 27, 1.6);
+      c.beginPath(); c.arc(0, 38, 5, 0, 7); c.lineWidth = 1.6; c.stroke(); // pečať
+      L(-22, 54, -22, 66, 3); // odlesk
+    });
+    c.restore();
+  } else if (key === 'torch') {
+    // svetelný kužeľ
+    const gr = c.createLinearGradient(80, 0, 160, 0); gr.addColorStop(0, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    c.save(); c.fillStyle = gr; c.globalAlpha = 1; c.beginPath(); c.moveTo(84, -24); c.lineTo(160, -52); c.lineTo(160, 52); c.lineTo(84, 24); c.closePath(); c.fill(); c.restore();
+    tone(1);
+    R(-130, -13, 18, 26, 5); // zadné veko
+    R(-114, -15, 116, 30, 4); // tubus
+    c.beginPath(); c.moveTo(2, -15); c.lineTo(40, -15); c.lineTo(62, -26); c.lineTo(82, -26); c.lineTo(82, 26); c.lineTo(62, 26); c.lineTo(40, 15); c.lineTo(2, 15); c.closePath(); c.fill(); // hlava
+    R(-46, -22, 22, 8, 3); // vypínač
+    tone(0.85); R(84, -22, 6, 44, 2); // sklo
+    tone(1);
+    cut(() => {
+      for (let i = 0; i < 9; i++) { L(-104 + i * 8, -15, -96 + i * 8, 15, 1.4); L(-96 + i * 8, -15, -104 + i * 8, 15, 1.4); } // vrúbkovanie
+      L(-112, -15, -112, 15, 2); L(2, -15, 2, 15, 2.4); L(62, -26, 62, 26, 1.8);
+      L(-128, -6, -116, -6, 1.6); L(-128, 6, -116, 6, 1.6); // očko na šnúrku
+      for (let i = 0; i < 4; i++) L(46 + i * 4, -12 - i * 2, 46 + i * 4, 12 + i * 2, 1.2); // chladiace rebrá
+    });
+  } else if (key === 'fist') {
+    c.save(); c.scale(1.1, 1.1);
+    tone(0.84);
+    c.beginPath(); c.moveTo(-40, 20); c.lineTo(40, 20); c.lineTo(34, 64); c.lineTo(-30, 64); c.closePath(); c.fill(); // zápästie
+    tone(1);
+    for (let i = 0; i < 4; i++) { R(-50 + i * 25, -46 + (i === 0 || i === 3 ? 6 : 0), 24, 46, 11); } // prsty – horné články
+    for (let i = 0; i < 4; i++) R(-48 + i * 24, -8, 22, 30, 8); // zahnuté články
+    c.beginPath(); c.moveTo(-58, -4); c.quadraticCurveTo(-62, 26, -36, 34); c.lineTo(20, 30); c.quadraticCurveTo(30, 20, 18, 12); c.lineTo(-36, 10); c.quadraticCurveTo(-44, 4, -46, -6); c.closePath(); c.fill(); // palec
+    cut(() => {
+      for (let i = 1; i < 4; i++) L(-50 + i * 25, -40, -50 + i * 25, 8, 2.6); // medzery medzi prstami
+      L(-44, -8, 46, -8, 2);
+      c.beginPath(); c.moveTo(-36, 10); c.lineTo(18, 12); c.quadraticCurveTo(30, 20, 20, 30); c.lineWidth = 2.6; c.stroke(); // obrys palca
+      c.beginPath(); c.arc(-48, 20, 6, -1, 1); c.lineWidth = 1.6; c.stroke(); // necht
+      for (let i = 0; i < 4; i++) L(-44 + i * 25, -18 + (i === 0 || i === 3 ? 4 : 0), -32 + i * 25, -18 + (i === 0 || i === 3 ? 4 : 0), 1.4); // záhyby na kĺboch
+    });
+    c.restore();
+  } else return false;
+  return true;
+}
+function drawItemIconHD(ctx, key, x, y, s, col) {
+  const id = key + col;
+  let cv = ICON_HD.get(id);
+  if (cv === undefined) {
+    cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512;
+    const c = cv.getContext('2d'); c.translate(512, 256); c.scale(3.2, 3.2); c.fillStyle = col; c.strokeStyle = col;
+    if (!iconHDPaint(c, key)) cv = null;
+    ICON_HD.set(id, cv);
+  }
+  if (!cv) return false;
+  // pôvodná ikona mala šírku ~64 jednotiek → 320 jednotiek návrhu = 64·s pixelov
+  const w = 64 * s, h = 32 * s;
+  ctx.save(); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(cv, x - w / 2, y - h / 2, w, h); ctx.restore();
+  return true;
+}
+
+// ---------------------------------------------------------------- vzdialenosť cieľa priamo v minimape
+{
+  const fmt = (d) => d > 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d) + ' m';
+  const _ur = Game.prototype.updateRoute;
+  Game.prototype.updateRoute = function (force) {
+    _ur.call(this, force);
+    const el = document.getElementById('mmdist'); if (!el) return;
+    const w = this.waypoint;
+    let t = '';
+    if (w) { const fp = this.focusPos; t = fmt(Math.hypot(w.x - this.world.absX(fp.x), w.z - this.world.absZ(fp.z))); }
+    if (el.textContent !== t) el.textContent = t;
+  };
+  const _cw = Game.prototype.clearWaypoint;
+  Game.prototype.clearWaypoint = function () { _cw.call(this); const el = document.getElementById('mmdist'); if (el) el.textContent = ''; };
+}
+
+// ---------------------------------------------------------------- menu pauzy (Esc)
+function pauseMenuInit(g) {
+  const root = document.getElementById('pause'); if (!root || root.dataset.ready) return; root.dataset.ready = '1';
+  const tabs = [...root.querySelectorAll('.pmTabs button')], panes = [...root.querySelectorAll('[data-pane]')];
+  // ovládanie: rovnaké tabuľky ako v okne H
+  const help = document.querySelector('#help .cols'), dst = root.querySelector('[data-pane="ovladanie"]');
+  if (help && dst) dst.appendChild(help.cloneNode(true));
+  let cur = 0;
+  const show = (i) => {
+    cur = (i + tabs.length) % tabs.length;
+    tabs.forEach((b, k) => b.classList.toggle('on', k === cur));
+    panes.forEach((p) => p.classList.toggle('on', p.dataset.pane === tabs[cur].dataset.tab));
+    const body = root.querySelector('.pmBody'); if (body) body.scrollTop = 0;
+  };
+  tabs.forEach((b, k) => b.onclick = () => { show(k); g.audio?.click?.(); });
+  show(0);
+  const $ = (id) => document.getElementById(id);
+  const act = { pmMap: () => g.toggleMap(true), pmPhone: () => { if (g.phone && !g.player.dead) { root.classList.add('hidden'); g.paused = false; g.phone.open(); } },
+    btnHelp: () => show(tabs.findIndex((b) => b.dataset.tab === 'ovladanie')), pmClear: () => { g.clearWaypoint(); info(); } };
+  for (const k in act) { const b = $(k); if (b) b.onclick = act[k]; }
+  const pad = (n) => String(n).padStart(2, '0');
+  const W = { clear: 'Jasno', partly: 'Polooblačno', overcast: 'Zamračené', rain: 'Dážď', fog: 'Hmla' };
+  function info() {
+    const p = g.player, ph = g.phone, h = (g.settings.timeH ?? 13), hh = Math.floor(h) % 24, mm = Math.floor((h % 1) * 60);
+    const st = document.getElementById('street')?.textContent || '—';
+    const rows = [
+      ['Peniaze', ph ? ph.wallet + ' €' : '—'],
+      ['Dokončené zákazky', ph ? String(ph.done) : '—'],
+      ['Aktívna zákazka', ph?.job ? ph.job.name : 'žiadna'],
+      ['Zdravie', Math.round(p.health) + ' %'],
+      ['Čas', pad(hh) + ':' + pad(mm)],
+      ['Počasie', W[g.settings.weather] || 'Jasno'],
+      ['Poloha', st]
+    ];
+    const tb = $('pmStats'); if (tb) tb.innerHTML = rows.map((r) => '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
+    const top = $('pmTop'); if (top) top.textContent = pad(hh) + ':' + pad(mm) + '  ·  ' + (ph ? ph.wallet + ' €' : '');
+    const wp = g.waypoint, wt = $('pmWp'); if (wt) wt.textContent = wp ? (wp.label || 'Vlastný cieľ') + ' · ' + ($('mmdist')?.textContent || '') : 'Žiadny cieľ nie je nastavený.';
+  }
+  let shownAt = 0;
+  new MutationObserver(() => { if (!root.classList.contains('hidden')) { shownAt = performance.now(); info(); } }).observe(root, { attributes: true, attributeFilter: ['class'] });
+  setInterval(() => { if (!root.classList.contains('hidden')) info(); }, 1000);
+  window.addEventListener('keydown', (e) => {
+    if (root.classList.contains('hidden') || g.overlay) return;
+    if (e.code === 'ArrowRight' || e.code === 'KeyE') { e.preventDefault(); show(cur + 1); }
+    else if (e.code === 'ArrowLeft' || e.code === 'KeyQ') { e.preventDefault(); show(cur - 1); }
+    else if ((e.code === 'Escape' || e.code === 'Enter') && performance.now() - shownAt > 400) { e.preventDefault(); g.input.lock(); }
+  });
+}
+window.addEventListener('city-ready', () => { try { if (window.__game) pauseMenuInit(window.__game); } catch (e) { console.warn('menu pauzy', e); } });
+
+// ---------------------------------------------------------------- mobil: rám telefónu, stavový riadok, čiernobiely vzhľad
+{
+  const _render = CityPhone.prototype.render;
+  CityPhone.prototype.render = function (section = 'home', notice = '') {
+    _render.call(this, section, notice);
+    const el = this.el, head = el.querySelector('header');
+    const wallet = this.wallet + ' €' + (this.temporary ? ' · bez uloženia' : '');
+    if (head) head.remove();
+    const inner = el.innerHTML;
+    const bars = '<i class="sig"><s></s><s></s><s></s><s></s></i><i class="bat"><s></s></i>';
+    el.innerHTML = '<div class="island"></div><div class="scr"><div class="sb"><span>23:30</span><span>' + bars + '</span></div>' +
+      '<div class="wal"><span>Peňaženka</span><b>' + wallet + '</b></div>' + inner + '<div class="homebar"></div></div>';
+  };
 }
 
 // =====================================================================
