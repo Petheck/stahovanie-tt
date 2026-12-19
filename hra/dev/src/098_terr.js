@@ -13,6 +13,19 @@ const TERR = {
     };
     const mk = async (a) => { const d = await dec(a[5]), f = new Float32Array(d.length); for (let i = 0; i < d.length; i++) f[i] = d[i] / 10; return { x0: a[0], z0: a[1], nx: a[2], nz: a[3], s: a[4], h: f }; };
     this.F = await mk(TDATA.fine); this.C = await mk(TDATA.coarse);
+    // Letisková plošina. Výšku zjednoť pred vytvorením siete, GPU textúry
+    // aj fyziky. Pôvodný DEM pri severnom hangári stúpal cez podlahu o 3 m.
+    // Celá základňa leží v jemnom rastri. Vonku plynule obnov pôvodný sklon.
+    const {x0,z0,nx,nz,s,h}=this.F;
+    for(let j=0;j<nz;j++){
+      const dz=Math.abs(z0+(j+.5)*s)-BASE.maxZ;
+      if(dz>s+48)continue;
+      for(let i=0;i<nx;i++){
+        const dx=Math.abs(x0+(i+.5)*s)-BASE.maxX;
+        const t=Math.max(0,(Math.max(dx,dz)-s)/48);
+        if(t<1)h[j*nx+i]*=t*t*(3-2*t);
+      }
+    }
     this.W = TDATA.water;
     this.ready = true;
   },
@@ -239,6 +252,7 @@ TERR.maskTick = function () {
   }
 };
 // prienik lúča s terénom (analyticky – lacnejšie než výškové pole v cannon pre dlhé lúče)
+TERR._hit = { t: 0, dist: 0, x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0 };
 TERR.ray = function (from, to) {
   const ox = game.world.absX(from.x), oz = game.world.absZ(from.z), ex = game.world.absX(to.x), ez = game.world.absZ(to.z);
   const dx = ex - ox, dy = to.y - from.y, dz = ez - oz, L = Math.hypot(dx, dy, dz); if (L < 1e-4) return null;
@@ -249,10 +263,14 @@ TERR.ray = function (from, to) {
     const t = k / n, d = from.y + dy * t - this.h(ox + dx * t, oz + dz * t);
     if (d <= 0) {
       let a = pt, b = t;
-      for (let it = 0; it < 8; it++) { const m = (a + b) / 2, dm = from.y + dy * m - this.h(ox + dx * m, oz + dz * m); if (dm > 0) a = m; else b = m; }
+      // Zvislý lúč má známy priesečník. Pri 600 m výškomere by delenie
+      // intervalu na polovice nechalo chybu až 1,17 m tesne nad dráhou.
+      if (dx === 0 && dz === 0) b = pt - pd / dy;
+      else for (let it = 0; it < 8; it++) { const m = (a + b) / 2, dm = from.y + dy * m - this.h(ox + dx * m, oz + dz * m); if (dm > 0) a = m; else b = m; }
       const x = ox + dx * b, z = oz + dz * b, e = 0.6;
       const nx = this.h(x - e, z) - this.h(x + e, z), nz = this.h(x, z - e) - this.h(x, z + e), nl = Math.hypot(nx, 2 * e, nz);
-      return { t: b, dist: L * b, x: from.x + dx * b, y: from.y + dy * b, z: from.z + dz * b, nx: nx / nl, ny: 2 * e / nl, nz: nz / nl };
+      const o = TERR._hit; o.t = b; o.dist = L * b; o.x = from.x + dx * b; o.y = from.y + dy * b; o.z = from.z + dz * b; o.nx = nx / nl; o.ny = 2 * e / nl; o.nz = nz / nl;
+      return o; // zdieľaný výsledok (bez alokácie) – volajúci ho hneď spracuje
     }
     pt = t; pd = d;
   }

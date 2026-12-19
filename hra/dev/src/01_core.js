@@ -141,7 +141,7 @@ class Input {
     this.dx = 0; this.dy = 0;
     this.locked = false;
     this.enabled = true;
-    const gameKeys = new Set(['Space', 'Tab', 'F1', 'F9', 'Digit3', 'Digit4', 'Backquote', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'AltLeft']);
+    const gameKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab', 'F1', 'F9', 'Digit3', 'Digit4', 'Backquote', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'AltLeft']);
     window.addEventListener('keydown', (e) => {
       if (!game.started) return;
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
@@ -479,4 +479,16 @@ function decodeBytes(encoded){
   const raw=atob(encoded), result=new Uint8Array(raw.length);
   for(let i=0;i<raw.length;i++)result[i]=raw.charCodeAt(i);
   return result;
+}
+
+// Priehľadný obojstranný materiál kreslí three.js dvakrát (zadné a predné steny) a pri každej snímke ho
+// dvakrát „prestaví“ (needsUpdate → prepočet parametrov programu, alokácie). Sklá a fólie stačí nakresliť
+// naraz: forceSinglePass je pre ne predvolene zapnuté (platí už pri predpríprave shaderov).
+{
+  const MP = THREE.Material.prototype;
+  if (!Object.getOwnPropertyDescriptor(MP, 'forceSinglePass')) Object.defineProperty(MP, 'forceSinglePass', {
+    configurable: true,
+    get() { return this._fsp === true || (this._fsp === undefined && this.transparent === true && this.side === THREE.DoubleSide); },
+    set(v) { this._fsp = v ? true : undefined; },
+  });
 }

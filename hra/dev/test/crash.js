@@ -17,13 +17,25 @@ process.env.INIT='let seed=12345; Math.random=()=>((seed=Math.imul(seed,1664525)
       for(let i=0;i<30;i++)step();
       g.enterVehicle(car);
       const C=g.colliders, b=car.body;
-      const ci=[...C.asg.keys()].find(i=>C.src[3*i]===2);
-      if(ci===undefined)throw Error('Chýba aktívna lampa');
+      // Po presune štartu na Staničnú nemusia byť lampy z mestského
+      // zásobníka hneď aktívne. Vyber najbližšiu v hrateľnej oblasti.
+      let ci=-1,nearest=Infinity;
+      for(let i=0;i<C.n;i++){
+        if(C.src[3*i]!==2)continue;
+        const x=C.L[i*7],z=C.L[i*7+1],d=Math.hypot(x+3486,z+107);
+        if(d<nearest&&g.playBorder.inside(x,z)&&g.playBorder.nearest(x,z).d>15){
+          ci=i;nearest=d;
+        }
+      }
+      if(ci<0)throw Error('Chýba lampa v oblasti');
       const meshes=[];
       car.chassisGroup.traverse(m=>{
         if(m.isMesh)meshes.push([m,m.geometry,m.geometry.attributes.position.array.slice()]);
       });
-      const hp=car.health;
+      const hp=car.health, paint=car.paint.color.getHex();
+      let shakes=0;
+      const shake=g.effects.shakeAt;
+      g.effects.shakeAt=()=>{shakes++;};
       const x=C.L[ci*7], z=C.L[ci*7+1], y=C.L[ci*7+6]-C.L[ci*7+4];
       // Pri teleportovaní priamo do prekážky hra zámerne vynechá jej
       // telo. Najprv načítaj okolie zo vzdialenosti 8 m, potom príď k stĺpu.
@@ -55,6 +67,7 @@ process.env.INIT='let seed=12345; Math.random=()=>((seed=Math.imul(seed,1664525)
       car.collideCooldown=0;
       b.dispatchEvent({type:'collide',body:{userData:{kind:'building'}},contact:{getImpactVelocityAlongNormal:()=>42}});
       car.update(1/60,1);
+      g.effects.shakeAt=shake;
       const unchanged=meshes.length>0 && meshes.every(([m,geo,old])=>
         m.geometry===geo && old.every((v,i)=>v===geo.attributes.position.array[i]));
       const sign=g.signs.list.find(s=>!s.st && Math.hypot(s.x-x,s.z-z)<120);
@@ -78,7 +91,8 @@ process.env.INIT='let seed=12345; Math.random=()=>((seed=Math.imul(seed,1664525)
       f.t.tile.getMatrixAt(f.i,matrix);
       const restored=matrix.equals(f.original) && !C.dead[ci] && !sign.st && f.t.heads[f.i*2]===f.hx;
       return {times,contacts,fallen,dark,unblocked,signDown,restored,unchanged,
-        hp:hp===car.health,clean:!car.dents&&!car.scratches&&!car.crashQ&&!car.dentQ,
+        paint:car.paint.color.getHex()===paint,quiet:shakes===0,
+        hp:hp===car.health&&!car.burnTimer&&!car.destroyed,clean:!car.dents&&!car.scratches&&!car.crashQ&&!car.dentQ,
         gl:g.renderer.getContext().getError()};
     });
     console.log(result);

@@ -22,14 +22,20 @@ async function exerciseAirfield() {
   check(jets.length===4 && !!car && !!h,'chýba letka alebo náklad');
   place(-803,330); check(w.stars===0,'hviezda pred bránou');
   place(-799,330);
-  check(w.stars===1 && w.units.some(u=>u.kind==='police'),'chýba okamžitý výjazd');
-  step(20); check(w.stars===1 && w.heat===30,'opakovaný trest');
-  place(-810,330); w.lastSeen=-100; w.decayT=26; w.update(.1);
-  check(w.stars===0,'hľadanosť po úniku');
-  place(254,-85); hit('F');
-  check(player.inVehicle===h && w.stars===2,'krádež Byvola');
-  w.onVehicleEntered(h); check(w.heat===120,'duplicitná krádež');
-  w.onPlayerShot(h.body.position);check(w.heat>120,'streľba');
+  if(w.disabled){
+    check(w.stars===0 && w.units.length===0,'vypnuté hliadky v01');
+    place(254,-85);hit('F');
+    check(player.inVehicle===h,'nástup do Byvola');
+  }else{
+    check(w.stars===1 && w.units.some(u=>u.kind==='police'),'chýba okamžitý výjazd');
+    step(20); check(w.stars===1 && w.heat===30,'opakovaný trest');
+    place(-810,330); w.lastSeen=-100; w.decayT=26; w.update(.1);
+    check(w.stars===0,'hľadanosť po úniku');
+    place(254,-85); hit('F');
+    check(player.inVehicle===h && w.stars===2,'krádež Byvola');
+    w.onVehicleEntered(h); check(w.heat===120,'duplicitná krádež');
+    w.onPlayerShot(h.body.position);check(w.heat>120,'streľba');
+  }
   w.disabled=true; g.skipHud=true;
   step(128,'ShiftLeft'); const released=h.body.position.y;
   step(105); check(h.body.position.y>3 && h.body.position.y-released<10,'regulácia výšky');
@@ -49,7 +55,7 @@ async function exerciseAirfield() {
   check(g.world.absZ(j.body.position.z)<-45 && j.speed<9 && j.health===j.maxHealth,'rolovanie z hangára');
   // Samostatná kontrola vzletu z osi dráhy, bez vynútenej počiatočnej rýchlosti.
   j.body.quaternion.setFromEuler(0,-Math.PI/2,0);
-  place(-550,-250,1.8,j); hit('Z'); step(292,'ShiftLeft'); step(42,'KeyS');
+  place(-550,-250,1.8,j); hit('Z'); step(292,'KeyW'); step(42,'KeyW','ArrowUp');
   check(j.airborne && j.body.velocity.y>0,'vzlet z dráhy');
   hit('G'); step(105); check(j.gearPos===0 && j.body.position.y>25,'podvozok a stúpanie');
   const count=g.scene.children.length;

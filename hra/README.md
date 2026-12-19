@@ -191,6 +191,8 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 
 ## Nárazy
 
+- Po pustení plynu brzdí motor cez kolesá na zemi. Na rovine auto postupne zastaví aj po cúvaní. S počas jazdy dopredu stále brzdí výrazne silnejšie.
+- Chodníky a nízke ostrovčeky na autobusovej stanici dvíhajú kolesá cez pruženie. Karoséria sa o ich hrany nezachytáva. Pri rýchlej jazde tri lúče na nárazníku kontrolujú prekážky v nasledujúcom kroku. Po náraze sa krátko tlmí odskok a preklápanie.
 - Autá pri náraze reagujú fyzikálne a počuť úder. Karoséria, lak aj zdravie auta zostanú nezmenené. Zbrane a výbuchy majú svoj pôvodný účinok.
 - Pri náraze do pouličnej lampy od 5 m/s lampa spadne a zhasne. Dopravné značky sa pri prejazde autom zvalia na zem. Obnovenie mapy vráti lampy a značky na miesto.
 - Stromy, ploty, fasády a ostatné vybavenie ulíc zostávajú pri náraze celé. Ručné otváranie brán aj používanie nástrojov zostáva funkčné.
@@ -227,21 +229,33 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 V telefóne (**P → Navigácia**) vyber bránu, hangáre alebo heliport. **M → Navigovať na základňu**
 vedie cez kontrolné stanovište pred hangáre. Nastupuješ cez **F**, kameru prepínaš cez **V**.
 
-- **Sokol**. Stlač **B** na pomalé rolovanie, smer upravuj cez **Q/E**. Na čiare dráhy
-  zaboč podľa žltého oblúka smerom k vzdialenejšiemu koncu. **Space** brzdí.
-  Vysuň klapky cez **Z**, pridávaj plyn cez **Shift**. Keď panel ukáže výzvu na zdvihnutie
-  nosa, potiahni **S**. Po vzlete zasuň podvozok cez **G** a klapky cez **Z**.
+Vpravo dole vidíš rýchlosť v km/h. Na zemi **W** zrýchľuje, **S** brzdí a po zastavení
+cúva, **A/D** riadi smer. **Space** zabrzdí aj pásy tanku. V lietadle a vrtuľníku môžeš
+držať WASD spolu so šípkami. **A/D** vo vzduchu zatáča jemne, **←/→** nakláňa stroj
+do ostrej zákruty. **↑** zdvihne nos, **↓** ho sklopí. **Q/E** ovláda smerovku alebo
+otáčanie vrtuľníka.
+
+- **Sokol**. **B** zapne pomalé rolovanie z hangára. Na dráhe vysuň klapky cez **Z**
+  a drž **W**. Pri výzve na zdvihnutie nosa pridaj **↑**. Po vzlete zasuň podvozok
+  cez **G** a klapky cez **Z**. Vo vzduchu po pustení W zostane nastavený ťah,
+  **S** uberie plyn a otvorí vzdušnú brzdu. **Shift/C** naďalej upravuje ťah.
   Pri priblížení ukazujú dve biele a dve červené svetlá správny uhol zostupu.
-- **Byvol a Osa**. Drž **Shift** na roztočenie rotora a vzlet. **C** znižuje výšku,
-  **W/S** mení sklon, **A/D** náklon a **Q/E** otáčanie. Po uvoľnení kolektívu sa
-  vrtuľník postupne ustáli. Pri pristávaní znižuj rýchlosť klesania.
+- **Byvol a Osa**. Na zvislý vzlet drž **Shift**, na pristátie **C**. Pri uvoľnení
+  týchto klávesov aj šípok asistent stabilizuje výšku. Vo vzduchu **W/S** letí
+  vpred a vzad, **↑/↓** zároveň mení sklon a výšku. **Space** tlmí vodorovný pohyb.
 - **Magnet Byvola**. Nad prázdnym autom stlač **B** na pohľad pod trup a **T** na spustenie
   magnetu. Modrý kruh označuje strechu. Približuj sa pomaly, najlepšie z výšky 10 až 16 m.
   Magnet zachytáva neobsadené autá do 2,8 t. **J** predlžuje lano, **K** ho skracuje.
   Maximálna dĺžka je 22 m. Ďalšie **T** odpojí náklad. Pri prudkom preťažení môže odpadnúť.
 
-Test `node test/airfield.js` v priečinku `dev` preverí hliadku, rolovanie, vzlet troch typov
-strojov, manipuláciu s autom a modely vzdialených pilotov v prehliadači.
+Zábery rýchlomera v rozlíšení 1920 × 1080 sú [v aute](dev/merania/rychlomer-auto.jpg)
+a [pri vzlete Sokola](dev/merania/rychlomer-sokol.jpg).
+
+V priečinku `dev` spusti `node test/airfield.js` na kontrolu rolovania, vzletu troch typov
+strojov, manipulácie s autom a modelov vzdialených pilotov. Test `node test/flight-controls.js`
+overí kombinované vstupy, zatáčanie, cúvanie, brzdenie a pristátie vrtuľníkov.
+Oba testy zachovávajú hranicu V01. Samostatné merania `jet.js` a `jet2.js` ju počas
+dlhých manévrov dočasne vypínajú a pred pristátím ju obnovia.
 
 ## Poznámky k ovládaniu
 - Namiesto **Ctrl** funguje všade aj **C** – Ctrl+W by v prehliadači zatvorilo kartu

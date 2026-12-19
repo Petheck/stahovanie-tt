@@ -6,6 +6,41 @@
 const F_WIRE = 0, F_WOOD = 1, F_BARS = 2, F_WALL = 3, F_HEDGE = 4, F_GATE_BARS = 5, F_GATE_WOOD = 6;
 const F_H = [1.6, 1.35, 1.5, 1.7, 1.5, 1.5, 1.4];
 const F_NAMES = ['pletivo', 'drevený plot', 'kovový plot', 'múr', 'živý plot', 'kovová brána', 'drevená brána'];
+// Niektoré mapové body kmeňov sú priamo na osi Žilinskej. Pri načítaní
+// presuň celý strom (model aj kolíziu) na voľný okraj tej istej ulice.
+// Zdrojové body mapy a poradie inštancií sa nemenia.
+function clearDistrictRoads(city, items) {
+  const moved = [];
+  for (let i=0; i<city.vegItems.length; i+=4) {
+    const x=items[i], z=items[i+1];
+    if (!inDistrict(x,z)) continue;
+    const r=city.nearestRoad(x,z,5,1,12);
+    if (!r) continue;
+    const road=city.lines[r.li], half=ROAD_CLS[road.cls].w/2;
+    if (r.d >= half+.35) continue;
+    const j=r.seg*2, p=road.pts;
+    const dx=p[j+2]-p[j], dz=p[j+3]-p[j+1], len=Math.hypot(dx,dz);
+    if (len < .01) continue;
+    const ux=dx/len, uz=dz/len;
+    const side=(z-r.z)*ux-(x-r.x)*uz < 0 ? -1 : 1;
+    const edge=half+((road.flags & 1) ? 3.6 : 1.6);
+    // Pri križovatke môže prvá krajnica ležať na súbežnom chodníku.
+    search: for (const extra of [0,2.5,5,7.5]) for (const sign of [side,-side]) for (const offset of [0,3,-3,6,-6,9,-9,12,-12,15,-15]) {
+      const verge=edge+extra;
+      const px=r.x-uz*sign*verge+ux*offset, pz=r.z+ux*sign*verge+uz*offset;
+      if (!inDistrict(px,pz) || city.occupied(px,pz,1.3)) continue;
+      const near=city.nearestRoad(px,pz,7,1,14);
+      if (near && near.d < ROAD_CLS[city.lines[near.li].cls].w/2+.75) continue;
+      if (city.nearestRoad(px,pz,9,8,2.1)) continue;
+      if (moved.some(k=>(items[k]-px)**2+(items[k+1]-pz)**2<6.25)) continue;
+      items[i]=px; items[i+1]=pz;
+      moved.push(i);
+      break search;
+    }
+  }
+  return moved.length;
+}
+
 function fenceTextures() {
   if (CITY_TEX.wire) return CITY_TEX;
   CITY_TEX.wire = canvasTex(128, (g, s, h) => {
@@ -291,6 +326,7 @@ class Plots {
     }
     priorPlanting(allTrees,this.bushes,this.beds);
     for(const [x,z] of city.centre.saplings)allTrees.push(x,z,'maple',.64);
+    this.roadTreesMoved = clearDistrictRoads(city, allTrees);
     this.veg = new VegTrees(this.group, allTrees); this.treeTiles = this.veg.tiles;
     { const w = game.world, v = this.veg;
       if (w.conifers) { w.conifers.geometry = v.loGeo.spruce; w.conifers.material = v.loMatFar; w.conifers.customDepthMaterial = v.loDepthFar; }

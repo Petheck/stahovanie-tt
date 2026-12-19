@@ -115,8 +115,8 @@ a `node --check`.
 | `00_shell.html` | HTML, CSS, HUD, obrazovka načítania (%), importmap |
 | `01_core.js` | konštanty, kolízne skupiny `CG`, vstup, zvuk (WebAudio syntéza), pomocné funkcie |
 | `02_world.js` | scéna, svetlá (slnko/mesiac), obloha, zem (nekonečná rovina), **plávajúci počiatok** |
-| `03_base.js`, `03_airfield.js`, `03_campus.js` | VOJENSKÁ ZÁKLADŇA PIEŠČANY, hangáre podľa `FLIGHT_LINE`, geometria, povrchy, svetlá a trasy v areáli |
-| `07_jet.js`, `08_heli.js` | letová fyzika, podvozok, regulácia kolektívu, magnet Byvola. Test cez `node test/airfield.js` |
+| `03_base.js`, `03_airfield.js`, `03_campus.js`, `03_airport_detail.js` | VOJENSKÁ ZÁKLADŇA PIEŠČANY, štyri hangáre podľa `FLIGHT_LINE` a dve servisné haly, geometria, povrchy, svetlá a trasy v areáli |
+| `07_jet.js`, `08_heli.js` | letová fyzika, podvozok, regulácia kolektívu, magnet Byvola. Testy cez `node test/airfield.js` a `node test/flight-controls.js` |
 | `04_effects.js` | častice, výbuchy, stopovky, **`physRay`** (všetky lúče hry, budovy analyticky, terén analyticky) |
 | `05_character.js` | postavy (fyzika = 3 gule), hráč, zbrane |
 | `06_vehicles.js` | `Vehicle`, `Car` (RaycastVehicle; sedan/džíp/**bus**), `Tank` – motor, prevody, brzdy, drift |
@@ -171,7 +171,7 @@ a `node --check`.
   (súbežné pásy diaľnice). Lampy sa negenerujú na vozovke inej cesty (križovatky).
 - **Nárazy** používajú pôvodnú kolíziu bez poškodenia auta. Pre pouličné lampy (zdroj 2) sa po fyzikálnom kroku vypne teleso, svetlo a žiara. Matica stĺpa sa otočí v pôvodnej dávke. Značky spravuje StreetSigns. F9 oboje obnoví.
 - **Riešič** ContactSolver pripraví zoznam účastníkov rovníc a deleguje výpočet na GSSolver z cannon-es. Pri aktualizácii knižnice over, že GSSolver stále číta zo sveta len bodies. Porovnanie spustí `node test/contact-solver.js`.
-- **Ulice a HUD** používajú predpočítané kvádre obrubníkov (Worker s lokálnou náhradou), opakovane používané zoznamy blízkych objektov, rozložené kontroly viditeľnosti sektorov a uloženú vrstvu minimapy a stupnice rýchlomera.
+- **Ulice a HUD** používajú predpočítané kvádre obrubníkov (Worker s lokálnou náhradou), opakovane používané zoznamy blízkych objektov, rozložené kontroly viditeľnosti sektorov a uloženú vrstvu minimapy. Rýchlomer zobrazuje iba rýchlosť v km/h vpravo dole.
 - **Chodníky**: príznak `flags & 1` = ulica má zvýšený chodník s obrubníkom. `inferSidewalks` (098s) ho doplní uliciam,
   pri ktorých je chodník zakreslený ako samostatná cestička tesne pri okraji (poloha ulíc sa nemení).
   Prerušovaná čiara cestičky sa nekreslí pri uliciach.
@@ -203,6 +203,27 @@ a `node --check`.
     - Fasády: ozdobné oblúky zábradlí (`FAC_FINE`) sa stavajú len do 50 m od hráča.
     - Krídla dverí autobusu: 2 skupiny materiálu namiesto 6. `City.dist2D` má predpočítaný sin/cos.
     - `warmup()` pred štartom spustí `streetTick` (obrubníky, štrk, autobusy MHD) → prvá snímka po štarte nič nestavia.
+  - **Skrývanie zakrytých vecí (`098zz_occlusion.js`)** – `OccCuller` každú snímku nakreslí na CPU malú mapu hĺbky
+    (160×90) z krabíc budov do 220 m (zmenšené o 0,4 m, mapa ešte zúžená o 1 px = konzervatívne) a skryje objekty
+    (aj detailné stromy vo `veg.cullDetail`), ktorých celá krabica je za budovami. Vypnuté nad 70 m výšky kamery,
+    pri `userData.noOcc`, vozidlách, postavách, `renderOrder` a stencil materiáloch. Testy: `test/occprobe.js`
+    (počty kreslení, `OCC=0` = vypnuté), `test/occvis.js` (musí dať 0 rozdielnych pixelov), `test/occdebug.js`.
+  - `precompileHidden()` po načítaní (keď sú hotové textúry povrchov) pripraví shadery aj pre momentálne skryté
+    objekty → počas jazdy sa nekompiluje nič nové.
+  - `01_core.js`: priehľadné obojstranné materiály majú predvolene `forceSinglePass` (inak sa kreslia 2× a 2×
+    za snímku menia `needsUpdate`).
+  - **Alokácie**: v horúcich funkciách (lúče, kolízie, culling) nevytváraj closure, objektové literály ani
+    `new Vector3` – použi zdieľané objekty a skalárny stav v `Float64Array` (`City._rs`, `OccCuller.s`).
+    Meranie `test/allocprof.js` (kB na snímku pri chôdzi a jazde, počet nových shaderov; `TRACE=meno`).
+- **Verzia 01 – detaily oblasti (`098zz_v01.js`, december 2026)**, len vnútri `PLAY_BORDER` a mimo letiska (`x < -825`):
+  - Tabule s názvami ulíc na križovatkách pomenovaných ulíc (názvy z mapových dát, modrá tabuľa je odhad), 2 volania kreslenia.
+  - Pri vrátach a bránkach pozemkov (098d) vjazd z dlažby k ceste, smetné nádoby a poštová schránka (dlaždice 200 m v `game.infra.tiles`).
+  - Bankomaty zo skutočných polôh (`INF.ATM`) zabudované do najbližšej steny.
+  - `098a_city.js`: garáže (cls 4 s pôdorysom ~3×6 m) majú výklopnú bránu na kratšej voľnej stene k ceste (`City.garOf`,
+    `bdoor.y = -1`), kôlne drevené dvere (`-2`), dielne a sklady nad 60 m² plechové dvere (`-3`); plechové lemovanie strechy.
+    Nočné presvetlenie fasád budov je o niečo silnejšie (`1 - uNight * 0.72`).
+  - Testy: `test/v01shots.js` (zábery z rovnakých miest, `LABEL`, `ONLY`, `EXTRA`, `JUNC`, `GATE`, `SHED`, `HTML` = iná zostava),
+    `test/areadump.js` (inventár oblasti), `test/occprobe.js` s `CX/CZ` (počty kreslení v oblasti).
 - **Výkon**: statická geometria je zlúčená/instancovaná po dlaždiciach s vypínaním podľa vzdialenosti;
   pamäť geometrie sa po nahratí do GPU uvoľní (`freeAfterUpload`). **Nikdy neukladaj closure z `buildRoads`**
   (podrží celý rozsah s poliami geometrie – stovky MB).

@@ -130,12 +130,14 @@ class Helicopter extends Vehicle {
   fixedUpdate(dt) {
     const b = this.body, c = this.ctrl, cfg = this.cfg;
     const alive = !this.destroyed;
+    const pilot = alive && this.driver === game.player;
+    const rise = c.thrUp || (pilot && c.pitch < 0 && !c.thrDown);
     this.engineOn = alive && !!this.driver;
     if (this.engineOn) this.rpm = Math.min(1, this.rpm + dt / 4.0);
     else this.rpm = Math.max(0, this.rpm - dt / 9);
     if (this.driver && alive) {
       if (c.collective !== null) this.collective = c.collective;
-      else if (c.thrUp) this.collective = Math.min(1,this.collective + dt*.55);
+      else if (rise) this.collective = Math.min(1,this.collective + dt*.55);
       else if (c.thrDown) this.collective = Math.max(0,this.collective - dt*.55);
     } else this.collective = approach(this.collective,0,dt*.3);
     _hq.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
@@ -160,9 +162,13 @@ class Helicopter extends Vehicle {
     // Stabilizátor zvislej rýchlosti. Pilot má pri práci s lanom jemnejší rozsah,
     // blízko terénu klesá s menšou rýchlosťou. Mení iba nastavenie listov.
     const lifting = this.winch !== 'stowed' && this.winch !== 'retracting';
-    if (this.driver === game.player && alive && rpm2 > .85 && (this.radarAlt>.35 || c.thrUp || this.vs>1)) {
-      const tilt = Math.max(.45,_v1.set(0,1,0).applyQuaternion(_hq).y);
-      const vTarget = c.thrUp ? (lifting ? 3 : 8) : c.thrDown ? -Math.min(lifting ? 2.2 : 5,1.15+.37*this.radarAlt) : 0;
+    const upright = _v1.set(0,1,0).applyQuaternion(_hq).y;
+    const taxi = pilot && !rise && !lifting && this.radarAlt < .2 && this.vs < .6 && upright > .95;
+    b.material = taxi ? game.pmat.rolling : game.pmat.vehicle;
+    if (taxi) this.collective = approach(this.collective, 0, dt * 2);
+    else if (pilot && rpm2 > .85) {
+      const tilt = Math.max(.45, upright);
+      const vTarget = rise ? (lifting ? 3 : 8) : c.thrDown || c.pitch > 0 ? -Math.min(lifting ? 2.2 : 5,1.15+.37*this.radarAlt) : 0;
       const desired = W + cargoW + cfg.mass*clamp((vTarget-this.vs)*1.62,-6.8,5.5);
       this.collective = approach(this.collective,clamp(desired/(Tmax*rpm2*ge*inflow*tilt),0,1),dt*1.65);
     }
@@ -173,20 +179,34 @@ class Helicopter extends Vehicle {
       -0.5 * rho * cfg.drag[0] * Math.abs(vB.x) * vB.x - vB.x * cfg.mass * 0.05,
       T - 0.5 * rho * cfg.drag[1] * Math.abs(vB.y) * vB.y - vB.y * cfg.mass * 0.03,
       -0.5 * rho * cfg.drag[2] * Math.abs(vB.z) * vB.z - vB.z * cfg.mass * 0.03);
+    // Pojazd podvozka má obmedzený ťah, pozdĺžnu brzdu a bočné vedenie.
+    if (taxi) {
+      const goal = c.brake ? 0 : -c.throttle * (c.throttle > 0 ? 10 : 4);
+      const limit = c.brake || goal * vB.z < 0 ? 6 : goal ? 3 : 1.4;
+      F.z += cfg.mass * clamp((goal - vB.z) * 2, -limit, limit);
+      F.x -= cfg.mass * clamp(vB.x * 5, -6, 6);
+    }
     F.applyQuaternion(_hq);
     b.applyForce(_cF.set(F.x, F.y, F.z));
     // postoj – cyklika + stabilizátor
     const f = _v1.set(0, 0, -1).applyQuaternion(_hq), r = _v2.set(1, 0, 0).applyQuaternion(_hq);
     const pitch = Math.asin(clamp(f.y, -1, 1)), roll = Math.asin(clamp(-r.y, -1, 1));
-    const cp = alive && this.driver ? clamp(c.pitch, -1, 1) : 0, cr = alive && this.driver ? clamp(c.roll, -1, 1) : 0, cy = alive && this.driver ? clamp(c.yaw, -1, 1) : 0;
+    // Pri odlepení od zeme pridávame náklon postupne, aby chvost nezachytil dráhu.
+    const clearance = pilot ? clamp((this.radarAlt - .2) / 1.8, 0, 1) : 1;
+    const drive = pilot && !c.brake ? c.throttle * (c.pitch ? .24 : .55) : 0;
+    const steer = pilot && !c.brake ? c.steer * .28 : 0;
+    const cp = this.engineOn ? clearance * clamp(c.pitch + drive, -1, 1) : 0;
+    const cr = this.engineOn ? clearance * clamp(c.roll + steer, -1, 1) : 0;
+    const turn = taxi ? c.steer * clamp(-vB.z / 6, -1, 1) * .68 : .32 * c.steer + .7 * c.roll * clearance;
+    const cy = this.engineOn ? clamp(c.yaw + (pilot && !c.brake ? turn : 0), -1, 1) : 0;
     // Pri presnom vznášaní cyklika brzdí bočný drift miernym protináklonom.
-    const hold = lifting && this.driver === game.player;
+    const hold = pilot && !taxi && (lifting || c.brake);
     const pT = hold && !cp ? clamp(-.089*vB.z,-.24,.24) : -cp * cfg.maxPitch;
     const rT = hold && !cr ? clamp(-.089*vB.x,-.24,.24) : cr * cfg.maxRoll;
     const kp = Math.abs(cp) > 0.05 ? 2.6 : 1.5, kr = Math.abs(cr) > 0.05 ? 2.8 : 1.6;
     const pitchRateT = kp * (pT - pitch), rollRateT = kr * (rT - roll), yawRateT = -cy * cfg.yawRate;
     const wB = _v5.set(b.angularVelocity.x, b.angularVelocity.y, b.angularVelocity.z).applyQuaternion(_hqi);
-    const auth = rpm2 * (this.radarAlt < 0.3 && this.collective < 0.4 ? 0.15 : 1);
+    const auth = taxi ? 1 : rpm2 * (this.radarAlt < 0.3 && this.collective < 0.4 ? 0.15 : 1);
     const K = 4.5;
     wB.x += auth * K * (pitchRateT - wB.x) * dt;
     wB.z += auth * K * (-rollRateT - wB.z) * dt;
@@ -402,10 +422,8 @@ class Helicopter extends Vehicle {
     if (this.driver === game.player) game.wanted.onPlayerShot(mp);
   }
   hudInfo() {
-    const kmh = Math.round(this.body.velocity.length() * 3.6);
     let s = `<div class="vname">${this.name}</div>`;
     s += `Výška: <b>${Math.round(this.radarAlt)} m</b> &nbsp; Stúpanie: <b>${this.vs >= 0 ? '+' : ''}${this.vs.toFixed(1)} m/s</b>`;
-    s += `<br>Rýchlosť: <b>${kmh} km/h</b>`;
     s += `<br>Rotor: <span class="gauge"><i style="width:${this.rpm * 100}%;background:${this.rpm < 0.98 ? '#ff8a3a' : '#6fdc5c'}"></i></span> ${Math.round(this.rpm * 100)} %${this.rpm < 0.98 && this.engineOn ? ' <span class="warn">ROZBEH</span>' : ''}`;
     s += `<br>Kolektív: <span class="gauge"><i style="width:${this.collective * 100}%"></i></span> ${Math.round(this.collective * 100)} %`;
     if (this.variant === 'heli') {

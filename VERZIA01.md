@@ -29,13 +29,32 @@ Pred modelovaním skontroluj polohu cez `inDistrict(x, z)` v absolútnych herný
 3. Pri pohľade zblízka daj prednosť rozpoznateľným fasádam a materiálom. V diaľke zdieľaj geometriu a materiály. Zachovaj nočnú atmosféru, mokré povrchy a ostrý Full HD obraz.
 4. Odovzdaj zábery z rovnakého miesta pred úpravou a po nej. Uveď zmenené súbory, testy a miesta, ktoré ešte vyžadujú overenie.
 
-## Letisko
+## Letisko · druhá úprava areálu vo verzii 01
 
-Základňa má vlastný herný návrh inšpirovaný dodanými zábermi. Nie je presnou rekonštrukciou civilného letiska. Vstup má vrátnicu a dve pohyblivé závory. Pri dráhe sú štyri hangáre pre stíhačky, dve väčšie servisné haly, dielne, sklady a nákladná plocha. Štvormotorové nákladné lietadlo je statický model.
+Základňa má vlastný herný návrh inšpirovaný dodanými zábermi. Nie je presnou rekonštrukciou civilného letiska. Vstup má dva kontrolné pruhy s búdkami, zábranami a pohyblivými závorami. Pri dráhe sú štyri hangáre pre stíhačky, dve väčšie servisné haly, dielne, sklady a nákladná plocha. Štvormotorové nákladné lietadlo je statický model.
 
+### Orientácia v areáli
+
+| Miesto | Absolútne x, z v metroch | Čo tam hráč nájde |
+|---|---|---|
+| Kontrolný bod | −800, 330 | Od Žilinskej cez vstupný pruh na vnútornú cestu pri x = −680. |
+| A1 až A4 | −260, −10 · −180, −10 · −100, −10 · −650, −78 | Štyri ovládateľné stíhačky. Číslovanie zodpovedá poradiu v `FLIGHT_LINE`. |
+| Riadiaca veža | 110, −20 | Presklená vyhliadka, radar a dispečing. |
+| H1 až H3 | 250, −85 · 310, −85 · 370, −85 | Vrtuľníky a náklad. |
+| B1 a B2 | 490, −17 · 607, −17 | Servisné haly a nákladné stojiská. Transportné lietadlo stojí na (490, −102). |
+| Dráha 01/19 | od −700 po 700 pri z = −250 | Paralelná rolovacia dráha pri z = −160. Pri úpravách nechaj prejazdný celý profil aj pre krídla. |
+
+V [098_terr.js](hra/dev/src/098_terr.js) sa po rozbalení pôvodných dát vyrovná podklad základne a plynulo nadviaže na okolie. Rovnakú výšku používajú vykresľovanie a fyzika. Na severnom stojisku bola pôvodná zem až 2,9 m nad betónom. Pri pridávaní povrchov over kolízie pri zemi aj pohľad zhora.
+
+[03_airport_detail.js](hra/dev/src/03_airport_detail.js) obsahuje diely hangárov, veže, vjazdu, prevádzkových dvorov, ťahače, návestidlá a statickú mapu osvetlenia. `airportIrradiance` používa polohy pevných reflektorov, budov a techniky. Nezahŕňa pohyblivé vozidlá ani zhoditeľné lampy mesta. Osvetlenie je viazané na súradnice areálu aj po posune počiatku sveta.
+
+![Prílet k základni](hra/dev/verzia01/draha.jpg)
 ![Vjazd na základňu](hra/dev/verzia01/vstup.jpg)
 ![Stojiská pred hangármi](hra/dev/verzia01/hangare.jpg)
 ![Interiér hangára](hra/dev/verzia01/servis.jpg)
+
+![Nákladná plocha pri B1](hra/dev/verzia01/naklad.jpg)
+![Riadiaca veža](hra/dev/verzia01/veza.jpg)
 
 ## Kde upravovať zdroje
 
@@ -65,6 +84,7 @@ export CHROMIUM=/usr/bin/chromium GAME_URL=http://127.0.0.1:8398/
 SHOTS=out/mapa node test/district.js
 SHOTS=out/brana node test/gate-view.js
 SHOTS=out/zakladna node test/campus.js
+node test/airfield.js
 ```
 
-Testy kontrolujú mapu, výber cieľa, hranicu, závory, počet hangárov a stíhačiek a vykreslenie areálu. Zábery z prehliadača sú v `out/`. Staršie testy centra alebo policajných hliadok vychádzajú zo širšej mapy alebo zapnutej AI a neurčujú rozsah verzie 01.
+Testy kontrolujú mapu, výber cieľa, hranicu, závory, počet hangárov a stíhačiek a vykreslenie areálu. Test `airfield.js` kontroluje aj navijak, rolovanie a vzlet. Zábery z prehliadača sú v `out/`. Pri `DAY=1` použije `campus.js` vývojové denné svetlo iba na kontrolu geometrie. Staršie testy centra alebo policajných hliadok vychádzajú zo širšej mapy alebo zapnutej AI a neurčujú rozsah verzie 01.

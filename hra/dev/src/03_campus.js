@@ -45,7 +45,7 @@ Base.prototype.buildHangar=function(x,z,heavy=false){
     if(heavy){
       trim(m.lightWhite,s*15,top-3,0,.48,.12,depth*.83);
       trim(m.lightWhite,s*17,clear+.12,F-.89,17,.14,.12);
-      this.lampSpots.push([x+s*17,face-6],[x+s*17,z+6]);
+      this.lampSpots.push([x+s*17,face],[x+s*17,z+6]);
     }
   }
   // Priehradové nosníky a pásové presvetlenie zadnej steny.
@@ -66,6 +66,7 @@ Base.prototype.buildHangar=function(x,z,heavy=false){
 
 // Pohyblivé schodíky odstavené na okraji stojiska. Jeden statický kolízny objem.
 Base.prototype.apronSteps=function(x,z){
+  this.apronShadows.push([x,z]);
   const m=MAT;
   const part=(mat,u,y,v,w,h,d)=>this.box(mat,x+u,y,z+v,w,h,d,0,false);
   part(m.metalDark,0,.43,0,2.28,.25,6);
@@ -87,6 +88,7 @@ Base.prototype.apronSteps=function(x,z){
 };
 
 Base.prototype.apronCart=function(x,z){
+  this.apronShadows.push([x,z]);
   const m=MAT;
   this.box(m.metalDark,x,.54,z,2.55,.26,4.5,0,false);
   for(const s of [-1,1]){
@@ -102,42 +104,101 @@ Base.prototype.apronCart=function(x,z){
 // štyri gondoly, podvozok a chvost. Bez ďalšej simulácie alebo aktívneho vozidla.
 Base.prototype.freighter=function(x,z){
   const m=MAT;
-  const section=(a,b,r,R,y,Y)=>{
-    const dy=Y-y,dz=b-a;
-    this.add(new THREE.CylinderGeometry(R,r,Math.hypot(dy,dz),24),m.metal,x,(y+Y)/2,z+(a+b)/2,Math.atan2(dz,dy));
-  };
-  section(-20,-18,.32,1.98,3.8,4.05);
-  section(-18,-14,1.98,2.52,4.05,4.47);
-  section(-14,9,2.52,2.52,4.47,4.47);
-  section(9,18,2.52,1,4.47,6.42);
-  section(18,21,1,.28,6.42,6.84);
+  // Spojené eliptické rezy so spoločnými normálami. Kabína, brucho a
+  // zdvihnutý chvost majú rozdielne osi, na spojoch nevznikajú medzery.
+  const skin=new THREE.MeshStandardMaterial({color:0x9b9d8c,roughness:.71,metalness:.18});
+  const rings=[
+    [-20.25,3.83,.08,.08],[-20,3.84,.85,.67],[-19.45,3.89,1.49,1.09],
+    [-18.7,3.97,1.91,1.42],[-17.9,4.1,2.13,1.63],[-16.34,4.49,2.44,2.32],
+    [-15,4.53,2.52,2.5],[-13.3,4.53,2.53,2.52],[7.3,4.53,2.53,2.52],
+    [10.5,4.86,2.38,2.19],[15.4,5.98,1.63,1.31],[18.6,6.51,.85,.68],[21,6.77,.12,.19]
+  ];
+  const body=new THREE.BufferGeometry(),pts=[],idx=[],segments=40;
+  rings.forEach(([v,cy,rx,ry],j)=>{
+    for(let i=0;i<segments;i++){
+      const a=i*2*Math.PI/segments;
+      pts.push(rx*Math.cos(a),cy+ry*Math.sin(a),v);
+      if(j){
+        const k=(j-1)*segments+i,l=(j-1)*segments+(i+1)%segments;
+        idx.push(k,l,k+segments,l,l+segments,k+segments);
+      }
+    }
+  });
+  body.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));body.setIndex(idx);body.computeVertexNormals();
+  this.add(body,skin,x,0,z);
   const piece=(mat,u,y,v,w,h,d)=>this.box(mat,x+u,y,z+v,w,h,d,0,false);
+  // Sklo sleduje ten istý prierez ako plášť. Medzery medzi panelmi
+  // tvoria rám okna vrátane čelného stĺpika.
+  const windshield=new THREE.MeshStandardMaterial({color:0x122431,metalness:.22,roughness:.18,side:THREE.DoubleSide});
+  function pane(side,from,to){
+    const g=new THREE.BufferGeometry(),v=[],tri=[];
+    for(let i=0;i<=6;i++){
+      const a=from+(to-from)*i/6;
+      for(let edge=0;edge<2;edge++){
+        const along=-18.38+edge*1.19+a*a*(edge?.87:1.07);
+        const j=rings.findIndex(r=>r[0]>=along),r=rings[j-1],R=rings[j];
+        const at=k=>r[k]+(R[k]-r[k])*(along-r[0])/(R[0]-r[0]);
+        const y=at(1)+at(3)*Math.cos(a*.64);
+        const u=(at(2)+.053)*Math.sin(a*.64);
+        v.push(side*u,y+.044,along);
+      }
+      const k=i*2;
+      if(i)tri.push(k-2,k-1,k,k,k-1,k+1);
+    }
+    g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));
+    g.setIndex(tri);g.computeVertexNormals();return g;
+  }
+  for(const s of [-1,1]){
+    for(const [a,b] of [[.06,.78],[.82,1.32],[1.35,1.85]])this.add(pane(s,a,b),windshield,x,0,z);
+    piece(m.metalDark,s*2.52,4.61,-11.85,.14,2.27,1.81);
+    piece(m.rubber,s*2.6,4.59,-11.85,.04,2.06,1.59);
+    this.add(new THREE.SphereGeometry(1,18,10),skin,x+s*2.11,2.94,z+3.1,0,0,0,1.08,1.08,6.9);
+    for(let j=0;j<4;j++){
+      const at=-8.9+j*4.86;
+      this.add(new THREE.CylinderGeometry(.225,.225,.13,16),m.glassDark,x+s*2.5,4.99,z+at,0,0,Math.PI/2);
+    }
+    this.airPanel(7,x+s*2.55,4.71,z-6.64,2.8,1.21,s*Math.PI/2);
+    piece(m.yellow,s*2.62,3.55,-11.85,.13,.09,1.81);
+    this.airPanel(11,x+s*.284,12.27,z+17.52,2.83,1.88,s*Math.PI/2);
+    piece(m.red,s*.281,13.43,17.92,.024,.24,3.79);
+  }
+  for(const at of [-9.9,-4,7]){
+    this.add(new THREE.TorusGeometry(2.526,.018,5,40),m.metal,x,4.53,z+at);
+  }
+  piece(m.lightRed,0,7.18,-8,.29,.26,.25);
+  piece(m.metalDark,0,7.23,4,.12,.67,1.07);
   const fin=new THREE.Shape();
   fin.moveTo(8,6.3);fin.lineTo(17,14.4);fin.lineTo(20,14.4);fin.lineTo(19,6.2);fin.closePath();
   const tail=new THREE.ExtrudeGeometry(fin,{depth:.54,bevelEnabled:false});
   tail.rotateY(-Math.PI/2);
-  this.add(tail,m.metal,x+.27,0,z);
+  this.add(tail,skin,x+.27,0,z);
   piece(m.metalDark,0,14.32,18.48,.61,.26,3.08);
   piece(m.lightRed,0,14.53,18,.2,.17,.2);
-  piece(m.glassDark,0,5.08,-18.68,2.1,.54,.24);
+
   for(const s of [-1,1]){
     const wing=(span,depth,sweep,y,v)=>{
       const p=new THREE.Shape();
       p.moveTo(0,0);p.lineTo(s*span,sweep);p.lineTo(s*span,sweep+depth*.32);p.lineTo(0,depth);p.closePath();
       const mesh=new THREE.ExtrudeGeometry(p,{depth:.52,bevelEnabled:true,bevelSize:.12,bevelThickness:.14,bevelSegments:2});
       mesh.rotateX(Math.PI/2);
-      this.add(mesh,m.metal,x,y,z+v);
+      this.add(mesh,skin,x,y,z+v);
       piece(s>0?m.lightGreen:m.lightRed,s*span,y-.2,v+sweep+.23,.19,.19,.38);
     };
     wing(22.5,8,7.8,6.78,-5);wing(8,4,3.1,13.89,15);
-    this.add(boxGeo(.18,.66,2.83),m.glassDark,x+s*1.65,5.2,z-17.45,0,s*.42);
-    for(let i=0;i<12;i++)piece(m.glassDark,s*2.48,4.84,-13+i*1.75,.12,.38,.42);
     for(const u of [7,14]){
       const v=-6.1+u*.36;
       piece(m.metalDark,s*u,5.6,v+1.6,.47,1.9,3.14);
-      this.add(new THREE.CylinderGeometry(.87,1.14,4.56,20),m.tankWhite,x+s*u,4.59,z+v,Math.PI/2);
+      this.add(new THREE.CylinderGeometry(.87,1.14,4.56,20),skin,x+s*u,4.59,z+v,Math.PI/2);
       this.add(new THREE.CylinderGeometry(1.02,1.02,.16,20),m.rubber,x+s*u,4.59,z+v-2.28,Math.PI/2);
       this.add(new THREE.ConeGeometry(.38,.57,12),m.metal,x+s*u,4.59,z+v-2.45,-Math.PI/2);
+      // Šesťlistá vrtuľa, nábežný prstenec a výfuk motora.
+      this.add(new THREE.TorusGeometry(1.02,.083,6,24),m.metal,x+s*u,4.59,z+v-2.33);
+      this.add(new THREE.CylinderGeometry(.58,.68,.74,16),m.rubber,x+s*u,4.59,z+v+2.35,Math.PI/2);
+      for(let j=0;j<6;j++){
+        const a=j*Math.PI/3+u*.44,dx=Math.sin(a),dy=Math.cos(a);
+        this.add(boxGeo(.31,1.98,.11),m.rubber,x+s*u+1.24*dx,4.59+1.24*dy,z+v-2.52,0,.13,-a);
+        this.add(boxGeo(.29,.19,.12),m.yellow,x+s*u+2.23*dx,4.59+2.23*dy,z+v-2.52,0,.13,-a);
+      }
       this.collider(x+s*u,4.68,z+v,2.13,2.36,4.55);
     }
     for(const v of [-13,2,3.4,4.8]){
@@ -203,7 +264,8 @@ Base.prototype.buildFlightCampus=function(){
   }
   for(const x of [-580,-500,-376,-9,66,182])paint(x,-107,.29,54);
   this.freighter(490,-102);
-  for(const [x,z] of [[484,-118],[-238,-79],[-124,-102],[579,-85],[14,-63]])this.apronSteps(x,z);
+  this.mapRect('aircraft',490,-102,5.2,41);this.mapRect('aircraft',490,-101,45,4);
+  for(const [x,z] of [[486.34,-116.24],[-238,-79],[-124,-102],[579,-85],[14,-63]])this.apronSteps(x,z);
   for(const x of [-284,-156,-76,518,574])for(const z of [-92,-99])this.apronCart(x,z);
   this.truck(522,-76,0);this.truck(-360,-83,0);this.truck(638,-65,Math.PI/2);
   // Dielne na južnej strane, servisné vráta, nadsvetlíky a technika na streche.
@@ -235,15 +297,15 @@ Base.prototype.buildFlightCampus=function(){
     for(let i=-2;i<=2;i++)for(const y of [13.65,14.38]){
       trim(m.lightWhite,x+i*.9,y,z-.24,.73,.47,.06);
     }
-    this.lampSpots.push([x,z-5]);
+    this.lampSpots.push([x,z]);
   }
   // Zásobovací okruh a spojky do kasární, dielní, tábora a k nádržiam.
-  for(const z of [103,267,403]){
-    slab(8,z,1324,10,.0315,m.asphalt);
+  for(const z of [90,259,407]){
+    slab(8,z,1324,10,.0435,m.asphalt);
     for(let x=-642;x<663;x+=16)paint(x,z,7,.16,m.paintLine);
   }
-  for(const x of [-648,-315,76,433,668]){
-    slab(x,259,10,399,.0325,m.asphalt);
+  for(const x of [-648,-315,88,433,668]){
+    slab(x,259,10,399,.0445,m.asphalt);
     for(let z=72;z<454;z+=16)paint(x,z,.16,7,m.paintLine);
   }
   for(const [x,z,w,d] of [[-549,139,145,61],[570,351,168,96],[-92,422,104,41],[369,316,110,59]]){

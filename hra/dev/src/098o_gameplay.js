@@ -224,7 +224,7 @@ Game.prototype.fpsTick = function (dt) {
   HUD.prototype.drawOverlay = function (dt) {
     _dro.call(this, dt);
     const g = game, ctx = this.ctx, W = this.overlay.width, H = this.overlay.height, p = g.player, v = p.inVehicle;
-    if (v && (v.type === 'car' || v.type === 'tank') && !v.destroyed) drawSpeedo(ctx, v, W, H);
+    if (v && !v.destroyed) drawSpeedo(ctx, v, W, H);
     if (g.drunk > 0.45 && !v) {
       const n = 5, t = g.time;
       for (let i = 0; i < n; i++) {
@@ -251,47 +251,17 @@ Game.prototype.fpsTick = function (dt) {
   };
 }
 function drawSpeedo(ctx, v, W, H) {
-  const R = Math.min(W, H) * 0.1, cx = W - R - 34, cy = H - R - 30, kmh = Math.abs(v.body.velocity.length()) * 3.6, max = v.type === 'tank' ? 80 : 240;
-  const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25, ang = a0 + (a1 - a0) * clamp(kmh / max, 0, 1);
-  // Stupnica a pozadie sa menia iba pri zmene rozmerov alebo typu vozidla.
-  const pad=Math.ceil(R+12);
-  const hud=game.hud;
-  if (hud.dialRadius!==R || hud.dialMax!==max) {
-    hud.dialRadius=R; hud.dialMax=max;
-    const cv=hud.dial ||= document.createElement('canvas');
-    cv.width=cv.height=2*pad;
-    const ctx=cv.getContext('2d'), cx=pad, cy=pad;
-    ctx.save();
-    ctx.beginPath(); ctx.arc(cx, cy, R + 8, 0, Math.PI * 2); ctx.fillStyle = 'rgba(8,9,12,0.72)'; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.stroke();
-    ctx.beginPath(); ctx.arc(cx, cy, R * 0.74, a0, a1); ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.lineWidth = 5; ctx.stroke();
-    // stupnica
-    for (let s = 0; s <= max; s += max / 12) {
-      const a = a0 + (a1 - a0) * s / max, big = Math.round(s / (max / 12)) % 2 === 0;
-      ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); ctx.lineTo(cx + Math.cos(a) * (R - (big ? 11 : 6)), cy + Math.sin(a) * (R - (big ? 11 : 6)));
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = big ? 2 : 1; ctx.stroke();
-      if (big) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = `600 ${Math.round(R / 8.5)}px Segoe UI, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(Math.round(s)), cx + Math.cos(a) * (R - 22), cy + Math.sin(a) * (R - 22)); }
-    }
-    ctx.restore();
-  }
+  const vel = v.body.velocity;
+  const speed = v.type === 'car' || v.type === 'tank' ? Math.hypot(vel.x, vel.z) : vel.length();
+  const size = clamp(Math.round(Math.min(W, H) * .047), 24, 54);
+  const x = W - Math.round(size * .65), y = H - Math.round(size * .56);
   ctx.save();
-  ctx.drawImage(hud.dial,cx-pad,cy-pad);
-  ctx.lineWidth=5;
-  // otáčky – vnútorný oblúk
-  const rpm = clamp((v.rpm || 900) / 6500, 0, 1);
-  ctx.beginPath(); ctx.arc(cx, cy, R * 0.74, a0, a0 + (a1 - a0) * rpm); ctx.strokeStyle = rpm > 0.85 ? '#ff4a3a' : '#ff9a3c'; ctx.stroke();
-  // ručička
-  ctx.beginPath(); ctx.moveTo(cx - Math.cos(ang) * 10, cy - Math.sin(ang) * 10); ctx.lineTo(cx + Math.cos(ang) * (R - 4), cy + Math.sin(ang) * (R - 4));
-  ctx.strokeStyle = '#ff3b2f'; ctx.lineWidth = 3; ctx.shadowColor = '#ff3b2f'; ctx.shadowBlur = 8; ctx.stroke(); ctx.shadowBlur = 0;
-  ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.fillStyle = '#ddd'; ctx.fill();
-  // digitálne
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = `800 ${Math.round(R / 3)}px Segoe UI, sans-serif`; ctx.fillText(String(Math.round(kmh)), cx, cy + R * 0.48);
-  ctx.font = `600 ${Math.round(R / 9)}px Segoe UI, sans-serif`; ctx.fillStyle = '#9aa0a8'; ctx.fillText('km/h', cx, cy + R * 0.64);
-  const gear = v.gear === undefined ? '' : v.gear < 0 ? 'R' : Math.abs(v.ctrl.throttle) < 0.05 && v.speed < 0.5 ? 'N' : String(v.gear);
-  if (gear) { ctx.font = `800 ${Math.round(R / 5)}px Segoe UI, sans-serif`; ctx.fillStyle = gear === 'R' ? '#ff9a3c' : '#fff'; ctx.fillText(gear, cx, cy - R * 0.22); }
-  if (v.ctrl.handbrake) { ctx.font = `800 ${Math.round(R / 8)}px Segoe UI, sans-serif`; ctx.fillStyle = '#ff4a3a'; ctx.fillText('(P)', cx + R * 0.45, cy - R * 0.22); }
-  // stav vozidla
-  const hp = clamp(v.health / v.maxHealth, 0, 1);
-  ctx.beginPath(); ctx.arc(cx, cy, R + 8, Math.PI * 0.8, Math.PI * 0.8 + Math.PI * 1.4 * hp); ctx.strokeStyle = hp > 0.5 ? '#6fdc5c' : hp > 0.25 ? '#f5c542' : '#ff4a3a'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+  ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1;
+  ctx.font = `600 ${Math.round(size * .42)}px "Segoe UI", sans-serif`;
+  ctx.fillText('km/h', x, y);
+  ctx.font = `700 ${size}px "Segoe UI", sans-serif`;
+  ctx.fillText(String(Math.round(speed * 3.6)), x - Math.round(size * 1.18), y);
   ctx.restore();
 }

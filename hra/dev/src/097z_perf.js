@@ -119,7 +119,9 @@ class HashBroadphase extends CANNON.Broadphase {
     if (result === undefined) result = [];
     this.flushDirty();
     const C = this.iC, lo = aabb.lowerBound, up = aabb.upperBound, q = ++this.q, ox = this.ox, oz = this.oz;
-    const ov = (b) => { const B = b.aabb; return !(lo.x > B.upperBound.x || up.x < B.lowerBound.x || lo.z > B.upperBound.z || up.z < B.lowerBound.z || lo.y > B.upperBound.y || up.y < B.lowerBound.y); };
+    // test prekrytia bez uzáveru (closure) – volá sa pre každý lúč a každý dotaz
+    const ov = this._ov || (this._ov = (b) => { const B = b.aabb, lo = this._qlo, up = this._qup; return !(lo.x > B.upperBound.x || up.x < B.lowerBound.x || lo.z > B.upperBound.z || up.z < B.lowerBound.z || lo.y > B.upperBound.y || up.y < B.lowerBound.y); });
+    this._qlo = lo; this._qup = up;
     const x0 = Math.floor((lo.x - ox) * C), x1 = Math.floor((up.x - ox) * C), z0 = Math.floor((lo.z - oz) * C), z1 = Math.floor((up.z - oz) * C);
     if (!isFinite(x0 + x1 + z0 + z1) || (x1 - x0 + 1) * (z1 - z0 + 1) > 900) {
       for (const b of this.all) { if (b._anu) b.updateAABB(); if (ov(b)) result.push(b); }

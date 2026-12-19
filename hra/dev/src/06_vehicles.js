@@ -6,7 +6,7 @@ const VEH_NAMES = { car: 'RYS 4×4', tank: 'MEDVEĎ TK-50', jet: 'SOKOL F-27', h
 
 function makeCtrl() {
   return { throttle: 0, steer: 0, brake: false, handbrake: false, fire: false, fire2: false, aimPoint: new THREE.Vector3(), hasAim: false,
-    pitch: 0, roll: 0, yaw: 0, thrUp: false, thrDown: false, collective: null, freelook: false };
+    pitch: 0, roll: 0, bank: 0, yaw: 0, thrUp: false, thrDown: false, collective: null, freelook: false };
 }
 
 class Vehicle {
@@ -49,7 +49,10 @@ class Vehicle {
   _onCollide(e) {
     if (this.destroyed) return;
     const v = Math.abs(e.contact.getImpactVelocityAlongNormal());
-    if (this.type === 'car' && game.crash?.hit(e.body?.userData?.ci, this, v)) return;
+    if (this.type === 'car') {
+      if (v > 1 && Math.abs(e.contact.ni?.y ?? 0) < .75) this.vehicle.settleTime = .35;
+      if (game.crash?.hit(e.body?.userData?.ci, this, v)) return;
+    }
     if (this.collideCooldown > 0) return;
     if (v > this.crashThreshold) {
       this.collideCooldown = 0.25;
@@ -137,7 +140,7 @@ class Vehicle {
       if (!this.destroyed) {
         if (this.type !== 'car') this.damage(Math.pow(v - this.crashThreshold, 1.5) * this.crashFactor, src, 'neutral');
         game.audio.impact(this.renderPos, true);
-        if (v > this.crashThreshold * 2) game.effects.shakeAt(this.renderPos, 0.3);
+        if (this.type !== 'car' && v > this.crashThreshold * 2) game.effects.shakeAt(this.renderPos, 0.3);
       }
     }
     const p = this.renderPos;
@@ -189,7 +192,6 @@ class Vehicle {
     const n = hit.normal;
     const vn = v.x * n.x + v.y * n.y + v.z * n.z;
     if (vn < 0 && hit.dist < sp * dt * 1.3 + extent * 0.6) {
-      if (this.type === 'car' && game.crash?.hit(hit.body?.userData?.ci,this,-vn)) return;
       v.x -= n.x * vn * 1.2; v.y -= n.y * vn * 1.2; v.z -= n.z * vn * 1.2;
       if (-vn > this.crashThreshold) { this.impactSpeed = -vn; this.impactSource = null; }
     }
@@ -227,6 +229,54 @@ function cylWheel(r, w, mat) {
 // =====================================================================
 //  DŽÍP „RYS“ – RaycastVehicle, prevodovka, guľomet na streche
 // =====================================================================
+// Cannon vyrieši kontakty pred preStep a až potom integruje polohu.
+// Pri údere do boku alebo nárazníka potlač iba odskok a preklápanie.
+// Otáčanie okolo zvislej osi a pohyb v rovine ostávajú na fyzike.
+const bumperFrom = new CANNON.Vec3(), bumperTo = new CANNON.Vec3();
+const bumperHit = new CANNON.RaycastResult();
+const bumperFilter = {collisionFilterMask: CG.STATIC, skipBackfaces: true};
+class RoadVehicle extends CANNON.RaycastVehicle {
+  // Pri rýchlosti 45 m/s prejde auto za krok 75 cm. Ak už predok prenikol
+  // hlbšie než je výška prekážky, Cannon ho môže vytlačiť nahor namiesto späť.
+  // Obmedz iba posun kolmo do steny na vzdialenosť po skutočný kontakt.
+  sweepBumper(dt, forwardSpeed) {
+    if (Math.abs(forwardSpeed) < 8) return;
+    const b = this.chassisBody, v = b.velocity, half = b.shapes[0].halfExtents;
+    const nose = forwardSpeed > 0 ? -half.z : half.z;
+    const y = b.shapeOffsets[0].y - half.y + .12;
+    let fraction = 1, nx = 0, nz = 0, obstacle = null;
+    for (let i=-1; i<=1; i++) {
+      bumperFrom.set(i*(half.x-.03), y, nose);
+      b.pointToWorldFrame(bumperFrom, bumperFrom);
+      bumperTo.set(bumperFrom.x+v.x*dt, bumperFrom.y+v.y*dt, bumperFrom.z+v.z*dt);
+      if (!this.world.raycastClosest(bumperFrom,bumperTo,bumperFilter,bumperHit)) continue;
+      const n = bumperHit.hitNormalWorld;
+      if (Math.abs(n.y) > .35 || bumperHit.body.userData?.kind === 'kerb') continue;
+      const t = bumperHit.distance / (v.length()*dt);
+      if (t < fraction) { fraction=t; nx=n.x; nz=n.z; obstacle=bumperHit.body; }
+    }
+    const closing = -(nx*v.x+nz*v.z);
+    const excess = closing*(1-fraction) - .025/dt;
+    if (excess <= 0) return;
+    if (game.crash?.hit(obstacle.userData?.ci,b.userData.entity,closing)) return;
+    const correction = excess / (nx*nx+nz*nz);
+    v.x += nx*correction;
+    v.z += nz*correction;
+    this.settleTime = .35;
+  }
+  settleTime = 0;
+  updateVehicle(dt) {
+    super.updateVehicle(dt);
+    if (this.settleTime <= 0) return;
+    this.settleTime -= dt;
+    const b = this.chassisBody, q = b.quaternion, w = b.angularVelocity;
+    if (q.x*q.x + q.z*q.z > .1 || b.userData.entity.destroyed || b.userData.entity.carriedBy) return;
+    b.velocity.y = Math.min(b.velocity.y, .35);
+    w.x = clamp(w.x, -.38, .38);
+    w.z = clamp(w.z, -.38, .38);
+  }
+}
+
 class Car extends Vehicle {
   constructor(ax, az, rot, respawnable = true, variant = 'jeep', paintIdx = 0, model = -1) {
     super('car', ax, az, rot, respawnable);
@@ -274,7 +324,10 @@ class Car extends Vehicle {
     body.angularDamping = 0.05; body.linearDamping = 0.01;
     this.defaultAngDamp = 0.05;
     this.initBody(body);
-    const veh = new CANNON.RaycastVehicle({ chassisBody: body, indexRightAxis: 0, indexUpAxis: 1, indexForwardAxis: 2 });
+    // Filter tvarov sa týka iba kontaktov karosérie. Lúče kolies
+    // naďalej vidia hornú plochu chodníkov aj nástupíšť.
+    for (const shape of body.shapes) shape.collisionFilterGroup = CG.VEHICLE;
+    const veh = new RoadVehicle({ chassisBody: body, indexRightAxis: 0, indexUpAxis: 1, indexForwardAxis: 2 });
     veh.updateWheelTransform=wheelTransform;
     body.getVelocityAtWorldPoint=velocityAtPoint;
     const wo = { radius: this.wheelR, directionLocal: new CANNON.Vec3(0, -1, 0), suspensionStiffness: 34, suspensionRestLength: 0.42,
@@ -341,6 +394,12 @@ class Car extends Vehicle {
     veh.applyEngineForce(F * fr / 2, 0); veh.applyEngineForce(F * fr / 2, 1);
     veh.applyEngineForce(F * (1 - fr) / 2, 2); veh.applyEngineForce(F * (1 - fr) / 2, 3);
     const hb = c.handbrake && this.driver;
+    // Brzdenie motorom po pustení plynu v oboch smeroch. Cannon očakáva
+    // maximálny impulz na koleso a aplikuje ho iba pri kontakte s vozovkou.
+    if (this.driver && !this.isBus && !hb && Math.abs(thr) <= .05) {
+      const decel = .49 + .015 * Math.min(absV, 35);
+      brake = b.mass * Math.min(absV, decel * dt) / 4;
+    }
     for (let i = 0; i < 4; i++) veh.setBrake(brake, i);
     if (!this.driver) for (let i = 0; i < 4; i++) veh.setBrake(18, i);
     if (hb) { veh.setBrake(14, 2); veh.setBrake(14, 3); veh.applyEngineForce(0, 2); veh.applyEngineForce(0, 3); }
@@ -357,7 +416,7 @@ class Car extends Vehicle {
     if (hb && absV > 6) { _c3.set(0, 1, 0); q.vmult(_c3, _c3); const k = -c.steer * this.hbYaw * b.mass * Math.min(1, absV / 15); b.torque.x += _c3.x * k; b.torque.y += _c3.y * k; b.torque.z += _c3.z * k; }
     // prevrátenie
     if (this.isFlipped() && sp < 4) this.flipTimer += dt; else this.flipTimer = 0;
-    this.antiTunnel(dt, 2.4);
+    veh.sweepBumper(dt, vf);
   }
   update(dt, alpha) {
     // Po uspatí dokonči poslednú polohu. Pri presune počiatku alebo
@@ -464,17 +523,18 @@ class Tank extends Vehicle {
     const b = this.body, c = this.ctrl;
     const q = b.quaternion;
     const mShare = b.mass / 12;
-    const thr = this.driver && !this.destroyed ? clamp(c.throttle, -1, 1) : 0;
-    const st = this.driver && !this.destroyed ? clamp(c.steer, -1, 1) : 0;
-    // cieľové rýchlosti pásov – pri otáčaní na mieste ±1.2 m/s
-    const vmax = thr >= 0 ? 15 : 5.5;
-    const turn = 1.35 * (1 - Math.abs(thr) * 0.35);
-    const tl = thr * vmax + st * turn, tr = thr * vmax - st * turn;
-    // pomalé zrýchlenie, rýchlejšie brzdenie
-    const rl = (Math.sign(tl) !== Math.sign(this.trackL) || Math.abs(tl) < Math.abs(this.trackL)) ? 6 : 2.6;
-    const rr = (Math.sign(tr) !== Math.sign(this.trackR) || Math.abs(tr) < Math.abs(this.trackR)) ? 6 : 2.6;
-    this.trackL = approach(this.trackL, tl, dt * rl);
-    this.trackR = approach(this.trackR, tr, dt * rr);
+    const powered = this.driver && !this.destroyed && !c.brake;
+    const thr = powered ? clamp(c.throttle, -1, 1) : 0;
+    const st = powered ? clamp(c.steer, -1, 1) * (thr < 0 ? -1 : 1) : 0;
+    // Rozdiel otáčok pásov vznikne hneď, aj pri rozjazde na plný plyn.
+    const mean = (this.trackL + this.trackR) * .5;
+    const target = thr * (thr >= 0 ? 15 : 5.5);
+    const rate = !powered ? 8 : !thr ? 2 : mean * thr < 0 ? 6 : 2.6;
+    const drive = approach(mean, target, dt * rate);
+    const turn = st * (1.35 - .035 * Math.abs(drive));
+    const diff = approach((this.trackL - this.trackR) * .5, turn, dt * 5);
+    this.trackL = drive + diff;
+    this.trackR = drive - diff;
     const up = _tkU.set(0, 1, 0); q.vmult(up, up);
     const fwd = _tkFw.set(0, 0, -1); q.vmult(fwd, fwd);
     const right = _tkRt.set(1, 0, 0); q.vmult(right, right);
@@ -519,7 +579,7 @@ class Tank extends Vehicle {
     {
       const vf = v.dot(fwd);
       const w = b.angularVelocity.dot(up);
-      this.trackSpeedL = vf + w * 1.5; this.trackSpeedR = vf - w * 1.5;
+      this.trackSpeedL = vf - w * 1.45; this.trackSpeedR = vf + w * 1.45;
     }
     if (this.isFlipped() && this.speed < 3) this.flipTimer += dt; else this.flipTimer = 0;
   }

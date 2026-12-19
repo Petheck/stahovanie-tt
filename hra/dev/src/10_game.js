@@ -187,9 +187,9 @@ class HUD {
       this.set('vehhpvis', this.el.vehhp, 'className', 'shadowtxt hidden');
     } else {
       this.set('wvis', this.el.weapon.style, 'display', 'none');
-      const dial = v.type === 'car' || v.type === 'tank';
-      this.set('vehvis', this.el.veh, 'className', dial ? 'shadowtxt hidden' : 'shadowtxt');
-      if (!dial) {
+      const groundVehicle = v.type === 'car' || v.type === 'tank';
+      this.set('vehvis', this.el.veh, 'className', groundVehicle ? 'shadowtxt hidden' : 'shadowtxt');
+      if (!groundVehicle) {
         this.vehT = (this.vehT || 0) - dt;
         if (this.vehT <= 0 || this.infoVehicle !== v) {
           this.infoVehicle=v;
@@ -336,12 +336,8 @@ class HUD {
     }
     ctx.restore(); ctx.setLineDash([]);
     // údaje
-    const kmh = Math.round(j.body.velocity.length() * 3.6);
     const alt = Math.round(j.body.position.y);
     const vs = j.body.velocity.y;
-    ctx.textAlign = 'right'; ctx.font = 'bold 20px Consolas, monospace';
-    ctx.strokeRect(W / 2 - 330, H / 2 - 16, 100, 30); ctx.fillText(String(kmh), W / 2 - 238, H / 2 + 7);
-    ctx.font = '13px Consolas, monospace'; ctx.fillText('km/h', W / 2 - 238, H / 2 + 32); ctx.fillText(`M ${(j.body.velocity.length() / 340).toFixed(2)}`, W / 2 - 238, H / 2 + 48);
     ctx.textAlign = 'left'; ctx.font = 'bold 20px Consolas, monospace';
     ctx.strokeRect(W / 2 + 230, H / 2 - 16, 100, 30); ctx.fillText(String(alt), W / 2 + 238, H / 2 + 7);
     ctx.font = '13px Consolas, monospace'; ctx.fillText('m', W / 2 + 238, H / 2 + 32); ctx.fillText(`VS ${vs >= 0 ? '+' : ''}${vs.toFixed(0)} m/s`, W / 2 + 238, H / 2 + 48);
@@ -612,9 +608,11 @@ class Game {
     w.defaultContactMaterial.contactEquationStiffness = 5e7;
     w.defaultContactMaterial.contactEquationRelaxation = 3;
     this.physics = w;
-    this.pmat = { ground: new CANNON.Material('ground'), static: new CANNON.Material('static'), char: new CANNON.Material('char'), vehicle: new CANNON.Material('vehicle'), prop: new CANNON.Material('prop') };
+    this.pmat = { rolling: new CANNON.Material('rolling'), ground: new CANNON.Material('ground'), static: new CANNON.Material('static'), char: new CANNON.Material('char'), vehicle: new CANNON.Material('vehicle'), prop: new CANNON.Material('prop') };
     const cm = (a, b, f, r) => w.addContactMaterial(new CANNON.ContactMaterial(this.pmat[a], this.pmat[b], { friction: f, restitution: r, contactEquationStiffness: 5e7, contactEquationRelaxation: 3 }));
     cm('char', 'ground', 0, 0); cm('char', 'static', 0, 0); cm('char', 'vehicle', 0.05, 0); cm('char', 'prop', 0.1, 0); cm('char', 'char', 0, 0);
+    // Pozdĺžne aj bočné trenie podvozka riadi vrtuľník, nezávisle od počtu kontaktov.
+    cm('rolling', 'ground', 0, 0); cm('rolling', 'static', 0, 0);
     cm('vehicle', 'ground', 0.55, 0.02); cm('vehicle', 'static', 0.25, 0.05); cm('vehicle', 'vehicle', 0.3, 0.05); cm('vehicle', 'prop', 0.3, 0.1);
     cm('prop', 'ground', 0.5, 0.15); cm('prop', 'static', 0.4, 0.1); cm('prop', 'prop', 0.4, 0.1);
     this.input = new Input(this.canvas);
@@ -845,6 +843,8 @@ class Game {
     p.setVisible(false); p.setChute(false);
     v.body.wakeUp();
     v.ctrl.collective = null;
+    this.kbPitch = this.kbRoll = 0;
+    if (v.stick) v.stick.p = v.stick.r = 0;
     if (v.type === 'jet' && v.airborne === false) v.throttle = 0;
     this.cameraRig.onEnterVehicle(v);
     if (CITY_AI) this.wanted.onVehicleEntered(v);
@@ -861,7 +861,7 @@ class Game {
     if(v.dash){v.dash.panel.visible=false;v.camMode='chase';}
     const pos = v.exitPosition(_v3);
     v.driver = null;
-    v.ctrl.throttle = 0; v.ctrl.fire = false; v.ctrl.fire2 = false; v.ctrl.handbrake = true;
+    Object.assign(v.ctrl, makeCtrl(), { handbrake: true });
     p.inVehicle = null;
     p.body.position.set(pos.x, pos.y, pos.z);
     p.body.velocity.copy(v.body.velocity);
@@ -881,12 +881,13 @@ class Game {
     c.brake = inp.down('Space'); c.handbrake = inp.down('Space');
     c.thrUp = inp.shift; c.thrDown = inp.ctrl;
     c.collective = null;
-    if (v.type === 'car' || v.type === 'tank') {
-      c.throttle = inp.axis('KeyS', 'KeyW'); c.steer = inp.axis('KeyA', 'KeyD');
-    } else if (v.type === 'jet') {
-      const kp = inp.axis('KeyW', 'KeyS'), kr = inp.axis('KeyA', 'KeyD');
-      this.kbPitch = approach(this.kbPitch, kp, dt * (kp !== 0 ? 1.8 : 4));
-      this.kbRoll = approach(this.kbRoll, kr, dt * (kr !== 0 ? 3 : 5));
+    c.throttle = inp.axis('KeyS', 'KeyW'); c.steer = inp.axis('KeyA', 'KeyD');
+    if (v.type === 'car' || v.type === 'tank') return;
+    const kp = inp.axis('ArrowDown', 'ArrowUp'), kr = inp.axis('ArrowLeft', 'ArrowRight');
+    c.yaw = inp.axis('KeyQ', 'KeyE');
+    if (v.type === 'jet') {
+      this.kbPitch = approach(this.kbPitch, kp, dt * (kp ? 3 : 5));
+      this.kbRoll = approach(this.kbRoll, kr, dt * (kr ? 4 : 6));
       const st = v.stick;
       if (this.settings.mouseFlight && !inp.btn(1)) {
         const k = 0.0035 * this.settings.sens;
@@ -894,13 +895,14 @@ class Game {
         st.r = clamp(st.r + inp.dx * k, -1, 1);
       }
       st.p *= Math.exp(-dt * 0.9); st.r *= Math.exp(-dt * 2.2);
+      if (kp) st.p = 0;
+      if (kr || c.steer) st.r = 0;
       c.pitch = clamp(this.kbPitch + st.p, -1, 1);
-      c.roll = clamp(this.kbRoll + st.r, -1, 1);
-      c.yaw = inp.axis('KeyQ', 'KeyE');
-      c.steer = 0;
+      c.bank = this.kbRoll;
+      c.roll = clamp(c.bank + st.r, -1, 1);
       c.fire2 = false;
     } else {
-      c.pitch = inp.axis('KeyS', 'KeyW'); c.roll = inp.axis('KeyA', 'KeyD'); c.yaw = inp.axis('KeyQ', 'KeyE');
+      c.pitch = -kp; c.roll = kr;
     }
   }
   // --------------------------------------------------------- výbuch
