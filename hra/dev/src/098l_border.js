@@ -63,6 +63,14 @@ class PlayBorder {
       this.mesh.position.y=Math.max(0,pos.y-2);
     }
     const inside=this.inside(ax,az);
+    // Lietadlá a vrtuľníky smú preletieť za hranicu. Po 15 s ich hra vráti
+    // kolmo od úseku steny, cez ktorý vyleteli, späť do mapy.
+    const v=p.inVehicle;
+    if(v && !v.destroyed && PlayBorder.AIR.has(v.type)){
+      this.airOut(v,inside,ax,az,q,dt);
+      return;
+    }
+    this.out=null;
     if(inside && q.d>5)return;
     // Nechaj rezervu pre karosériu, aby predok auta neprešiel za stenu.
     const clearance=p.inVehicle ? Math.min(4,(p.inVehicle.spec?.length || 5)*.51) : .38;
@@ -85,4 +93,52 @@ class PlayBorder {
       this.msgT=5;
     }
   }
+  airOut(v,inside,ax,az,q,dt){
+    const g=game;
+    if(inside){
+      if(this.out){this.out=null;g.hud.message('Späť v hernej mape',1.5);}
+      this.lastEdge={x:q.x,z:q.z,nx:q.nx,nz:q.nz};
+      return;
+    }
+    // úsek steny, cez ktorý lietadlo vyletelo (posledný najbližší bod zvnútra)
+    if(!this.out){
+      const e=this.lastEdge && Math.hypot(this.lastEdge.x-ax,this.lastEdge.z-az)<q.d+250 ? this.lastEdge : {x:q.x,z:q.z,nx:q.nx,nz:q.nz};
+      this.out={t:PlayBorder.AIR_TIME,edge:{...e},shown:-1};
+    }
+    const o=this.out;
+    o.t-=dt;
+    const left=Math.max(0,Math.ceil(o.t));
+    if(left!==o.shown && o.t>0){
+      o.shown=left;
+      g.hud.message(`Mimo hernej mapy · Návrat do hernej mapy o <b>${left}</b> ${left===1?'sekundu':left<5?'sekundy':'sekúnd'}`,1.2);
+    }
+    if(o.t>0)return;
+    this.returnAircraft(v,o.edge,ax,az);
+    this.out=null;
+  }
+  // Presun kolmo od steny dovnútra mapy, otočenie nosom do mapy so zachovaním rýchlosti, výšky nad zemou, klesania aj náklonu.
+  returnAircraft(v,e,ax,az){
+    const g=game,b=v.body,margin=PlayBorder.AIR_MARGIN;
+    let x=e.x-e.nx*margin,z=e.z-e.nz*margin;
+    if(!this.inside(x,z)){
+      for(let k=1;k<=24 && !this.inside(x,z);k++){const a=k*Math.PI/12;x=e.x+margin*Math.cos(a);z=e.z+margin*Math.sin(a);}
+      if(!this.inside(x,z)){x=DISTRICT_SPAWN[0];z=DISTRICT_SPAWN[1];}
+    }
+    const above=b.position.y-TERR.hObj(ax,az);
+    const y=TERR.hObj(x,z)+(above<3?Math.max(above,.5):Math.max(above,40));
+    // otočenie okolo zvislej osi: vodorovný smer nosa -> do mapy (-normála)
+    const f=_v1.set(0,0,-1).applyQuaternion(_q1.set(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w));
+    const turn=Math.atan2(-e.nx,-e.nz)-Math.atan2(f.x,f.z);
+    _q2.setFromAxisAngle(UP,turn).multiply(_q1).normalize();
+    b.quaternion.set(_q2.x,_q2.y,_q2.z,_q2.w);
+    const vel=_v1.set(b.velocity.x,b.velocity.y,b.velocity.z).applyAxisAngle(UP,turn);
+    b.velocity.set(vel.x,vel.y,vel.z);
+    b.position.set(g.world.localX(x),y,g.world.localZ(z));
+    b.aabbNeedsUpdate=true;
+    v.syncPrev();
+    g.hud.message('Vrátenie do hernej mapy',2);
+  }
 }
+PlayBorder.AIR=new Set(['jet','heli','attack']);
+PlayBorder.AIR_TIME=15;
+PlayBorder.AIR_MARGIN=80;

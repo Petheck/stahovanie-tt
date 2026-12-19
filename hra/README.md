@@ -141,7 +141,8 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
   Streľba v blízkosti polície spustí hľadanosť.
 - **Pohľad z prvej osoby** používa ruky podľa postavy. Zameriavač sa zobrazuje pri AK a pištoli.
 - Nová hra a návrat po smrti začínajú na **Staničnej**. Uložená poloha mimo oblasti sa pri prihlásení preskočí.
-- Oblasť od stanice po letisko má spoločnú **hranicu** pre peších, vozidlá a lietadlá. Do vzdialenosti 25 m sa objaví priesvitná červená bariéra.
+- Oblasť od stanice po letisko má **hranicu** pre peších a vozidlá. Do vzdialenosti 25 m sa objaví priesvitná červená bariéra. Lietadlá a vrtuľníky môžu vyletieť von. Po 15-sekundovom odpočte ich hra vráti kolmo od steny späť do mapy.
+- Všetky pouličné lampy svietia na každú vzdialenosť, preto sa osvetlenie počas jazdy nemení.
 - **Vojenská základňa** stojí na mieste piešťanského letiska (dráha v smere 014° ako skutočná,
   posunutá o 140 m, aby Žilinská cesta viedla mimo plotu). **Brána** je na mieste, kde do letiska
   v skutočnosti ústi prístupová cesta od Žilinskej cesty (juhozápadný roh areálu).

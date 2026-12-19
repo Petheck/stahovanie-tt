@@ -691,7 +691,7 @@ class CityGrass {
     if (this.N !== N || this.U.uCell.value !== cell) { this.N = N; this.U.uCell.value = cell; const old = this.mesh.geometry; this.mesh.geometry = this.inst(this.geoBase, N, R / cell); old.dispose(); }
     if (this.NP !== NP) { this.NP = NP; const old = this.pmesh.geometry; this.pmesh.geometry = this.inst(this.pGeoBase, NP, R * 1.45 / this.U.uPCell.value); old.dispose(); }
     // vzdialený prstenec (redšie väčšie trsy) – tráva siaha ďaleko, bez holej plochy
-    const RF = R >= 25 ? Math.min(112, R * 2.2) : 0, cf = this.UF.uCell.value;
+    const RF = R >= 25 ? Math.min(112, R * 2.2) : R >= 12 && BALANCED.grassFar ? BALANCED.grassFar : 0, cf = this.UF.uCell.value;
     this.UF.uR.value = RF; this.UF.uRin.value = R;
     const NF = RF ? Math.ceil(2 * RF / cf) + 1 : 0;
     if (this.NF !== NF) { this.NF = NF; const old = this.fmesh.geometry; this.fmesh.geometry = NF ? this.inst(this.geoBase, NF, RF / cf, R * .75 / cf) : new THREE.BufferGeometry(); old.dispose(); }

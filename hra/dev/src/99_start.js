@@ -42,7 +42,7 @@ try {
   }
   await __g.warmup(__prog);
   window.__game = __g;
-  window.__dbg = { physRay, CG, PDATA, THREE, Missile, Car, TrafficDriver, VEG_UNI, VEGT, TERR, ROAD_CLS, RaycastResult: CANNON.RaycastResult, inDistrict, PLAY_BORDER, INF, facStyle };
+  window.__dbg = { physRay, CG, PDATA, THREE, Missile, Car, TrafficDriver, VEG_UNI, VEGT, TERR, ROAD_CLS, RaycastResult: CANNON.RaycastResult, inDistrict, PLAY_BORDER, INF, facStyle, FAC_U };
   __el('start').classList.add('loaded');
   __g.loadedUI=true;
   window.dispatchEvent(new Event('city-ready'));

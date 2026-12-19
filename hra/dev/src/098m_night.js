@@ -23,7 +23,8 @@ Game.prototype.ensureLights = function () {
   if (this.lampLights) { for (const l of this.lampLights) { this.scene.remove(l); if (l.target) this.scene.remove(l.target); if (l.shadow && l.shadow.map) l.shadow.map.dispose(); } }
   this._lightsReady = true;
   this.lampLights = [];
-  // najbližšie lampy: reflektor nadol bez tieňovej mapy
+  // Pouličné lampy svietia cez svetelnú mriežku (01b_lampgrid.js). Tieto štyri svetlá
+  // používa len interiér OD Prior, inak majú nulovú silu.
   for (let i = 0; i < BALANCED.spotLights; i++) {
     const l = new THREE.SpotLight(0xffb066, 0, 46, 1.05, 0.65, 1.25);
     l.userData.spot = true; this.scene.add(l); this.scene.add(l.target); this.lampLights.push(l);
@@ -73,11 +74,13 @@ Game.prototype.lifeTick = function (dt) {
       this.flash.target.position.copy(cam).addScaledVector(f,12);
     }
   }
+  if (!LAMPGRID.ready) LAMPGRID.build(this);
+  LAMPGRID.U.uLgOrigin.value.set(gx0, gz0);
+  for (const l of this.lampLights) l.intensity = 0; // interiér Priora ich nastaví po tomto volaní
   this.lifeT = (this.lifeT || 0) - dt;
   if (this.lifeT > 0) return;
   this.lifeT = 0.3; this.lifeVis = true;
-  const N = this.lampLights.length, M = N + 16, best = this.nearLamps ||= [];
-  best.length=0;
+  LAMPGRID.sync(this);
   const ax = cam.x - gx0, az = cam.z - gz0;
   for (const t of this.nightTiles) {
     const bs = t.pools && t.pools.boundingSphere;
@@ -85,70 +88,37 @@ Game.prototype.lifeTick = function (dt) {
     if (bs) { const dx = bs.center.x - ax, dz = bs.center.z - az; near = dx * dx + dz * dz < (900 + bs.radius) ** 2; }
     if (t.pools) { t.pools.visible = near; }
     if (t.glow) t.glow.visible = near && t.tile.visible;
-    if (!near) continue;
-    const h = t.heads;
-    for (let i = 0; i < h.length; i += 2) {
-      const dx = h[i] - ax, dz = h[i + 1] - az, d2 = dx * dx + dz * dz;
-      if (d2 > 160 * 160) continue;
-      if (best.length===M && d2>=best[M-1].distance) continue;
-      // Úroveň terénu, farba aj intenzita patria konkrétnej lampe.
-      // Pred výberom vždy čítame živé heads vrátane zhodených lámp.
-      const cache=t.lampData ||= [];
-      const x=h[i],z=h[i+1],slot=i/2;
-      let lamp=cache[slot];
-      if(!lamp || lamp.x!==x || lamp.z!==z || lamp.height!==t.y){
-        const zone=Math.sin(Math.floor(x/81)*73.15+Math.floor(z/88)*21.6);
-        const ground=TERR.hObj(x,z), tall=t.y>10;
-        lamp=cache[slot]={x,z,height:t.y,ground,tall,distance:0,
-          power:tall?.24:.87+.2*Math.sin(x*.62+z*1.3),
-          color:tall?0xffedd6:zone>.5?0xd8eaff:zone<.05?0xffa04e:0xffd2a0,
-          halo:[x,t.y-.25+ground,z,zone>.5?0xbcd6ff:zone<.05?0xff9a3e:0xffc98a,tall?7:4.2]};
-      }
-      lamp.distance=d2;
-      let at=Math.min(best.length,M-1);
-      while(at>0 && best[at-1].distance>d2){best[at]=best[at-1];at--;}
-      best[at]=lamp;
+  }
+  // Lesk na oknách (16 lámp) a svetelná hmla okolo hlavíc (128 lámp): sila klesá
+  // so vzdialenosťou plynulo na nulu ešte pred hranicou výberu, preto lampa pri
+  // vstupe do výberu ani pri odchode z neho neblikne.
+  const best = this.nearLamps ||= [];
+  best.length = 0;
+  for (const l of LAMPGRID.lamps) {
+    if (!l.on) continue;
+    const d2 = (l.x - ax) ** 2 + (l.z - az) ** 2;
+    if (d2 < 320 * 320) { l.distance = d2; best.push(l); }
+  }
+  best.sort((p, q) => p.distance - q.distance);
+  const fade = (d2, edge) => { const d = Math.sqrt(d2), e = Math.sqrt(edge); return clamp((e - d) / (e * .35), 0, 1); };
+  if (this.facade?.halos) {
+    const halos = this.nearHalos ||= [], H = Math.min(128, best.length), edge = best.length > 128 ? best[128].distance : 320 * 320;
+    halos.length = 0;
+    for (let i = 0; i < H; i++) {
+      const b = best[i], f = fade(b.distance, edge);
+      if (f <= 0) break;
+      const zone = Math.sin(Math.floor(b.x / 81) * 73.15 + Math.floor(b.z / 88) * 21.6);
+      halos.push(b.src === 'centre' ? [b.x, b.y + .05, b.z, 0xffc98a, 1.25, f] : [b.x, b.y + .05, b.z, zone > .5 ? 0xbcd6ff : zone < .05 ? 0xff9a3e : 0xffc98a, b.tall ? 7 : 4.2, f]);
     }
-  }
-  const centre=this.city?.centre;
-  if(centre && ax>-4200 && ax<-3380 && az>300 && az<1560){
-    for(const light of centre.lights){
-      const [x,height,z,id]=light, d2=(x-ax)**2+(z-az)**2;
-      if(d2>=3025 || this.city.state[id] || (best.length===M && d2>=best[M-1].distance))continue;
-      const ground=TERR.hObj(x,z);
-      const lamp=light.lamp ||= {x,z,height,ground,color:0xffd2a0,tall:false,
-        power:id===CENTRE.arcade ? .092 : id===CENTRE.mall ? .205 : id===CENTRE.cinema ? .36 : .072,halo:[x,height-.25+ground,z,0xffc98a,1.25]};
-      lamp.distance=d2;
-      let at=Math.min(best.length,M-1);
-      while(at>0 && best[at-1].distance>d2){best[at]=best[at-1];at--;}
-      best[at]=lamp;
-    }
-  }
-  for(let i=0;i<N;i++){
-    const l=this.lampLights[i], b=best[i];
-    if(!b){l.intensity=0;continue;}
-    l.color.setHex(b.color);
-    l.position.set(b.x+gx0,b.height-.3+b.ground,b.z+gz0);
-    if(l.userData.spot){
-      l.intensity=b.tall?420:140; l.distance=b.tall?70:40;
-      l.target.position.set(l.position.x,b.ground,l.position.z);
-    }else{l.intensity=b.tall?260:80; l.distance=b.tall?55:30;}
-    l.intensity*=b.power;
-  }
-  if(this.facade?.halos){
-    const halos=this.nearHalos ||= [];
-    halos.length=Math.min(32,best.length);
-    for(let i=0;i<halos.length;i++)halos[i]=best[i].halo;
     this.facade.halos.set(halos);
   }
-  // ďalšie lampy svietia na fasády v shaderi (098p_facade.js: FAC_U), bez tieňov
   if (typeof FAC_U !== 'undefined') {
-    const P = FAC_U.uLampP.value, Cc = FAC_U.uLampC.value;
+    const P = FAC_U.uLampP.value, Cc = FAC_U.uLampC.value, edge = best.length > 16 ? best[16].distance : 320 * 320;
     for (let k = 0; k < 16; k++) {
-      const b = best[N + k];
+      const b = best[k];
       if (!b) { P[k].set(0, -999, 0, 0); continue; }
       Cc[k].setHex(b.color);
-      P[k].set(b.x,b.height-.3+b.ground,b.z,(b.tall?330:115)*b.power);
+      P[k].set(b.x, b.y, b.z, (b.tall ? 330 : 115) * b.power * fade(b.distance, edge));
     }
   }
 };

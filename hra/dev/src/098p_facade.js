@@ -71,8 +71,7 @@ function facLampPatch(sh) {
       #endif
       vFacAbs = fp.xyz; if (facAlive() < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFacAbs; uniform float uNight;\n' + FAC_LAMP_GLSL)
-    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-      { vec3 facN = normalize((vec4(normal, 0.0) * viewMatrix).xyz); reflectedLight.directDiffuse += diffuseColor.rgb * facLamps(vFacAbs, facN) * uNight; }`);
+;
 }
 
 // ---------------------------------------------------------------- štýl budovy (typológia z kap. 5 promptu)
@@ -584,6 +583,7 @@ function facGlassMaterial(schoolWorld = null) {
 }
 
 // ---------------------------------------------------------------- svetelná hmla okolo lámp (halo), aditívne billboardy
+const FAC_HALOS = 128;
 class FacHalos {
   constructor(group) {
     const g = new THREE.PlaneGeometry(1, 1);
@@ -592,13 +592,13 @@ class FacHalos {
       vertexShader: `attribute vec3 aCol; varying vec2 vUv; varying vec3 vCol; void main() { vec4 c = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float s = length(instanceMatrix[0].xyz); vUv = position.xy; vCol = aCol; gl_Position = projectionMatrix * (c + vec4(position.xy * s, 0.0, 0.0)); }`,
       fragmentShader: `uniform float uWet; uniform float uNight; varying vec2 vUv; varying vec3 vCol; void main() { float d = length(vUv) * 2.0; float a = exp(-d * d * 4.0) * 0.35 + exp(-d * 9.0) * 0.5; gl_FragColor = vec4(vCol * a * (0.55 + 0.9 * uWet) * uNight, 1.0); }`,
     });
-    g.setAttribute('aCol', new THREE.InstancedBufferAttribute(new Float32Array(32 * 3), 3));
-    this.mesh = new THREE.InstancedMesh(g, this.mat, 32); this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; group.add(this.mesh);
+    g.setAttribute('aCol', new THREE.InstancedBufferAttribute(new Float32Array(FAC_HALOS * 3), 3));
+    this.mesh = new THREE.InstancedMesh(g, this.mat, FAC_HALOS); this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; group.add(this.mesh);
     this.m4 = new THREE.Matrix4(); this.c = new THREE.Color();
   }
-  set(list) { // [ [x, y, z, colorHex, size], ... ] v absolútnych súradniciach
+  set(list) { // [ [x, y, z, colorHex, size, sila 0..1], ... ] v absolútnych súradniciach
     const a = this.mesh.geometry.attributes.aCol.array; let n = 0;
-    for (const [x, y, z, col, sz] of list) { if (n >= 32) break; this.m4.makeScale(sz, sz, sz).setPosition(x, y, z); this.mesh.setMatrixAt(n, this.m4); this.c.setHex(col); a[n * 3] = this.c.r; a[n * 3 + 1] = this.c.g; a[n * 3 + 2] = this.c.b; n++; }
+    for (const [x, y, z, col, sz, f = 1] of list) { if (n >= FAC_HALOS) break; this.m4.makeScale(sz, sz, sz).setPosition(x, y, z); this.mesh.setMatrixAt(n, this.m4); this.c.setHex(col).multiplyScalar(f); a[n * 3] = this.c.r; a[n * 3 + 1] = this.c.g; a[n * 3 + 2] = this.c.b; n++; }
     this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.geometry.attributes.aCol.needsUpdate = true;
   }
 }

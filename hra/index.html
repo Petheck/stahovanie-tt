@@ -1067,6 +1067,178 @@ function decodeBytes(encoded){
   });
 }
 
+// =====================================================================
+//  SVETELNÁ MRIEŽKA LÁMP – každá pouličná lampa svieti v shaderi na každú
+//  vzdialenosť. Žiadne presúvanie obmedzeného počtu svetiel za kamerou,
+//  preto sa osvetlenie počas jazdy ani chôdze nemení skokom.
+//
+//  Mriežka 16 × 16 m v absolútnych súradniciach sa zostaví raz pri načítaní.
+//  Bunka obsahuje zoznam lámp, ktorých dosah ju zasahuje (zvyčajne 2, najviac
+//  okolo 25). Fragment prejde len lampy svojej bunky, takže cena nezávisí od
+//  počtu lámp v meste. Svetlo počíta rovnaká funkcia RE_Direct ako svetlá
+//  Three.js (rovnaký materiál, lesk aj odrazy).
+//
+//  Háčik na Material.prototype doplní výpočet do každého osvetľovaného
+//  materiálu (Standard, Physical, Lambert, Phong, Toon) vrátane tých, ktoré
+//  majú vlastný onBeforeCompile. Musí sa načítať pred vytvorením materiálov.
+// =====================================================================
+const LAMPGRID = {
+  CELL: 16, MAX: 32,
+  U: {
+    uLgCell: { value: null },   // RG: začiatok v zozname, počet lámp v bunke
+    uLgList: { value: null },   // R: index lampy
+    uLgLamp: { value: null },   // 2 texely na lampu: (x, y, z, sila) a (r, g, b, dosah)
+    uLgGrid: { value: new THREE.Vector4(0, 0, 1 / 16, 0) }, // x0, z0, 1/bunka, zapnuté
+    uLgOrigin: { value: new THREE.Vector2() },              // posun počiatku sveta (render = abs + origin)
+  },
+  lamps: [], ready: false,
+};
+const LAMPGRID_PARS = `
+uniform highp sampler2D uLgCell; uniform highp sampler2D uLgList; uniform highp sampler2D uLgLamp;
+uniform vec4 uLgGrid; uniform vec2 uLgOrigin;
+// LAMPGRID`;
+const LAMPGRID_LOOP = `
+#if defined( RE_Direct )
+if (uLgGrid.w > 0.5) {
+  // pohľadový priestor -> svet (render) bez inverzie matice: viewMatrix je tuhá transformácia
+  mat3 lgR = mat3(viewMatrix);
+  vec3 lgW = transpose(lgR) * (geometryPosition - viewMatrix[3].xyz);
+  ivec2 lgC = ivec2(floor((lgW.xz - uLgOrigin - uLgGrid.xy) * uLgGrid.z));
+  ivec2 lgS = textureSize(uLgCell, 0);
+  if (lgC.x >= 0 && lgC.y >= 0 && lgC.x < lgS.x && lgC.y < lgS.y) {
+    vec2 lgE = texelFetch(uLgCell, lgC, 0).xy;
+    int lgStart = int(lgE.x), lgN = int(lgE.y);
+    int lgLW = textureSize(uLgList, 0).x, lgPW = textureSize(uLgLamp, 0).x;
+    vec3 lgUp = lgR * vec3(0.0, 1.0, 0.0);
+    IncidentLight lgL;
+    for (int i = 0; i < ${32}; i++) {
+      if (i >= lgN) break;
+      int li = lgStart + i;
+      int id = int(texelFetch(uLgList, ivec2(li % lgLW, li / lgLW), 0).r);
+      int t0 = id * 2;
+      vec4 P = texelFetch(uLgLamp, ivec2(t0 % lgPW, t0 / lgPW), 0);
+      if (P.w <= 0.0) continue;
+      vec4 C = texelFetch(uLgLamp, ivec2((t0 + 1) % lgPW, (t0 + 1) / lgPW), 0);
+      vec3 lv = (viewMatrix * vec4(P.x + uLgOrigin.x, P.y, P.z + uLgOrigin.y, 1.0)).xyz - geometryPosition;
+      float ld = length(lv);
+      if (ld >= C.w) continue;
+      lgL.direction = lv / ld;
+      // reflektor nadol (uhol 1,05 rad, polotieň 0,65) + slabšia všesmerová zložka na fasády
+      float spot = smoothstep(0.4976, 0.9332, dot(lgL.direction, lgUp));
+      lgL.color = C.rgb * (P.w * getDistanceAttenuation(ld, C.w, 1.25) * mix(0.25, 1.0, spot));
+      lgL.visible = true;
+      RE_Direct(lgL, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+    }
+  }
+}
+#endif
+`;
+function lampGridPatch(sh) {
+  if (!sh.fragmentShader.includes('#include <lights_fragment_end>') || sh.fragmentShader.includes('// LAMPGRID')) return;
+  Object.assign(sh.uniforms, LAMPGRID.U);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>' + LAMPGRID_PARS)
+    .replace('#include <lights_fragment_end>', LAMPGRID_LOOP + '#include <lights_fragment_end>');
+}
+{
+  // Prototypový háčik: vlastné onBeforeCompile materiálu sa uloží a zavolá pred doplnením lámp.
+  const base = THREE.Material.prototype.onBeforeCompile;
+  // Obal patrí ku konkrétnemu vlastnému háčiku. Kód, ktorý si uloží starý háčik a zavolá ho
+  // z nového (reťazenie), tak volá pôvodnú funkciu a nie seba.
+  const own = new WeakMap(), wraps = new WeakMap();
+  const wrap = (f) => {
+    let w = wraps.get(f);
+    if (!w) {
+      w = function (sh, renderer) { f.call(this, sh, renderer); lampGridPatch(sh); };
+      w.lampWrap = f;
+      w.toString = () => String(f) + '/*lampgrid*/'; // kľúč programu rozlišuje vlastné háčiky
+      wraps.set(f, w);
+    }
+    return w;
+  };
+  Object.defineProperty(THREE.Material.prototype, 'onBeforeCompile', {
+    configurable: true,
+    get() { return wrap(own.get(this) || base); },
+    set(f) { own.set(this, f && f.lampWrap ? f.lampWrap : f); },
+  });
+}
+// Zostavenie z lámp mesta. Volá sa raz po vzniku game.nightTiles (lifeTick).
+LAMPGRID.build = function (game) {
+  const L = this.lamps = [];
+  const add = (src, x, z, y, ground, color, power, tall, extra) => {
+    if (!(Math.abs(x) < 1e8)) return;
+    L.push(Object.assign({ src, x, z, y: y - .3 + ground, color, power, tall, reach: tall ? 70 : 40, on: true }, extra));
+  };
+  // rovnaká farba a sila ako pri pôvodných najbližších svetlách (098m_night.js)
+  for (const t of game.nightTiles) {
+    const h = t.heads;
+    for (let i = 0; i < h.length; i += 2) {
+      const x = h[i], z = h[i + 1];
+      const zone = Math.sin(Math.floor(x / 81) * 73.15 + Math.floor(z / 88) * 21.6), tall = t.y > 10;
+      add('tile', x, z, t.y, TERR.hObj(x, z), tall ? 0xffedd6 : zone > .5 ? 0xd8eaff : zone < .05 ? 0xffa04e : 0xffd2a0,
+        tall ? .24 : .87 + .2 * Math.sin(x * .62 + z * 1.3), tall, { tile: t, slot: i / 2 });
+    }
+  }
+  const centre = game.city?.centre;
+  if (centre) for (const light of centre.lights) {
+    const [x, height, z, id] = light;
+    add('centre', x, z, height, TERR.hObj(x, z), 0xffd2a0,
+      id === CENTRE.arcade ? .092 : id === CENTRE.mall ? .205 : id === CENTRE.cinema ? .36 : .072, false, { bid: id });
+  }
+  const n = L.length, C = this.CELL;
+  let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+  for (const l of L) { x0 = Math.min(x0, l.x - l.reach); z0 = Math.min(z0, l.z - l.reach); x1 = Math.max(x1, l.x + l.reach); z1 = Math.max(z1, l.z + l.reach); }
+  if (!n) return;
+  x0 = Math.floor(x0 / C) * C; z0 = Math.floor(z0 / C) * C;
+  const W = Math.ceil((x1 - x0) / C) + 1, H = Math.ceil((z1 - z0) / C) + 1;
+  // bunky: lampy, ktorých dosah zasahuje obdĺžnik bunky (najsilnejšie prednostne, ak by ich bolo priveľa)
+  const cells = Array.from({ length: W * H }, () => []);
+  L.forEach((l, id) => {
+    const r = l.reach;
+    for (let cx = Math.floor((l.x - r - x0) / C); cx <= Math.floor((l.x + r - x0) / C); cx++)
+      for (let cz = Math.floor((l.z - r - z0) / C); cz <= Math.floor((l.z + r - z0) / C); cz++) {
+        if (cx < 0 || cz < 0 || cx >= W || cz >= H) continue;
+        const dx = Math.max(0, Math.abs(l.x - (x0 + (cx + .5) * C)) - C / 2), dz = Math.max(0, Math.abs(l.z - (z0 + (cz + .5) * C)) - C / 2);
+        if (dx * dx + dz * dz < r * r) cells[cx + cz * W].push(id);
+      }
+  });
+  let total = 0, most = 0;
+  for (const c of cells) {
+    if (c.length > this.MAX) { c.sort((a, b) => L[b].power * (L[b].tall ? 3 : 1) - L[a].power * (L[a].tall ? 3 : 1)); c.length = this.MAX; }
+    total += c.length; most = Math.max(most, c.length);
+  }
+  const cellData = new Float32Array(W * H * 2), LW = 1024, list = new Float32Array(LW * Math.max(1, Math.ceil(total / LW)));
+  let k = 0;
+  cells.forEach((c, i) => { cellData[i * 2] = k; cellData[i * 2 + 1] = c.length; for (const id of c) list[k++] = id; });
+  const PW = 512, lampData = this.lampData = new Float32Array(PW * Math.max(1, Math.ceil(n * 2 / PW)) * 4);
+  const col = new THREE.Color();
+  L.forEach((l, id) => {
+    col.setHex(l.color);
+    lampData.set([l.x, l.y, l.z, (l.tall ? 420 : 140) * l.power, col.r, col.g, col.b, l.reach], id * 8);
+  });
+  const tex = (data, w, h, format) => {
+    const t = new THREE.DataTexture(data, w, h, format, THREE.FloatType);
+    t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t;
+  };
+  this.U.uLgCell.value = tex(cellData, W, H, THREE.RGFormat);
+  this.U.uLgList.value = tex(list, LW, list.length / LW, THREE.RedFormat);
+  this.U.uLgLamp.value = tex(lampData, PW, lampData.length / 4 / PW, THREE.RGBAFormat);
+  this.U.uLgGrid.value.set(x0, z0, 1 / C, 1);
+  this.stats = { lamps: n, cells: W * H, entries: total, most };
+  this.ready = true;
+};
+// zhodené lampy (098y_crash.js posúva hlavicu na 1e9) a zrútené budovy centra zhasnú
+LAMPGRID.sync = function (game) {
+  let dirty = false;
+  this.lamps.forEach((l, id) => {
+    let on = true;
+    if (l.src === 'tile') { const h = l.tile.heads; on = h[l.slot * 2] < 1e8; }
+    else if (l.src === 'centre') on = !game.city.state[l.bid];
+    if (on !== l.on) { l.on = on; this.lampData[id * 8 + 3] = on ? (l.tall ? 420 : 140) * l.power : 0; dirty = true; }
+  });
+  if (dirty) this.U.uLgLamp.value.needsUpdate = true;
+};
+
 
 // =====================================================================
 //  PROCEDURÁLNE TEXTÚRY A MATERIÁLY
@@ -9800,7 +9972,7 @@ class City {
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.17 * (1.0 - uNight * 0.72) + nightGlow * (1.0 - vSt.b);')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.12, gGlass);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (uWallNOn > 0.5 && gWallK > 0.5) { vec3 nm = texture2D(uWallN, gWallUV / 2.4).xyz * 2.0 - 1.0; nm.xy *= 0.6; vec3 upV = normalize(viewMatrix[1].xyz); vec3 tV = normalize(cross(upV, normal)); vec3 bV = cross(normal, tV); normal = normalize(tV * nm.x + bV * nm.y + normal * nm.z); }')
-        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n { vec3 facN = normalize((vec4(normal, 0.0) * viewMatrix).xyz); reflectedLight.directDiffuse += diffuseColor.rgb * facLamps(vAbsP, facN) * uNight; }');
+
     };
     const dmat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     dmat.onBeforeCompile = (sh) => vtx(sh);
@@ -12986,8 +13158,10 @@ Game.prototype.weatherTick = function (dt) {
 
 // Jediný profil Pieščany City – Balanced. Dosahy v metroch.
 const BALANCED = Object.freeze({
-  view: .56, facade: 35, trees: 60, grass: 15, grassCell: .52,
-  vehicle: 25, pointLights: 5, spotLights: 3
+  // grassFar: vzdialený prstenec redších trsov trávy (do 80 m), vehicle: detailný model auta
+  // (~80 m pri Full HD, prepočet podľa veľkosti auta na obrazovke v 098z_perf.js)
+  view: .56, facade: 35, trees: 80, grass: 18, grassCell: .52, grassFar: 80,
+  vehicle: 62, pointLights: 3, spotLights: 1
 });
 
 Game.prototype.initBalanced = function () {
@@ -13910,7 +14084,7 @@ class CityGrass {
     if (this.N !== N || this.U.uCell.value !== cell) { this.N = N; this.U.uCell.value = cell; const old = this.mesh.geometry; this.mesh.geometry = this.inst(this.geoBase, N, R / cell); old.dispose(); }
     if (this.NP !== NP) { this.NP = NP; const old = this.pmesh.geometry; this.pmesh.geometry = this.inst(this.pGeoBase, NP, R * 1.45 / this.U.uPCell.value); old.dispose(); }
     // vzdialený prstenec (redšie väčšie trsy) – tráva siaha ďaleko, bez holej plochy
-    const RF = R >= 25 ? Math.min(112, R * 2.2) : 0, cf = this.UF.uCell.value;
+    const RF = R >= 25 ? Math.min(112, R * 2.2) : R >= 12 && BALANCED.grassFar ? BALANCED.grassFar : 0, cf = this.UF.uCell.value;
     this.UF.uR.value = RF; this.UF.uRin.value = R;
     const NF = RF ? Math.ceil(2 * RF / cf) + 1 : 0;
     if (this.NF !== NF) { this.NF = NF; const old = this.fmesh.geometry; this.fmesh.geometry = NF ? this.inst(this.geoBase, NF, RF / cf, R * .75 / cf) : new THREE.BufferGeometry(); old.dispose(); }
@@ -14248,6 +14422,14 @@ class PlayBorder {
       this.mesh.position.y=Math.max(0,pos.y-2);
     }
     const inside=this.inside(ax,az);
+    // Lietadlá a vrtuľníky smú preletieť za hranicu. Po 15 s ich hra vráti
+    // kolmo od úseku steny, cez ktorý vyleteli, späť do mapy.
+    const v=p.inVehicle;
+    if(v && !v.destroyed && PlayBorder.AIR.has(v.type)){
+      this.airOut(v,inside,ax,az,q,dt);
+      return;
+    }
+    this.out=null;
     if(inside && q.d>5)return;
     // Nechaj rezervu pre karosériu, aby predok auta neprešiel za stenu.
     const clearance=p.inVehicle ? Math.min(4,(p.inVehicle.spec?.length || 5)*.51) : .38;
@@ -14270,7 +14452,55 @@ class PlayBorder {
       this.msgT=5;
     }
   }
+  airOut(v,inside,ax,az,q,dt){
+    const g=game;
+    if(inside){
+      if(this.out){this.out=null;g.hud.message('Späť v hernej mape',1.5);}
+      this.lastEdge={x:q.x,z:q.z,nx:q.nx,nz:q.nz};
+      return;
+    }
+    // úsek steny, cez ktorý lietadlo vyletelo (posledný najbližší bod zvnútra)
+    if(!this.out){
+      const e=this.lastEdge && Math.hypot(this.lastEdge.x-ax,this.lastEdge.z-az)<q.d+250 ? this.lastEdge : {x:q.x,z:q.z,nx:q.nx,nz:q.nz};
+      this.out={t:PlayBorder.AIR_TIME,edge:{...e},shown:-1};
+    }
+    const o=this.out;
+    o.t-=dt;
+    const left=Math.max(0,Math.ceil(o.t));
+    if(left!==o.shown && o.t>0){
+      o.shown=left;
+      g.hud.message(`Mimo hernej mapy · Návrat do hernej mapy o <b>${left}</b> ${left===1?'sekundu':left<5?'sekundy':'sekúnd'}`,1.2);
+    }
+    if(o.t>0)return;
+    this.returnAircraft(v,o.edge,ax,az);
+    this.out=null;
+  }
+  // Presun kolmo od steny dovnútra mapy, otočenie nosom do mapy so zachovaním rýchlosti, výšky nad zemou, klesania aj náklonu.
+  returnAircraft(v,e,ax,az){
+    const g=game,b=v.body,margin=PlayBorder.AIR_MARGIN;
+    let x=e.x-e.nx*margin,z=e.z-e.nz*margin;
+    if(!this.inside(x,z)){
+      for(let k=1;k<=24 && !this.inside(x,z);k++){const a=k*Math.PI/12;x=e.x+margin*Math.cos(a);z=e.z+margin*Math.sin(a);}
+      if(!this.inside(x,z)){x=DISTRICT_SPAWN[0];z=DISTRICT_SPAWN[1];}
+    }
+    const above=b.position.y-TERR.hObj(ax,az);
+    const y=TERR.hObj(x,z)+(above<3?Math.max(above,.5):Math.max(above,40));
+    // otočenie okolo zvislej osi: vodorovný smer nosa -> do mapy (-normála)
+    const f=_v1.set(0,0,-1).applyQuaternion(_q1.set(b.quaternion.x,b.quaternion.y,b.quaternion.z,b.quaternion.w));
+    const turn=Math.atan2(-e.nx,-e.nz)-Math.atan2(f.x,f.z);
+    _q2.setFromAxisAngle(UP,turn).multiply(_q1).normalize();
+    b.quaternion.set(_q2.x,_q2.y,_q2.z,_q2.w);
+    const vel=_v1.set(b.velocity.x,b.velocity.y,b.velocity.z).applyAxisAngle(UP,turn);
+    b.velocity.set(vel.x,vel.y,vel.z);
+    b.position.set(g.world.localX(x),y,g.world.localZ(z));
+    b.aabbNeedsUpdate=true;
+    v.syncPrev();
+    g.hud.message('Vrátenie do hernej mapy',2);
+  }
 }
+PlayBorder.AIR=new Set(['jet','heli','attack']);
+PlayBorder.AIR_TIME=15;
+PlayBorder.AIR_MARGIN=80;
 
 // =====================================================================
 //  PIEŠČANY V NOCI – hra je vždy v temnej noci: lampy, svetlá áut, žiariace okná a reklamy, bloom
@@ -14297,7 +14527,8 @@ Game.prototype.ensureLights = function () {
   if (this.lampLights) { for (const l of this.lampLights) { this.scene.remove(l); if (l.target) this.scene.remove(l.target); if (l.shadow && l.shadow.map) l.shadow.map.dispose(); } }
   this._lightsReady = true;
   this.lampLights = [];
-  // najbližšie lampy: reflektor nadol bez tieňovej mapy
+  // Pouličné lampy svietia cez svetelnú mriežku (01b_lampgrid.js). Tieto štyri svetlá
+  // používa len interiér OD Prior, inak majú nulovú silu.
   for (let i = 0; i < BALANCED.spotLights; i++) {
     const l = new THREE.SpotLight(0xffb066, 0, 46, 1.05, 0.65, 1.25);
     l.userData.spot = true; this.scene.add(l); this.scene.add(l.target); this.lampLights.push(l);
@@ -14347,11 +14578,13 @@ Game.prototype.lifeTick = function (dt) {
       this.flash.target.position.copy(cam).addScaledVector(f,12);
     }
   }
+  if (!LAMPGRID.ready) LAMPGRID.build(this);
+  LAMPGRID.U.uLgOrigin.value.set(gx0, gz0);
+  for (const l of this.lampLights) l.intensity = 0; // interiér Priora ich nastaví po tomto volaní
   this.lifeT = (this.lifeT || 0) - dt;
   if (this.lifeT > 0) return;
   this.lifeT = 0.3; this.lifeVis = true;
-  const N = this.lampLights.length, M = N + 16, best = this.nearLamps ||= [];
-  best.length=0;
+  LAMPGRID.sync(this);
   const ax = cam.x - gx0, az = cam.z - gz0;
   for (const t of this.nightTiles) {
     const bs = t.pools && t.pools.boundingSphere;
@@ -14359,70 +14592,37 @@ Game.prototype.lifeTick = function (dt) {
     if (bs) { const dx = bs.center.x - ax, dz = bs.center.z - az; near = dx * dx + dz * dz < (900 + bs.radius) ** 2; }
     if (t.pools) { t.pools.visible = near; }
     if (t.glow) t.glow.visible = near && t.tile.visible;
-    if (!near) continue;
-    const h = t.heads;
-    for (let i = 0; i < h.length; i += 2) {
-      const dx = h[i] - ax, dz = h[i + 1] - az, d2 = dx * dx + dz * dz;
-      if (d2 > 160 * 160) continue;
-      if (best.length===M && d2>=best[M-1].distance) continue;
-      // Úroveň terénu, farba aj intenzita patria konkrétnej lampe.
-      // Pred výberom vždy čítame živé heads vrátane zhodených lámp.
-      const cache=t.lampData ||= [];
-      const x=h[i],z=h[i+1],slot=i/2;
-      let lamp=cache[slot];
-      if(!lamp || lamp.x!==x || lamp.z!==z || lamp.height!==t.y){
-        const zone=Math.sin(Math.floor(x/81)*73.15+Math.floor(z/88)*21.6);
-        const ground=TERR.hObj(x,z), tall=t.y>10;
-        lamp=cache[slot]={x,z,height:t.y,ground,tall,distance:0,
-          power:tall?.24:.87+.2*Math.sin(x*.62+z*1.3),
-          color:tall?0xffedd6:zone>.5?0xd8eaff:zone<.05?0xffa04e:0xffd2a0,
-          halo:[x,t.y-.25+ground,z,zone>.5?0xbcd6ff:zone<.05?0xff9a3e:0xffc98a,tall?7:4.2]};
-      }
-      lamp.distance=d2;
-      let at=Math.min(best.length,M-1);
-      while(at>0 && best[at-1].distance>d2){best[at]=best[at-1];at--;}
-      best[at]=lamp;
+  }
+  // Lesk na oknách (16 lámp) a svetelná hmla okolo hlavíc (128 lámp): sila klesá
+  // so vzdialenosťou plynulo na nulu ešte pred hranicou výberu, preto lampa pri
+  // vstupe do výberu ani pri odchode z neho neblikne.
+  const best = this.nearLamps ||= [];
+  best.length = 0;
+  for (const l of LAMPGRID.lamps) {
+    if (!l.on) continue;
+    const d2 = (l.x - ax) ** 2 + (l.z - az) ** 2;
+    if (d2 < 320 * 320) { l.distance = d2; best.push(l); }
+  }
+  best.sort((p, q) => p.distance - q.distance);
+  const fade = (d2, edge) => { const d = Math.sqrt(d2), e = Math.sqrt(edge); return clamp((e - d) / (e * .35), 0, 1); };
+  if (this.facade?.halos) {
+    const halos = this.nearHalos ||= [], H = Math.min(128, best.length), edge = best.length > 128 ? best[128].distance : 320 * 320;
+    halos.length = 0;
+    for (let i = 0; i < H; i++) {
+      const b = best[i], f = fade(b.distance, edge);
+      if (f <= 0) break;
+      const zone = Math.sin(Math.floor(b.x / 81) * 73.15 + Math.floor(b.z / 88) * 21.6);
+      halos.push(b.src === 'centre' ? [b.x, b.y + .05, b.z, 0xffc98a, 1.25, f] : [b.x, b.y + .05, b.z, zone > .5 ? 0xbcd6ff : zone < .05 ? 0xff9a3e : 0xffc98a, b.tall ? 7 : 4.2, f]);
     }
-  }
-  const centre=this.city?.centre;
-  if(centre && ax>-4200 && ax<-3380 && az>300 && az<1560){
-    for(const light of centre.lights){
-      const [x,height,z,id]=light, d2=(x-ax)**2+(z-az)**2;
-      if(d2>=3025 || this.city.state[id] || (best.length===M && d2>=best[M-1].distance))continue;
-      const ground=TERR.hObj(x,z);
-      const lamp=light.lamp ||= {x,z,height,ground,color:0xffd2a0,tall:false,
-        power:id===CENTRE.arcade ? .092 : id===CENTRE.mall ? .205 : id===CENTRE.cinema ? .36 : .072,halo:[x,height-.25+ground,z,0xffc98a,1.25]};
-      lamp.distance=d2;
-      let at=Math.min(best.length,M-1);
-      while(at>0 && best[at-1].distance>d2){best[at]=best[at-1];at--;}
-      best[at]=lamp;
-    }
-  }
-  for(let i=0;i<N;i++){
-    const l=this.lampLights[i], b=best[i];
-    if(!b){l.intensity=0;continue;}
-    l.color.setHex(b.color);
-    l.position.set(b.x+gx0,b.height-.3+b.ground,b.z+gz0);
-    if(l.userData.spot){
-      l.intensity=b.tall?420:140; l.distance=b.tall?70:40;
-      l.target.position.set(l.position.x,b.ground,l.position.z);
-    }else{l.intensity=b.tall?260:80; l.distance=b.tall?55:30;}
-    l.intensity*=b.power;
-  }
-  if(this.facade?.halos){
-    const halos=this.nearHalos ||= [];
-    halos.length=Math.min(32,best.length);
-    for(let i=0;i<halos.length;i++)halos[i]=best[i].halo;
     this.facade.halos.set(halos);
   }
-  // ďalšie lampy svietia na fasády v shaderi (098p_facade.js: FAC_U), bez tieňov
   if (typeof FAC_U !== 'undefined') {
-    const P = FAC_U.uLampP.value, Cc = FAC_U.uLampC.value;
+    const P = FAC_U.uLampP.value, Cc = FAC_U.uLampC.value, edge = best.length > 16 ? best[16].distance : 320 * 320;
     for (let k = 0; k < 16; k++) {
-      const b = best[N + k];
+      const b = best[k];
       if (!b) { P[k].set(0, -999, 0, 0); continue; }
       Cc[k].setHex(b.color);
-      P[k].set(b.x,b.height-.3+b.ground,b.z,(b.tall?330:115)*b.power);
+      P[k].set(b.x, b.y, b.z, (b.tall ? 330 : 115) * b.power * fade(b.distance, edge));
     }
   }
 };
@@ -16185,8 +16385,7 @@ function facLampPatch(sh) {
       #endif
       vFacAbs = fp.xyz; if (facAlive() < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFacAbs; uniform float uNight;\n' + FAC_LAMP_GLSL)
-    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-      { vec3 facN = normalize((vec4(normal, 0.0) * viewMatrix).xyz); reflectedLight.directDiffuse += diffuseColor.rgb * facLamps(vFacAbs, facN) * uNight; }`);
+;
 }
 
 // ---------------------------------------------------------------- štýl budovy (typológia z kap. 5 promptu)
@@ -16698,6 +16897,7 @@ function facGlassMaterial(schoolWorld = null) {
 }
 
 // ---------------------------------------------------------------- svetelná hmla okolo lámp (halo), aditívne billboardy
+const FAC_HALOS = 128;
 class FacHalos {
   constructor(group) {
     const g = new THREE.PlaneGeometry(1, 1);
@@ -16706,13 +16906,13 @@ class FacHalos {
       vertexShader: `attribute vec3 aCol; varying vec2 vUv; varying vec3 vCol; void main() { vec4 c = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float s = length(instanceMatrix[0].xyz); vUv = position.xy; vCol = aCol; gl_Position = projectionMatrix * (c + vec4(position.xy * s, 0.0, 0.0)); }`,
       fragmentShader: `uniform float uWet; uniform float uNight; varying vec2 vUv; varying vec3 vCol; void main() { float d = length(vUv) * 2.0; float a = exp(-d * d * 4.0) * 0.35 + exp(-d * 9.0) * 0.5; gl_FragColor = vec4(vCol * a * (0.55 + 0.9 * uWet) * uNight, 1.0); }`,
     });
-    g.setAttribute('aCol', new THREE.InstancedBufferAttribute(new Float32Array(32 * 3), 3));
-    this.mesh = new THREE.InstancedMesh(g, this.mat, 32); this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; group.add(this.mesh);
+    g.setAttribute('aCol', new THREE.InstancedBufferAttribute(new Float32Array(FAC_HALOS * 3), 3));
+    this.mesh = new THREE.InstancedMesh(g, this.mat, FAC_HALOS); this.mesh.count = 0; this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; group.add(this.mesh);
     this.m4 = new THREE.Matrix4(); this.c = new THREE.Color();
   }
-  set(list) { // [ [x, y, z, colorHex, size], ... ] v absolútnych súradniciach
+  set(list) { // [ [x, y, z, colorHex, size, sila 0..1], ... ] v absolútnych súradniciach
     const a = this.mesh.geometry.attributes.aCol.array; let n = 0;
-    for (const [x, y, z, col, sz] of list) { if (n >= 32) break; this.m4.makeScale(sz, sz, sz).setPosition(x, y, z); this.mesh.setMatrixAt(n, this.m4); this.c.setHex(col); a[n * 3] = this.c.r; a[n * 3 + 1] = this.c.g; a[n * 3 + 2] = this.c.b; n++; }
+    for (const [x, y, z, col, sz, f = 1] of list) { if (n >= FAC_HALOS) break; this.m4.makeScale(sz, sz, sz).setPosition(x, y, z); this.mesh.setMatrixAt(n, this.m4); this.c.setHex(col).multiplyScalar(f); a[n * 3] = this.c.r; a[n * 3 + 1] = this.c.g; a[n * 3 + 2] = this.c.b; n++; }
     this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; this.mesh.geometry.attributes.aCol.needsUpdate = true;
   }
 }
@@ -28631,7 +28831,7 @@ try {
   }
   await __g.warmup(__prog);
   window.__game = __g;
-  window.__dbg = { physRay, CG, PDATA, THREE, Missile, Car, TrafficDriver, VEG_UNI, VEGT, TERR, ROAD_CLS, RaycastResult: CANNON.RaycastResult, inDistrict, PLAY_BORDER, INF, facStyle };
+  window.__dbg = { physRay, CG, PDATA, THREE, Missile, Car, TrafficDriver, VEG_UNI, VEGT, TERR, ROAD_CLS, RaycastResult: CANNON.RaycastResult, inDistrict, PLAY_BORDER, INF, facStyle, FAC_U };
   __el('start').classList.add('loaded');
   __g.loadedUI=true;
   window.dispatchEvent(new Event('city-ready'));

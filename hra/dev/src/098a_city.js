@@ -812,7 +812,7 @@ class City {
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.17 * (1.0 - uNight * 0.72) + nightGlow * (1.0 - vSt.b);')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.12, gGlass);')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (uWallNOn > 0.5 && gWallK > 0.5) { vec3 nm = texture2D(uWallN, gWallUV / 2.4).xyz * 2.0 - 1.0; nm.xy *= 0.6; vec3 upV = normalize(viewMatrix[1].xyz); vec3 tV = normalize(cross(upV, normal)); vec3 bV = cross(normal, tV); normal = normalize(tV * nm.x + bV * nm.y + normal * nm.z); }')
-        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n { vec3 facN = normalize((vec4(normal, 0.0) * viewMatrix).xyz); reflectedLight.directDiffuse += diffuseColor.rgb * facLamps(vAbsP, facN) * uNight; }');
+
     };
     const dmat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     dmat.onBeforeCompile = (sh) => vtx(sh);

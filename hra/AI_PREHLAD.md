@@ -32,6 +32,22 @@ Meranie spúšťaj z `dev` pri bežiacom HTTP serveri v priečinku hra. Nastav G
 
 ## Aktuálne rozšírenia
 
+- **Svetelná mriežka lámp (december 2026)** – `dev/src/01b_lampgrid.js`. Všetky pouličné lampy (≈ 435 vo V01 + svetlá centra) svietia v shaderi
+  na každú vzdialenosť, bez presúvania obmedzeného počtu svetiel Three.js za kamerou (to spôsobovalo rozsvecovanie a zhasínanie plôch
+  počas jazdy). Mriežka 16 m v absolútnych súradniciach sa zostaví raz pri prvom `lifeTick`. Bunka má zoznam lámp, ktorých dosah ju zasahuje
+  (medián 2, maximum ~25, strop 32). Fragment prejde len lampy svojej bunky a volá rovnakú `RE_Direct` ako svetlá Three.js. Výpočet sa doplní
+  do každého osvetľovaného materiálu háčikom na `THREE.Material.prototype.onBeforeCompile` (vlastné háčiky materiálov ostávajú, reťazenie
+  funguje). Súbor preto musí byť v builde hneď za `01_core.js`. Zhodené lampy (`098y_crash.js`) a zrútené budovy centra zhasnú cez
+  `LAMPGRID.sync`. Novú lampu stačí pridať do `game.nightTiles` pred prvým `lifeTick`. Štyri svetlá v `game.lampLights` slúžia len interiéru
+  OD Prior. Lesk lámp na oknách (`FAC_U`, 16 lámp) a svetelná hmla (`FacHalos`, 128 lámp) plynulo slabnú pred hranicou výberu.
+  Test: `VW=320 VH=180 LEN=210 node test/light-drive.js` porovná záber pred prepočtom svetiel a po ňom v rovnakej polohe kamery.
+- **Lietadlá za hranicou** – `dev/src/098l_border.js`: stíhačka, vrtuľníky a bitevník (`PlayBorder.AIR`) smú preletieť za hranicu. Správa odpočíta
+  15 s (`AIR_TIME`), potom `returnAircraft` presunie stroj 80 m (`AIR_MARGIN`) kolmo od úseku steny, cez ktorý vyletel, otočí ho nosom do mapy
+  so zachovaním rýchlosti, výšky nad zemou (vo vzduchu aspoň 40 m), klesania aj náklonu. Návrat do mapy pred uplynutím času odpočet zruší.
+  Pešo a v autách hranica blokuje ako doteraz. Test: `node test/air-border.js`.
+- **Dohľady detailu**: `098j_profiles.js` – detailný model auta ~80 m pri Full HD (`vehicle: 62`), detailné stromy 80 m, hustá tráva 18 m
+  a redšie trsy do 80 m (`grassFar`, plynulé prechody v shaderi). Textúry sa načítavajú všetky pri štarte, nestreamujú sa.
+
 - Povrchy po daždi sú v `098zz_surfaces.js`. Geometriu generuje `098s_roads.js`. Mláky, autá a voda používajú spoločnú nočnú panorámu `cityReflection()`. Vrstva 28 sa už osobitne nekreslí.
 - `098k_grove.js` dopĺňa rastliny z `098k_veg.js`. Kompaktná geometria z používateľových príloh je v `098k_meshdata.js`. Na bežné zostavenie stačí build.sh. Pri zmene modelov použi `tools/vegetation.py` s pôvodnými FBX podľa komentára v skripte.
 - V `hra/dev` spusti `node test/erosion.js` a `node test/grove.js`. Kontrolu hry cez HTTP s Playwrightom spustíš cez `GAME_URL=http://127.0.0.1:8080/ node test/environment.js`, prípadne doplň `--low`.
