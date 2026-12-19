@@ -63,9 +63,17 @@ Otvor [lokálnu hru](http://127.0.0.1:8118/). Hra sa k nemu pripája bez účtu,
 
 Server počúva na 127.0.0.1. Port nastavuje `PORT`, povolenú adresu `ORIGIN`. Pri nasadení na doménu použiješ HTTPS reverzný proxy s podporou WebSocket na ceste `/room` a rovnakú verejnú adresu v `ORIGIN`. Po zostavení hry reštartuj proces, pretože HTML číta pri spustení.
 
-V jednej miestnosti sa môže vidieť najviac 24 klientov. Zdieľajú polohy, mená, vzhľady postáv, pohyb, autá, stíhačky a vrtuľníky. Ostatní vidia aj vysunutý magnet a zavesené auto. Fyzika nákladu, premávka, polícia, poškodenie a zákazky bežia lokálne. V tomto režime nie je sieťové PvP ani hlas. Server prijíma postup z klienta a neoveruje splnenie úloh. Ide o vývojovú verziu pre dôveryhodných testerov. Prezývka v hre nie je doklad totožnosti. Pri súčasnom hraní na viacerých zariadeniach vyhráva posledný zápis. Pred verejnou súťažou treba presunúť rozhodovanie o odmenách na server.
+V jednej miestnosti sa môže vidieť najviac 24 klientov. Zdieľajú polohy, mená, vzhľady postáv, pohyb, autá, stíhačky a vrtuľníky. Ostatní vidia aj vysunutý magnet a zavesené auto. Fyzika nákladu, premávka, polícia, poškodenie a zákazky bežia lokálne. Hlasový chat nie je k dispozícii. Server prijíma postup z klienta a neoveruje splnenie úloh. Ide o vývojovú verziu pre dôveryhodných testerov. Prezývka v hre nie je doklad totožnosti. Pri súčasnom hraní na viacerých zariadeniach vyhráva posledný zápis. Pred verejnou súťažou treba presunúť rozhodovanie o odmenách na server.
+
+## Zásahy a zrážky v multiplayeri
+
+Pri streľbe z pušky a pištole sa strela testuje proti animovanému modelu postavy a krytu. Zásah hlavy má násobok 2,5. Vo vozidle schytá zásah vozidlo. Server kontroluje zbraň, kadenciu, smer, dosah a cieľ. Výpočet krytu a zdravia zostáva na klientoch, takže upraveným klientom nemožno úplne dôverovať.
+
+Node aj Cloudflare vyhodnocujú zrážky ovládaných vozidiel medzi sieťovými snímkami. Pri vzájomnej rýchlosti v smere nárazu aspoň 32 m/s (115,2 km/h) a potvrdenom priblížení vybuchnú obe vozidlá. Pri slabšom kontakte si odovzdajú impulz podľa hmotnosti. Na serveri treba nasadiť aj zdieľané súbory `server/combat.js` a `dev/src/098r_bounds.mjs`.
 
 ## Testy
+
+V priečinku `hra/dev` spusti proti lokálnemu Node serveru `GAME_URL=http://127.0.0.1:8118/ node test/combat.js`. Test používa Chromium a druhého klienta cez WebSocket.
 
 `node test/cityplay.js` v priečinku `hra/dev` spustí Chromium pomocou Playwrightu. Overí mobil, simulované doručenie, nákup a pristavenie kombi, prepnutie kamery a chôdzu. Predpokladá nainštalovaný Playwright, Chromium a závislosti z `dev/package.json`. Premenné `CHROMIUM`, `GAME_MODULES`, `GAME_URL` a `SHOTS` voliteľne určia cestu k prehliadaču, knižniciam, statickej hre a výstupným záberom. Test používa nový hosťovský kontext.
 

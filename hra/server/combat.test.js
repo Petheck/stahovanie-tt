@@ -38,7 +38,10 @@ test('bočné šuchnutie vo vysokej rýchlosti zmení iba normálovú rýchlosť
 });
 test('zásah overuje zbraň, polohu, život a kadenciu, ignoruje dodané poškodenie',()=>{
   const a=player('a',[0,0,0]),b=player('b',[0,0,10]),room=new Map([a,b]);
-  const hit=(at,w,time)=>combat(...a,{strike:{to:'b',at,w,damage:999}},room,time);
+  const hit=(at,w,time)=>{
+    combat(...a,{shot:{id:time,w,origin:[0,at[1],0],dir:[0,0,1]}},room,time);
+    combat(...a,{strike:{id:time,to:'b',at,w,damage:999}},room,time);
+  };
   hit([0,0,10],'pistol',100);
   hit([0,0,50],'rifle',200);
   hit([0,0,10],'rifle',300);
@@ -46,5 +49,5 @@ test('zásah overuje zbraň, polohu, život a kadenciu, ignoruje dodané poškod
   hit([0,.7,10],'rifle',400);
   b[1].current.dd=1;
   hit([0,0,10],'rifle',500);
-  assert.deepEqual(b[1].events.map(m=>m.wound.damage),[28,70]);
+  assert.deepEqual(b[1].events.filter(m=>m.wound).map(m=>m.wound.damage),[28,70]);
 });

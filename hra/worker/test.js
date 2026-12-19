@@ -48,7 +48,7 @@ test('Cloudflare: stránka, súbory, bez účtov, prezývky a dvaja hráči', { 
     const h = JSON.parse(hello);
     return [socket, h.id, h.n];
   };
-  const [a, id, nameA] = await joinRoom(' Šaňo<b>\u200b '), [b, , nameB] = await joinRoom('šaňob');
+  const [a, id, nameA] = await joinRoom(' Šaňo<b>\u200b '), [b, idB, nameB] = await joinRoom('šaňob');
   assert.equal(nameA, 'Šaňob'); assert.equal(nameB, 'šaňob2');
   const [c, , nameC] = await joinRoom(); assert.match(nameC, /^Hráč\d{4}$/); c.close();
   const [d, , nameD] = await joinRoom('x'.repeat(40) + 'šaňob'); assert.equal(nameD, 'x'.repeat(16)); d.close();
@@ -84,6 +84,24 @@ test('Cloudflare: stránka, súbory, bez účtov, prezývky a dvaja hráči', { 
     assert.equal(v.load?.r, i === 2 ? 'sedan' : undefined);
     assert.deepEqual(v.hook, i === 2 ? [0, -9, 0] : undefined);
   }
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const events=[];
+  b.on('message', raw => { const m=JSON.parse(raw); if(!m.players)events.push(m); });
+  await wait(100);
+  a.send(JSON.stringify({w:'rifle',p:[0,0,0]}));
+  b.send(JSON.stringify({p:[0,0,10]}));
+  await wait(150);
+  a.send(JSON.stringify({shot:{w:'rifle',id:1,origin:[0,.7,0],dir:[0,0,1]}}));
+  a.send(JSON.stringify({strike:{to:idB,id:1,w:'rifle',at:[0,.7,10]}}));
+  await wait(150);
+  assert.equal(events.find(m=>m.wound)?.wound.damage,70);
+  const car={t:'car',q:[0,0,0,1],ride:9,vel:[0,0,0]};
+  b.send(JSON.stringify({p:[0,0,10],v:car}));
+  a.send(JSON.stringify({p:[0,0,3],v:{...car,vel:[0,0,40]}}));
+  await wait(200);
+  a.send(JSON.stringify({p:[0,0,7],v:{...car,vel:[0,0,40]}}));
+  await wait(200);
+  assert.equal(events.find(m=>m.impact)?.impact.blast,true);
   a.close(); await once(a, 'close');
   await next((p) => p.length === 0);
 

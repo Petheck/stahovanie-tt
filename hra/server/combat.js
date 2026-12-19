@@ -113,13 +113,39 @@ const weapons=new Map([['rifle',[28,75,400]],['pistol',[34,125,400]],['knife',[3
 // Hlásenie neobsahuje poškodenie. Server overí cieľ, dosah a kadenciu.
 // Geometria mesta a animované modely sú dostupné iba na klientovi.
 export function combat(ws,peer,data,entries,now=Date.now()){
-  if(!data?.strike)return false;
-  const h=data.strike, shooter=peer.current;
-  if(!shooter||shooter.dd||shooter.v||!valid(h.at)||typeof h.to!=='string'||now<peer.nextHit)return true;
-  const weapon=weapons.get(shooter.w);
-  if(!weapon||h.w!==shooter.w)return true;
+  if(!data?.strike&&!data?.shot)return false;
+  const shooter=peer.current;
+  if(!shooter||shooter.dd||shooter.v)return true;
+  if(data.shot){
+    const shot=data.shot, weapon=weapons.get(shot.w);
+    if(!weapon||shot.w!==shooter.w||weapon[2]<3||now<peer.nextShot)return true;
+    if(!Number.isSafeInteger(shot.id)||!valid(shot.origin)||!valid(shot.dir))return true;
+    if(Math.hypot(...sub(shot.origin,shooter.p))>3||Math.abs(dot(shot.dir,shot.dir)-1)>.001)return true;
+    peer.nextShot=now+weapon[1];
+    peer.rounds=(peer.rounds||[]).filter(r=>r.until>now).slice(-9);
+    const round={id:shot.id,w:shot.w,origin:shot.origin,dir:shot.dir};
+    peer.rounds.push({...round,until:now+850});
+    for(const [other,p] of entries){
+      if(other!==ws&&p.current&&Math.hypot(...sub(p.current.p,shooter.p))<400)send(other,{gunfire:round});
+    }
+    return true;
+  }
+  const h=data.strike;
+  if(!valid(h.at)||typeof h.to!=='string')return true;
+  const weapon=weapons.get(h.w);
+  if(!weapon)return true;
   const [damage,cooldown,range]=weapon;
-  if(Math.hypot(...sub(h.at,shooter.p))>range+1)return true;
+  if(range>3){
+    const index=peer.rounds?.findIndex(r=>r.id===h.id && r.w===h.w && r.until>=now)??-1;
+    if(index<0)return true;
+    const [round]=peer.rounds.splice(index,1);
+    const travel=sub(h.at,round.origin), distance=dot(travel,round.dir);
+    // Odchýlka zvislo zahŕňa pokles strely vplyvom gravitácie.
+    if(distance<0||distance>range||Math.hypot(...sub(travel,mul(round.dir,distance)))>.5)return true;
+  }else{
+    if(shooter.w!==h.w||now<peer.nextHit||Math.hypot(...sub(h.at,shooter.p))>range)return true;
+    peer.nextHit=now+cooldown;
+  }
   for(const [target,other] of entries){
     if(other.id!==h.to||target===ws)continue;
     const victim=other.current;
@@ -129,7 +155,6 @@ export function combat(ws,peer,data,entries,now=Date.now()){
     const size=!victim.v?1.15:victim.v.t==='car'?3:9;
     if(Math.hypot(...offset)>size+margin)return true;
     const head=!victim.v&&offset[1]>.55&&offset[1]<1.1&&range>3;
-    peer.nextHit=now+cooldown;
     send(target,{wound:{from:peer.id,damage:Math.round(damage*(head?2.5:1)),ride:victim.v?.ride,veh:!!victim.v}});
     send(ws,{confirmed:true,head});
     return true;

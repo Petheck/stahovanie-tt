@@ -149,7 +149,7 @@ room.on('connection',ws=>{
   ws.on('message',(msg,binary)=>{
     if(binary||msg.length>4096)return;
     let data;try{data=JSON.parse(msg);}catch{ws.close(1007);return;}
-    if(data?.strike)return combat(ws,ws,data,members());
+    if(data?.strike||data?.shot)return combat(ws,ws,data,members());
     // chat: rozošle sa hneď všetkým, najviac jedna správa za 0,7 s
     if(data&&typeof data.chat==='string'){
       const t=data.chat.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g,'').trim().slice(0,160);

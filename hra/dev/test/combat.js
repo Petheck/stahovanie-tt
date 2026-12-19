@@ -47,8 +47,28 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     await shot(0,.73);await sleep(180);
     console.log('hits',messages);
     assert.deepEqual(messages.filter(m=>m.wound).map(m=>m.wound.damage),[28,70]);
+    // Skutočná herná zbraň s vypnutým rozptylom pre opakovateľný test.
+    await page.evaluate(()=>{
+      const p=g.player;
+      p.model.root.position.copy(p.renderPos);p.model.root.position.y-=.9;
+      p.weapon.bloom=p.weapon.spread=p.weapon.aimSpread=0;
+      g.camera.position.copy(p.renderPos);g.camera.position.y+=.25;
+      g.camera.quaternion.identity();g.camera.updateMatrixWorld(true);
+      p.fire();g.projectiles.update(1/60);
+    });
+    await sleep(180);
+    assert.equal(messages.filter(m=>m.wound).length,3);
+    await page.evaluate(()=>{
+      const body=g.vehicles.find(v=>v.type==='car'&&v.body.world).body;
+      body.position.copy(g.player.body.position);body.position.z-=3;body.position.y+=.35;
+      body.quaternion.set(0,0,0,1);body.aabbNeedsUpdate=true;g.physics.broadphase.dirty=true;
+    });
+    await shot(0,.25);await sleep(180);
+    assert.equal(messages.filter(m=>m.wound).length,3,'kryt musí zastaviť strelu');
+    console.log('fire and cover OK');
     for(let i=0;i<3;i++){
-      bot.send(JSON.stringify({strike:{to:me.id,at:[me.x,100.73,me.z],w:'rifle',veh:false}}));
+      bot.send(JSON.stringify({shot:{id:i,w:'rifle',origin:[me.x,100.73,me.z-6],dir:[0,0,1]}}));
+      bot.send(JSON.stringify({strike:{id:i,to:me.id,at:[me.x,100.73,me.z],w:'rifle',veh:false}}));
       await sleep(130);
     }
     assert(await page.evaluate(()=>g.player.dead));

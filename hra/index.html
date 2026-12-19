@@ -3570,6 +3570,11 @@ class Projectiles {
     p.ownerBody = opts.ownerBody || null;
     p.ownerChar = opts.ownerChar || null;
     p.mpWeapon = kind==='bullet' && p.ownerChar===game.player ? game.player.weapon.key : null;
+    if(p.mpWeapon && MP.room?.shot){
+      p.mpId=++MP.seq;
+      MP.room.shot({id:p.mpId,w:p.mpWeapon,dir:vel.clone().normalize().toArray(),
+        origin:[game.world.absX(pos.x),pos.y,game.world.absZ(pos.z)]});
+    }
     p.tracer = opts.tracer !== undefined ? opts.tracer : true;
     p.grav = opts.grav !== undefined ? opts.grav : (kind === 'bullet' ? 0.3 : 1);
     p.radius = opts.radius || 0; p.impulse = opts.impulse || 0; p.size = opts.size || 1;
@@ -3609,7 +3614,7 @@ class Projectiles {
       const ch = segCharacterHit(p.prev, p.pos, p.team === 'neutral' ? null : p.team, p.ownerChar);
       let done = false;
       // Použi skutočný úsek dráhy po rozptyle a gravitácii. Kryt zastaví strelu.
-      if (p.mpWeapon && mpTrace(p.prev,p.pos,Math.min(hit?.dist??Infinity,ch?ch.point.distanceTo(p.prev):Infinity),p.mpWeapon)) {
+      if (p.mpWeapon && mpTrace(p.prev,p.pos,Math.min(hit?.dist??Infinity,ch?ch.point.distanceTo(p.prev):Infinity),p.mpWeapon,p.mpId)) {
         done = true;
       } else if (ch && (!hit || ch.point.distanceTo(p.prev) < hit.dist)) {
         this._hitChar(p, ch); done = true;
@@ -17718,12 +17723,12 @@ const mpFleet = [
     [w*.36,(h-belt)/2,l*.235,(h+belt)/2-base,.24]]};
 });
 const mpHulls = {
-  sedan:{mass:1600,boxes:[[.88,.4,2.3,-.12,0],[.78,.22,1,.52,.3]]},
-  jeep:{mass:1900,boxes:[[.95,.42,2.15,.25,0],[.85,.35,.9,.95,.35]]},
+  sedan:{mass:1350,boxes:[[.88,.4,2.3,-.12,0],[.78,.22,1,.52,.3]]},
+  jeep:{mass:1800,boxes:[[.95,.42,2.15,.25,0],[.85,.35,.9,.95,.35]]},
   tank:{mass:50000,boxes:[[1.8,.55,4,.2,0],[1.3,.42,1.7,1.17,.3]]},
   jet:{mass:12000,boxes:[[.85,.72,5.6,0,-1.6],[.6,.4,1.9,.3,5.6],[5.3,.12,1.7,-.1,1.2],[.08,1.2,1.1,1.6,5.8]]},
   heli:{mass:15000,boxes:[[1.35,1.35,7.2,.1,0],[.8,1,1.3,1.7,5.4]]},
-  attack:{mass:6000,boxes:[[.7,.9,3.4,.1,-.6],[.25,.4,2.8,.5,5.2]]}
+  attack:{mass:6200,boxes:[[.7,.9,3.4,.1,-.6],[.25,.4,2.8,.5,5.2]]}
 };
 export function mpHull(v){
   if(v.t==='car')return v.r==='sedan' ? mpFleet[v.m] || mpHulls.sedan : mpHulls.jeep;
@@ -17748,6 +17753,8 @@ function cityConnect(g,status){
       socket.send(data);
       repeated=last===data;
       last=data;sent=now;
+    },shot(shot){
+      if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({shot}));
     },strike(h){
       if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({strike:h}));
     },chat(t){
@@ -18021,7 +18028,7 @@ class RemotePlayer {
 }
 const mpCast=new THREE.Raycaster(),mpIntersections=[],mpRay=new THREE.Ray(),mpLocalRay=new THREE.Ray();
 const mpCenter=new THREE.Vector3(),mpPoint=new THREE.Vector3(),mpBox=new THREE.Box3(),mpInverse=new THREE.Quaternion();
-function mpTrace(from,to,limit,weapon){
+function mpTrace(from,to,limit,weapon,id){
   if(!MP.room||!MP.peers.size)return null;
   mpRay.origin.copy(from);mpRay.direction.subVectors(to,from);
   let nearest=Math.min(limit,mpRay.direction.length()),target=null;
@@ -18034,7 +18041,7 @@ function mpTrace(from,to,limit,weapon){
   const point=mpRay.at(nearest,new THREE.Vector3());
   if(!weapon)return point; // iba zameranie v tretej osobe
   if(MP.room.strike){
-    MP.room.strike({to:target.peer,w:weapon,veh:!!target.veh,ride:target.veh?.ride,
+    MP.room.strike({id,to:target.peer,w:weapon,veh:!!target.veh,ride:target.veh?.ride,
       at:[game.world.absX(point.x),point.y,game.world.absZ(point.z)]});
   }else{
     const w=game.player.weapons.find(w=>w.key===weapon);
@@ -18046,7 +18053,12 @@ function mpTrace(from,to,limit,weapon){
 
 function mpCombatMessage(g,msg){
   const p=g.player,v=p.inVehicle;
-  if(msg.confirmed){
+  if(msg.gunfire){
+    const shot=msg.gunfire,[x,y,z]=shot.origin;
+    const origin=new THREE.Vector3(g.world.localX(x),y,g.world.localZ(z));
+    g.effects.flash(origin,new THREE.Vector3(...shot.dir),.5);
+    g.audio.shot(origin,shot.w);
+  }else if(msg.confirmed){
     g.hud.hitMarker();
     if(msg.head)g.audio.ui(1500,.05,'square',.06);
   }else if(msg.wound){

@@ -16,6 +16,8 @@ function cityConnect(g,status){
       socket.send(data);
       repeated=last===data;
       last=data;sent=now;
+    },shot(shot){
+      if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({shot}));
     },strike(h){
       if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({strike:h}));
     },chat(t){
@@ -289,7 +291,7 @@ class RemotePlayer {
 }
 const mpCast=new THREE.Raycaster(),mpIntersections=[],mpRay=new THREE.Ray(),mpLocalRay=new THREE.Ray();
 const mpCenter=new THREE.Vector3(),mpPoint=new THREE.Vector3(),mpBox=new THREE.Box3(),mpInverse=new THREE.Quaternion();
-function mpTrace(from,to,limit,weapon){
+function mpTrace(from,to,limit,weapon,id){
   if(!MP.room||!MP.peers.size)return null;
   mpRay.origin.copy(from);mpRay.direction.subVectors(to,from);
   let nearest=Math.min(limit,mpRay.direction.length()),target=null;
@@ -302,7 +304,7 @@ function mpTrace(from,to,limit,weapon){
   const point=mpRay.at(nearest,new THREE.Vector3());
   if(!weapon)return point; // iba zameranie v tretej osobe
   if(MP.room.strike){
-    MP.room.strike({to:target.peer,w:weapon,veh:!!target.veh,ride:target.veh?.ride,
+    MP.room.strike({id,to:target.peer,w:weapon,veh:!!target.veh,ride:target.veh?.ride,
       at:[game.world.absX(point.x),point.y,game.world.absZ(point.z)]});
   }else{
     const w=game.player.weapons.find(w=>w.key===weapon);
@@ -314,7 +316,12 @@ function mpTrace(from,to,limit,weapon){
 
 function mpCombatMessage(g,msg){
   const p=g.player,v=p.inVehicle;
-  if(msg.confirmed){
+  if(msg.gunfire){
+    const shot=msg.gunfire,[x,y,z]=shot.origin;
+    const origin=new THREE.Vector3(g.world.localX(x),y,g.world.localZ(z));
+    g.effects.flash(origin,new THREE.Vector3(...shot.dir),.5);
+    g.audio.shot(origin,shot.w);
+  }else if(msg.confirmed){
     g.hud.hitMarker();
     if(msg.head)g.audio.ui(1500,.05,'square',.06);
   }else if(msg.wound){
