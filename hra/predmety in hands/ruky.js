@@ -534,8 +534,8 @@ const HANDS=(()=>{
       const {hip,offset}=V.items[key].userData;
       gun.position.copy(hip).lerp(v(0,long?-.135:-.101,long?-.369:-.368),a);
       gun.position.z+=kick*.028;
-      // Pri voľnom držaní AK predĺžená os mieridiel smeruje ku krížiku.
-      const hipPitch=long ? .064*(1-a)*(1-tilt) : 0;
+      // Os hlavne AK (y = 0,069 m) pretína stred obrazu pri vytočení o 0,20 rad.
+      const hipPitch=long ? 0.142240*(1-a)*(1-tilt) : 0;
       gun.rotation.set(hipPitch+(long?.046:.097)*kick+.26*tilt,.20*(1-a)+tilt*.35,-.6*tilt+.031*kick);
       V.props[key].trigger.rotation.x=.31-.48*V.squeeze;
       V.props[key].trigger.position.z=-.037+.003*V.squeeze;
