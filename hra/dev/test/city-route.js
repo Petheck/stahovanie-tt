@@ -12,8 +12,9 @@ process.env.INIT+=';let seed=12345;Math.random=()=>((seed=Math.imul(seed,1664525
     await page.evaluate(()=>{window.__game.testMode=true;});
     await page.click('#startbtn');
     const district=process.env.DISTRICT==='1';
-    const setup=await page.evaluate(district=>{
-      const g=window.__game, [x,z]=district?[-3486,-107]:window.__dbg.PDATA.spawn;
+    const approach=process.env.APPROACH;
+    const setup=await page.evaluate(([district,approach])=>{
+      const g=window.__game, [x,z]=approach==='west'?[-1690.5,249.5]:approach==='east'?[-1490,544]:district?[-3486,-107]:window.__dbg.PDATA.spawn;
       g.god=true;
       const car=g.vehicles.find(v=>v.parked&&v.spec);
       g.enterVehicle(car);
@@ -31,9 +32,9 @@ process.env.INIT+=';let seed=12345;Math.random=()=>((seed=Math.imul(seed,1664525
       window.routeTest={car,path,length};
       g.renderer.info.autoReset=false;
       return {x,z,end:points.slice(-2),length,car:car.name};
-    },district);
+    },[district,approach]);
     console.log(setup);
-    assert(setup.length>2000&&Math.hypot(setup.end[0]+1440,setup.end[1]-180)<1);
+    assert(setup.length>(approach?180:2000)&&Math.hypot(setup.end[0]+1440,setup.end[1]-180)<1);
     for(let leg=0;leg<Number(process.env.LEGS||4);leg++){
       const result=await page.evaluate(reverse=>{
         const {car,path,length}=window.routeTest,g=window.__game,b=car.body;

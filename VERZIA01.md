@@ -44,7 +44,7 @@ Od vrátnice choď 38 m po priečnu cestu. **Vľavo sú tanky a za nimi vrtuľn�
 |---|---|---|
 | Letisková | vetvy od (−1645, 241,5) a (−1501, 518) | Dva oblúky sa spájajú pri (−1484, 180) pred bránou. |
 | Kontrolný bod | −1420, 180 | Dva pruhy s pohyblivými závorami. Odbočenie na obe strany pri x = −1382. |
-| Garáže | x = −1356, z = 115, 101, 87 | Tri prejazdné státia s tankami otočenými k vnútornému rozcestiu. |
+| Garáže | x = −1356, z = 115, 101, 87 | Tri prejazdné státia T1 až T3 s tankami otočenými k vnútornému rozcestiu. |
 | H1 až H3 | x = −1356, −1296, −1236 pri z = 34 | Dva Byvoly, Osa a vozidlá na nácvik práce s navijakom. |
 | A1 až A4 | x = −1356, −1276, −1196, −1116 pri z = 274 | Štyri hangáre. Stíhačky stoja pri z = 256. |
 | B1 a B2 | −976, 338 a −854, 338 | Servisné haly. Štvormotorové lietadlo na (−976, 244) je statický model. |
@@ -104,6 +104,8 @@ SHOTS=out/zakladna node test/campus.js
 node test/airfield.js
 node test/flight-controls.js
 DISTRICT=1 LEGS=2 node test/city-route.js
+DISTRICT=1 LEGS=2 APPROACH=west node test/city-route.js
+DISTRICT=1 LEGS=2 APPROACH=east node test/city-route.js
 ```
 
 Testy kontrolujú mapu, výber cieľa, hranicu, závory, počet hangárov a stíhačiek a vykreslenie areálu. Test `airfield.js` kontroluje aj navijak, rolovanie, vzlet z pokoja a výjazd tanku z garáže. Test trasy presúva auto po GPS a sleduje kontakty so stromami a obrubníkmi. Zábery z prehliadača sú v `out/`. Pri `DAY=1` použije `campus.js` vývojové denné svetlo iba na kontrolu geometrie. Staršie testy centra alebo policajných hliadok vychádzajú zo širšej mapy alebo zapnutej AI a neurčujú rozsah verzie 01.

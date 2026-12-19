@@ -411,9 +411,9 @@ class Minimap {
     c.width = BASE.maxX - BASE.minX + m * 2; c.height = BASE.maxZ - BASE.minZ + m * 2;
     const g = c.getContext('2d');
     g.translate(-this.ox, -this.oz);
-    const colors = this.colors = { truck: '#55603a', runway: '#5d5f60', taxi: '#4a4c4e', apron: '#8e8c86', road: '#4b4c4f', yard: '#55565a', building: '#c9b98f', hangar: '#9aa3a8', container: '#b0623f', tower: '#d6c48c', tank: '#e8e6e0', wall: '#a8956a', helipad: '#3d4044' };
+    const colors = this.colors = { truck: '#55603a', runway: '#5d5f60', taxi: '#4a4c4e', apron: '#8e8c86', road: '#4b4c4f', yard: '#55565a', building: '#c9b98f', hangar: '#9aa3a8', container: '#b0623f', tower: '#d6c48c', tank: '#e8e6e0', wall: '#a8956a', helipad: '#3d4044', aircraft: '#d8dce2' };
     g.fillStyle = 'rgba(70,90,50,0.35)'; g.fillRect(BASE.minX, BASE.minZ, BASE.maxX - BASE.minX, BASE.maxZ - BASE.minZ);
-    const order = ['road', 'yard', 'taxi', 'apron', 'runway', 'helipad', 'wall', 'container', 'truck', 'tank', 'tower', 'building', 'hangar'];
+    const order = ['yard', 'apron', 'road', 'taxi', 'runway', 'helipad', 'wall', 'container', 'truck', 'tank', 'tower', 'building', 'hangar', 'aircraft'];
     this.outer = base.outerShapes || [];
     for (const type of order) for (const s of base.mapShapes) {
       if (s.type !== type) continue;

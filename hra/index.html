@@ -1123,7 +1123,7 @@ function buildMaterials() {
   MAT.camoTan = std({ map: TEX.camoTan, flatShading: true, roughness: 0.8 });
   MAT.enemyGrey = std({ color: 0x4a4f55, flatShading: true, roughness: 0.6, metalness: 0.3 });
   MAT.fence = std({ map: TEX.fence, transparent: false, alphaTest: 0.5, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.5 });
-  MAT.hpad = std({ map: TEX.hpad, roughness: 0.9 });
+  MAT.hpad = std({ map: TEX.hpad, roughness: 0.9, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 });
   MAT.paintLine = std({ color: 0xf0f0e8, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   MAT.paintYellowLine = std({ color: 0xe0b520, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   MAT.lightWhite = new THREE.MeshBasicMaterial({ color: 0xfff6d8 });
@@ -1905,14 +1905,14 @@ function airfieldAtlas() {
     'A1   /   SOKOL','A2   /   SOKOL','A3   /   SOKOL','A4   /   POHOTOVOSŤ',
     'H1   /   BYVOL','H2   /   OSA','H3   /   BYVOL','DRÁHA   01 – 19','TWR   •   118.70',
     'TECHNICKÁ SLUŽBA','VELITEĽSTVO','PALIVO   /   JET A–1','VÝDAJ NÁKLADU','STÍHAČKY   →',
-    '←   TANKY','←   VRTUĽNÍKY','KONTROLA   •   30','B1   /   B2','B3   /   B4',
-    'VÝJAZD   →','POZOR   •   ROTORY','STRÁŽ','NO STEP','', '01   →', '←   19',AIRFIELD_NAME,'VSTUP   01','VÝJAZD','VRÁTNICA'];
+    '←   TANKY','←   VRTUĽNÍKY','KONTROLA   •   30','T1   /   TANKY','T2   /   TANKY',
+    'T3   /   TANKY','POZOR   •   ROTORY','STRÁŽ','NO STEP','', '01   →', '←   19',AIRFIELD_NAME,'VSTUP   01','VÝJAZD','VRÁTNICA'];
   const map = canvasTex(2048,(g,w,h)=>{
     let seed = 716;
     const rnd = () => (seed = Math.imul(1664525,seed)+1013904223 >>> 0) / 4294967296;
     signs.forEach((s,i)=>{
       g.save(); g.translate((i%2)*1024,Math.floor(i/2)*128);
-      const red = [1,9,13,22].includes(i), amber = [14,15,16,17,18,21,24,26,27].includes(i);
+      const red = [1,9,13,22].includes(i), amber = [14,15,16,17,18,19,20,21,24,26,27].includes(i);
       g.fillStyle = red ? '#882c20' : amber ? '#e5aa37' : '#263635'; g.fillRect(0,0,1024,128);
       const fg = amber ? '#1a1b19' : '#ebeada';
       g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(10,9,1004,110);
@@ -2102,7 +2102,7 @@ Base.prototype.buildAirfield = function () {
       for(let j=0;j<6;j++)mark(x+side*16,214+j*2.35,3.3,.23,M.paintYellowLine,.073,side*.67);
     }
   }
-  for(const [x,z] of ARMOUR)plate(16,x-11.14,6.42,z,11,1.04,-PI/2);
+  for(const [i,[x,z]] of ARMOUR.entries())plate(19+i,x-11.14,6.42,z,11,1.04,-PI/2);
   // Letecká preprava. Zapustené svetlá, ochranné pásy, palety s upínacími pásmi.
   this.helipads.forEach(({x,z},i)=>{
     board(6+i,x,z-21,0,6,.86,1.16);
@@ -6375,9 +6375,9 @@ class Minimap {
     c.width = BASE.maxX - BASE.minX + m * 2; c.height = BASE.maxZ - BASE.minZ + m * 2;
     const g = c.getContext('2d');
     g.translate(-this.ox, -this.oz);
-    const colors = this.colors = { truck: '#55603a', runway: '#5d5f60', taxi: '#4a4c4e', apron: '#8e8c86', road: '#4b4c4f', yard: '#55565a', building: '#c9b98f', hangar: '#9aa3a8', container: '#b0623f', tower: '#d6c48c', tank: '#e8e6e0', wall: '#a8956a', helipad: '#3d4044' };
+    const colors = this.colors = { truck: '#55603a', runway: '#5d5f60', taxi: '#4a4c4e', apron: '#8e8c86', road: '#4b4c4f', yard: '#55565a', building: '#c9b98f', hangar: '#9aa3a8', container: '#b0623f', tower: '#d6c48c', tank: '#e8e6e0', wall: '#a8956a', helipad: '#3d4044', aircraft: '#d8dce2' };
     g.fillStyle = 'rgba(70,90,50,0.35)'; g.fillRect(BASE.minX, BASE.minZ, BASE.maxX - BASE.minX, BASE.maxZ - BASE.minZ);
-    const order = ['road', 'yard', 'taxi', 'apron', 'runway', 'helipad', 'wall', 'container', 'truck', 'tank', 'tower', 'building', 'hangar'];
+    const order = ['yard', 'apron', 'road', 'taxi', 'runway', 'helipad', 'wall', 'container', 'truck', 'tank', 'tower', 'building', 'hangar', 'aircraft'];
     this.outer = base.outerShapes || [];
     for (const type of order) for (const s of base.mapShapes) {
       if (s.type !== type) continue;
