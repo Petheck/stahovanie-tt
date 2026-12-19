@@ -27613,12 +27613,36 @@ function pauseMenuInit(g) {
   let shownAt = 0;
   new MutationObserver(() => { if (!root.classList.contains('hidden')) { shownAt = performance.now(); info(); } }).observe(root, { attributes: true, attributeFilter: ['class'] });
   setInterval(() => { if (!root.classList.contains('hidden')) info(); }, 1000);
+  // Esc otvára aj zatvára menu jedným stlačením. Prehliadač nedovolí zamknúť myš priamo z klávesy Esc,
+  // preto sa hra po zatvorení hneď rozbehne a myš sa zamkne pri najbližšom kliknutí alebo klávese.
+  const openMenu = () => { g.paused = true; g.audio.setVolume(0); root.classList.remove('hidden'); };
+  const closeMenu = () => {
+    root.classList.add('hidden'); g.paused = false; g.audio.setVolume(g.settings.volume);
+    g.input.keys.clear(); g.input.lock();
+    setTimeout(() => { if (g.started && !g.input.locked && !g.paused && !g.overlay) g.hud.message('Klikni myšou a môžeš sa znova rozhliadať', 3); }, 250);
+  };
+  const relock = (e) => {
+    if (!g.started || g.input.locked || g.paused || g.overlay || g.player?.dead || !root.classList.contains('hidden')) return;
+    if (e.type === 'keydown' && e.code === 'Escape') return;
+    if (e.type === 'mousedown' && e.target.closest && e.target.closest('#phone,#bigmap,#help,#pause,button,input,select')) return;
+    g.input.lock();
+  };
+  window.addEventListener('mousedown', relock, true);
+  window.addEventListener('keydown', relock, true);
   window.addEventListener('keydown', (e) => {
-    if (root.classList.contains('hidden') || g.overlay) return;
+    if (!g.started || g.overlay || g.player?.dead) return;
+    const open = !root.classList.contains('hidden');
+    if (e.code === 'Escape' && !e.repeat) {
+      if (open) { if (performance.now() - shownAt > 250) { e.preventDefault(); closeMenu(); } }
+      else if (!g.input.locked) { e.preventDefault(); openMenu(); }
+      return;
+    }
+    if (!open) return;
     if (e.code === 'ArrowRight' || e.code === 'KeyE') { e.preventDefault(); show(cur + 1); }
     else if (e.code === 'ArrowLeft' || e.code === 'KeyQ') { e.preventDefault(); show(cur - 1); }
-    else if ((e.code === 'Escape' || e.code === 'Enter') && performance.now() - shownAt > 400) { e.preventDefault(); g.input.lock(); }
+    else if (e.code === 'Enter' && performance.now() - shownAt > 250) { e.preventDefault(); closeMenu(); }
   });
+  const res = $('btnResume'); if (res) res.onclick = closeMenu;
 }
 window.addEventListener('city-ready', () => { try { if (window.__game) pauseMenuInit(window.__game); } catch (e) { console.warn('menu pauzy', e); } });
 
