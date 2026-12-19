@@ -20,9 +20,8 @@ process.env.INIT+=';let seed=12345;Math.random=()=>((seed=Math.imul(seed,1664525
     await page.waitForFunction(()=>g.started && g.pbrState!=='loading');
     const result=await page.evaluate(()=>{
       const pos=g.player.body.position;
-      pos.set(g.world.localX(-3590.18),1.2,g.world.localZ(1252.12));
+      // Štart pri stanici vo vnútri hrateľnej oblasti V01.
       g.player.body.velocity.setZero();
-      g.cameraRig.yaw=Math.atan2(121,-65.5);
       g.cameraRig.pitch=-.22;
       window.advance=n=>{for(let i=0;i<n;i++){g.frame(1/60);g.input.endFrame();}};
       advance(48);
