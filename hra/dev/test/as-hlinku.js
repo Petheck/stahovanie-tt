@@ -21,14 +21,22 @@ process.env.INIT='let seed=12345;Math.random=()=>((seed=Math.imul(seed,1664525)+
     }
     const gates=[-1.98,19.5].map(s=>[-.47,0,.47].every(dx=>!hit(s+dx,47,31.9)));
     const parked=[7.8,25.4,40.5].map(s=>hit(s,24,16));
-    return {gates,parked,bufet:hit(14.5,44,37),bays:g.city.bays.filter(b=>b.station).length,
+    // Ploty majú vlastné kolízie mimo station.bodies. Kontroluj aj úseky pri tabuľke.
+    const S=g.plots.secs;
+    let fences=0;
+    for(let i=0;i<S.t.length;i++){
+      if(Math.abs(S.x1[i]-B.o[0])>60||Math.abs(S.z1[i]-B.o[1])>60)continue;
+      const [x,z]=B.L((S.x1[i]+S.x2[i])/2,(S.z1[i]+S.z2[i])/2);
+      if(x>-5.9&&x<6.65&&z>32&&z<41)fences++;
+    }
+    return {gates,parked,fences,bufet:hit(14.5,44,37),bays:g.city.bays.filter(b=>b.station).length,
       replaced:[9698,9699].every(i=>g.city.heroSkip.has(i)&&!g.city.rCnt[i])};
   });
   console.log(data);
   const dir=__dirname+'/../out/'+(process.env.LABEL||'as');
   fs.mkdirSync(dir,{recursive:true});
   fs.writeFileSync(dir+'/data.json',JSON.stringify(data));
-  for(const a of [['top',11,76,44,11,0,43.99,83],['street',13,2.65,76,15,3.8,37,90],['detail',3,1.7,57,3,2,36,88],['bus',16,1.8,28,21,1.6,19,97],['entrance',-2,1.8,50,-2,2.25,37,96],['night',13,2.65,76,15,3.8,37,90]]){
+  for(const a of [['bikes',-13,1.05,44,-13,.72,39.65,95],['board',-2,1.58,41,-4,1.4,36,73],['top',11,76,44,11,0,43.99,83],['street',13,2.65,76,15,3.8,37,90],['detail',3,1.7,57,3,2,36,88],['bus',16,1.8,28,21,1.6,19,97],['entrance',-2,1.8,50,-2,2.25,37,96],['night',13,2.65,76,15,3.8,37,90]]){
    const img=await page.evaluate(([name,s,h,d,ts,th,td,fov])=>{
     const g=window.__game,B=g.station.B,[x,z]=B.W(s,d),[tx,tz]=B.W(ts,td);
     g.setTimeRaw(name==='night'?22:13.5);
@@ -42,6 +50,7 @@ process.env.INIT='let seed=12345;Math.random=()=>((seed=Math.imul(seed,1664525)+
    },a);
    fs.writeFileSync(dir+'/'+a[0]+'.jpg',Buffer.from(img.split(',')[1],'base64'));console.log(a[0]);
   }
+  assert.equal(data.fences,0);
   assert(data.gates.every(Boolean)&&data.parked.every(Boolean)&&data.bufet&&data.replaced&&data.bays>=4);
   assert.deepEqual(errors.filter(x=>/pageerror|shader error|INVALID_OPERATION/i.test(x)),[]);
  }finally{await browser.close()}
