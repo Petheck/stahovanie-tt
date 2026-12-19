@@ -29,6 +29,7 @@ class Jet extends Vehicle {
     this.lockTarget = null; this.lockTime = 0; this.locked = false;
     this.camMode = 'chase';
     this.stick = { p: 0, r: 0 };
+    this.bankAssist = this.pedal = false; this.aileron = 0;
     this.gear = [
       { x: 0, z: -4.6, attach: -0.4, len: 1.6, k: 85000, c: 16000, mu: 0.85, nose: true, comp: 0, contact: false, prevComp: 0 },
       { x: -1.7, z: 0.9, attach: -0.4, len: 1.6, k: 230000, c: 42000, mu: 0.9, nose: false, comp: 0, contact: false, prevComp: 0 },
@@ -55,17 +56,26 @@ class Jet extends Vehicle {
     const dead = this.destroyed;
     const onGround = this.gear.some(g => g.contact);
     // Pomalé rolovanie z hangára. Regulátor riadi iba ťah, žiadny posun polohy.
-    if (!onGround || c.thrUp || c.thrDown || c.brake || !this.driver) this.taxi = false;
+    const pilot = !dead && this.driver === game.player;
+    const drive = pilot ? c.throttle : 0;
+    if (!onGround || drive || c.thrUp || c.thrDown || c.brake || !this.driver) this.taxi = false;
     // plyn
     if (!dead && this.driver) {
       if (this.taxi) this.throttle = clamp(.045 + .103 * (7.5 - this.speed), 0, .34);
+      else if (drive > 0) this.throttle = Math.min(1, this.throttle + dt * .65);
+      else if (drive < 0) this.throttle = onGround ? 0 : Math.max(0, this.throttle - dt);
+      else if (onGround && this.pedal && !c.thrUp) this.throttle = approach(this.throttle, 0, dt * 1.6);
       else if (c.collective !== null) this.throttle = c.collective;
       else { if (c.thrUp) this.throttle = Math.min(1, this.throttle + dt * 0.55); if (c.thrDown) this.throttle = Math.max(0, this.throttle - dt * 0.55); }
     }
-    if (onGround && c.brake && this.driver === game.player && !c.thrUp) this.throttle = 0;
+    // Po pustení W na dráhe motor prejde na voľnobeh. Vo vzduchu drží nastavený ťah.
+    if (drive) this.pedal = true;
+    else if (c.thrUp || this.taxi || !pilot) this.pedal = false;
+    if (onGround && c.brake && pilot) this.throttle = 0;
     const thrTarget = dead || !this.driver ? 0 : this.throttle;
     const tgt = thrTarget <= 0.9 ? AIR.thrustDry * thrTarget / 0.9 : AIR.thrustDry + (AIR.thrustAB - AIR.thrustDry) * (thrTarget - 0.9) / 0.1;
-    this.thrust = approach(this.thrust, tgt, dt * (tgt > this.thrust ? 45000 : 60000));
+    const idle = onGround && (c.brake || (this.pedal && drive <= 0));
+    this.thrust = approach(this.thrust, tgt, dt * (tgt > this.thrust ? 45000 : idle ? 220000 : 60000));
     this.flaps = approach(this.flaps, this.flapsTarget, dt * 0.4);
     this.gearPos = approach(this.gearPos, this.gearDown ? 1 : 0, dt * 0.4);
     _jq.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
@@ -76,7 +86,7 @@ class Jet extends Vehicle {
     const rho = 1.225 * Math.exp(-Math.max(0, alt) / 8500);
     const qd = 0.5 * rho * V * V;
     let alpha = 0, beta = 0;
-    if (V > 2) { alpha = Math.atan2(-vB.y, -vB.z); beta = Math.asin(clamp(vB.x / V, -1, 1)); }
+    if (V > 2 && (!onGround || vB.z < 0)) { alpha = Math.atan2(-vB.y, -vB.z); beta = Math.asin(clamp(vB.x / V, -1, 1)); }
     this.alpha = alpha; this.beta = beta;
     // súčiniteľ vztlaku s pádom
     const aStall = AIR.alphaStall - this.flaps * 2 * DEG;
@@ -103,7 +113,7 @@ class Jet extends Vehicle {
     if (dead) CD += 0.15;
     // brzdiace klapky pri brzdení na zemi
     if (c.brake && onGround) CD += 0.09;
-    if (this.driver === game.player && !onGround && c.brake) CD += .058; // aerodynamická brzda
+    if (pilot && !onGround && (c.brake || drive < 0)) CD += .058; // aerodynamická brzda
     // sily v súradniciach lietadla
     _jF.set(0, 0, 0);
     if (V > 2) {
@@ -127,12 +137,27 @@ class Jet extends Vehicle {
     const eff = Math.min(qn, 2.6);
     const sq = Math.sqrt(eff);
     const wB = _v4.set(b.angularVelocity.x, b.angularVelocity.y, b.angularVelocity.z).applyQuaternion(_jqi);
-    const pitchIn = dead ? 0.3 : clamp(c.pitch, -1, 1), rollIn = dead ? 0.4 : clamp(c.roll, -1, 1), yawIn = dead ? 0 : clamp(c.yaw, -1, 1);
+    // Klávesy držia cieľový náklon, myš naďalej ovláda krídelká priamo.
+    const turn = pilot && !onGround ? c.steer : 0;
+    if (onGround || !pilot || (!c.bank && Math.abs(c.roll) > .025)) this.bankAssist = false;
+    else if (turn || c.bank) this.bankAssist = true;
+    const pitchIn = dead ? 0.3 : clamp(c.pitch, -1, 1);
+    let rollIn = dead ? .4 : onGround ? 0 : c.roll;
+    let load = 1;
+    if (this.bankAssist) {
+      const bank = Math.atan2(-2 * (_jq.x*_jq.y + _jq.w*_jq.z), upW.y);
+      const target = clamp(16 * turn + 58 * c.bank, -62, 62) * DEG;
+      rollIn = clamp((target - bank) * 1.25 + .22 * wB.z, -1, 1);
+      // V zatáčke časť vztlaku mení smer letu. Zvyšok má udržať výšku.
+      load = 1 / Math.max(.47, Math.cos(bank));
+    }
+    this.aileron = rollIn;
+    const yawIn = dead ? 0 : clamp(c.yaw + .24 * turn, -1, 1);
     // automatické vyváženie na 1G a obmedzovač preťaženia (FCS)
     const W = AIR.mass * GRAVITY;
     this.airborne = !onGround && alt > 3;
     let trimT = 0;
-    if (qd > 200 && this.airborne) trimT = clamp((W / (qd * AIR.S) - AIR.CL0 - clFl) / AIR.CLa, -2 * DEG, 9 * DEG);
+    if (qd > 200 && this.airborne) trimT = clamp((load * W / (qd * AIR.S) - AIR.CL0 - clFl) / AIR.CLa, -2 * DEG, 9 * DEG);
     this.alphaTrim = approach(this.alphaTrim, trimT, dt * 4 * DEG);
     const aG = qd > 50 ? clamp((9 * W / (qd * AIR.S) - AIR.CL0 - clFl) / AIR.CLa, 4 * DEG, 25 * DEG) : 25 * DEG;
     const aGn = qd > 50 ? clamp(-(3 * W / (qd * AIR.S) + AIR.CL0) / AIR.CLa, -12 * DEG, -2 * DEG) : -12 * DEG;
@@ -151,7 +176,7 @@ class Jet extends Vehicle {
     const wW = wB.applyQuaternion(_jq);
     b.angularVelocity.set(wW.x, wW.y, wW.z);
     // --- podvozok ---
-    this.updateGear(dt);
+    this.updateGear(dt, drive);
     // ochrana proti tunelovaniu pri vysokej rýchlosti
     const sp = b.velocity.length();
     if (sp > 40) {
@@ -163,7 +188,7 @@ class Jet extends Vehicle {
       }
     }
   }
-  updateGear(dt) {
+  updateGear(dt, drive) {
     const b = this.body, c = this.ctrl;
     const q = b.quaternion;
     const up = _jgU.set(0, 1, 0); q.vmult(up, up);
@@ -204,10 +229,12 @@ class Jet extends Vehicle {
       wf = fwdN; wr = rightN;
       const vf = _cpv.dot(wf), vl = _cpv.dot(wr);
       const mShare = b.mass * (g.nose ? 0.15 : 0.425);
-      const braking = !g.nose && (c.brake || !this.driver);
-      const mu = braking ? .78 : .025;
-      let fl = -vf * mShare / dt * 0.5;
-      fl = clamp(fl, -mu * fs, mu * fs);
+      // Asistované cúvanie pôsobí iba cez zaťažené hlavné kolesá.
+      const reverse = !g.nose && drive < 0 && !c.brake && vf <= .25;
+      const braking = !g.nose && (c.brake || !this.driver || drive * vf < -.25);
+      const mu = braking ? .78 : this.pedal && !drive ? .07 : .025;
+      const fl = reverse ? clamp((-5 - vf) * mShare * 1.8, -.3 * fs, .3 * fs)
+                         : clamp(-vf * mShare / dt * .5, -mu * fs, mu * fs);
       let fa = -vl * mShare / dt * 0.5;
       // Trecia elipsa: pri brzdení ostáva menej priľnavosti na zatáčanie.
       const lateral = g.mu * fs * Math.sqrt(Math.max(0, 1 - (fl / Math.max(1, g.mu * fs)) ** 2));
@@ -226,7 +253,7 @@ class Jet extends Vehicle {
     this.commonUpdate(dt);
     for (const {s,flap,aileron,tail} of this.controls) {
       flap.rotation.x = .52 * this.flaps;
-      aileron.rotation.x = approach(aileron.rotation.x,-s*.34*this.ctrl.roll,dt*2);
+      aileron.rotation.x = approach(aileron.rotation.x,-s*.34*this.aileron,dt*2);
       tail.rotation.x = approach(tail.rotation.x,-.32*this.ctrl.pitch,dt*1.65);
     }
     // podvozok – animácia
@@ -335,14 +362,16 @@ class Jet extends Vehicle {
       const z = game.world.absZ(this.body.position.z);
       if (Math.abs(z-RUNWAY.z)<RUNWAY.w/2 && Math.abs(game.world.absX(this.body.position.x))<730) {
         const vr = Math.ceil(3.6 * Math.sqrt(2*AIR.mass*GRAVITY / (1.225*AIR.S*(AIR.CL0+AIR.CLa*11*DEG+AIR.CLflaps*this.flaps))) * 1.1);
-        s += `<br>Vzlet · Z klapky · ${this.speed*3.6 >= vr ? '<b>S ↑ ZDVIHNI NOS</b>' : 'rotácia pri '+vr+' km/h'}`;
-      } else if (this.speed<13) s += this.taxi ? '<br><b>ROLOVANIE</b> · Q / E smer · Space brzda' : '<br>B · pomalé rolovanie   Q / E · smer';
+        s += `<br>Vzlet · Z klapky · ${this.speed*3.6 >= vr ? '<b>↑ ZDVIHNI NOS</b>' : 'rotácia pri '+vr+' km/h'}`;
+      } else if (this.speed<13) s += this.taxi ? '<br><b>ROLOVANIE</b> · A / D smer · Space brzda' : '<br>W / S · vpred / vzad · A / D · smer · B · rolovanie';
       if (this.ctrl.brake) s += '<br><span class="warn">BRZDY</span>';
-    } else if (this.ctrl.brake) s += '<br>VZDUŠNÁ BRZDA';
+      else if (this.ctrl.throttle < 0) s += this.forward(_v1).dot(this.body.velocity) > .25 ? '<br>BRZDY' : '<br>CÚVANIE';
+    } else if (this.ctrl.brake || this.ctrl.throttle < 0) s += '<br>VZDUŠNÁ BRZDA';
     s += `<br><small>V – ${this.camMode === 'chase' ? 'kokpit' : 'vonkajšia kamera'}</small>`;
     return s;
   }
   onRespawn() {
+    this.bankAssist = this.pedal = false; this.aileron = 0;
     this.taxi = false; this.noseSteer = 0; this.alphaTrim = 0;
     this.throttle = 0; this.thrust = 0; this.gearDown = true; this.gearPos = 1; this.flaps = 0; this.flapsTarget = 0;
     this.ammo = 600; this.missiles = 6; this.flares = 40; this.lockTarget = null; this.locked = false;

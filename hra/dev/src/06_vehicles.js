@@ -6,7 +6,7 @@ const VEH_NAMES = { car: 'RYS 4×4', tank: 'MEDVEĎ TK-50', jet: 'SOKOL F-27', h
 
 function makeCtrl() {
   return { throttle: 0, steer: 0, brake: false, handbrake: false, fire: false, fire2: false, aimPoint: new THREE.Vector3(), hasAim: false,
-    pitch: 0, roll: 0, yaw: 0, thrUp: false, thrDown: false, collective: null, freelook: false };
+    pitch: 0, roll: 0, bank: 0, yaw: 0, thrUp: false, thrDown: false, collective: null, freelook: false };
 }
 
 class Vehicle {
@@ -523,17 +523,18 @@ class Tank extends Vehicle {
     const b = this.body, c = this.ctrl;
     const q = b.quaternion;
     const mShare = b.mass / 12;
-    const thr = this.driver && !this.destroyed ? clamp(c.throttle, -1, 1) : 0;
-    const st = this.driver && !this.destroyed ? clamp(c.steer, -1, 1) : 0;
-    // cieľové rýchlosti pásov – pri otáčaní na mieste ±1.2 m/s
-    const vmax = thr >= 0 ? 15 : 5.5;
-    const turn = 1.35 * (1 - Math.abs(thr) * 0.35);
-    const tl = thr * vmax + st * turn, tr = thr * vmax - st * turn;
-    // pomalé zrýchlenie, rýchlejšie brzdenie
-    const rl = (Math.sign(tl) !== Math.sign(this.trackL) || Math.abs(tl) < Math.abs(this.trackL)) ? 6 : 2.6;
-    const rr = (Math.sign(tr) !== Math.sign(this.trackR) || Math.abs(tr) < Math.abs(this.trackR)) ? 6 : 2.6;
-    this.trackL = approach(this.trackL, tl, dt * rl);
-    this.trackR = approach(this.trackR, tr, dt * rr);
+    const powered = this.driver && !this.destroyed && !c.brake;
+    const thr = powered ? clamp(c.throttle, -1, 1) : 0;
+    const st = powered ? clamp(c.steer, -1, 1) * (thr < 0 ? -1 : 1) : 0;
+    // Rozdiel otáčok pásov vznikne hneď, aj pri rozjazde na plný plyn.
+    const mean = (this.trackL + this.trackR) * .5;
+    const target = thr * (thr >= 0 ? 15 : 5.5);
+    const rate = !powered ? 8 : !thr ? 2 : mean * thr < 0 ? 6 : 2.6;
+    const drive = approach(mean, target, dt * rate);
+    const turn = st * (1.35 - .035 * Math.abs(drive));
+    const diff = approach((this.trackL - this.trackR) * .5, turn, dt * 5);
+    this.trackL = drive + diff;
+    this.trackR = drive - diff;
     const up = _tkU.set(0, 1, 0); q.vmult(up, up);
     const fwd = _tkFw.set(0, 0, -1); q.vmult(fwd, fwd);
     const right = _tkRt.set(1, 0, 0); q.vmult(right, right);
@@ -578,7 +579,7 @@ class Tank extends Vehicle {
     {
       const vf = v.dot(fwd);
       const w = b.angularVelocity.dot(up);
-      this.trackSpeedL = vf + w * 1.5; this.trackSpeedR = vf - w * 1.5;
+      this.trackSpeedL = vf - w * 1.45; this.trackSpeedR = vf + w * 1.45;
     }
     if (this.isFlipped() && this.speed < 3) this.flipTimer += dt; else this.flipTimer = 0;
   }

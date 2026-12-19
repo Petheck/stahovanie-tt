@@ -55,7 +55,7 @@ async function exerciseAirfield() {
   check(g.world.absZ(j.body.position.z)<-45 && j.speed<9 && j.health===j.maxHealth,'rolovanie z hangára');
   // Samostatná kontrola vzletu z osi dráhy, bez vynútenej počiatočnej rýchlosti.
   j.body.quaternion.setFromEuler(0,-Math.PI/2,0);
-  place(-550,-250,1.8,j); hit('Z'); step(292,'ShiftLeft'); step(42,'KeyS');
+  place(-550,-250,1.8,j); hit('Z'); step(292,'KeyW'); step(42,'KeyW','ArrowUp');
   check(j.airborne && j.body.velocity.y>0,'vzlet z dráhy');
   hit('G'); step(105); check(j.gearPos===0 && j.body.position.y>25,'podvozok a stúpanie');
   const count=g.scene.children.length;

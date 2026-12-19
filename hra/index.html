@@ -360,15 +360,19 @@
         <tr><th colspan="2">TANK „MEDVEĎ“</th></tr>
         <tr><td>W / S</td><td>vpred / vzad</td></tr>
         <tr><td>A / D</td><td>otáčanie (aj na mieste)</td></tr>
+        <tr><td>Space</td><td>brzda oboch pásov</td></tr>
         <tr><td>Myš</td><td>mierenie veže</td></tr>
         <tr><td>Ľavé tlačidlo</td><td>hlavný kanón (nabíjanie 3 s)</td></tr>
         <tr><td>Pravé tlačidlo</td><td>koaxiálny guľomet</td></tr>
       </table>
       <table>
         <tr><th colspan="2">STÍHAČKA „SOKOL“</th></tr>
-        <tr><td>Shift / Ctrl (C)</td><td>plyn + / − (nad 90 % prídavné spaľovanie)</td></tr>
-        <tr><td>W / S, myš ↕</td><td>výškovka (W = nos dole)</td></tr>
-        <tr><td>A / D, myš ↔</td><td>krídelká (náklon)</td></tr>
+        <tr><td>W / S</td><td>plyn / brzda, na dráhe po zastavení cúvanie</td></tr>
+        <tr><td>A / D</td><td>riadenie na dráhe, jemná zákruta vo vzduchu</td></tr>
+        <tr><td>↑ / ↓</td><td>nos hore / dole, pri vzlete drž W + ↑</td></tr>
+        <tr><td>← / →</td><td>ostrý náklon vľavo / vpravo, funguje spolu s WASD</td></tr>
+        <tr><td>Myš</td><td>ručné ovládanie výškovky a krídeliek</td></tr>
+        <tr><td>Shift / Ctrl (C)</td><td>nastaviť vyšší / nižší ťah motora</td></tr>
         <tr><td>Q / E</td><td>smerovka, na zemi predné koleso</td></tr>
         <tr><td>B</td><td>pomalé rolovanie z hangára, vypne sa plynom alebo brzdou</td></tr>
         <tr><td>Space</td><td>brzdy kolies / aerodynamická brzda vo vzduchu</td></tr>
@@ -379,10 +383,13 @@
         <tr><td>X</td><td>tepelné rušičky</td></tr>
         <tr><td>V</td><td>kamera z kokpitu / zvonka</td></tr>
         <tr><td>Stredné tlačidlo</td><td>držať = rozhliadanie myšou</td></tr>
-        <tr><th colspan="2">VRTUĽNÍK „BYVOL“</th></tr>
-        <tr><td>Shift / Ctrl (C)</td><td>kolektív + / − <small>(po pustení drží asistent výšku)</small></td></tr>
-        <tr><td>W / S</td><td>cyklika vpred / vzad</td></tr>
-        <tr><td>A / D</td><td>cyklika do strán</td></tr>
+        <tr><th colspan="2">VRTUĽNÍKY „BYVOL“ A „OSA“</th></tr>
+        <tr><td>W / S</td><td>pohyb vpred / vzad na zemi aj vo vzduchu</td></tr>
+        <tr><td>A / D</td><td>riadenie na zemi, jemná zákruta vo vzduchu</td></tr>
+        <tr><td>↑ / ↓</td><td>nos hore a stúpanie / nos dole a klesanie</td></tr>
+        <tr><td>← / →</td><td>ostrý náklon vľavo / vpravo</td></tr>
+        <tr><td>Shift / Ctrl (C)</td><td>zvislý vzlet / pristátie bez náklonu</td></tr>
+        <tr><td>Space</td><td>brzda na zemi, spomalenie vo vzduchu</td></tr>
         <tr><td>Q / E</td><td>otáčanie</td></tr>
         <tr><td>T</td><td>Byvol · spustiť magnet / odpojiť auto / navinúť</td></tr>
         <tr><td>J / K</td><td>predĺžiť / skrátiť lano, aj s nákladom</td></tr>
@@ -575,7 +582,7 @@ class Input {
     this.dx = 0; this.dy = 0;
     this.locked = false;
     this.enabled = true;
-    const gameKeys = new Set(['Space', 'Tab', 'F1', 'F9', 'Digit3', 'Digit4', 'Backquote', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'AltLeft']);
+    const gameKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab', 'F1', 'F9', 'Digit3', 'Digit4', 'Backquote', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'AltLeft']);
     window.addEventListener('keydown', (e) => {
       if (!game.started) return;
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
@@ -4137,7 +4144,7 @@ const VEH_NAMES = { car: 'RYS 4×4', tank: 'MEDVEĎ TK-50', jet: 'SOKOL F-27', h
 
 function makeCtrl() {
   return { throttle: 0, steer: 0, brake: false, handbrake: false, fire: false, fire2: false, aimPoint: new THREE.Vector3(), hasAim: false,
-    pitch: 0, roll: 0, yaw: 0, thrUp: false, thrDown: false, collective: null, freelook: false };
+    pitch: 0, roll: 0, bank: 0, yaw: 0, thrUp: false, thrDown: false, collective: null, freelook: false };
 }
 
 class Vehicle {
@@ -4654,17 +4661,18 @@ class Tank extends Vehicle {
     const b = this.body, c = this.ctrl;
     const q = b.quaternion;
     const mShare = b.mass / 12;
-    const thr = this.driver && !this.destroyed ? clamp(c.throttle, -1, 1) : 0;
-    const st = this.driver && !this.destroyed ? clamp(c.steer, -1, 1) : 0;
-    // cieľové rýchlosti pásov – pri otáčaní na mieste ±1.2 m/s
-    const vmax = thr >= 0 ? 15 : 5.5;
-    const turn = 1.35 * (1 - Math.abs(thr) * 0.35);
-    const tl = thr * vmax + st * turn, tr = thr * vmax - st * turn;
-    // pomalé zrýchlenie, rýchlejšie brzdenie
-    const rl = (Math.sign(tl) !== Math.sign(this.trackL) || Math.abs(tl) < Math.abs(this.trackL)) ? 6 : 2.6;
-    const rr = (Math.sign(tr) !== Math.sign(this.trackR) || Math.abs(tr) < Math.abs(this.trackR)) ? 6 : 2.6;
-    this.trackL = approach(this.trackL, tl, dt * rl);
-    this.trackR = approach(this.trackR, tr, dt * rr);
+    const powered = this.driver && !this.destroyed && !c.brake;
+    const thr = powered ? clamp(c.throttle, -1, 1) : 0;
+    const st = powered ? clamp(c.steer, -1, 1) * (thr < 0 ? -1 : 1) : 0;
+    // Rozdiel otáčok pásov vznikne hneď, aj pri rozjazde na plný plyn.
+    const mean = (this.trackL + this.trackR) * .5;
+    const target = thr * (thr >= 0 ? 15 : 5.5);
+    const rate = !powered ? 8 : !thr ? 2 : mean * thr < 0 ? 6 : 2.6;
+    const drive = approach(mean, target, dt * rate);
+    const turn = st * (1.35 - .035 * Math.abs(drive));
+    const diff = approach((this.trackL - this.trackR) * .5, turn, dt * 5);
+    this.trackL = drive + diff;
+    this.trackR = drive - diff;
     const up = _tkU.set(0, 1, 0); q.vmult(up, up);
     const fwd = _tkFw.set(0, 0, -1); q.vmult(fwd, fwd);
     const right = _tkRt.set(1, 0, 0); q.vmult(right, right);
@@ -4709,7 +4717,7 @@ class Tank extends Vehicle {
     {
       const vf = v.dot(fwd);
       const w = b.angularVelocity.dot(up);
-      this.trackSpeedL = vf + w * 1.5; this.trackSpeedR = vf - w * 1.5;
+      this.trackSpeedL = vf - w * 1.45; this.trackSpeedR = vf + w * 1.45;
     }
     if (this.isFlipped() && this.speed < 3) this.flipTimer += dt; else this.flipTimer = 0;
   }
@@ -4847,6 +4855,7 @@ class Jet extends Vehicle {
     this.lockTarget = null; this.lockTime = 0; this.locked = false;
     this.camMode = 'chase';
     this.stick = { p: 0, r: 0 };
+    this.bankAssist = this.pedal = false; this.aileron = 0;
     this.gear = [
       { x: 0, z: -4.6, attach: -0.4, len: 1.6, k: 85000, c: 16000, mu: 0.85, nose: true, comp: 0, contact: false, prevComp: 0 },
       { x: -1.7, z: 0.9, attach: -0.4, len: 1.6, k: 230000, c: 42000, mu: 0.9, nose: false, comp: 0, contact: false, prevComp: 0 },
@@ -4873,17 +4882,26 @@ class Jet extends Vehicle {
     const dead = this.destroyed;
     const onGround = this.gear.some(g => g.contact);
     // Pomalé rolovanie z hangára. Regulátor riadi iba ťah, žiadny posun polohy.
-    if (!onGround || c.thrUp || c.thrDown || c.brake || !this.driver) this.taxi = false;
+    const pilot = !dead && this.driver === game.player;
+    const drive = pilot ? c.throttle : 0;
+    if (!onGround || drive || c.thrUp || c.thrDown || c.brake || !this.driver) this.taxi = false;
     // plyn
     if (!dead && this.driver) {
       if (this.taxi) this.throttle = clamp(.045 + .103 * (7.5 - this.speed), 0, .34);
+      else if (drive > 0) this.throttle = Math.min(1, this.throttle + dt * .65);
+      else if (drive < 0) this.throttle = onGround ? 0 : Math.max(0, this.throttle - dt);
+      else if (onGround && this.pedal && !c.thrUp) this.throttle = approach(this.throttle, 0, dt * 1.6);
       else if (c.collective !== null) this.throttle = c.collective;
       else { if (c.thrUp) this.throttle = Math.min(1, this.throttle + dt * 0.55); if (c.thrDown) this.throttle = Math.max(0, this.throttle - dt * 0.55); }
     }
-    if (onGround && c.brake && this.driver === game.player && !c.thrUp) this.throttle = 0;
+    // Po pustení W na dráhe motor prejde na voľnobeh. Vo vzduchu drží nastavený ťah.
+    if (drive) this.pedal = true;
+    else if (c.thrUp || this.taxi || !pilot) this.pedal = false;
+    if (onGround && c.brake && pilot) this.throttle = 0;
     const thrTarget = dead || !this.driver ? 0 : this.throttle;
     const tgt = thrTarget <= 0.9 ? AIR.thrustDry * thrTarget / 0.9 : AIR.thrustDry + (AIR.thrustAB - AIR.thrustDry) * (thrTarget - 0.9) / 0.1;
-    this.thrust = approach(this.thrust, tgt, dt * (tgt > this.thrust ? 45000 : 60000));
+    const idle = onGround && (c.brake || (this.pedal && drive <= 0));
+    this.thrust = approach(this.thrust, tgt, dt * (tgt > this.thrust ? 45000 : idle ? 220000 : 60000));
     this.flaps = approach(this.flaps, this.flapsTarget, dt * 0.4);
     this.gearPos = approach(this.gearPos, this.gearDown ? 1 : 0, dt * 0.4);
     _jq.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
@@ -4894,7 +4912,7 @@ class Jet extends Vehicle {
     const rho = 1.225 * Math.exp(-Math.max(0, alt) / 8500);
     const qd = 0.5 * rho * V * V;
     let alpha = 0, beta = 0;
-    if (V > 2) { alpha = Math.atan2(-vB.y, -vB.z); beta = Math.asin(clamp(vB.x / V, -1, 1)); }
+    if (V > 2 && (!onGround || vB.z < 0)) { alpha = Math.atan2(-vB.y, -vB.z); beta = Math.asin(clamp(vB.x / V, -1, 1)); }
     this.alpha = alpha; this.beta = beta;
     // súčiniteľ vztlaku s pádom
     const aStall = AIR.alphaStall - this.flaps * 2 * DEG;
@@ -4921,7 +4939,7 @@ class Jet extends Vehicle {
     if (dead) CD += 0.15;
     // brzdiace klapky pri brzdení na zemi
     if (c.brake && onGround) CD += 0.09;
-    if (this.driver === game.player && !onGround && c.brake) CD += .058; // aerodynamická brzda
+    if (pilot && !onGround && (c.brake || drive < 0)) CD += .058; // aerodynamická brzda
     // sily v súradniciach lietadla
     _jF.set(0, 0, 0);
     if (V > 2) {
@@ -4945,12 +4963,27 @@ class Jet extends Vehicle {
     const eff = Math.min(qn, 2.6);
     const sq = Math.sqrt(eff);
     const wB = _v4.set(b.angularVelocity.x, b.angularVelocity.y, b.angularVelocity.z).applyQuaternion(_jqi);
-    const pitchIn = dead ? 0.3 : clamp(c.pitch, -1, 1), rollIn = dead ? 0.4 : clamp(c.roll, -1, 1), yawIn = dead ? 0 : clamp(c.yaw, -1, 1);
+    // Klávesy držia cieľový náklon, myš naďalej ovláda krídelká priamo.
+    const turn = pilot && !onGround ? c.steer : 0;
+    if (onGround || !pilot || (!c.bank && Math.abs(c.roll) > .025)) this.bankAssist = false;
+    else if (turn || c.bank) this.bankAssist = true;
+    const pitchIn = dead ? 0.3 : clamp(c.pitch, -1, 1);
+    let rollIn = dead ? .4 : onGround ? 0 : c.roll;
+    let load = 1;
+    if (this.bankAssist) {
+      const bank = Math.atan2(-2 * (_jq.x*_jq.y + _jq.w*_jq.z), upW.y);
+      const target = clamp(16 * turn + 58 * c.bank, -62, 62) * DEG;
+      rollIn = clamp((target - bank) * 1.25 + .22 * wB.z, -1, 1);
+      // V zatáčke časť vztlaku mení smer letu. Zvyšok má udržať výšku.
+      load = 1 / Math.max(.47, Math.cos(bank));
+    }
+    this.aileron = rollIn;
+    const yawIn = dead ? 0 : clamp(c.yaw + .24 * turn, -1, 1);
     // automatické vyváženie na 1G a obmedzovač preťaženia (FCS)
     const W = AIR.mass * GRAVITY;
     this.airborne = !onGround && alt > 3;
     let trimT = 0;
-    if (qd > 200 && this.airborne) trimT = clamp((W / (qd * AIR.S) - AIR.CL0 - clFl) / AIR.CLa, -2 * DEG, 9 * DEG);
+    if (qd > 200 && this.airborne) trimT = clamp((load * W / (qd * AIR.S) - AIR.CL0 - clFl) / AIR.CLa, -2 * DEG, 9 * DEG);
     this.alphaTrim = approach(this.alphaTrim, trimT, dt * 4 * DEG);
     const aG = qd > 50 ? clamp((9 * W / (qd * AIR.S) - AIR.CL0 - clFl) / AIR.CLa, 4 * DEG, 25 * DEG) : 25 * DEG;
     const aGn = qd > 50 ? clamp(-(3 * W / (qd * AIR.S) + AIR.CL0) / AIR.CLa, -12 * DEG, -2 * DEG) : -12 * DEG;
@@ -4969,7 +5002,7 @@ class Jet extends Vehicle {
     const wW = wB.applyQuaternion(_jq);
     b.angularVelocity.set(wW.x, wW.y, wW.z);
     // --- podvozok ---
-    this.updateGear(dt);
+    this.updateGear(dt, drive);
     // ochrana proti tunelovaniu pri vysokej rýchlosti
     const sp = b.velocity.length();
     if (sp > 40) {
@@ -4981,7 +5014,7 @@ class Jet extends Vehicle {
       }
     }
   }
-  updateGear(dt) {
+  updateGear(dt, drive) {
     const b = this.body, c = this.ctrl;
     const q = b.quaternion;
     const up = _jgU.set(0, 1, 0); q.vmult(up, up);
@@ -5022,10 +5055,12 @@ class Jet extends Vehicle {
       wf = fwdN; wr = rightN;
       const vf = _cpv.dot(wf), vl = _cpv.dot(wr);
       const mShare = b.mass * (g.nose ? 0.15 : 0.425);
-      const braking = !g.nose && (c.brake || !this.driver);
-      const mu = braking ? .78 : .025;
-      let fl = -vf * mShare / dt * 0.5;
-      fl = clamp(fl, -mu * fs, mu * fs);
+      // Asistované cúvanie pôsobí iba cez zaťažené hlavné kolesá.
+      const reverse = !g.nose && drive < 0 && !c.brake && vf <= .25;
+      const braking = !g.nose && (c.brake || !this.driver || drive * vf < -.25);
+      const mu = braking ? .78 : this.pedal && !drive ? .07 : .025;
+      const fl = reverse ? clamp((-5 - vf) * mShare * 1.8, -.3 * fs, .3 * fs)
+                         : clamp(-vf * mShare / dt * .5, -mu * fs, mu * fs);
       let fa = -vl * mShare / dt * 0.5;
       // Trecia elipsa: pri brzdení ostáva menej priľnavosti na zatáčanie.
       const lateral = g.mu * fs * Math.sqrt(Math.max(0, 1 - (fl / Math.max(1, g.mu * fs)) ** 2));
@@ -5044,7 +5079,7 @@ class Jet extends Vehicle {
     this.commonUpdate(dt);
     for (const {s,flap,aileron,tail} of this.controls) {
       flap.rotation.x = .52 * this.flaps;
-      aileron.rotation.x = approach(aileron.rotation.x,-s*.34*this.ctrl.roll,dt*2);
+      aileron.rotation.x = approach(aileron.rotation.x,-s*.34*this.aileron,dt*2);
       tail.rotation.x = approach(tail.rotation.x,-.32*this.ctrl.pitch,dt*1.65);
     }
     // podvozok – animácia
@@ -5153,14 +5188,16 @@ class Jet extends Vehicle {
       const z = game.world.absZ(this.body.position.z);
       if (Math.abs(z-RUNWAY.z)<RUNWAY.w/2 && Math.abs(game.world.absX(this.body.position.x))<730) {
         const vr = Math.ceil(3.6 * Math.sqrt(2*AIR.mass*GRAVITY / (1.225*AIR.S*(AIR.CL0+AIR.CLa*11*DEG+AIR.CLflaps*this.flaps))) * 1.1);
-        s += `<br>Vzlet · Z klapky · ${this.speed*3.6 >= vr ? '<b>S ↑ ZDVIHNI NOS</b>' : 'rotácia pri '+vr+' km/h'}`;
-      } else if (this.speed<13) s += this.taxi ? '<br><b>ROLOVANIE</b> · Q / E smer · Space brzda' : '<br>B · pomalé rolovanie   Q / E · smer';
+        s += `<br>Vzlet · Z klapky · ${this.speed*3.6 >= vr ? '<b>↑ ZDVIHNI NOS</b>' : 'rotácia pri '+vr+' km/h'}`;
+      } else if (this.speed<13) s += this.taxi ? '<br><b>ROLOVANIE</b> · A / D smer · Space brzda' : '<br>W / S · vpred / vzad · A / D · smer · B · rolovanie';
       if (this.ctrl.brake) s += '<br><span class="warn">BRZDY</span>';
-    } else if (this.ctrl.brake) s += '<br>VZDUŠNÁ BRZDA';
+      else if (this.ctrl.throttle < 0) s += this.forward(_v1).dot(this.body.velocity) > .25 ? '<br>BRZDY' : '<br>CÚVANIE';
+    } else if (this.ctrl.brake || this.ctrl.throttle < 0) s += '<br>VZDUŠNÁ BRZDA';
     s += `<br><small>V – ${this.camMode === 'chase' ? 'kokpit' : 'vonkajšia kamera'}</small>`;
     return s;
   }
   onRespawn() {
+    this.bankAssist = this.pedal = false; this.aileron = 0;
     this.taxi = false; this.noseSteer = 0; this.alphaTrim = 0;
     this.throttle = 0; this.thrust = 0; this.gearDown = true; this.gearPos = 1; this.flaps = 0; this.flapsTarget = 0;
     this.ammo = 600; this.missiles = 6; this.flares = 40; this.lockTarget = null; this.locked = false;
@@ -5302,12 +5339,14 @@ class Helicopter extends Vehicle {
   fixedUpdate(dt) {
     const b = this.body, c = this.ctrl, cfg = this.cfg;
     const alive = !this.destroyed;
+    const pilot = alive && this.driver === game.player;
+    const rise = c.thrUp || (pilot && c.pitch < 0 && !c.thrDown);
     this.engineOn = alive && !!this.driver;
     if (this.engineOn) this.rpm = Math.min(1, this.rpm + dt / 4.0);
     else this.rpm = Math.max(0, this.rpm - dt / 9);
     if (this.driver && alive) {
       if (c.collective !== null) this.collective = c.collective;
-      else if (c.thrUp) this.collective = Math.min(1,this.collective + dt*.55);
+      else if (rise) this.collective = Math.min(1,this.collective + dt*.55);
       else if (c.thrDown) this.collective = Math.max(0,this.collective - dt*.55);
     } else this.collective = approach(this.collective,0,dt*.3);
     _hq.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
@@ -5332,9 +5371,13 @@ class Helicopter extends Vehicle {
     // Stabilizátor zvislej rýchlosti. Pilot má pri práci s lanom jemnejší rozsah,
     // blízko terénu klesá s menšou rýchlosťou. Mení iba nastavenie listov.
     const lifting = this.winch !== 'stowed' && this.winch !== 'retracting';
-    if (this.driver === game.player && alive && rpm2 > .85 && (this.radarAlt>.35 || c.thrUp || this.vs>1)) {
-      const tilt = Math.max(.45,_v1.set(0,1,0).applyQuaternion(_hq).y);
-      const vTarget = c.thrUp ? (lifting ? 3 : 8) : c.thrDown ? -Math.min(lifting ? 2.2 : 5,1.15+.37*this.radarAlt) : 0;
+    const upright = _v1.set(0,1,0).applyQuaternion(_hq).y;
+    const taxi = pilot && !rise && !lifting && this.radarAlt < .2 && this.vs < .6 && upright > .95;
+    b.material = taxi ? game.pmat.rolling : game.pmat.vehicle;
+    if (taxi) this.collective = approach(this.collective, 0, dt * 2);
+    else if (pilot && rpm2 > .85) {
+      const tilt = Math.max(.45, upright);
+      const vTarget = rise ? (lifting ? 3 : 8) : c.thrDown || c.pitch > 0 ? -Math.min(lifting ? 2.2 : 5,1.15+.37*this.radarAlt) : 0;
       const desired = W + cargoW + cfg.mass*clamp((vTarget-this.vs)*1.62,-6.8,5.5);
       this.collective = approach(this.collective,clamp(desired/(Tmax*rpm2*ge*inflow*tilt),0,1),dt*1.65);
     }
@@ -5345,20 +5388,34 @@ class Helicopter extends Vehicle {
       -0.5 * rho * cfg.drag[0] * Math.abs(vB.x) * vB.x - vB.x * cfg.mass * 0.05,
       T - 0.5 * rho * cfg.drag[1] * Math.abs(vB.y) * vB.y - vB.y * cfg.mass * 0.03,
       -0.5 * rho * cfg.drag[2] * Math.abs(vB.z) * vB.z - vB.z * cfg.mass * 0.03);
+    // Pojazd podvozka má obmedzený ťah, pozdĺžnu brzdu a bočné vedenie.
+    if (taxi) {
+      const goal = c.brake ? 0 : -c.throttle * (c.throttle > 0 ? 10 : 4);
+      const limit = c.brake || goal * vB.z < 0 ? 6 : goal ? 3 : 1.4;
+      F.z += cfg.mass * clamp((goal - vB.z) * 2, -limit, limit);
+      F.x -= cfg.mass * clamp(vB.x * 5, -6, 6);
+    }
     F.applyQuaternion(_hq);
     b.applyForce(_cF.set(F.x, F.y, F.z));
     // postoj – cyklika + stabilizátor
     const f = _v1.set(0, 0, -1).applyQuaternion(_hq), r = _v2.set(1, 0, 0).applyQuaternion(_hq);
     const pitch = Math.asin(clamp(f.y, -1, 1)), roll = Math.asin(clamp(-r.y, -1, 1));
-    const cp = alive && this.driver ? clamp(c.pitch, -1, 1) : 0, cr = alive && this.driver ? clamp(c.roll, -1, 1) : 0, cy = alive && this.driver ? clamp(c.yaw, -1, 1) : 0;
+    // Pri odlepení od zeme pridávame náklon postupne, aby chvost nezachytil dráhu.
+    const clearance = pilot ? clamp((this.radarAlt - .2) / 1.8, 0, 1) : 1;
+    const drive = pilot && !c.brake ? c.throttle * (c.pitch ? .24 : .55) : 0;
+    const steer = pilot && !c.brake ? c.steer * .28 : 0;
+    const cp = this.engineOn ? clearance * clamp(c.pitch + drive, -1, 1) : 0;
+    const cr = this.engineOn ? clearance * clamp(c.roll + steer, -1, 1) : 0;
+    const turn = taxi ? c.steer * clamp(-vB.z / 6, -1, 1) * .68 : .32 * c.steer + .7 * c.roll * clearance;
+    const cy = this.engineOn ? clamp(c.yaw + (pilot && !c.brake ? turn : 0), -1, 1) : 0;
     // Pri presnom vznášaní cyklika brzdí bočný drift miernym protináklonom.
-    const hold = lifting && this.driver === game.player;
+    const hold = pilot && !taxi && (lifting || c.brake);
     const pT = hold && !cp ? clamp(-.089*vB.z,-.24,.24) : -cp * cfg.maxPitch;
     const rT = hold && !cr ? clamp(-.089*vB.x,-.24,.24) : cr * cfg.maxRoll;
     const kp = Math.abs(cp) > 0.05 ? 2.6 : 1.5, kr = Math.abs(cr) > 0.05 ? 2.8 : 1.6;
     const pitchRateT = kp * (pT - pitch), rollRateT = kr * (rT - roll), yawRateT = -cy * cfg.yawRate;
     const wB = _v5.set(b.angularVelocity.x, b.angularVelocity.y, b.angularVelocity.z).applyQuaternion(_hqi);
-    const auth = rpm2 * (this.radarAlt < 0.3 && this.collective < 0.4 ? 0.15 : 1);
+    const auth = taxi ? 1 : rpm2 * (this.radarAlt < 0.3 && this.collective < 0.4 ? 0.15 : 1);
     const K = 4.5;
     wB.x += auth * K * (pitchRateT - wB.x) * dt;
     wB.z += auth * K * (-rollRateT - wB.z) * dt;
@@ -5574,10 +5631,8 @@ class Helicopter extends Vehicle {
     if (this.driver === game.player) game.wanted.onPlayerShot(mp);
   }
   hudInfo() {
-    const kmh = Math.round(this.body.velocity.length() * 3.6);
     let s = `<div class="vname">${this.name}</div>`;
     s += `Výška: <b>${Math.round(this.radarAlt)} m</b> &nbsp; Stúpanie: <b>${this.vs >= 0 ? '+' : ''}${this.vs.toFixed(1)} m/s</b>`;
-    s += `<br>Rýchlosť: <b>${kmh} km/h</b>`;
     s += `<br>Rotor: <span class="gauge"><i style="width:${this.rpm * 100}%;background:${this.rpm < 0.98 ? '#ff8a3a' : '#6fdc5c'}"></i></span> ${Math.round(this.rpm * 100)} %${this.rpm < 0.98 && this.engineOn ? ' <span class="warn">ROZBEH</span>' : ''}`;
     s += `<br>Kolektív: <span class="gauge"><i style="width:${this.collective * 100}%"></i></span> ${Math.round(this.collective * 100)} %`;
     if (this.variant === 'heli') {
@@ -6337,9 +6392,9 @@ class HUD {
       this.set('vehhpvis', this.el.vehhp, 'className', 'shadowtxt hidden');
     } else {
       this.set('wvis', this.el.weapon.style, 'display', 'none');
-      const dial = v.type === 'car' || v.type === 'tank';
-      this.set('vehvis', this.el.veh, 'className', dial ? 'shadowtxt hidden' : 'shadowtxt');
-      if (!dial) {
+      const groundVehicle = v.type === 'car' || v.type === 'tank';
+      this.set('vehvis', this.el.veh, 'className', groundVehicle ? 'shadowtxt hidden' : 'shadowtxt');
+      if (!groundVehicle) {
         this.vehT = (this.vehT || 0) - dt;
         if (this.vehT <= 0 || this.infoVehicle !== v) {
           this.infoVehicle=v;
@@ -6486,12 +6541,8 @@ class HUD {
     }
     ctx.restore(); ctx.setLineDash([]);
     // údaje
-    const kmh = Math.round(j.body.velocity.length() * 3.6);
     const alt = Math.round(j.body.position.y);
     const vs = j.body.velocity.y;
-    ctx.textAlign = 'right'; ctx.font = 'bold 20px Consolas, monospace';
-    ctx.strokeRect(W / 2 - 330, H / 2 - 16, 100, 30); ctx.fillText(String(kmh), W / 2 - 238, H / 2 + 7);
-    ctx.font = '13px Consolas, monospace'; ctx.fillText('km/h', W / 2 - 238, H / 2 + 32); ctx.fillText(`M ${(j.body.velocity.length() / 340).toFixed(2)}`, W / 2 - 238, H / 2 + 48);
     ctx.textAlign = 'left'; ctx.font = 'bold 20px Consolas, monospace';
     ctx.strokeRect(W / 2 + 230, H / 2 - 16, 100, 30); ctx.fillText(String(alt), W / 2 + 238, H / 2 + 7);
     ctx.font = '13px Consolas, monospace'; ctx.fillText('m', W / 2 + 238, H / 2 + 32); ctx.fillText(`VS ${vs >= 0 ? '+' : ''}${vs.toFixed(0)} m/s`, W / 2 + 238, H / 2 + 48);
@@ -6762,9 +6813,11 @@ class Game {
     w.defaultContactMaterial.contactEquationStiffness = 5e7;
     w.defaultContactMaterial.contactEquationRelaxation = 3;
     this.physics = w;
-    this.pmat = { ground: new CANNON.Material('ground'), static: new CANNON.Material('static'), char: new CANNON.Material('char'), vehicle: new CANNON.Material('vehicle'), prop: new CANNON.Material('prop') };
+    this.pmat = { rolling: new CANNON.Material('rolling'), ground: new CANNON.Material('ground'), static: new CANNON.Material('static'), char: new CANNON.Material('char'), vehicle: new CANNON.Material('vehicle'), prop: new CANNON.Material('prop') };
     const cm = (a, b, f, r) => w.addContactMaterial(new CANNON.ContactMaterial(this.pmat[a], this.pmat[b], { friction: f, restitution: r, contactEquationStiffness: 5e7, contactEquationRelaxation: 3 }));
     cm('char', 'ground', 0, 0); cm('char', 'static', 0, 0); cm('char', 'vehicle', 0.05, 0); cm('char', 'prop', 0.1, 0); cm('char', 'char', 0, 0);
+    // Pozdĺžne aj bočné trenie podvozka riadi vrtuľník, nezávisle od počtu kontaktov.
+    cm('rolling', 'ground', 0, 0); cm('rolling', 'static', 0, 0);
     cm('vehicle', 'ground', 0.55, 0.02); cm('vehicle', 'static', 0.25, 0.05); cm('vehicle', 'vehicle', 0.3, 0.05); cm('vehicle', 'prop', 0.3, 0.1);
     cm('prop', 'ground', 0.5, 0.15); cm('prop', 'static', 0.4, 0.1); cm('prop', 'prop', 0.4, 0.1);
     this.input = new Input(this.canvas);
@@ -6995,6 +7048,8 @@ class Game {
     p.setVisible(false); p.setChute(false);
     v.body.wakeUp();
     v.ctrl.collective = null;
+    this.kbPitch = this.kbRoll = 0;
+    if (v.stick) v.stick.p = v.stick.r = 0;
     if (v.type === 'jet' && v.airborne === false) v.throttle = 0;
     this.cameraRig.onEnterVehicle(v);
     if (CITY_AI) this.wanted.onVehicleEntered(v);
@@ -7011,7 +7066,7 @@ class Game {
     if(v.dash){v.dash.panel.visible=false;v.camMode='chase';}
     const pos = v.exitPosition(_v3);
     v.driver = null;
-    v.ctrl.throttle = 0; v.ctrl.fire = false; v.ctrl.fire2 = false; v.ctrl.handbrake = true;
+    Object.assign(v.ctrl, makeCtrl(), { handbrake: true });
     p.inVehicle = null;
     p.body.position.set(pos.x, pos.y, pos.z);
     p.body.velocity.copy(v.body.velocity);
@@ -7031,12 +7086,13 @@ class Game {
     c.brake = inp.down('Space'); c.handbrake = inp.down('Space');
     c.thrUp = inp.shift; c.thrDown = inp.ctrl;
     c.collective = null;
-    if (v.type === 'car' || v.type === 'tank') {
-      c.throttle = inp.axis('KeyS', 'KeyW'); c.steer = inp.axis('KeyA', 'KeyD');
-    } else if (v.type === 'jet') {
-      const kp = inp.axis('KeyW', 'KeyS'), kr = inp.axis('KeyA', 'KeyD');
-      this.kbPitch = approach(this.kbPitch, kp, dt * (kp !== 0 ? 1.8 : 4));
-      this.kbRoll = approach(this.kbRoll, kr, dt * (kr !== 0 ? 3 : 5));
+    c.throttle = inp.axis('KeyS', 'KeyW'); c.steer = inp.axis('KeyA', 'KeyD');
+    if (v.type === 'car' || v.type === 'tank') return;
+    const kp = inp.axis('ArrowDown', 'ArrowUp'), kr = inp.axis('ArrowLeft', 'ArrowRight');
+    c.yaw = inp.axis('KeyQ', 'KeyE');
+    if (v.type === 'jet') {
+      this.kbPitch = approach(this.kbPitch, kp, dt * (kp ? 3 : 5));
+      this.kbRoll = approach(this.kbRoll, kr, dt * (kr ? 4 : 6));
       const st = v.stick;
       if (this.settings.mouseFlight && !inp.btn(1)) {
         const k = 0.0035 * this.settings.sens;
@@ -7044,13 +7100,14 @@ class Game {
         st.r = clamp(st.r + inp.dx * k, -1, 1);
       }
       st.p *= Math.exp(-dt * 0.9); st.r *= Math.exp(-dt * 2.2);
+      if (kp) st.p = 0;
+      if (kr || c.steer) st.r = 0;
       c.pitch = clamp(this.kbPitch + st.p, -1, 1);
-      c.roll = clamp(this.kbRoll + st.r, -1, 1);
-      c.yaw = inp.axis('KeyQ', 'KeyE');
-      c.steer = 0;
+      c.bank = this.kbRoll;
+      c.roll = clamp(c.bank + st.r, -1, 1);
       c.fire2 = false;
     } else {
-      c.pitch = inp.axis('KeyS', 'KeyW'); c.roll = inp.axis('KeyA', 'KeyD'); c.yaw = inp.axis('KeyQ', 'KeyE');
+      c.pitch = -kp; c.roll = kr;
     }
   }
   // --------------------------------------------------------- výbuch
@@ -8932,7 +8989,10 @@ TERR.ray = function (from, to) {
     const t = k / n, d = from.y + dy * t - this.h(ox + dx * t, oz + dz * t);
     if (d <= 0) {
       let a = pt, b = t;
-      for (let it = 0; it < 8; it++) { const m = (a + b) / 2, dm = from.y + dy * m - this.h(ox + dx * m, oz + dz * m); if (dm > 0) a = m; else b = m; }
+      // Zvislý lúč má známy priesečník. Pri 600 m výškomere by delenie
+      // intervalu na polovice nechalo chybu až 1,17 m tesne nad dráhou.
+      if (dx === 0 && dz === 0) b = pt - pd / dy;
+      else for (let it = 0; it < 8; it++) { const m = (a + b) / 2, dm = from.y + dy * m - this.h(ox + dx * m, oz + dz * m); if (dm > 0) a = m; else b = m; }
       const x = ox + dx * b, z = oz + dz * b, e = 0.6;
       const nx = this.h(x - e, z) - this.h(x + e, z), nz = this.h(x, z - e) - this.h(x, z + e), nl = Math.hypot(nx, 2 * e, nz);
       const o = TERR._hit; o.t = b; o.dist = L * b; o.x = from.x + dx * b; o.y = from.y + dy * b; o.z = from.z + dz * b; o.nx = nx / nl; o.ny = 2 * e / nl; o.nz = nz / nl;
@@ -14521,7 +14581,7 @@ Game.prototype.prepareDrive=async function(prog){
   samples.scale.setScalar(.012);
   const reference=this.vehicles.find(v=>v.spec);
   if(reference){
-    // Prvá sadzba číslic a kreslenie stupnice prebehnú pod úvodom.
+    // Prvé vykreslenie číslic a jednotky prebehnú pod úvodom.
     const {ctx,overlay}=this.hud;
     drawSpeedo(ctx,reference,overlay.width,overlay.height);
     ctx.clearRect(0,0,overlay.width,overlay.height);
@@ -16043,7 +16103,7 @@ Game.prototype.fpsTick = function (dt) {
   HUD.prototype.drawOverlay = function (dt) {
     _dro.call(this, dt);
     const g = game, ctx = this.ctx, W = this.overlay.width, H = this.overlay.height, p = g.player, v = p.inVehicle;
-    if (v && (v.type === 'car' || v.type === 'tank') && !v.destroyed) drawSpeedo(ctx, v, W, H);
+    if (v && !v.destroyed) drawSpeedo(ctx, v, W, H);
     if (g.drunk > 0.45 && !v) {
       const n = 5, t = g.time;
       for (let i = 0; i < n; i++) {
@@ -16070,48 +16130,18 @@ Game.prototype.fpsTick = function (dt) {
   };
 }
 function drawSpeedo(ctx, v, W, H) {
-  const R = Math.min(W, H) * 0.1, cx = W - R - 34, cy = H - R - 30, kmh = Math.abs(v.body.velocity.length()) * 3.6, max = v.type === 'tank' ? 80 : 240;
-  const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25, ang = a0 + (a1 - a0) * clamp(kmh / max, 0, 1);
-  // Stupnica a pozadie sa menia iba pri zmene rozmerov alebo typu vozidla.
-  const pad=Math.ceil(R+12);
-  const hud=game.hud;
-  if (hud.dialRadius!==R || hud.dialMax!==max) {
-    hud.dialRadius=R; hud.dialMax=max;
-    const cv=hud.dial ||= document.createElement('canvas');
-    cv.width=cv.height=2*pad;
-    const ctx=cv.getContext('2d'), cx=pad, cy=pad;
-    ctx.save();
-    ctx.beginPath(); ctx.arc(cx, cy, R + 8, 0, Math.PI * 2); ctx.fillStyle = 'rgba(8,9,12,0.72)'; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.stroke();
-    ctx.beginPath(); ctx.arc(cx, cy, R * 0.74, a0, a1); ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.lineWidth = 5; ctx.stroke();
-    // stupnica
-    for (let s = 0; s <= max; s += max / 12) {
-      const a = a0 + (a1 - a0) * s / max, big = Math.round(s / (max / 12)) % 2 === 0;
-      ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); ctx.lineTo(cx + Math.cos(a) * (R - (big ? 11 : 6)), cy + Math.sin(a) * (R - (big ? 11 : 6)));
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = big ? 2 : 1; ctx.stroke();
-      if (big) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = `600 ${Math.round(R / 8.5)}px Segoe UI, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(Math.round(s)), cx + Math.cos(a) * (R - 22), cy + Math.sin(a) * (R - 22)); }
-    }
-    ctx.restore();
-  }
+  const vel = v.body.velocity;
+  const speed = v.type === 'car' || v.type === 'tank' ? Math.hypot(vel.x, vel.z) : vel.length();
+  const size = clamp(Math.round(Math.min(W, H) * .047), 24, 54);
+  const x = W - Math.round(size * .65), y = H - Math.round(size * .56);
   ctx.save();
-  ctx.drawImage(hud.dial,cx-pad,cy-pad);
-  ctx.lineWidth=5;
-  // otáčky – vnútorný oblúk
-  const rpm = clamp((v.rpm || 900) / 6500, 0, 1);
-  ctx.beginPath(); ctx.arc(cx, cy, R * 0.74, a0, a0 + (a1 - a0) * rpm); ctx.strokeStyle = rpm > 0.85 ? '#ff4a3a' : '#ff9a3c'; ctx.stroke();
-  // ručička
-  ctx.beginPath(); ctx.moveTo(cx - Math.cos(ang) * 10, cy - Math.sin(ang) * 10); ctx.lineTo(cx + Math.cos(ang) * (R - 4), cy + Math.sin(ang) * (R - 4));
-  ctx.strokeStyle = '#ff3b2f'; ctx.lineWidth = 3; ctx.shadowColor = '#ff3b2f'; ctx.shadowBlur = 8; ctx.stroke(); ctx.shadowBlur = 0;
-  ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.fillStyle = '#ddd'; ctx.fill();
-  // digitálne
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = `800 ${Math.round(R / 3)}px Segoe UI, sans-serif`; ctx.fillText(String(Math.round(kmh)), cx, cy + R * 0.48);
-  ctx.font = `600 ${Math.round(R / 9)}px Segoe UI, sans-serif`; ctx.fillStyle = '#9aa0a8'; ctx.fillText('km/h', cx, cy + R * 0.64);
-  const gear = v.gear === undefined ? '' : v.gear < 0 ? 'R' : Math.abs(v.ctrl.throttle) < 0.05 && v.speed < 0.5 ? 'N' : String(v.gear);
-  if (gear) { ctx.font = `800 ${Math.round(R / 5)}px Segoe UI, sans-serif`; ctx.fillStyle = gear === 'R' ? '#ff9a3c' : '#fff'; ctx.fillText(gear, cx, cy - R * 0.22); }
-  if (v.ctrl.handbrake) { ctx.font = `800 ${Math.round(R / 8)}px Segoe UI, sans-serif`; ctx.fillStyle = '#ff4a3a'; ctx.fillText('(P)', cx + R * 0.45, cy - R * 0.22); }
-  // stav vozidla
-  const hp = clamp(v.health / v.maxHealth, 0, 1);
-  ctx.beginPath(); ctx.arc(cx, cy, R + 8, Math.PI * 0.8, Math.PI * 0.8 + Math.PI * 1.4 * hp); ctx.strokeStyle = hp > 0.5 ? '#6fdc5c' : hp > 0.25 ? '#f5c542' : '#ff4a3a'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+  ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 1;
+  ctx.font = `600 ${Math.round(size * .42)}px "Segoe UI", sans-serif`;
+  ctx.fillText('km/h', x, y);
+  ctx.font = `700 ${size}px "Segoe UI", sans-serif`;
+  ctx.fillText(String(Math.round(speed * 3.6)), x - Math.round(size * 1.18), y);
   ctx.restore();
 }
 

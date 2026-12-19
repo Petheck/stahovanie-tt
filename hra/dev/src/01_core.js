@@ -141,7 +141,7 @@ class Input {
     this.dx = 0; this.dy = 0;
     this.locked = false;
     this.enabled = true;
-    const gameKeys = new Set(['Space', 'Tab', 'F1', 'F9', 'Digit3', 'Digit4', 'Backquote', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'AltLeft']);
+    const gameKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab', 'F1', 'F9', 'Digit3', 'Digit4', 'Backquote', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight', 'AltLeft']);
     window.addEventListener('keydown', (e) => {
       if (!game.started) return;
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;

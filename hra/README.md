@@ -229,14 +229,20 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 V telefóne (**P → Navigácia**) vyber bránu, hangáre alebo heliport. **M → Navigovať na základňu**
 vedie cez kontrolné stanovište pred hangáre. Nastupuješ cez **F**, kameru prepínaš cez **V**.
 
-- **Sokol**. Stlač **B** na pomalé rolovanie, smer upravuj cez **Q/E**. Na čiare dráhy
-  zaboč podľa žltého oblúka smerom k vzdialenejšiemu koncu. **Space** brzdí.
-  Vysuň klapky cez **Z**, pridávaj plyn cez **Shift**. Keď panel ukáže výzvu na zdvihnutie
-  nosa, potiahni **S**. Po vzlete zasuň podvozok cez **G** a klapky cez **Z**.
+Vpravo dole vidíš rýchlosť v km/h. Na zemi **W** zrýchľuje, **S** brzdí a po zastavení
+cúva, **A/D** riadi smer. **Space** zabrzdí aj pásy tanku. V lietadle a vrtuľníku môžeš
+držať WASD spolu so šípkami. **A/D** vo vzduchu zatáča jemne, **←/→** nakláňa stroj
+do ostrej zákruty. **↑** zdvihne nos, **↓** ho sklopí. **Q/E** ovláda smerovku alebo
+otáčanie vrtuľníka.
+
+- **Sokol**. **B** zapne pomalé rolovanie z hangára. Na dráhe vysuň klapky cez **Z**
+  a drž **W**. Pri výzve na zdvihnutie nosa pridaj **↑**. Po vzlete zasuň podvozok
+  cez **G** a klapky cez **Z**. Vo vzduchu po pustení W zostane nastavený ťah,
+  **S** uberie plyn a otvorí vzdušnú brzdu. **Shift/C** naďalej upravuje ťah.
   Pri priblížení ukazujú dve biele a dve červené svetlá správny uhol zostupu.
-- **Byvol a Osa**. Drž **Shift** na roztočenie rotora a vzlet. **C** znižuje výšku,
-  **W/S** mení sklon, **A/D** náklon a **Q/E** otáčanie. Po uvoľnení kolektívu sa
-  vrtuľník postupne ustáli. Pri pristávaní znižuj rýchlosť klesania.
+- **Byvol a Osa**. Na zvislý vzlet drž **Shift**, na pristátie **C**. Pri uvoľnení
+  týchto klávesov aj šípok asistent stabilizuje výšku. Vo vzduchu **W/S** letí
+  vpred a vzad, **↑/↓** zároveň mení sklon a výšku. **Space** tlmí vodorovný pohyb.
 - **Magnet Byvola**. Nad prázdnym autom stlač **B** na pohľad pod trup a **T** na spustenie
   magnetu. Modrý kruh označuje strechu. Približuj sa pomaly, najlepšie z výšky 10 až 16 m.
   Magnet zachytáva neobsadené autá do 2,8 t. **J** predlžuje lano, **K** ho skracuje.

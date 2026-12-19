@@ -112,7 +112,7 @@ a `node --check`.
 | `01_core.js` | konštanty, kolízne skupiny `CG`, vstup, zvuk (WebAudio syntéza), pomocné funkcie |
 | `02_world.js` | scéna, svetlá (slnko/mesiac), obloha, zem (nekonečná rovina), **plávajúci počiatok** |
 | `03_base.js`, `03_airfield.js`, `03_campus.js`, `03_airport_detail.js` | VOJENSKÁ ZÁKLADŇA PIEŠČANY, štyri hangáre podľa `FLIGHT_LINE` a dve servisné haly, geometria, povrchy, svetlá a trasy v areáli |
-| `07_jet.js`, `08_heli.js` | letová fyzika, podvozok, regulácia kolektívu, magnet Byvola. Test cez `node test/airfield.js` |
+| `07_jet.js`, `08_heli.js` | letová fyzika, podvozok, regulácia kolektívu, magnet Byvola. Testy cez `node test/airfield.js` a `node test/flight-controls.js` |
 | `04_effects.js` | častice, výbuchy, stopovky, **`physRay`** (všetky lúče hry, budovy analyticky, terén analyticky) |
 | `05_character.js` | postavy (fyzika = 3 gule), hráč, zbrane |
 | `06_vehicles.js` | `Vehicle`, `Car` (RaycastVehicle; sedan/džíp/**bus**), `Tank` – motor, prevody, brzdy, drift |
@@ -166,7 +166,7 @@ a `node --check`.
   (súbežné pásy diaľnice). Lampy sa negenerujú na vozovke inej cesty (križovatky).
 - **Nárazy** používajú pôvodnú kolíziu bez poškodenia auta. Pre pouličné lampy (zdroj 2) sa po fyzikálnom kroku vypne teleso, svetlo a žiara. Matica stĺpa sa otočí v pôvodnej dávke. Značky spravuje StreetSigns. F9 oboje obnoví.
 - **Riešič** ContactSolver pripraví zoznam účastníkov rovníc a deleguje výpočet na GSSolver z cannon-es. Pri aktualizácii knižnice over, že GSSolver stále číta zo sveta len bodies. Porovnanie spustí `node test/contact-solver.js`.
-- **Ulice a HUD** používajú predpočítané kvádre obrubníkov (Worker s lokálnou náhradou), opakovane používané zoznamy blízkych objektov, rozložené kontroly viditeľnosti sektorov a uloženú vrstvu minimapy a stupnice rýchlomera.
+- **Ulice a HUD** používajú predpočítané kvádre obrubníkov (Worker s lokálnou náhradou), opakovane používané zoznamy blízkych objektov, rozložené kontroly viditeľnosti sektorov a uloženú vrstvu minimapy. Rýchlomer zobrazuje iba rýchlosť v km/h vpravo dole.
 - **Chodníky**: príznak `flags & 1` = ulica má zvýšený chodník s obrubníkom. `inferSidewalks` (098s) ho doplní uliciam,
   pri ktorých je chodník zakreslený ako samostatná cestička tesne pri okraji (poloha ulíc sa nemení).
   Prerušovaná čiara cestičky sa nekreslí pri uliciach.

@@ -1,0 +1,86 @@
+// Z dev spusti node test/flight-controls.js. Osi sa merajú voči dráhe (+X).
+const {open} = require('./run');
+async function exerciseControls() {
+  const g = window.__game, result = {}, failures = [];
+  g.wanted.disabled = true;
+  g.skipHud = true;
+  function step(n, ...keys) {
+    for (const key of keys) g.input.keys.add(key);
+    for (let i=0; i<n; i++) { g.frame(1/30); g.input.endFrame(); }
+    g.input.keys.clear();
+  }
+  for (const [i,type] of ['jet','heli','attack','tank'].entries()) {
+    const v = g.vehicles.find(a => a.type===type);
+    if (!v) throw Error('Chýba '+type);
+    const b = v.body, jet = type==='jet', tank = type==='tank';
+    const check = (pass,msg) => { if (!pass) failures.push(type+' '+msg); };
+    const stats = result[type] = {};
+    function place(air) {
+      b.position.set(g.world.localX(-500+i*160),air ? 150 : jet ? 1.8 : tank ? 1 : v.cfg.groundH+.02,g.world.localZ(-250));
+      b.quaternion.setFromEuler(0,-Math.PI/2,0);
+      b.velocity.set(air && jet ? 120 : 0,0,0);
+      b.angularVelocity.setZero(); b.aabbNeedsUpdate=true; b.wakeUp();
+      if (jet) {
+        v.gearDown=!air; v.gearPos=air?0:1; v.throttle=v.thrust=v.alphaTrim=0;
+        v.bankAssist=false;
+        for(const strut of v.gear) strut.contact=false;
+      } else if (!tank) { v.rpm=1; v.collective=air?1/v.cfg.twr:0; }
+      g.kbPitch=g.kbRoll=0;
+      v.syncPrev();
+    }
+    function attitude() {
+      const q = b.quaternion;
+      return {pitch:Math.asin(2*(q.w*q.x-q.y*q.z))*180/Math.PI,
+              roll:Math.asin(-2*(q.x*q.y+q.w*q.z))*180/Math.PI,
+              yaw:-1+2*(q.x*q.x+q.y*q.y)};
+    }
+    g.enterVehicle(v);
+    place(false); step(25);
+    if (!jet && !tank) check(v.radarAlt<.03, 'výškomer na dráhe');
+    step(60,'KeyW'); stats.forward=b.velocity.x;
+    step(30,'KeyW','KeyD'); stats.right=attitude().yaw;
+    step(130,'KeyS'); stats.reverse=b.velocity.x;
+    step(45,'Space'); stats.stop=b.velocity.length();
+    check(stats.forward>1 && stats.right>.01,'rozjazd a zatáčanie');
+    check(stats.reverse<-.5 && stats.stop<.5,'cúvanie a brzda');
+    if (!tank) {
+      place(true); step(23,'KeyW','KeyD'); stats.gentle=attitude();
+      place(true); step(23,'KeyW','KeyD','ArrowRight','ArrowUp'); stats.sharp=attitude();
+      check(v.ctrl.throttle===1 && v.ctrl.steer===1 && v.ctrl.roll===1 && Math.abs(v.ctrl.pitch)===1,'súčasné vstupy');
+      check(stats.gentle.roll>0 && stats.gentle.roll<20 && stats.gentle.yaw>0,'jemné zatáčanie');
+      check(stats.sharp.pitch>1 && stats.sharp.roll>stats.gentle.roll+5,'ostrý náklon a stúpanie');
+      place(true); step(23,'KeyS','KeyA','ArrowLeft','ArrowDown'); stats.down=attitude();
+      check(stats.down.pitch < -1 && stats.down.roll < -5,'klesanie doľava');
+      if (jet) {
+        check(b.velocity.x>0 && b.velocity.x<120,'vzdušná brzda');
+        place(true); step(75,'KeyW','ArrowRight'); stats.bank=attitude().roll;
+        check(stats.bank>40 && stats.bank<75 && b.velocity.z>1,'dlhá pravá zákruta');
+        step(60); check(Math.abs(attitude().roll)<6,'vyrovnanie krídel');
+      } else {
+        place(false); step(90,'ArrowUp'); stats.lift=v.radarAlt;
+        check(stats.lift>3,'vzlet šípkou');
+        step(120,'Space'); step(240,'KeyC','Space');
+        stats.landed=v.radarAlt;
+        check(stats.landed<.05 && Math.abs(b.velocity.y)<.2,'pristátie');
+        step(50,'KeyW'); check(b.velocity.length()>2 && v.radarAlt<.1,'pojazd po pristátí');
+      }
+    }
+    check(!v.destroyed,'poškodenie');
+    g.exitVehicle(true);
+    check(!v.ctrl.pitch && !v.ctrl.throttle && !v.ctrl.roll && !v.ctrl.steer,'uvoľnenie ovládania');
+  }
+  return {result, failures};
+}
+(async()=>{
+  const {browser,page,errors} = await open({w:640,h:360});
+  try {
+    page.setDefaultTimeout(180000);
+    await page.evaluate(()=>{window.__game.testMode=true;});
+    await page.fill('#nick','Pilot'); await page.click('#startbtn');
+    await page.waitForFunction(()=>window.__game.started);
+    const {result,failures}=await page.evaluate(exerciseControls);
+    console.log(JSON.stringify(result,(_,x)=>typeof x==='number'?+x.toFixed(3):x,2));
+    failures.push(...errors.filter(e=>/^(pageerror|error):/.test(e)));
+    if (failures.length) throw Error(failures.join('\n'));
+  } finally {await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

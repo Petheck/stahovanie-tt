@@ -278,7 +278,7 @@ Game.prototype.prepareDrive=async function(prog){
   samples.scale.setScalar(.012);
   const reference=this.vehicles.find(v=>v.spec);
   if(reference){
-    // Prvá sadzba číslic a kreslenie stupnice prebehnú pod úvodom.
+    // Prvé vykreslenie číslic a jednotky prebehnú pod úvodom.
     const {ctx,overlay}=this.hud;
     drawSpeedo(ctx,reference,overlay.width,overlay.height);
     ctx.clearRect(0,0,overlay.width,overlay.height);

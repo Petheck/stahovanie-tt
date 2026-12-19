@@ -263,7 +263,10 @@ TERR.ray = function (from, to) {
     const t = k / n, d = from.y + dy * t - this.h(ox + dx * t, oz + dz * t);
     if (d <= 0) {
       let a = pt, b = t;
-      for (let it = 0; it < 8; it++) { const m = (a + b) / 2, dm = from.y + dy * m - this.h(ox + dx * m, oz + dz * m); if (dm > 0) a = m; else b = m; }
+      // Zvislý lúč má známy priesečník. Pri 600 m výškomere by delenie
+      // intervalu na polovice nechalo chybu až 1,17 m tesne nad dráhou.
+      if (dx === 0 && dz === 0) b = pt - pd / dy;
+      else for (let it = 0; it < 8; it++) { const m = (a + b) / 2, dm = from.y + dy * m - this.h(ox + dx * m, oz + dz * m); if (dm > 0) a = m; else b = m; }
       const x = ox + dx * b, z = oz + dz * b, e = 0.6;
       const nx = this.h(x - e, z) - this.h(x + e, z), nz = this.h(x, z - e) - this.h(x, z + e), nl = Math.hypot(nx, 2 * e, nz);
       const o = TERR._hit; o.t = b; o.dist = L * b; o.x = from.x + dx * b; o.y = from.y + dy * b; o.z = from.z + dz * b; o.nx = nx / nl; o.ny = 2 * e / nl; o.nz = nz / nl;
