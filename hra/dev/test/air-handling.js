@@ -24,6 +24,9 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
     fly();{const v0=b.velocity.clone();step(120,'ArrowDown');const v1=b.velocity;R.jetPull2s=Math.round(Math.acos(Math.max(-1,Math.min(1,v0.dot(v1)/v0.length()/v1.length())))*180/Math.PI);}
     // zatáčanie A/D: zmena kurzu za 4 s, strata výšky
     fly();{const y0=att(b).yaw,h0=b.position.y;let tot=0,prev=y0;for(let k=0;k<240;k++){step(1,'KeyD');const y=att(b).yaw;tot+=unwrap(prev,y);prev=y;}R.jetTurn4s=Math.round(Math.abs(tot));R.jetTurnAltLoss=Math.round(h0-b.position.y);}
+    // maximálna rýchlosť: vodorovne s prídavným spaľovaním 40 s, potom strmhlavo 15 s
+    fly(100,1500);{let mx=0;for(let k=0;k<60*40;k++){step(1,'KeyW');mx=Math.max(mx,b.velocity.length());}R.jetVmaxLevel=Math.round(mx*3.6);
+      b.quaternion.setFromEuler(-Math.PI/3,-Math.PI/2,0,'YXZ');b.position.y=3000;j.syncPrev();mx=0;for(let k=0;k<60*15;k++){step(1,'KeyW');mx=Math.max(mx,b.velocity.length());}R.jetVmaxDive=Math.round(mx*3.6);}
     // pád (stall): bez plynu, nos hore, pri akej rýchlosti nastane
     fly(110);j.throttle=0;{let vS=null;for(let k=0;k<60*25&&vS===null;k++){step(1,'ArrowDown','KeyS');if(j.stalled)vS=b.velocity.length();}R.jetStallKmh=vS===null?0:Math.round(vS*3.6);}
     // najnižšia rýchlosť vodorovného letu (vyvážený plyn): klesá rýchlosť, kým lietadlo neklesá
@@ -49,8 +52,9 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
     if(!measureOnly){
       const c=(ok,n)=>{if(!ok)throw Error(n+' '+JSON.stringify(R));};
       c(R.jetRoll2s>=360,'stíhačka: obrat o 360° šípkou do 2 s');
-      c(R.jetPull2s>=35,'stíhačka: prudké stúpanie');
-      c(R.jetTurn4s>=45&&R.jetTurnAltLoss<60,'stíhačka: zatáčanie A/D');
+      c(R.jetPull2s>=40,'stíhačka: prudké stúpanie');
+      c(R.jetTurn4s>=12&&R.jetTurn4s<45&&R.jetTurnAltLoss<40,'stíhačka: mierne zatáčanie A/D');
+      c(R.jetVmaxLevel<=452&&R.jetVmaxLevel>=420&&R.jetVmaxDive<=470,'stíhačka: maximálna rýchlosť 448 km/h');
       c(R.jetStallKmh>0&&R.jetStallKmh<190,'stíhačka: pád až pri nízkej rýchlosti');
       c(R.jetLiftS&&R.jetLiftS<14&&R.jetTo30mS&&R.jetTo30mS<20,'stíhačka: vzlet');
       for(const t of ['heli','attack']){c(R[t+'Yaw2s']>=100,t+' otáčanie');c(R[t+'RollMax']>=35,t+' náklon');c(R[t+'Pitch15s']&&R[t+'Pitch15s']<0.8,t+' rýchla odozva');c(R[t+'Turn3s']>=70,t+' zatáčanie v lete');}

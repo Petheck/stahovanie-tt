@@ -239,7 +239,7 @@ function fleetParts(id,lod){return fleetGeometry[id*2+lod];}
 let fleetTrim,fleetGlass;
 function buildFleetCar(car,s){
   car.name=s.name;car.wheelR=s.radius;car.hookY=s.height-s.base;
-  car.gripF=s.grip;car.gripR=s.grip+(s.front===1?.06:-.04);car.rearGrip=car.gripR;
+  car.gripF=s.grip*CAR_GRIP;car.gripR=(s.grip+(s.front===1?.06:-.04))*CAR_GRIP;car.rearGrip=car.gripR;
   car.steerK=s.steer;car.rollBase=s.height*.16;car.cdA=s.drag;
   car.finalDrive=6100*2*Math.PI*s.radius/(60*.82*s.top);
   const [color,metalness,roughness]=CAR_PAINTS[car.paintIdx];
