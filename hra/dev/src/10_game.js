@@ -203,8 +203,10 @@ class HUD {
     } else {
       this.set('wvis', this.el.weapon.style, 'display', 'none');
       const groundVehicle = v.type === 'car' || v.type === 'tank';
-      this.set('vehvis', this.el.veh, 'className', groundVehicle ? 'shadowtxt hidden' : 'shadowtxt');
-      if (!groundVehicle) {
+      // vrtuľníky: bez panelu údajov (rýchlosť ukáže tachometer), extra funkcie sú v návode dole v strede
+      const noPanel = groundVehicle || v.type === 'heli' || v.type === 'attack';
+      this.set('vehvis', this.el.veh, 'className', noPanel ? 'shadowtxt hidden' : 'shadowtxt');
+      if (!noPanel) {
         this.vehT = (this.vehT || 0) - dt;
         if (this.vehT <= 0 || this.infoVehicle !== v) {
           this.infoVehicle=v;
@@ -323,20 +325,19 @@ class HUD {
     if (this.project(far, o)) { ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1; ctx.strokeRect(o.x - 5, o.y - 5, 10, 10); }
   }
   drawHeliHUD(ctx, h, W, H) {
-    // umelý horizont
-    const cx = W / 2, cy = H - 120, r = 52;
-    const q = h.renderQuat;
-    const f = _v1.set(0, 0, -1).applyQuaternion(q), rgt = _v2.set(1, 0, 0).applyQuaternion(q);
-    const pitch = Math.asin(clamp(f.y, -1, 1)), roll = Math.asin(clamp(-rgt.y, -1, 1));
-    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
-    ctx.translate(cx, cy); ctx.rotate(-roll);
-    const off = pitch * 120;
-    ctx.fillStyle = 'rgba(60,120,200,0.55)'; ctx.fillRect(-r * 2, -r * 2 + off, r * 4, r * 2);
-    ctx.fillStyle = 'rgba(120,90,50,0.55)'; ctx.fillRect(-r * 2, off, r * 4, r * 2);
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-r, off); ctx.lineTo(r, off); ctx.stroke();
-    ctx.restore();
-    ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(cx - 28, cy); ctx.lineTo(cx - 8, cy); ctx.lineTo(cx, cy + 6); ctx.lineTo(cx + 8, cy); ctx.lineTo(cx + 28, cy); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    // krátky návod k funkciám navyše, obyčajný text dole v strede (údaje o lete netreba – rýchlosť ukáže tachometer)
+    const parts = [];
+    if (h.variant === 'heli') {
+      const st = {stowed:'vypnutý',lowering:'hľadá auto',retracting:'navíja',hooked:'drží'}[h.winch];
+      parts.push(`T magnet: ${st}`);
+      if (h.winch !== 'stowed') parts.push('J/K lano');
+      parts.push('B kamera pod trupom');
+      if (h.cargo) parts.push(`náklad: ${h.cargo.name}`);
+    }
+    parts.push(`X rušičky (${h.flares})`);
+    ctx.save(); ctx.font = '14px Segoe UI, Arial, sans-serif'; ctx.textAlign = 'center';
+    ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowOffsetX = 1; ctx.shadowOffsetY = 1; ctx.fillStyle = 'rgba(255,255,255,.88)';
+    ctx.fillText(parts.join('   ·   '), W / 2, H - 66); ctx.restore();
     if (h.camMode === 'cargo') {
       ctx.save();
       ctx.fillStyle = '#d7faee'; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center';
@@ -982,7 +983,8 @@ class Game {
       c.bank = this.kbRoll;
       c.roll = clamp(c.bank + st.r, -1, 1);
     } else {
-      c.pitch = -kp; c.roll = kr;
+      // vrtuľníky ako stíhačka: ↓ = hore (stúpanie), ↑ = dole (klesanie); ←/→ náklon do strany
+      c.pitch = kp; c.roll = kr;
     }
   }
   // --------------------------------------------------------- výbuch

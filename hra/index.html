@@ -474,10 +474,10 @@
         <tr><td>V</td><td>kamera z kokpitu / zvonka</td></tr>
         <tr><td>Stredné tlačidlo</td><td>zvonka vráti kameru za stíhačku, v kokpite podrž na rozhliadanie</td></tr>
         <tr><th colspan="2">VRTUĽNÍKY „BYVOL“ A „OSA“</th></tr>
-        <tr><td>W / S</td><td>pohyb vpred / vzad na zemi aj vo vzduchu</td></tr>
-        <tr><td>A / D</td><td>riadenie na zemi, jemná zákruta vo vzduchu</td></tr>
-        <tr><td>↑ / ↓</td><td>nos hore a stúpanie / nos dole a klesanie</td></tr>
-        <tr><td>← / →</td><td>ostrý náklon vľavo / vpravo</td></tr>
+        <tr><td>W / S</td><td>let vpred / vzad – len kým držíš, po pustení vrtuľník zabrzdí a visí</td></tr>
+        <tr><td>A / D</td><td>riadenie na zemi, zákruta vo vzduchu</td></tr>
+        <tr><td>↓ / ↑</td><td>stúpanie / klesanie (ako stíhačka: ↓ = hore), po pustení drží výšku</td></tr>
+        <tr><td>← / →</td><td>náklon a let do strany – len kým držíš</td></tr>
         <tr><td>Shift / Ctrl (C)</td><td>zvislý vzlet / pristátie bez náklonu</td></tr>
         <tr><td>R</td><td>brzda na zemi, spomalenie vo vzduchu</td></tr>
         <tr><td>Q / E</td><td>otáčanie</td></tr>
@@ -5516,7 +5516,7 @@ class Helicopter extends Aircraft {
       const tilt = Math.max(.45, upright);
       const vTarget = rise ? (lifting ? 3 : 8) : c.thrDown || c.pitch > 0 ? -Math.min(lifting ? 2.2 : 5,1.15+.37*this.radarAlt) : 0;
       const desired = W + cargoW + cfg.mass*clamp((vTarget-this.vs)*1.62,-6.8,5.5);
-      this.collective = approach(this.collective,clamp(desired/(Tmax*rpm2*ge*inflow*tilt),0,1),dt*1.65);
+      this.collective = approach(this.collective,clamp(desired/(Tmax*rpm2*ge*inflow*tilt),0,1),dt*3.2); // svižná odozva na ↓/↑
     }
     const T = this.collective * Tmax * rpm2 * ge * inflow;
     this.thrustN = T;
@@ -5539,16 +5539,20 @@ class Helicopter extends Aircraft {
     const pitch = Math.asin(clamp(f.y, -1, 1)), roll = Math.asin(clamp(-r.y, -1, 1));
     // Pri odlepení od zeme pridávame náklon postupne, aby chvost nezachytil dráhu.
     const clearance = pilot ? clamp((this.radarAlt - .2) / 1.8, 0, 1) : 1;
-    const drive = pilot && !c.brake ? c.throttle * (c.pitch ? .3 : .7) : 0;
+    // W/S = let dopredu/dozadu (len kým držíš), ↑/↓ = iba stúpanie/klesanie bez náklonu nosa
+    const drive = pilot && !c.brake ? c.throttle * .7 : 0;
     const steer = pilot && !c.brake ? c.steer * .4 : 0;
-    const cp = this.engineOn ? clearance * clamp(c.pitch + drive, -1, 1) : 0;
+    const cp = this.engineOn ? clearance * clamp(pilot ? drive : c.pitch + drive, -1, 1) : 0;
     const cr = this.engineOn ? clearance * clamp(c.roll + steer, -1, 1) : 0;
     const turn = taxi ? c.steer * clamp(-vB.z / 6, -1, 1) * .68 : .55 * c.steer + .7 * c.roll * clearance;
     const cy = this.engineOn ? clamp(c.yaw + (pilot && !c.brake ? turn : 0), -1, 1) : 0;
     // Pri presnom vznášaní cyklika brzdí bočný drift miernym protináklonom.
-    const hold = pilot && !taxi && (lifting || c.brake);
-    const pT = hold && !cp ? clamp(-.089*vB.z,-.24,.24) : -cp * cfg.maxPitch;
-    const rT = hold && !cr ? clamp(-.089*vB.x,-.24,.24) : cr * cfg.maxRoll;
+    // Bez W/S a ←/→ cyklika sama zabrzdí pohyb a vrtuľník visí na mieste (nič sa nedeje, kým nedržíš kláves).
+    const hold = pilot && !taxi;
+    // samobrzdenie po pustení (až ~22° protináklon); pri práci s lanom a brzde R jemnejšie ako predtým
+    const hk = lifting || c.brake ? .089 : .16, hm = lifting || c.brake ? .24 : .38;
+    const pT = hold && !cp ? clamp(-hk*vB.z,-hm,hm) : -cp * cfg.maxPitch;
+    const rT = hold && !cr ? clamp(-hk*vB.x,-hm,hm) : cr * cfg.maxRoll;
     const kp = Math.abs(cp) > 0.05 ? 4.4 : 2.4, kr = Math.abs(cr) > 0.05 ? 4.8 : 2.6; // svižnejšia cyklika
     const pitchRateT = kp * (pT - pitch), rollRateT = kr * (rT - roll), yawRateT = -cy * cfg.yawRate;
     const wB = _v5.set(b.angularVelocity.x, b.angularVelocity.y, b.angularVelocity.z).applyQuaternion(_hqi);
@@ -6546,8 +6550,10 @@ class HUD {
     } else {
       this.set('wvis', this.el.weapon.style, 'display', 'none');
       const groundVehicle = v.type === 'car' || v.type === 'tank';
-      this.set('vehvis', this.el.veh, 'className', groundVehicle ? 'shadowtxt hidden' : 'shadowtxt');
-      if (!groundVehicle) {
+      // vrtuľníky: bez panelu údajov (rýchlosť ukáže tachometer), extra funkcie sú v návode dole v strede
+      const noPanel = groundVehicle || v.type === 'heli' || v.type === 'attack';
+      this.set('vehvis', this.el.veh, 'className', noPanel ? 'shadowtxt hidden' : 'shadowtxt');
+      if (!noPanel) {
         this.vehT = (this.vehT || 0) - dt;
         if (this.vehT <= 0 || this.infoVehicle !== v) {
           this.infoVehicle=v;
@@ -6666,20 +6672,19 @@ class HUD {
     if (this.project(far, o)) { ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1; ctx.strokeRect(o.x - 5, o.y - 5, 10, 10); }
   }
   drawHeliHUD(ctx, h, W, H) {
-    // umelý horizont
-    const cx = W / 2, cy = H - 120, r = 52;
-    const q = h.renderQuat;
-    const f = _v1.set(0, 0, -1).applyQuaternion(q), rgt = _v2.set(1, 0, 0).applyQuaternion(q);
-    const pitch = Math.asin(clamp(f.y, -1, 1)), roll = Math.asin(clamp(-rgt.y, -1, 1));
-    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
-    ctx.translate(cx, cy); ctx.rotate(-roll);
-    const off = pitch * 120;
-    ctx.fillStyle = 'rgba(60,120,200,0.55)'; ctx.fillRect(-r * 2, -r * 2 + off, r * 4, r * 2);
-    ctx.fillStyle = 'rgba(120,90,50,0.55)'; ctx.fillRect(-r * 2, off, r * 4, r * 2);
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-r, off); ctx.lineTo(r, off); ctx.stroke();
-    ctx.restore();
-    ctx.strokeStyle = '#f5c542'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(cx - 28, cy); ctx.lineTo(cx - 8, cy); ctx.lineTo(cx, cy + 6); ctx.lineTo(cx + 8, cy); ctx.lineTo(cx + 28, cy); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    // krátky návod k funkciám navyše, obyčajný text dole v strede (údaje o lete netreba – rýchlosť ukáže tachometer)
+    const parts = [];
+    if (h.variant === 'heli') {
+      const st = {stowed:'vypnutý',lowering:'hľadá auto',retracting:'navíja',hooked:'drží'}[h.winch];
+      parts.push(`T magnet: ${st}`);
+      if (h.winch !== 'stowed') parts.push('J/K lano');
+      parts.push('B kamera pod trupom');
+      if (h.cargo) parts.push(`náklad: ${h.cargo.name}`);
+    }
+    parts.push(`X rušičky (${h.flares})`);
+    ctx.save(); ctx.font = '14px Segoe UI, Arial, sans-serif'; ctx.textAlign = 'center';
+    ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowOffsetX = 1; ctx.shadowOffsetY = 1; ctx.fillStyle = 'rgba(255,255,255,.88)';
+    ctx.fillText(parts.join('   ·   '), W / 2, H - 66); ctx.restore();
     if (h.camMode === 'cargo') {
       ctx.save();
       ctx.fillStyle = '#d7faee'; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'center';
@@ -7325,7 +7330,8 @@ class Game {
       c.bank = this.kbRoll;
       c.roll = clamp(c.bank + st.r, -1, 1);
     } else {
-      c.pitch = -kp; c.roll = kr;
+      // vrtuľníky ako stíhačka: ↓ = hore (stúpanie), ↑ = dole (klesanie); ←/→ náklon do strany
+      c.pitch = kp; c.roll = kr;
     }
   }
   // --------------------------------------------------------- výbuch

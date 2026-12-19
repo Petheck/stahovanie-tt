@@ -268,6 +268,9 @@ dlhých manévrov dočasne vypínajú a pred pristátím ju obnovia.
   (v režime celej obrazovky z menu pauzy hra Ctrl+W zachytí).
 - Pešo prepína koliesko pušku, pištoľ, nôž a prázdne ruky v oboch smeroch. Podržaním **Tab** otvoríš celé koleso predmetov.
 - V stíhačke myš zvonka otáča kameru o 360°. Kliknutie kolieskom vráti pohľad za lietadlo. V kokpite je riadenie myšou voliteľné, podržaním kolieska sa rozhliadaš.
+- **Vrtuľníky Byvol a Osa** sa ovládajú ako stíhačka: **W/S** let dopredu/dozadu, **↓/↑** stúpanie/klesanie (↓ = hore), **←/→** náklon do strany,
+  **A/D** zákruta. Všetko platí len kým kláves držíš – po pustení vrtuľník sám zabrzdí, visí na mieste a drží výšku.
+  Na obrazovke je len rýchlomer; funkcie navyše (Byvol: magnet T, lano J/K, kamera B; rušičky X) sú napísané dole v strede.
 - Na Sokole, Ose a Byvole prepína koliesko v oboch smeroch guľomet, riadené strely a neriadené strely. V tanku vyberáš guľomet alebo kanón.
 - **Space** odpáli vybranú zbraň. Pri držaní strieľa guľomet dávkou, rakety majú spoločnú dvojsekundovú prestávku a kanón tanku sa nabíja tri sekundy. Prepnutie zbrane prestávku neskráti.
 - V režime navádzania raketa bez zámku okamžite vyletí podľa zameriavača. Po **ZAMERANÉ** ďalšia raketa sleduje cieľ. Neriadená strela vždy letí podľa značky nosa. Po prepnutí sa názov zbrane na 1 s ukáže obyčajným textom pri zameriavači, čas do ďalšej strely vidíš pod ním.

@@ -44,7 +44,13 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
       hover();step(60*6,'KeyW');R[type+'Fwd6sKmh']=Math.round(Math.hypot(hb.velocity.x,hb.velocity.z)*3.6);
       hover();{let tot=0,prev=att(hb).yaw;for(let k=0;k<120;k++){step(1,'KeyE');const y=att(hb).yaw;tot+=unwrap(prev,y);prev=y;}R[type+'Yaw2s']=Math.round(Math.abs(tot));}
       hover();{let mx=0;for(let k=0;k<90;k++){step(1,'ArrowLeft');mx=Math.max(mx,Math.abs(att(hb).roll));}R[type+'RollMax']=Math.round(mx);}
-      hover();{const p0=att(hb).pitch;let mx=0,t20=null;for(let k=0;k<90;k++){step(1,'ArrowDown');const d=Math.abs(att(hb).pitch-p0);mx=Math.max(mx,d);if(t20===null&&d>15)t20=(k+1)*dt;}R[type+'PitchMax']=Math.round(mx);R[type+'Pitch15s']=t20&&+t20.toFixed(2);}
+      // odozva na W: čas do sklonu 15°
+      hover();{const p0=att(hb).pitch;let mx=0,t20=null;for(let k=0;k<90;k++){step(1,'KeyW');const d=Math.abs(att(hb).pitch-p0);mx=Math.max(mx,d);if(t20===null&&d>15)t20=(k+1)*dt;}R[type+'PitchMax']=Math.round(mx);R[type+'Pitch15s']=t20&&+t20.toFixed(2);}
+      // držanie klávesov: ↓ stúpa, ↑ klesá, po pustení drží výšku; po pustení W a ←/→ zastaví
+      hover();{const y0=hb.position.y;step(120,'ArrowDown');R[type+'Climb2s']=+(hb.position.y-y0).toFixed(1);step(120);R[type+'VsAfter']=+Math.abs(hb.velocity.y).toFixed(2);
+        const y1=hb.position.y;step(90,'ArrowUp');R[type+'Desc']=+(hb.position.y-y1).toFixed(1);}
+      hover();step(60*4,'KeyW');R[type+'FwdKmh']=Math.round(Math.hypot(hb.velocity.x,hb.velocity.z)*3.6);step(60*4);R[type+'After4sKmh']=Math.round(Math.hypot(hb.velocity.x,hb.velocity.z)*3.6);
+      hover();step(60*2,'ArrowRight');R[type+'SideKmh']=Math.round(Math.hypot(hb.velocity.x,hb.velocity.z)*3.6);step(60*4);R[type+'SideAfter4sKmh']=Math.round(Math.hypot(hb.velocity.x,hb.velocity.z)*3.6);
       // zatáčanie A/D v lete dopredu
       hover();step(60*3,'KeyW');{let tot=0,prev=att(hb).yaw;for(let k=0;k<180;k++){step(1,'KeyW','KeyD');const y=att(hb).yaw;tot+=unwrap(prev,y);prev=y;}R[type+'Turn3s']=Math.round(Math.abs(tot));}
       g.exitVehicle(true);step(5);
@@ -57,7 +63,9 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
       c(R.jetVmaxLevel<=452&&R.jetVmaxLevel>=420&&R.jetVmaxDive<=470,'stíhačka: maximálna rýchlosť 448 km/h');
       c(R.jetStallKmh>0&&R.jetStallKmh<190,'stíhačka: pád až pri nízkej rýchlosti');
       c(R.jetLiftS&&R.jetLiftS<14&&R.jetTo30mS&&R.jetTo30mS<20,'stíhačka: vzlet');
-      for(const t of ['heli','attack']){c(R[t+'Yaw2s']>=100,t+' otáčanie');c(R[t+'RollMax']>=35,t+' náklon');c(R[t+'Pitch15s']&&R[t+'Pitch15s']<0.8,t+' rýchla odozva');c(R[t+'Turn3s']>=70,t+' zatáčanie v lete');}
+      for(const t of ['heli','attack']){c(R[t+'Yaw2s']>=100,t+' otáčanie');c(R[t+'RollMax']>=35,t+' náklon');c(R[t+'Pitch15s']&&R[t+'Pitch15s']<0.8,t+' rýchla odozva');c(R[t+'Turn3s']>=70,t+' zatáčanie v lete');
+        c(R[t+'Climb2s']>4&&R[t+'VsAfter']<.6&&R[t+'Desc']<-2,t+' ↓ stúpa, ↑ klesá, po pustení drží výšku');
+        c(R[t+'After4sKmh']<R[t+'FwdKmh']*0.35&&R[t+'SideAfter4sKmh']<12,t+' po pustení W a ←/→ zastaví');}
     }
     return R;
   },!!process.env.MEASURE);
