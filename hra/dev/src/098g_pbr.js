@@ -79,6 +79,7 @@ Game.prototype.applyPBR = function (T) {
   streetUniforms.uStone.value=T.stone; streetUniforms.uStoneN.value=T.stoneN;
   streetUniforms.uScan.value=1;
   for(const mat of [city.mats.walk,city.mats.path]) pbr(mat,T.concrete,{color:0xffffff,ns:.65});
+  pbr(city.mats.dirt,T.concrete,{color:0xffdab0,ns:.92});
   const cob=std(T.cobble,0xe8e4dc,-1);
   swap(city.mats.cobble,cob);
   city.mats.cobble=cob;

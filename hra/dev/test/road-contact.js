@@ -9,7 +9,9 @@ const assert=require('node:assert/strict');
     const data=await page.evaluate(()=>{
       const g=window.__game, orig=g.physics, dt=1/60;
       const Car=g.vehicles.find(v=>v.parked&&v.spec).constructor;
-      const [x,z]=[-3486,-107], route=g.nav.route(x,z,-800,330);
+      // Verejná cesta pred presunutou bránou, zhodne s testom city-route.js.
+      const [x,z]=[-3486,-107], route=g.nav.route(x,z,-1440,180);
+      if(!route?.length)throw Error('Chýba trasa zo stanice k bráne letiska');
       let distance=0;
       for(let i=2;i<route.length;i+=2)distance+=Math.hypot(route[i]-route[i-2],route[i+1]-route[i-1]);
       const kerb=g.kerbs.pool[0],Body=kerb.constructor,Box=kerb.shapes[0].constructor,V=kerb.position.constructor;

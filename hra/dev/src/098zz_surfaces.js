@@ -172,6 +172,20 @@ const pavementFinish = `
   basin += .05*gap+.055*outside+.06*curbDirt-.055;
 `;
 
+// Nespevnené výjazdy. Štruktúra z už nahraných máp, vlhké koľaje
+// podľa priečneho profilu iba na prejazdných cestách šírky 3 m.
+const dirtFinish = `
+  float edge = 1.-smoothstep(.0,.4,hw-abs(ac)+chip*2.);
+  float tracks = 1.-smoothstep(.07,.31+aa,abs(abs(ac)-.76+(roughPatch-.5)*.24+chip));
+  tracks *= step(1.4,hw)*(1.-step(2.,hw));
+  vec3 soil = diffuseColor.rgb * (1.18+grit.r*.74);
+  vec3 gravel = scan * vec3(1.,.79,.54);
+  broken = smoothstep(.34,.73,roughPatch)*uScan;
+  diffuseColor.rgb = mix(soil,gravel,.38*broken)*(1.-.44*tracks-.41*edge);
+  basin += .083*tracks-.062;
+  polish = .12*tracks;
+`;
+
 function streetFinish(m,kind) {
   const road = kind==='asphalt';
   // Spoločná nočná panoráma, drsnosť mlák riadi ostrosť odrazu.
@@ -202,7 +216,7 @@ function streetFinish(m,kind) {
       vec2 scanUV=p/${road?'4.13':'3.34'}+seed;
       vec3 scan=texture2D(${road?'uFault':'uStone'},scanUV).rgb;
       scan=mix(vec3(dot(scan,vec3(.28,.57,.15))),scan,.23)*${road?'.64':'1.19'};
-      ${road?roadFinish:kind==='centre'?centrePaving:pavementFinish}
+      ${road?roadFinish:kind==='dirt'?dirtFinish:kind==='centre'?centrePaving:pavementFinish}
       float fracture=max(grit.b,texture2D(uAge,p.yx/9.81).b*broken);
       float pit=smoothstep(.02,.38,vWear.y);
       float floorWet=smoothstep(.78,.93,vWear.y);
