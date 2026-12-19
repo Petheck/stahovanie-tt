@@ -32,7 +32,7 @@ const SPOTS = [ // meno, x, z, cieľ x, z
   }, STREETS);
   if (!fs.existsSync(SF) && spots.length) fs.writeFileSync(SF, JSON.stringify(spots));
   const junc = process.env.JUNC ? await page.evaluate((n) => { const g = window.__game; if (!g.v01) return []; const P = g.v01.poles, out = []; for (let i = 0; i < P.length && out.length < n; i += Math.max(1, Math.floor(P.length / n))) { const p = P[i], dx = p[0] - p[3], dz = p[2] - p[4], l = Math.hypot(dx, dz) || 1; out.push(['kriz' + out.length + '_' + p[5].replace(/[^a-zA-Z]/g, ''), p[0] - dx / l * 4.5, p[2] - dz / l * 4.5, p[0], p[2]]); } return out; }, +process.env.JUNC) : [];
-  if (process.env.JUNC) console.log('v01', await page.evaluate(() => { const v = window.__game.v01; return v ? JSON.stringify({ j: v.junctions, p: v.plates, n: v.names }) : 'none'; }));
+  if (process.env.JUNC) console.log('v01', await page.evaluate(() => { const v = window.__game.v01; return v ? JSON.stringify({ j: v.junctions, p: v.plates, n: v.names, d: v.drives, b: v.bins, m: v.mails, hm: v.homeMeshes, atm: v.atms }) : 'none'; }));
   const sheds = process.env.SHED ? await page.evaluate((want) => {
     const C = window.__game.city, out = [], kinds = want.split(',');
     for (const [i, gk] of C.garOf) {
@@ -46,7 +46,14 @@ const SPOTS = [ // meno, x, z, cieľ x, z
     }
     return out;
   }, process.env.SHED) : [];
-  const all = SPOTS.concat(spots).concat(process.env.EXTRA ? JSON.parse(process.env.EXTRA) : []).concat(junc).concat(sheds).filter((s) => !ONLY || ONLY.includes(s[0]) || s[0].startsWith('kriz') || /^(gar|kolna|dielna)\d/.test(s[0]));
+  const gates = process.env.GATE ? await page.evaluate((n) => {
+    const g = window.__game, out = [], IN = (x, z) => x < -825 && window.__dbg.inDistrict(x, z);
+    for (const q of g.plots.gates) { if (q.leaves !== 1) continue; const mx = q.x + q.ux * q.w / 2, mz = q.z + q.uz * q.w / 2; if (!IN(mx, mz)) continue;
+      if (out.length >= n) break; if (out.some((o) => Math.hypot(o[3] - mx, o[4] - mz) < 300)) continue;
+      out.push(['brana' + out.length, mx - q.nx * 6 - q.ux * 2, mz - q.nz * 6 - q.uz * 2, mx - q.ux * 1.5, mz - q.uz * 1.5]); }
+    return out;
+  }, +process.env.GATE) : [];
+  const all = SPOTS.concat(spots).concat(process.env.EXTRA ? JSON.parse(process.env.EXTRA) : []).concat(junc).concat(sheds).concat(gates).filter((s) => !ONLY || ONLY.includes(s[0]) || s[0].startsWith('kriz') || /^(gar|kolna|dielna|brana)\d/.test(s[0]));
   for (const s of all) {
     await page.evaluate(async (s) => {
       const g = window.__game;
