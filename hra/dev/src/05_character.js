@@ -188,6 +188,10 @@ class Character {
   die(source) {
     if (this.dead) return;
     this.dead = true; this.deadTime = game.time;
+    if (this === game.player) {
+      const pos = this.body.position;
+      this.deathSpot = [game.world.absX(pos.x), game.world.absZ(pos.z)];
+    }
     this.setChute(false);
     this.body.collisionFilterGroup = 0; this.body.collisionFilterMask = CG.GROUND | CG.STATIC;
     if (this.onDeath) this.onDeath(source);
@@ -292,12 +296,13 @@ class Player extends Character {
     this.lastShotTime = -100;
   }
   get weapon() { return this.weapons[this.wi]; }
-  respawn(ax, az) {
+  respawn(ax, az, floorY = 0) {
+    this.deathSpot = null;
     this.dead = false; this.health = 100; this.armor = 50;
     this.weapons[0].ammo = 30; this.weapons[0].reserve = 210; this.weapons[1].ammo = this.weapons[1].mag; this.weapons[1].reserve = 72;
     this.weapons.forEach((w) => { w.reloading = 0; w.cooldown = 0; });
     this.body.collisionFilterGroup = CG.PLAYER; this.body.collisionFilterMask = CG.GROUND | CG.STATIC | CG.VEHICLE | CG.PROP | CG.NPC;
-    this.body.position.set(game.world.localX(ax), 0.95, game.world.localZ(az));
+    this.body.position.set(game.world.localX(ax), floorY + 0.95, game.world.localZ(az));
     this.body.velocity.set(0, 0, 0);
     this.prevPos.copy(this.body.position);
     this.setChute(false);

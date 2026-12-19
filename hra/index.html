@@ -3978,6 +3978,10 @@ class Character {
   die(source) {
     if (this.dead) return;
     this.dead = true; this.deadTime = game.time;
+    if (this === game.player) {
+      const pos = this.body.position;
+      this.deathSpot = [game.world.absX(pos.x), game.world.absZ(pos.z)];
+    }
     this.setChute(false);
     this.body.collisionFilterGroup = 0; this.body.collisionFilterMask = CG.GROUND | CG.STATIC;
     if (this.onDeath) this.onDeath(source);
@@ -4082,12 +4086,13 @@ class Player extends Character {
     this.lastShotTime = -100;
   }
   get weapon() { return this.weapons[this.wi]; }
-  respawn(ax, az) {
+  respawn(ax, az, floorY = 0) {
+    this.deathSpot = null;
     this.dead = false; this.health = 100; this.armor = 50;
     this.weapons[0].ammo = 30; this.weapons[0].reserve = 210; this.weapons[1].ammo = this.weapons[1].mag; this.weapons[1].reserve = 72;
     this.weapons.forEach((w) => { w.reloading = 0; w.cooldown = 0; });
     this.body.collisionFilterGroup = CG.PLAYER; this.body.collisionFilterMask = CG.GROUND | CG.STATIC | CG.VEHICLE | CG.PROP | CG.NPC;
-    this.body.position.set(game.world.localX(ax), 0.95, game.world.localZ(az));
+    this.body.position.set(game.world.localX(ax), floorY + 0.95, game.world.localZ(az));
     this.body.velocity.set(0, 0, 0);
     this.prevPos.copy(this.body.position);
     this.setChute(false);
@@ -7618,9 +7623,11 @@ class Game {
     this.pendingSoldiers = [];
     this.spawnSoldiers();
     if (this.player.inVehicle) this.exitVehicle(true);
-    // náhodné miesto do 100 m od miesta smrti (na zemi, mimo budov, v hracej oblasti)
-    const fp = this.focusPos, sp = respawnSpot(this, this.world.absX(fp.x), this.world.absZ(fp.z));
-    if (sp) { this.player.respawn(sp[0], sp[1]); this.cameraRig.yaw = Math.random() * Math.PI * 2; }
+    // Telo sa môže počas čakania na návrat ešte posunúť.
+    const fp = this.focusPos;
+    const [x, z] = this.player.deathSpot || [this.world.absX(fp.x), this.world.absZ(fp.z)];
+    const sp = respawnSpot(this, x, z);
+    if (sp) { this.player.respawn(...sp); this.cameraRig.yaw = Math.random() * Math.PI * 2; }
     else { const SP = DISTRICT_SPAWN; this.player.respawn(SP[0] + rand(-2, 2), SP[1] + rand(-2, 2)); this.cameraRig.yaw = SP[2] + 1.28; }
     this.cameraRig.pitch = -0.1;
   }
@@ -29426,7 +29433,7 @@ Game.prototype.setGod = function (on) {
   this.hud.message(this.god ? 'Nesmrteľnosť zapnutá' : 'Nesmrteľnosť vypnutá', 1.5);
   this.audio.ui(this.god ? 880 : 520, 0.08, 'sine', 0.06);
 };
-// voľné miesto na zemi do 100 m od (ax, az); null ak sa nič nenájde
+const RESPAWN_RADIUS = 25; // metre od miesta smrti
 const _rsA = new THREE.Vector3(), _rsB = new THREE.Vector3();
 function respawnSpot(g, ax, az) {
   const C = g.city, v = new THREE.Vector3();
@@ -29434,10 +29441,15 @@ function respawnSpot(g, ax, az) {
     !g.vehicles.some((c) => Math.hypot(g.world.absX(c.body.position.x) - x, g.world.absZ(c.body.position.z) - z) < 4) &&
     !physRay(_rsA.set(g.world.localX(x), 8, g.world.localZ(z)), _rsB.set(g.world.localX(x), 0.05, g.world.localZ(z)), CG.STATIC | CG.VEHICLE | CG.PROP); // nič nad hlavou ani pod nohami
   for (let i = 0; i < 80; i++) {
-    const a = Math.random() * Math.PI * 2, r = 100 * Math.sqrt(Math.random()), x = ax + Math.cos(a) * r, z = az + Math.sin(a) * r;
+    const a = Math.random() * Math.PI * 2, r = RESPAWN_RADIUS * Math.sqrt(Math.random()), x = ax + Math.cos(a) * r, z = az + Math.sin(a) * r;
     if (ok(x, z)) return [x, z];
   }
-  return ok(ax, az) ? [ax, az] : null;
+  if (ok(ax, az)) return [ax, az];
+  // Ak je celý okruh zastavaný, zostaň nad povrchom v mieste smrti.
+  if (!inDistrict(ax, az)) return null;
+  const x = g.world.localX(ax), z = g.world.localZ(az);
+  const surface = physRay(_rsA.set(x, 300, z), _rsB.set(x, -10, z), MASK_SHOT);
+  return [ax, az, surface ? surface.point.y : TERR.h(ax, az)];
 }
 
 // Multiplayer: druhý hráč drží zbraň či predmet, ktorý má práve v ruke.

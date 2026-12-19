@@ -256,7 +256,7 @@ Game.prototype.setGod = function (on) {
   this.hud.message(this.god ? 'Nesmrteľnosť zapnutá' : 'Nesmrteľnosť vypnutá', 1.5);
   this.audio.ui(this.god ? 880 : 520, 0.08, 'sine', 0.06);
 };
-// voľné miesto na zemi do 100 m od (ax, az); null ak sa nič nenájde
+const RESPAWN_RADIUS = 25; // metre od miesta smrti
 const _rsA = new THREE.Vector3(), _rsB = new THREE.Vector3();
 function respawnSpot(g, ax, az) {
   const C = g.city, v = new THREE.Vector3();
@@ -264,8 +264,13 @@ function respawnSpot(g, ax, az) {
     !g.vehicles.some((c) => Math.hypot(g.world.absX(c.body.position.x) - x, g.world.absZ(c.body.position.z) - z) < 4) &&
     !physRay(_rsA.set(g.world.localX(x), 8, g.world.localZ(z)), _rsB.set(g.world.localX(x), 0.05, g.world.localZ(z)), CG.STATIC | CG.VEHICLE | CG.PROP); // nič nad hlavou ani pod nohami
   for (let i = 0; i < 80; i++) {
-    const a = Math.random() * Math.PI * 2, r = 100 * Math.sqrt(Math.random()), x = ax + Math.cos(a) * r, z = az + Math.sin(a) * r;
+    const a = Math.random() * Math.PI * 2, r = RESPAWN_RADIUS * Math.sqrt(Math.random()), x = ax + Math.cos(a) * r, z = az + Math.sin(a) * r;
     if (ok(x, z)) return [x, z];
   }
-  return ok(ax, az) ? [ax, az] : null;
+  if (ok(ax, az)) return [ax, az];
+  // Ak je celý okruh zastavaný, zostaň nad povrchom v mieste smrti.
+  if (!inDistrict(ax, az)) return null;
+  const x = g.world.localX(ax), z = g.world.localZ(az);
+  const surface = physRay(_rsA.set(x, 300, z), _rsB.set(x, -10, z), MASK_SHOT);
+  return [ax, az, surface ? surface.point.y : TERR.h(ax, az)];
 }
