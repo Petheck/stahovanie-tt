@@ -114,6 +114,11 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
   (`City.buildSimple`, bez okien, detailov, veží, AO a fasádnej stavebnice); vypnuté sú tam stromy, výsadba, záhrady a ploty, lampy,
   body infraštruktúry okrem elektrického vedenia, značky, tabule obchodov, doplnky centra (Aupark, Teplická, Winterova) a parkovanie áut.
   Cesty, koľaje, mosty, voda a zeleň ostávajú. Spawn je na autobusovej stanici (mení sa obsah `DISTRICT_SPAWN`, `098_border.js` ostáva).
+- **V01 · budovy podľa skutočnosti (december 2026)** – `098zz_v01budovy.js`: krížové valbové strechy členitých rodinných domov
+  (rozklad pôdorysu na maximálne obdĺžniky, valba s rovnakým sklonom nad každým, úžľabia z prieniku), ručný tehlový model Starej
+  elektrárne (9670, 9671) s oblúkovými oknami, farby a strechy domov oproti parku podľa fotky 11 (`V01_BUDOVY.fix`). Overené vs. odhad,
+  merania a zoznam potrebných fotiek: `dev/BUDOVY_STAV.md`. Test `test/budovy-v01.js` (zábery pred/po), `test/foto-zaber.js` (denný
+  záber s ohniskom mobilu na porovnanie s fotkou).
 - **Stanica Pieščany (december 2026)** – `098zz_station.js`: železničná a autobusová stanica s okolím ručne modelovaná podľa
   fotiek z miesta (`hra/referencie/stanica/foto_01–18.jpg`). Generické budovy na ich mieste (`STN_DEF.skip`, kontrola indexu aj polohy)
   sa nekreslia ani nekolidujú (`City.heroSkip`: bez geometrie, kolíznych kvádrov, fasádnej stavebnice, tabúľ obchodov; nezrútia sa).

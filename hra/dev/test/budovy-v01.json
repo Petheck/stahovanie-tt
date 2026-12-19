@@ -1,0 +1,16 @@
+[
+  ["stanicna_zapad", -3468, -162, -3494, -70, "Staničná od stanice smerom na východ, južná strana s domami"],
+  ["stanicna_park", -3446, -132, -3505, -108, "pohľad z parku s fontánou na juh (ako fotka 11)"],
+  ["stanicna_elektraren", -3478, -96, -3508, -90, "Stará elektráreň (budovy 9670, 9671) cez Staničnú"],
+  ["stanicna_vychod", -3484, 40, -3508, 128, "Staničná pri Autoškole a Satyne"],
+  ["as_veza", -3372, -150, -3430, -118, "od autobusovej stanice na vežu a Staničnú"],
+  ["as_sidlisko", -3420, -100, -3430, -20, "sídlisko pri AS (bytovka 9666)"],
+  ["zilinska", -2300, 722, -2250, 745, "Žilinská cesta pri cintoríne"],
+  ["zilinska_zapad", -2795, 476, -2720, 488, "Žilinská cesta – západná časť"],
+  ["mojmirova", -3124, 120, -3128, 190, "Mojmírova"],
+  ["mojmirova_skola", -3134, -30, -3132, 40, "Mojmírova pri ZŠ"],
+  ["klastorska", -2246, 160, -2290, 250, "Kláštorská"],
+  ["klastorska_sever", -2340, 380, -2400, 480, "Kláštorská – sever"],
+  ["janosikova", -2102, 380, -2080, 500, "Jánošíkova"],
+  ["janosikova_juh", -2143, 160, -2125, 262, "Jánošíkova – juh"]
+]

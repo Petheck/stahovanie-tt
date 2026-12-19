@@ -29,6 +29,12 @@ Pred modelovaním skontroluj polohu cez `inDistrict(x, z)` v absolútnych herný
 3. Pri pohľade zblízka daj prednosť rozpoznateľným fasádam a materiálom. V diaľke zdieľaj geometriu a materiály. Zachovaj nočnú atmosféru, mokré povrchy a ostrý Full HD obraz.
 4. Odovzdaj zábery z rovnakého miesta pred úpravou a po nej. Uveď zmenené súbory, testy a miesta, ktoré ešte vyžadujú overenie.
 
+### Budovy podľa skutočnosti
+
+Stav a zoznam fotiek, ktoré ešte treba, sú v [BUDOVY_STAV.md](hra/dev/BUDOVY_STAV.md#verzia-01--budovy-podľa-skutočnosti-19-12-2026). Porovnania pred úpravou a po nej z rovnakých miest sú v [hra/dev/verzia01/budovy/](hra/dev/verzia01/budovy/).
+
+![Staničná pred úpravou a po nej](hra/dev/verzia01/budovy/1_stanicna.jpg)
+
 ## Letisko · kompaktná základňa V01
 
 **Aktuálny areál má 1 240 × 540 m.** Oproti predchádzajúcim 1 600 × 1 000 m sa plocha zmenšila o 58,15 %. Stred sa posunul o 800 m na juh a 180 m na východ. Brána leží o 620 m bližšie k stanici v smere sever – juh. Rozmiestnenie vychádza z hráčskeho nákresu. Ide o hernú úpravu civilného letiska.
