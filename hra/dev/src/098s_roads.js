@@ -333,7 +333,8 @@ City.prototype.buildRoadsGen = function* (group) {
       for (let k = 0; k < p.length - 2; k += 2) {
         const x1 = p[k], z1 = p[k + 1], dx = p[k + 2] - x1, dz = p[k + 3] - z1, len = Math.hypot(dx, dz); if (len < 0.5) continue;
         const ux = dx / len, uz = dz / len; marks.y = 0.056;
-        for (let t = 0.4; t < len - 0.2; t += 1.0) { const cx = x1 + ux * t, cz = z1 + uz * t; flatStrip(marks, cx - uz * 1.6, cz + ux * 1.6, cx + uz * 1.6, cz - ux * 1.6, 0.25); }
+        // pruhy len na vozovke (čiara priechodu v dátach často pokračuje cez chodník a trávnik)
+        for (let t = 0.4; t < len - 0.2; t += 1.0) { const cx = x1 + ux * t, cz = z1 + uz * t; if (!onOther(cx, cz, -1, -1, -0.15)) continue; flatStrip(marks, cx - uz * 1.6, cz + ux * 1.6, cx + uz * 1.6, cz - ux * 1.6, 0.25); }
       }
       continue;
     }
@@ -345,6 +346,12 @@ City.prototype.buildRoadsGen = function* (group) {
       if (full.length>=2) band(B('centre',.032),full,-L.apron,L.apron,.032,L.cls===8?3:30);
     }
     if (P.length >= 2) band(B(L.apron && L.cls===8 ? 'centre' : c.m, c.y), (L.flags & 2) ? P : densT(P), -hw, hw, c.y, hw);
+    // súvislý podklad vozovky bez orezania – zaplní škáry v zložitých križovatkách (pod všetkými pásmi ciest)
+    if (c.m === 'asphalt' && L.cls <= 7 && !(L.flags & 2) && (L.trim[0] > 0.05 || L.trim[1] > 0.05)) {
+      // vlastný materiál posunutý v hĺbke dozadu: skutočná vozovka ho vždy prekryje (žiadne blikanie z diaľky)
+      if (!this.mats.under) { const m = this.roadMaterial(); m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 4; this.mats.under = m; }
+      const Pu = cut(p, 0, 0, total); if (Pu.length >= 2) band(B('under', 0.034), densT(Pu), -hw, hw, 0.034, hw);
+    }
     // zaoblený koniec slepej cesty
     const N0 = nodes.get(nk(c.m, p[0], p[1]));
     // chodníky s obrubníkom – len tam, kde neležia na inej vozovke / inom chodníku
@@ -357,7 +364,7 @@ City.prototype.buildRoadsGen = function* (group) {
           for (let k = 0; k < Pw.length - 1; k++) {
             const A0 = Pw[k], A1 = Pw[k + 1], mx = (A0[0] + A1[0]) / 2, mz = (A0[1] + A1[1]) / 2, dx = A1[0] - A0[0], dz = A1[1] - A0[1], l = Math.hypot(dx, dz) || 1, nx = -dz / l * sg, nz = dx / l * sg;
             let good = true;
-            for (const o of [hw + 0.35, hw + WALK_W * 0.5, hw + WALK_W - 0.3]) if (onOther(mx + nx * o, mz + nz * o, li, -1, 0.05)) { good = false; break; }
+            for (const f of [0.1, 0.5, 0.9]) { const px = A0[0] + dx * f, pz = A0[1] + dz * f; for (const o of [hw + 0.35, hw + WALK_W * 0.5, hw + WALK_W - 0.3]) if (onOther(px + nx * o, pz + nz * o, li, -1, 0.05)) { good = false; break; } if (!good) break; }
             if (good && onOtherWalk(mx + nx * (hw + WALK_W * 0.5), mz + nz * (hw + WALK_W * 0.5), li)) good = false;
             ok.push(good);
           }
@@ -465,6 +472,12 @@ City.prototype.buildRoadsGen = function* (group) {
     const wy = C.y + WALK_H, wb = B(centre?'centre':'walk', wy), P = C.pts, N = C.N;
     { const q = P[P.length >> 1]; let nx = q[0] - N.x, nz = q[1] - N.z; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
       if (onOther(q[0] + nx * WALK_W * 0.6, q[1] + nz * WALK_W * 0.6, C.la, C.lb, 0)) continue; }
+    // roh chodníka nesmie zasahovať do žiadnej inej vozovky (ani jeho vnútorná hrana pri obrubníku)
+    { let bad = false; for (const q of P) { let nx = q[0] - N.x, nz = q[1] - N.z; const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
+        for (const o of [0.3, WALK_W * 0.5, WALK_W - 0.2]) if (onOther(q[0] + nx * o, q[1] + nz * o, C.la, C.lb, -0.05)) { bad = true; break; } if (bad) break;
+        // aj voči vlastným dvom cestám (dvojpruhové a odbočovacie vetvy): stred a vonkajšia hrana nesmú ležať hlboko vo vozovke
+        for (const o of [WALK_W * 0.5, WALK_W - 0.2]) if (onOther(q[0] + nx * o, q[1] + nz * o, -1, -1, -0.15)) { bad = true; break; } if (bad) break; }
+      if (bad) continue; }
     const outer = P.map((q, k) => {
       const a = P[Math.max(0, k - 1)], b = P[Math.min(P.length - 1, k + 1)];
       let tx = b[0] - a[0], tz = b[1] - a[1]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;

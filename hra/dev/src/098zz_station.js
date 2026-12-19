@@ -263,9 +263,9 @@ class SBuild {
   world(x, y, z) { _sv.set(x, y, z).applyMatrix4(this.M); const [wx, wz] = this.F.W(_sv.x, _sv.z); return [wx, _sv.y, wz]; }
   yaw() { const e = this.M.elements; return this.F.ang + Math.atan2(e[8], e[0]); }
   // kolízny kváder (v aktuálnom rámci), tilt = sklon okolo lokálnej osi x (rampy)
-  coll(x0, y0, z0, x1, y1, z1, tilt = 0) {
+  coll(x0, y0, z0, x1, y1, z1, tilt = 0, island = null) {
     const [wx, wy, wz] = this.world((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-    this.st.colls.push([wx, wz, this.yaw(), Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, Math.abs(z1 - z0) / 2, wy, tilt]);
+    this.st.colls.push([wx, wz, this.yaw(), Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, Math.abs(z1 - z0) / 2, wy, tilt, island]);
   }
   lamp(x, y, z, kind = 0) { const [wx, wy, wz] = this.world(x, y, z); this.st.lamps.push([wx, wz, wy, kind]); }
   finish(parent, name) {
@@ -1017,7 +1017,10 @@ Object.assign(StationArea.prototype, {
       b.quad(M.concrete, [ax, h + 0.002, az], [bx, h + 0.002, bz], [bx - nx * 0.25, h + 0.002, bz - nz * 0.25], [ax - nx * 0.25, h + 0.002, az - nz * 0.25], red ? 0xc0392b : 0xc9c7c1, 1, 1);
     }
     const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
-    b.coll(Math.min(...xs), 0, Math.min(...zs), Math.max(...xs), h, Math.max(...zs));
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    // Šikmá hrana pri pergole nesmie mať neviditeľný obdĺžnik vo vozovke.
+    const corners = pts.map(([x,z]) => [x-(x0+x1)/2,z-(z0+z1)/2]);
+    b.coll(x0, 0, z0, x1, h, z1, 0, corners);
   },
   // široký prístrešok AS: stĺpy v strede (dc), strecha s čiernou atikou, nápis na čelách
   busCanopy(b, s0, s1, d0, d1, dc, y, yI) {
@@ -1041,6 +1044,8 @@ Object.assign(StationArea.prototype, {
   // biele rúrkové zábradlie (zábrany pre chodcov) z bodu do bodu
   whiteRail(b, ax, az, bx, bz, y = 0) {
     const M = this.M, L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 2.0));
+    // zábradlie nesmie zasahovať do vozovky (kontrola podľa mapových ciest)
+    if (typeof roadUnder === 'function') for (let k = 0; k <= 8; k++) { const t = k / 8, [wx, , wz] = b.world(ax + (bx - ax) * t, 0, az + (bz - az) * t), r = roadUnder(this.g.city, wx, wz); if (r && r.d < r.hw + 0.25) { this.railsSkipped = (this.railsSkipped || 0) + 1; return; } }
     for (let k = 0; k <= n; k++) { const t = k / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t; b.tube(M.paint, x, y, z, x, y + 1.05, z, 0.03, STC.white); }
     for (const h of [1.05, 0.35]) b.tube(M.paint, ax, y + h, az, bx, y + h, bz, 0.028, STC.white);
     for (let k = 0; k < n; k++) { const t0 = k / n, t1 = (k + 1) / n; b.tube(M.paint, ax + (bx - ax) * t0, y + 0.7, az + (bz - az) * t0, ax + (bx - ax) * t1, y + 0.7, az + (bz - az) * t1, 0.018, STC.white); }
@@ -1210,13 +1215,25 @@ Object.assign(StationArea.prototype, {
     // kolízie (statické kvádre, rampy naklonené)
     this.bodies = [];
     const qy = new CANNON.Quaternion(), qt = new CANNON.Quaternion();
-    for (const [x, z, yaw, hx, hy, hz, y, tilt] of this.colls) {
+    for (const [x, z, yaw, hx, hy, hz, y, tilt, island] of this.colls) {
       if (hx < 0.01 || hy < 0.01 || hz < 0.01) continue;
       const bd = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, material: g.pmat.static, collisionFilterGroup: CG.STATIC, collisionFilterMask: MASK_ALL });
-      bd.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)));
+      let shape;
+      if (island && island.some(([u,v]) => Math.abs(Math.abs(u)-hx) > .001 || Math.abs(Math.abs(v)-hz) > .001)) {
+        const vertices = [];
+        for (const dy of [-hy,hy]) for (const [u,v] of island) vertices.push(new CANNON.Vec3(u,dy,v));
+        const faces = [[0,1,2,3],[7,6,5,4]];
+        for (let i=0;i<4;i++) {
+          const j=(i+1)%4;
+          faces.push([i,i+4,j+4,j]);
+        }
+        shape = new CANNON.ConvexPolyhedron({vertices,faces});
+      } else shape = new CANNON.Box(new CANNON.Vec3(hx,hy,hz));
+      if (island) shape.collisionFilterMask &= ~CG.VEHICLE;
+      bd.addShape(shape);
       bd.position.set(g.world.localX(x), y, g.world.localZ(z));
       qy.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), yaw); if (tilt) { qt.setFromAxisAngle(new CANNON.Vec3(0, 0, 1), tilt); bd.quaternion.copy(qy.mult(qt)); } else bd.quaternion.copy(qy);
-      bd.userData = { kind: 'station', static: true };
+      bd.userData = { kind: island ? 'kerb' : 'station', static: true };
       g.physics.addBody(bd); this.bodies.push(bd);
     }
   },
