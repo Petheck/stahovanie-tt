@@ -584,10 +584,10 @@ class Tank extends Vehicle {
     const thr = powered ? clamp(c.throttle, -1, 1) : 0;
     const st = powered ? clamp(c.steer, -1, 1) * (thr < 0 ? -1 : 1) : 0;
     // Rozdiel otáčok pásov vznikne hneď, aj pri rozjazde na plný plyn.
-    // Ťažký tank: rozjazd ~1,6 m/s², bez plynu brzdí prevodovka ~5,5 m/s², brzda (R) 7 m/s².
+    // Tank: rozjazd ~3,4 m/s² (na 30 km/h ~2,5 s), max. ~65 km/h, bez plynu brzdí prevodovka ~5,5 m/s², brzda (R) 7 m/s².
     const mean = (this.trackL + this.trackR) * .5;
-    const target = thr * (thr >= 0 ? 15 : 5.5);
-    const rate = !powered ? 7 : !thr ? 5.5 : mean * thr < 0 ? 6 : 1.6;
+    const target = thr * (thr >= 0 ? 18 : 6);
+    const rate = !powered ? 7 : !thr ? 5.5 : mean * thr < 0 ? 6 : 3.4;
     const drive = approach(mean, target, dt * rate);
     // Rozdiel pásov obmedzený tak, aby bočné zrýchlenie v oblúku neprekročilo ~4 m/s² (pásy ho udržia bez šmyku).
     const turn = st * Math.min(0.8, 5.8 / Math.max(0.1, Math.abs(drive))); // na mieste ~32°/s

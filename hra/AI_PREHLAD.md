@@ -58,10 +58,20 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
 
 ## Aktuálne rozšírenia
 
+- **Letecká technika a tank – svižnejšie ovládanie (december 2026).** Stíhačka (`07_jet.js`): šípky ←/→ už nenastavujú cieľový náklon ±62°
+  (`bankAssist`), ale riadia uhlovú rýchlosť okolo pozdĺžnej osi (~240°/s, obrat 360°); `bankAssist` len pre A/D (náklon 70°, `load` + korekcia
+  klesania). Kormidlá majú minimálnu účinnosť `effC ≥ 0,45` (predtým ∝ q, pri 80 m/s 28 %), `alphaStall` 30°, obmedzovač uhla nábehu
+  `aMax = alphaStall − 3°` (plné potiahnutie nepadá), integrál `aInt` odstráni trvalú odchýlku v zákrute, `S` 46 m², ťah 80/150 kN.
+  Vrtuľníky (`08_heli.js`): väčší sklon/náklon (Byvol 32/42°, Osa 36/55°), K 7,5, rýchlejšie otáčanie (1,25 / 1,8 rad/s), nižší odpor dopredu.
+  Tank: rozjazd 3,4 m/s², max. 18 m/s. Merania pred/po (`dev/test/air-handling.js`, `MEASURE=1`): obrat šípkou za 2 s 59° → 434°,
+  potiahnutie za 2 s 17° → 47°, zákruta A/D za 4 s 13° → 58° (strata výšky 5 m), pád pri potiahnutí 397 → 8 km/h, odlepenie 9,2 s / 328 m;
+  Byvol rýchlosť po 6 s 39 → 76 km/h, otočenie za 2 s 76° → 134°; Osa 42 → 86 km/h, 112° → 193°; tank 0–30 km/h 5,3 → 2,5 s.
+  `flight-controls.js` kontroluje namiesto držania náklonu obrat o 360° a jeho zastavenie.
+
 - **Tank: fyzika pásov a periskop (december 2026).** `Tank.fixedUpdate` v `06_vehicles.js` nepoužíva trenie cannon-es (trup sa zeme nedotýka),
   pásy sú 12 lúčov s pružinou a vlastnou pozdĺžnou/bočnou silou. Kĺzanie spôsobovali: bočná sila orezaná na 0,42·N, rozdiel pásov nezávislý od rýchlosti
   (zákruta žiadala ~8,5 m/s², pásy dali ~4), dobeh rampou 2 m/s² a len rýchlostný tlmič na svahu. Teraz: bočné vedenie podľa bočnej rýchlosti ťažiska
-  (`-vlB·m/12·24`, μ 0,9 – nebráni otáčaniu, ktoré riadia pásy), rozdiel pásov `min(0,8; 5,8/|v|)`, rozjazd 1,6 m/s², brzdenie prevodovkou 5,5 m/s²,
+  (`-vlB·m/12·24`, μ 0,9 – nebráni otáčaniu, ktoré riadia pásy), rozdiel pásov `min(0,8; 5,8/|v|)`, rozjazd 3,4 m/s² (pôvodne 1,6, zrýchlené na želanie), brzdenie prevodovkou 5,5 m/s²,
   statické držanie integrálom posunu (`holdF`, `holdL`). Merania pred/po: sklz v zákrute 41,5 % → 1,2 %, dobeh 7,4 s/57 m → 2,7 s/21 m,
   svah 20° za 5 s 1,2/2,3 m → 0,11 m. Streľba: `fillPlayerCtrl` (10_game.js) pridá pre tank ľavé tlačidlo k Space; pravé tlačidlo = periskop
   (`cameraRig.mode === 'scope'`, `cameraRig.scope`, FOV 14°, kamera na veži, mierenie × FOV/70), prekrytie `HUD.drawTankScope`.
@@ -297,6 +307,7 @@ a `node --check`.
     `test/areadump.js` (inventár oblasti), `test/occprobe.js` s `CX/CZ` (počty kreslení v oblasti).
 - **HUD 2 (`098zz_hud2.js`, `10_game.js`, `00_shell.html`)**: minimapa je obdĺžnik (`#mmwrap`) s mapou naklonenou v perspektíve
 - **HUD 3 (`098zz_hud3.js`)**: detailné biele ikony predmetov (`drawItemIconHD`, kreslené v priestore 320×160 a kešované; `drawItemIcon` ich používa prednostne), koleso je bielo-sivé. Vzdialenosť cieľa je iba v `#mmdist` (ľavý dolný roh minimapy), `#navinfo` je skrytý. `#msg`, `#hint`, `#prompt` a `#dispatch` sú čistý text bez pozadia, správa pomaly zmizne. Esc otvorí menu pauzy s kategóriami (`.pmTabs`/`[data-pane]`: Hra, Mapa, Ovládanie, Nastavenia, Svet, Zvuk; Q/E prepína; Esc menu otvorí aj zatvorí jedným stlačením – keďže prehliadač nedovolí zamknúť myš z klávesy Esc, hra po zatvorení beží a myš sa zamkne pri najbližšom kliknutí), nastavenia majú pôvodné ID. Ladiace okno F1 aj hviezdičky hľadanosti vpravo hore sú skryté (`#stars`). Mobil má rám telefónu (`.island`, `.scr`, stavový riadok) a čiernobiely vzhľad; obal je cez `CityPhone.prototype.render`, `098zz_phone.js` sa nemenil. Test: `test/hudshot.js` (zábery mapa/cieľ/koleso/menu/mobil).
+- **Bez peňazí, času a zákaziek**: `098zz_phone.js` nemá peňaženku, zákazky ani hodiny; garáž (Orion GT/Tour) aj servis sú zadarmo. Server (`hra/server/server.js`) stále overuje staré polia `wallet/done/step`, preto ich mobil posiela ako nuly. Menu pauzy ukazuje len zdravie, počasie a polohu. Nastavenie dennej doby (deň/noc) v menu Svet ostalo.
   (CSS `rotateX` na plátne 440 px, kreslí sa v súradniciach 200 × 200), nočná paleta `MM_COL`, tyrkysová trasa so žiarou a značka
   cieľa (kosoštvorec s vlajočkou). Cieľ v 3D: svietiaci valec s bežiacimi pásmi, otáčavý prstenec, šípky a slabý lúč (`buildWaypointMarker`).
   Koleso predmetov (Tab): tmavé sklo, tyrkysový vybraný diel, poradie a náboje. Vlastný štýl hry, nie kópia inej hry. Test: `test/hudshot.js`.

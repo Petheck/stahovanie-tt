@@ -343,7 +343,7 @@
       nick.value=host.user;
       el('accountName').textContent=host.user;
       el('accountInfo').textContent=host.created?'Účet vytvorený. Zapamätaj si heslo.':
-        host.save?'Peňaženka · '+host.save.wallet+' €   /   Hotové zákazky · '+host.save.done:'Vyber si postavu na prvú jazdu.';
+        host.save?'Vitaj späť v meste.':'Vyber si postavu na prvú jazdu.';
     }
   }
   window.addEventListener('city-ready',refresh);
@@ -487,7 +487,7 @@
         <tr><td>W / S</td><td>plyn / brzda, na dráhe po zastavení cúvanie</td></tr>
         <tr><td>A / D</td><td>riadenie na dráhe, jemná zákruta vo vzduchu</td></tr>
         <tr><td>↑ / ↓</td><td>nos dole / hore, pri vzlete drž W + ↓</td></tr>
-        <tr><td>← / →</td><td>ostrý náklon vľavo / vpravo, funguje spolu s WASD</td></tr>
+        <tr><td>← / →</td><td>obrat okolo pozdĺžnej osi (drž = aj 360°), po pustení náklon ostane · A/D zatáča s držaním výšky</td></tr>
         <tr><td>Myš</td><td>zvonka oblet kamery 360°, v kokpite voliteľne knipel</td></tr>
         <tr><td>Shift / Ctrl (C)</td><td>nastaviť vyšší / nižší ťah motora</td></tr>
         <tr><td>Q / E</td><td>smerovka, na zemi predné koleso</td></tr>
@@ -4755,10 +4755,10 @@ class Tank extends Vehicle {
     const thr = powered ? clamp(c.throttle, -1, 1) : 0;
     const st = powered ? clamp(c.steer, -1, 1) * (thr < 0 ? -1 : 1) : 0;
     // Rozdiel otáčok pásov vznikne hneď, aj pri rozjazde na plný plyn.
-    // Ťažký tank: rozjazd ~1,6 m/s², bez plynu brzdí prevodovka ~5,5 m/s², brzda (R) 7 m/s².
+    // Tank: rozjazd ~3,4 m/s² (na 30 km/h ~2,5 s), max. ~65 km/h, bez plynu brzdí prevodovka ~5,5 m/s², brzda (R) 7 m/s².
     const mean = (this.trackL + this.trackR) * .5;
-    const target = thr * (thr >= 0 ? 15 : 5.5);
-    const rate = !powered ? 7 : !thr ? 5.5 : mean * thr < 0 ? 6 : 1.6;
+    const target = thr * (thr >= 0 ? 18 : 6);
+    const rate = !powered ? 7 : !thr ? 5.5 : mean * thr < 0 ? 6 : 3.4;
     const drive = approach(mean, target, dt * rate);
     // Rozdiel pásov obmedzený tak, aby bočné zrýchlenie v oblúku neprekročilo ~4 m/s² (pásy ho udržia bez šmyku).
     const turn = st * Math.min(0.8, 5.8 / Math.max(0.1, Math.abs(drive))); // na mieste ~32°/s
@@ -4934,9 +4934,9 @@ const _tkU = new CANNON.Vec3(), _tkFw = new CANNON.Vec3(), _tkRt = new CANNON.Ve
 //  STÍHAČKA „SOKOL“ – vlastný aerodynamický model
 // =====================================================================
 const AIR = {
-  mass: 12000, S: 38, CL0: 0.12, CLa: 4.6, alphaStall: 16 * DEG, CD0: 0.024, K: 0.12,
+  mass: 12000, S: 46, CL0: 0.12, CLa: 4.6, alphaStall: 30 * DEG, CD0: 0.024, K: 0.12,
   CDgear: 0.022, CDflaps: 0.035, CLflaps: 0.32, CYb: 1.6,
-  thrustDry: 64000, thrustAB: 108000, qRef: 0.5 * 1.225 * 150 * 150,
+  thrustDry: 80000, thrustAB: 150000, qRef: 0.5 * 1.225 * 150 * 150,
 };
 const _jq = new THREE.Quaternion(), _jqi = new THREE.Quaternion();
 const _jv = new THREE.Vector3(), _jF = new THREE.Vector3(), _jw = new THREE.Vector3();
@@ -5083,7 +5083,7 @@ class Jet extends Aircraft {
     const aStall = AIR.alphaStall - this.flaps * 2 * DEG;
     const clFl = AIR.CLflaps * this.flaps;
     let CL;
-    const aNegStall = -12 * DEG;
+    const aNegStall = -20 * DEG;
     if (alpha > aStall) {
       const CLs = AIR.CL0 + clFl + AIR.CLa * aStall;
       const over = alpha - aStall;
@@ -5127,40 +5127,47 @@ class Jet extends Aircraft {
     const qn = qd / AIR.qRef;
     const eff = Math.min(qn, 2.6);
     const sq = Math.sqrt(eff);
+    // Arkádová ovládateľnosť: kormidlá majú aj pri nízkej rýchlosti aspoň ~45 % účinku (inak pri 80 m/s len ~28 %).
+    const effC = this.airborne ? clamp(qn, .45, 2.6) : eff, sqC = Math.sqrt(effC);
     const wB = _v4.set(b.angularVelocity.x, b.angularVelocity.y, b.angularVelocity.z).applyQuaternion(_jqi);
     // Klávesy držia cieľový náklon, myš naďalej ovláda krídelká priamo.
     const turn = pilot && !onGround ? c.steer : 0;
-    if (onGround || !pilot || (!c.bank && Math.abs(c.roll) > .025)) this.bankAssist = false;
-    else if (turn || c.bank) this.bankAssist = true;
+    // Šípky ←/→ = plynulý obrat okolo pozdĺžnej osi (aj 360°), A/D = koordinovaná zákruta s držaním výšky.
+    if (onGround || !pilot || c.bank || Math.abs(c.roll) > .025) this.bankAssist = false;
+    else if (turn) this.bankAssist = true;
     const pitchIn = dead ? 0.3 : clamp(c.pitch, -1, 1);
     let rollIn = dead ? .4 : onGround ? 0 : c.roll;
     let load = 1;
     if (this.bankAssist) {
       const bank = Math.atan2(-2 * (_jq.x*_jq.y + _jq.w*_jq.z), upW.y);
-      const target = clamp(16 * turn + 58 * c.bank, -62, 62) * DEG;
-      rollIn = clamp((target - bank) * 1.25 + .22 * wB.z, -1, 1);
+      const target = clamp(70 * turn, -75, 75) * DEG;
+      rollIn = clamp((target - bank) * 1.6 + .25 * wB.z, -1, 1);
       // V zatáčke časť vztlaku mení smer letu. Zvyšok má udržať výšku.
-      load = 1 / Math.max(.47, Math.cos(bank));
+      load = 1 / Math.max(.3, Math.cos(bank)) + clamp(-b.velocity.y / 20, -.3, .8); // drží výšku v zákrute
     }
     this.aileron = rollIn;
-    const yawIn = dead ? 0 : clamp(c.yaw + .24 * turn, -1, 1);
+    const yawIn = dead ? 0 : clamp(c.yaw + .35 * turn, -1, 1);
     // automatické vyváženie na 1G a obmedzovač preťaženia (FCS)
     const W = AIR.mass * GRAVITY;
     this.airborne = !onGround && alt > 3;
     let trimT = 0;
-    if (qd > 200 && this.airborne) trimT = clamp((load * W / (qd * AIR.S) - AIR.CL0 - clFl) / AIR.CLa, -2 * DEG, 9 * DEG);
-    this.alphaTrim = approach(this.alphaTrim, trimT, dt * 4 * DEG);
-    const aG = qd > 50 ? clamp((9 * W / (qd * AIR.S) - AIR.CL0 - clFl) / AIR.CLa, 4 * DEG, 25 * DEG) : 25 * DEG;
+    if (qd > 200 && this.airborne) trimT = clamp((load * W / (qd * AIR.S) - AIR.CL0 - clFl) / AIR.CLa, -2 * DEG, 16 * DEG);
+    this.alphaTrim = approach(this.alphaTrim, trimT, dt * 10 * DEG);
+    const aG = qd > 50 ? clamp((9 * W / (qd * AIR.S) - AIR.CL0 - clFl) / AIR.CLa, 6 * DEG, 27 * DEG) : 27 * DEG;
     const aGn = qd > 50 ? clamp(-(3 * W / (qd * AIR.S) + AIR.CL0) / AIR.CLa, -12 * DEG, -2 * DEG) : -12 * DEG;
-    const aCmd = pitchIn >= 0 ? this.alphaTrim + pitchIn * (aG - this.alphaTrim) : this.alphaTrim + (-pitchIn) * (aGn - this.alphaTrim);
+    // Obmedzovač uhla nábehu: plné potiahnutie drží lietadlo tesne pod pádom, k pádu dôjde len pri naozaj malej rýchlosti.
+    const aMax = AIR.alphaStall - this.flaps * 2 * DEG - 3 * DEG;
+    const aCmd = Math.min(aMax, pitchIn >= 0 ? this.alphaTrim + pitchIn * (Math.min(aG, aMax) - this.alphaTrim) : this.alphaTrim + (-pitchIn) * (aGn - this.alphaTrim));
     // pri zemi: výškovka mení postoj priamo (rotácia pri vzlete)
-    let wxDot = eff * 12 * (aCmd - alpha) - sq * 4.6 * wB.x;
-    if (onGround) wxDot = eff * 5.5 * pitchIn - 2.5 * wB.x * sq;
+    this.aInt = this.airborne && !dead ? clamp((this.aInt || 0) + (aCmd - alpha) * dt * 3, -.15, .15) : 0; // bez trvalej odchýlky v zákrute
+    let wxDot = effC * 30 * (aCmd - alpha + this.aInt) - sqC * 6.5 * wB.x;
+    if (onGround) wxDot = Math.max(eff, .3) * 7 * pitchIn - 2.5 * wB.x * Math.max(sq, .55);
     // krídelká
-    let wzDot = -eff * 13 * rollIn - sq * 4.2 * wB.z;
-    if (this.stalled && this.airborne) wzDot += (Math.random() - 0.5) * 6 * Math.min(1, V / 40);
+    // krídelká ako riadenie uhlovej rýchlosti: plná výchylka ~240°/s
+    let wzDot = this.airborne ? Math.min(1, effC * 1.6) * 10 * (-rollIn * 4.2 - wB.z) : -eff * 13 * rollIn - sq * 4.2 * wB.z;
+    if (this.stalled && this.airborne) wzDot += (Math.random() - 0.5) * 2 * Math.min(1, V / 40);
     // smerovka + stabilita v smere (weathervane)
-    let wyDot = -eff * 3.2 * yawIn - eff * 7 * beta - sq * 2.4 * wB.y;
+    let wyDot = -effC * 5 * yawIn - eff * 7 * beta - sqC * 2.4 * wB.y;
     if (onGround) wyDot = -eff * 3.2 * yawIn - (sq * 1.5 + (yawIn ? .2 : 2.8)) * wB.y;
     wB.x += wxDot * dt; wB.y += wyDot * dt; wB.z += wzDot * dt;
     // na zemi nech prevládne podvozok (bez náklonu)
@@ -5352,8 +5359,8 @@ class Jet extends Aircraft {
 //  VRTUĽNÍKY – transportný tandem „BYVOL“ (navijak) a útočný „OSA“
 // =====================================================================
 const HELI_CFG = {
-  heli: { mass: 15000, twr: 1.75, rotorR: 7.6, groundH: 2.05, maxPitch: 22 * DEG, maxRoll: 24 * DEG, yawRate: 0.75, drag: [26, 55, 16], hp: 700, rockets: 38 },
-  attack: { mass: 6200, twr: 1.85, rotorR: 6.6, groundH: 1.55, maxPitch: 24 * DEG, maxRoll: 30 * DEG, yawRate: 1.1, drag: [12, 30, 6.5], hp: 480, rockets: 24 },
+  heli: { mass: 15000, twr: 1.75, rotorR: 7.6, groundH: 2.05, maxPitch: 32 * DEG, maxRoll: 42 * DEG, yawRate: 1.25, drag: [26, 55, 11], hp: 700, rockets: 38 },
+  attack: { mass: 6200, twr: 1.85, rotorR: 6.6, groundH: 1.55, maxPitch: 36 * DEG, maxRoll: 55 * DEG, yawRate: 1.8, drag: [12, 30, 4.5], hp: 480, rockets: 24 },
 };
 const WINCH = { max: 22, minLoaded: 4, limit: 2800, speed: 4 };
 const _hq = new THREE.Quaternion(), _hqi = new THREE.Quaternion();
@@ -5542,21 +5549,21 @@ class Helicopter extends Aircraft {
     const pitch = Math.asin(clamp(f.y, -1, 1)), roll = Math.asin(clamp(-r.y, -1, 1));
     // Pri odlepení od zeme pridávame náklon postupne, aby chvost nezachytil dráhu.
     const clearance = pilot ? clamp((this.radarAlt - .2) / 1.8, 0, 1) : 1;
-    const drive = pilot && !c.brake ? c.throttle * (c.pitch ? .24 : .55) : 0;
-    const steer = pilot && !c.brake ? c.steer * .28 : 0;
+    const drive = pilot && !c.brake ? c.throttle * (c.pitch ? .3 : .7) : 0;
+    const steer = pilot && !c.brake ? c.steer * .4 : 0;
     const cp = this.engineOn ? clearance * clamp(c.pitch + drive, -1, 1) : 0;
     const cr = this.engineOn ? clearance * clamp(c.roll + steer, -1, 1) : 0;
-    const turn = taxi ? c.steer * clamp(-vB.z / 6, -1, 1) * .68 : .32 * c.steer + .7 * c.roll * clearance;
+    const turn = taxi ? c.steer * clamp(-vB.z / 6, -1, 1) * .68 : .55 * c.steer + .7 * c.roll * clearance;
     const cy = this.engineOn ? clamp(c.yaw + (pilot && !c.brake ? turn : 0), -1, 1) : 0;
     // Pri presnom vznášaní cyklika brzdí bočný drift miernym protináklonom.
     const hold = pilot && !taxi && (lifting || c.brake);
     const pT = hold && !cp ? clamp(-.089*vB.z,-.24,.24) : -cp * cfg.maxPitch;
     const rT = hold && !cr ? clamp(-.089*vB.x,-.24,.24) : cr * cfg.maxRoll;
-    const kp = Math.abs(cp) > 0.05 ? 2.6 : 1.5, kr = Math.abs(cr) > 0.05 ? 2.8 : 1.6;
+    const kp = Math.abs(cp) > 0.05 ? 4.4 : 2.4, kr = Math.abs(cr) > 0.05 ? 4.8 : 2.6; // svižnejšia cyklika
     const pitchRateT = kp * (pT - pitch), rollRateT = kr * (rT - roll), yawRateT = -cy * cfg.yawRate;
     const wB = _v5.set(b.angularVelocity.x, b.angularVelocity.y, b.angularVelocity.z).applyQuaternion(_hqi);
     const auth = taxi ? 1 : rpm2 * (this.radarAlt < 0.3 && this.collective < 0.4 ? 0.15 : 1);
-    const K = 4.5;
+    const K = 7.5;
     wB.x += auth * K * (pitchRateT - wB.x) * dt;
     wB.z += auth * K * (-rollRateT - wB.z) * dt;
     // stabilita v smere letu pri rýchlosti
@@ -21183,7 +21190,6 @@ class CityPhone {
   constructor(g){
     this.g=g;
     this.el=document.getElementById('phone');
-    this.badge=document.getElementById('dispatch');
     // Pôvodné indexy zastávok zostávajú použiteľné aj pri rozbehnutej zákazke.
     this.places=[
       {label:'Železničná stanica',x:-3481,z:-170},
@@ -21194,22 +21200,10 @@ class CityPhone {
       {label:AIRFIELD_NAME+' · brána',x:GATE_ABS.x,z:GATE_ABS.z},
       FIELD_GOALS.jet,FIELD_GOALS.heli,FIELD_GOALS.tanks,FIELD_GOALS.cargo
     ];
-    this.jobs=[
-      {name:'Nočný kuriér',msg:'Vyzdvihni zásielku na železničnej stanici a doruč ju na Mojmírovu.',route:[0,1],pay:24},
-      {name:'Taxi po záverečnej',msg:'Vyzdvihni Lenku autom na autobusovej stanici. Zavezieš ju k vlakom.',route:[2,0],pay:42,taxi:true},
-      {name:'Stratené kľúče',msg:'Na Jánošíkovej ťa čaká recepčný. Zanes kľúče na stanicu a potom na Kláštorskú.',route:[3,0,4],pay:55}
-    ].filter(job=>job.route.every(i=>this.places[i]));
-    this.station=0; this.wallet=30; this.done=0; this.job=null; this.step=0;
+    this.station=0;
     try {
       const data=CITY_HOST?.user ? CITY_HOST.save : JSON.parse(localStorage.getItem(CITY_SAVE));
-      if(data && Number.isSafeInteger(data.wallet) && data.wallet>=0 && Number.isSafeInteger(data.done) && data.done>=0){
-        if([1,3].includes(data.garage?.index) && Number.isInteger(data.garage.color))this.garage=data.garage;
-        this.wallet=data.wallet; this.done=data.done;
-        const job=this.jobs.find(j=>j.name===data.job);
-        if(job && Number.isInteger(data.step) && job.route[data.step]!==undefined){
-          this.job=job; this.step=data.step;
-        }
-      }
+      if(data && [1,3].includes(data.garage?.index) && Number.isInteger(data.garage.color))this.garage=data.garage;
     } catch { this.temporary=true; }
     this.el.addEventListener('click',e=>{
       const b=e.target.closest('button');
@@ -21253,7 +21247,7 @@ class CityPhone {
       if(Math.abs(p.body.position.y-.9)<.35 && Math.abs(TERR.h(x,z))<.25 && !g.city.occupied(x,z,.5))
         this.place=[x,z,g.cameraRig.yaw];
     }
-    const body=JSON.stringify({owner:CITY_HOST?.user,look:selectedLook,place:this.place,wallet:this.wallet,garage:this.garage,done:this.done,job:this.job?.name,step:this.step});
+    const body=JSON.stringify({owner:CITY_HOST?.user,look:selectedLook,place:this.place,wallet:0,garage:this.garage,done:0,step:0});
     if(CITY_HOST?.user){
       this.pending=(this.pending||Promise.resolve()).then(async()=>{
         const r=await fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true});
@@ -21265,11 +21259,7 @@ class CityPhone {
     try{localStorage.setItem(CITY_SAVE,body);}
     catch {this.temporary=true;}
   }
-  get stop(){return this.job && this.places[this.job.route[this.step]];}
-  navigate(){
-    const dest=this.stop;
-    if(dest)this.g.setWaypoint(dest.x,dest.z,dest.label);
-  }
+  navigate(){}
   open(){
     const g=this.g;
     g.overlay='phone';g.paused=true;g.audio.setVolume(0);
@@ -21287,66 +21277,48 @@ class CityPhone {
     const button=(key,title,detail='',disabled=false)=>'<button data-action="'+key+'" '+(disabled?'disabled':'')+'>'+title+'<b>'+detail+'</b></button>';
     let body='';
     if(section==='home'){
-      body='<h2>Nočná zmena</h2><p>Pieščany · Dokončené zákazky: '+this.done+'</p>';
-      if(this.job)body+=button('resume',this.job.name,this.stop.label);
-      body+=button('jobs','Zákazky',this.job?'1 aktívna':this.jobs.length+' voľné')+
-        button('places','Navigácia','Miesta')+button('shop','Obchod a servis','€')+button('garage','Garáž',this.garage?'1 auto':'Predajňa')+button('radio','Autorádio',['Vypnuté','Váh FM','Pulz 92'][this.station])+button('map','Mapa mesta','›');
+      body='<h2>Pieščany</h2><p>Navigácia, garáž a servis.</p>';
+      body+=button('places','Navigácia','Miesta')+button('shop','Servis','›')+button('garage','Garáž',this.garage?'1 auto':'Vybrať auto')+button('radio','Autorádio',['Vypnuté','Váh FM','Pulz 92'][this.station])+button('map','Mapa mesta','›');
     }else if(section==='garage'){
-      body='<h2>Garáž</h2><p>'+(notice||'Jedno miesto. Lak vlastného auta sa ukladá spolu s postupom.')+'</p>';
+      body='<h2>Garáž</h2><p>'+(notice||'Jedno miesto. Lak vlastného auta sa ukladá.')+'</p>';
       if(this.garage){
         const active=this.personal && this.g.vehicles.includes(this.personal) && !this.personal.destroyed;
         body+=button('deliver',active?'Nájsť moje auto':'Pristaviť auto',this.garage.index===3?'Tour':'GT',!!this.g.player.inVehicle);
-        body+=button('sell','Predať auto','+45 €',!!this.g.player.inVehicle);
-      }else body+=button('gt','Orion GT','60 €',this.wallet<60)+button('tour','Orion Tour','75 €',this.wallet<75);
-    }else if(section==='jobs'){
-      if(this.job){
-        body='<h2>'+this.job.name+'</h2><p>'+this.job.msg+'</p>'+button('resume','Pokračovať',this.stop.label)+button('cancel','Zrušiť zákazku','Bez odmeny');
-      }else{
-        body='<h2>Zákazky</h2>';
-        this.jobs.forEach((job,i)=>{body+=button('job'+i,job.name,'+'+job.pay+' €')+'<p>'+job.msg+'</p>';});
-      }
+        body+=button('sell','Vrátiť auto','',!!this.g.player.inVehicle);
+      }else body+=button('gt','Orion GT','›')+button('tour','Orion Tour','›');
     }else if(section==='places'){
       body='<h2>Navigácia</h2><p>Vyber cieľ pre minimapu.</p>';
       this.places.forEach((place,i)=>{if(place)body+=button('place'+i,place.label,'›');});
     }else{
       const v=this.g.player.inVehicle;
-      body='<h2>Obchod a servis</h2><p>'+(notice||'Lak a servis sú dostupné v odstavenom Orione. Úprava platí pre toto vozidlo.')+'</p>'+
-        button('food','Bageta · +35 zdravia','5 €',this.wallet<5||this.g.player.health>=100);
+      body='<h2>Servis</h2><p>'+(notice||'Lak a servis sú dostupné v odstavenom Orione. Úprava platí pre toto vozidlo.')+'</p>'+
+        button('food','Bageta · +35 zdravia','',this.g.player.health>=100);
       const parked=v?.paint && v.body.velocity.length()<1 && !v.destroyed;
-      body+=button('service','Doplniť odolnosť auta','18 €',!parked||v.health>=v.maxHealth||this.wallet<18);
-      for(const [key,name] of [['blue','Jazerná modrá'],['red','Vínová'],['gold','Šampanské']])body+=button(key,name,'12 €',!parked||this.wallet<12);
+      body+=button('service','Opraviť auto','',!parked||v.health>=v.maxHealth);
+      for(const [key,name] of [['blue','Jazerná modrá'],['red','Vínová'],['gold','Šampanské']])body+=button(key,name,'',!parked);
     }
     if(section!=='home')body+=button('home','‹ Späť');
-    this.el.innerHTML='<header>23:30　 PN <span>'+this.wallet+' €'+(this.temporary?' · bez uloženia':'')+'</span></header>'+body+'<button class="closePhone" data-action="close">Späť do mesta · P</button>';
+    this.el.innerHTML='<header>'+(this.temporary?'<span>bez uloženia</span>':'')+'</header>'+body+'<button class="closePhone" data-action="close">Späť do mesta · P</button>';
     this.el.scrollTop=0;
   }
   choose(key){
     const g=this.g;
-    if(['home','jobs','places','shop','garage'].includes(key))return this.render(key);
+    if(['home','places','shop','garage'].includes(key))return this.render(key);
     if(key==='radio'){this.station=(this.station+1)%3;return this.render();}
     if(key==='deliver')return this.deliver();
     if(key==='sell'&&this.garage&&!g.player.inVehicle){
       if(this.personal && g.vehicles.includes(this.personal))this.personal.remove();
-      this.personal=this.garage=null;this.wallet+=45;this.save();return this.render('garage');
+      this.personal=this.garage=null;this.save();return this.render('garage');
     }
     if((key==='gt'||key==='tour')&&!this.garage){
-      const cost=key==='gt'?60:75;
-      if(this.wallet<cost)return;
-      this.wallet-=cost;this.garage={index:key==='gt'?1:3,color:key==='gt'?0x497eab:0x9b373b};
+      this.garage={index:key==='gt'?1:3,color:key==='gt'?0x497eab:0x9b373b};
       this.save();return this.render('garage');
     }
     if(key==='map'||key==='close')return this.close(key==='map');
-    if(key==='cancel'){this.job=null; this.step=0;this.hold=0;this.badge.textContent='';g.clearWaypoint();this.save();return this.render();}
-    if(/^job\d+$/.test(key) && !this.job){
-      this.job=this.jobs[Number(key.slice(3))];this.restored=true;this.step=0;this.save();key='resume';
-    }
-    if(key==='resume'){this.navigate();return this.close();}
     if(key.startsWith('place')){
       const p=this.places[Number(key.slice(5))];g.setWaypoint(p.x,p.z,p.label);return this.close();
     }
     const v=g.player.inVehicle, colors={blue:0x1558ae,red:0x99142e,gold:0xd9b378};
-    const price=key==='food'?5:key==='service'?18:12;
-    if(this.wallet<price)return;
     if(key==='food'){
       if(g.player.health>=100)return;
       g.player.health=Math.min(100,g.player.health+35);
@@ -21356,7 +21328,7 @@ class CityPhone {
       else if(colors[key]){v.paint.color.setHex(colors[key]);if(v===this.personal)this.garage.color=colors[key];}
       else return;
     }
-    this.wallet-=price; this.save();this.render('shop','Zaplatené · '+price+' €');
+    this.save();this.render('shop','Hotovo');
   }
   // Výdaj auta na najbližšom voľnom úseku vozovky, vždy mimo hráča.
   deliver(){
@@ -21403,28 +21375,6 @@ class CityPhone {
   }
   tick(dt){
     this.radio(dt);
-    if(!this.job)return;
-    if(!this.restored){this.restored=true;this.navigate();}
-    const g=this.g,v=g.player.inVehicle, p=(v||g.player).body.position,dest=this.stop;
-    const d=Math.hypot(g.world.absX(p.x)-dest.x,g.world.absZ(p.z)-dest.z);
-    const taxi=this.job.taxi && (!v||v.type!=='car'||v.isBus||v.destroyed);
-    const near=d<19 && Math.abs(p.y)<5;
-    const stopped=near && !taxi && (v||g.player).body.velocity.length()<1.25 && !g.player.dead;
-    this.hold=stopped?(this.hold||0)+dt:0;
-    const hint=taxi?'Potrebuješ auto':near?(stopped?'Počkaj chvíľu':'Zastav'):Math.round(d)+' m';
-    const title=this.job.name+' · '+(this.step+1)+'/'+this.job.route.length+' · '+dest.label+' · '+hint;
-    if(this.badge.textContent!==title)this.badge.textContent=title;
-    if(this.hold<1.2)return;
-    this.hold=0;this.step++;
-    if(this.step<this.job.route.length){
-      this.navigate();
-      g.hud.message((this.job.taxi?'Lenka nastúpila':'Prevzaté')+' · '+this.stop.label,3);
-    }else{
-      this.wallet+=this.job.pay;this.done++;
-      g.hud.message('Doručené · +'+this.job.pay+' €',3);
-      this.job=null;this.step=0;this.badge.textContent='';g.clearWaypoint();
-    }
-    g.audio.ui(780,.15,'triangle',.1);this.save();
   }
 }
 
@@ -28677,16 +28627,11 @@ function pauseMenuInit(g) {
     const p = g.player, ph = g.phone, h = (g.settings.timeH ?? 13), hh = Math.floor(h) % 24, mm = Math.floor((h % 1) * 60);
     const st = document.getElementById('street')?.textContent || '—';
     const rows = [
-      ['Peniaze', ph ? ph.wallet + ' €' : '—'],
-      ['Dokončené zákazky', ph ? String(ph.done) : '—'],
-      ['Aktívna zákazka', ph?.job ? ph.job.name : 'žiadna'],
       ['Zdravie', Math.round(p.health) + ' %'],
-      ['Čas', pad(hh) + ':' + pad(mm)],
       ['Počasie', W[g.settings.weather] || 'Jasno'],
       ['Poloha', st]
     ];
     const tb = $('pmStats'); if (tb) tb.innerHTML = rows.map((r) => '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
-    const top = $('pmTop'); if (top) top.textContent = pad(hh) + ':' + pad(mm) + '  ·  ' + (ph ? ph.wallet + ' €' : '');
     const wp = g.waypoint, wt = $('pmWp'); if (wt) wt.textContent = wp ? (wp.label || 'Vlastný cieľ') + ' · ' + ($('mmdist')?.textContent || '') : 'Žiadny cieľ nie je nastavený.';
   }
   let shownAt = 0;
@@ -28731,12 +28676,10 @@ window.addEventListener('city-ready', () => { try { if (window.__game) pauseMenu
   CityPhone.prototype.render = function (section = 'home', notice = '') {
     _render.call(this, section, notice);
     const el = this.el, head = el.querySelector('header');
-    const wallet = this.wallet + ' €' + (this.temporary ? ' · bez uloženia' : '');
     if (head) head.remove();
     const inner = el.innerHTML;
     const bars = '<i class="sig"><s></s><s></s><s></s><s></s></i><i class="bat"><s></s></i>';
-    el.innerHTML = '<div class="island"></div><div class="scr"><div class="sb"><span>23:30</span><span>' + bars + '</span></div>' +
-      '<div class="wal"><span>Peňaženka</span><b>' + wallet + '</b></div>' + inner + '<div class="homebar"></div></div>';
+    el.innerHTML = '<div class="island"></div><div class="scr"><div class="sb"><span></span><span>' + bars + '</span></div>' + inner + '<div class="homebar"></div></div>';
   };
 }
 

@@ -24,26 +24,16 @@ const path=require('node:path');
         if(key)g.input.keys.delete(key);
       };
       framesFor(10);
-      return {jobs:g.phone.jobs.length,canopy:g.bridges.canopy.length,ready:g.loadedUI};
+      return {jobs:g.phone.jobs,wallet:g.phone.wallet,canopy:g.bridges.canopy.length,ready:g.loadedUI};
     });
     console.log(info);
-    assert.equal(info.jobs,3); assert.ok(info.canopy>0 && info.ready);
+    assert.equal(info.jobs,undefined); assert.equal(info.wallet,undefined); assert.ok(info.canopy>0 && info.ready);
     await page.keyboard.press('p');
     assert.equal(await page.evaluate(()=>g.overlay),'phone');
     await capture('telefon');
-    await page.click('[data-action="jobs"]');
-    await page.click('[data-action="job0"]');
-    // Simulované zastavenia na oboch koncoch trasy.
-    const save=await page.evaluate(()=>{
-      const f=g.phone;
-      for(let i=0;i<2;i++){
-        const d=f.stop;g.player.body.velocity.setZero();
-        g.player.body.position.set(g.world.localX(d.x),1,g.world.localZ(d.z));
-        for(let j=0;j<85;j++)f.tick(1/60);
-      }
-      return JSON.parse(localStorage.getItem('piescany.city/career/v1'));
-    });
-    assert.equal(save.wallet,54); assert.equal(save.done,1);
+    assert.equal(await page.isVisible('[data-action="jobs"]'),false);
+    assert.ok(!/€|\d\d:\d\d/.test(await page.textContent('#phone')),'v mobile nemajú byť peniaze ani čas');
+    await page.click('[data-action="close"]');
     const resume=async()=>{
       await page.waitForTimeout(300);
       if(await page.isVisible('#pause'))await page.click('#btnResume');
@@ -52,7 +42,7 @@ const path=require('node:path');
     await resume();
     await page.evaluate(()=>{
       g.player.body.position.set(g.world.localX(-3574),1,g.world.localZ(1243));
-      framesFor(5);g.phone.wallet=100;
+      framesFor(5);
     });
     await page.keyboard.press('p');
     for(const action of ['garage','tour','deliver'])await page.click('[data-action="'+action+'"]');
@@ -61,10 +51,10 @@ const path=require('node:path');
       const f=g.phone;
       g.player.body.position.set(g.world.localX(-3574),1,g.world.localZ(1243));
 
-      return [f.garage.index,f.personal?.name,f.wallet];
+      return [f.garage.index,f.personal?.name];
     });
     console.log(garage);
-    assert.deepEqual(garage,[3,'ORION TOUR',25]);
+    assert.deepEqual(garage,[3,'ORION TOUR']);
     await page.evaluate(()=>{
       const v=g.phone.personal;
       g.enterVehicle(v);g.hud.msgT=.05;
