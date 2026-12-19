@@ -45,11 +45,11 @@ async function exerciseControls() {
     check(stats.reverse<-.5 && stats.stop<.5,'cúvanie a brzda');
     if (!tank) {
       place(true); step(23,'KeyW','KeyD'); stats.gentle=attitude();
-      place(true); step(23,'KeyW','KeyD','ArrowRight','ArrowUp'); stats.sharp=attitude();
+      place(true); step(23,'KeyW','KeyD','ArrowRight',jet?'ArrowDown':'ArrowUp'); stats.sharp=attitude();
       check(v.ctrl.throttle===1 && v.ctrl.steer===1 && v.ctrl.roll===1 && Math.abs(v.ctrl.pitch)===1,'súčasné vstupy');
       check(stats.gentle.roll>0 && stats.gentle.roll<20 && stats.gentle.yaw>0,'jemné zatáčanie');
       check(stats.sharp.pitch>1 && stats.sharp.roll>stats.gentle.roll+5,'ostrý náklon a stúpanie');
-      place(true); step(23,'KeyS','KeyA','ArrowLeft','ArrowDown'); stats.down=attitude();
+      place(true); step(23,'KeyS','KeyA','ArrowLeft',jet?'ArrowUp':'ArrowDown'); stats.down=attitude();
       check(stats.down.pitch < -1 && stats.down.roll < -5,'klesanie doľava');
       if (jet) {
         check(b.velocity.x>0 && b.velocity.x<120,'vzdušná brzda');

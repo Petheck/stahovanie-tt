@@ -1,5 +1,6 @@
 // =====================================================================
 // Prvá osoba, koleso a predmety v rukách.
+const QUICK_WEAPONS=['rifle','pistol','knife','fist'];
 const ITEM_ORDER=['pistol','rifle','knife','vodka','torch','fist'];
 Game.prototype.initGameplay = function () {
   const p = this.player;
@@ -90,6 +91,13 @@ Game.prototype.itemTick = function (dt) {
 Game.prototype.wheelTick = function () {
   const W = this.wheel, inp = this.input, p = this.player;
   const can = !p.inVehicle && !p.dead && this.started;
+  if(can && inp.scrollSteps && !W.open && !inp.down('Tab')){
+    const n=QUICK_WEAPONS.length, i=QUICK_WEAPONS.indexOf(p.weapon.key);
+    const start=i<0?(inp.scrollSteps>0?-1:0):i;
+    const key=QUICK_WEAPONS[((start+inp.scrollSteps)%n+n)%n];
+    const idx=p.weapons.findIndex(w=>w.key===key);
+    if(idx>=0 && idx!==p.wi){p.wi=idx; this.vm2.equipT=.35; this.audio.click();}
+  }
   if (can && inp.down('Tab')) {
     if (!W.open) { W.open = true; W.vx = 0; W.vy = 0; W.sel = ITEM_ORDER.indexOf(p.weapon.key); this.audio.ui(700, 0.04, 'sine', 0.05); }
     W.vx += inp.dx; W.vy += inp.dy; const L = Math.hypot(W.vx, W.vy);
@@ -131,7 +139,7 @@ Game.prototype.drawWheel = function (ctx, W, H) {
     const am = (a0 + a1) / 2, ix = cx + Math.cos(am) * (R + r0) / 2, iy = cy + Math.sin(am) * (R + r0) / 2;
     const key = ITEM_ORDER[i], wp = p.weapons.find((q) => q.key === key);
     drawItemIcon(ctx, key, ix, iy - 4, R / 150, sel ? '#15171b' : '#e9ecef');
-    if (wp && !wp.melee && !wp.item) { ctx.font = `600 ${Math.round(R / 13)}px Segoe UI, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = sel ? '#15171b' : '#aab0b8'; ctx.fillText(`${wp.ammo} / ${wp.reserve}`, ix, iy + R * 0.16); }
+    if (wp && !wp.melee && !wp.item) { ctx.font = `600 ${Math.round(R / 13)}px Segoe UI, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = sel ? '#15171b' : '#aab0b8'; ctx.fillText('∞', ix, iy + R * 0.16); }
   }
   // stred: názov vybraného
   ctx.beginPath(); ctx.arc(cx, cy, r0 - 6, 0, Math.PI * 2); ctx.fillStyle = 'rgba(10,11,14,0.85)'; ctx.fill();

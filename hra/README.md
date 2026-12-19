@@ -147,7 +147,7 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
   v skutočnosti ústi prístupová cesta od Žilinskej cesty (juhozápadný roh areálu).
   Nad oboma pruhmi je spoločná strecha s označením vstupu a výjazdu. Závory za
   vrátnicou sa zdvihnú pri priblížení. Zelené svetlá signalizujú zdvihnuté ramená.
-  Na základni Pieščany je 1 400 m dlhá dráha 01/19. V štyroch otvorených hangároch stoja stíhačky
+  Na základni Pieščany je 1 020 m dlhá dráha 01/19. V štyroch otvorených hangároch stoja stíhačky
   Sokol. Pred tromi hlavnými hangármi sú vyznačené stojiská s oblúkmi k rolovacej dráhe.
   Na plochách H1 a H3 sú nákladné Byvoly, na H2 je ľahká Osa.
   Prvý vstup do areálu alebo prelet do výšky 120 m privolá hliadku a znamená najmenej jednu
@@ -232,11 +232,11 @@ vedie cez kontrolné stanovište pred hangáre. Nastupuješ cez **F**, kameru pr
 Vpravo dole vidíš rýchlosť v km/h. Na zemi **W** zrýchľuje, **S** brzdí a po zastavení
 cúva, **A/D** riadi smer. **Space** zabrzdí aj pásy tanku. V lietadle a vrtuľníku môžeš
 držať WASD spolu so šípkami. **A/D** vo vzduchu zatáča jemne, **←/→** nakláňa stroj
-do ostrej zákruty. **↑** zdvihne nos, **↓** ho sklopí. **Q/E** ovláda smerovku alebo
+do ostrej zákruty. V stíhačke **↓** zdvihne nos a **↑** ho sklopí. **Q/E** ovláda smerovku alebo
 otáčanie vrtuľníka.
 
 - **Sokol**. **B** zapne pomalé rolovanie z hangára. Na dráhe vysuň klapky cez **Z**
-  a drž **W**. Pri výzve na zdvihnutie nosa pridaj **↑**. Po vzlete zasuň podvozok
+  a drž **W**. Pri výzve na zdvihnutie nosa pridaj **↓**. Po vzlete zasuň podvozok
   cez **G** a klapky cez **Z**. Vo vzduchu po pustení W zostane nastavený ťah,
   **S** uberie plyn a otvorí vzdušnú brzdu. **Shift/C** naďalej upravuje ťah.
   Pri priblížení ukazujú dve biele a dve červené svetlá správny uhol zostupu.
@@ -260,7 +260,11 @@ dlhých manévrov dočasne vypínajú a pred pristátím ju obnovia.
 ## Poznámky k ovládaniu
 - Namiesto **Ctrl** funguje všade aj **C** – Ctrl+W by v prehliadači zatvorilo kartu
   (v režime celej obrazovky z menu pauzy hra Ctrl+W zachytí).
-- Stíhačka: myš ovláda knipel (dá sa vypnúť v nastaveniach), stredné tlačidlo = rozhliadanie.
+- Pešo prepína koliesko pušku, pištoľ, nôž a prázdne ruky v oboch smeroch. Podržaním **Tab** otvoríš celé koleso predmetov.
+- V stíhačke myš zvonka otáča kameru o 360°. Kliknutie kolieskom vráti pohľad za lietadlo. V kokpite je riadenie myšou voliteľné, podržaním kolieska sa rozhliadaš.
+- Ľavé tlačidlo strieľa z guľometu a **R** z kanóna. Koliesko prepína navádzané a neriadené rakety. Pravé tlačidlo vypúšťa raketu. Pri navádzaných počkaj na **ZAMERANÉ**. Neriadené letia podľa značky nosa, nezávisle od otáčania kamery.
+- Náboje a rakety sú neobmedzené. Prestávky medzi výstrelmi aj počet tepelných rušičiek zostávajú zachované.
+- `node test/armament.js` v priečinku `dev` overí výber zbraní, kameru a streľbu.
 
 ## Pieščany City – Balanced
 

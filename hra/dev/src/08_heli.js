@@ -400,7 +400,6 @@ class Helicopter extends Vehicle {
     this.rocketCooldown = 0.32;
     for (const pod of this.rocketPods) {
       if (this.rockets <= 0) break;
-      this.rockets--;
       const p = _v1.copy(pod).applyQuaternion(this.renderQuat).add(this.renderPos);
       const dir = _v2.set(0, -0.035, -1).normalize().applyQuaternion(this.renderQuat);
       if (this.ai && this.ctrl.hasAim) dir.copy(this.ctrl.aimPoint).sub(p).normalize();
@@ -436,7 +435,7 @@ class Helicopter extends Vehicle {
         if (car) s += `<br>${car.name} · magnet od strechy ${car.hookPoint(_v3).distanceTo(this.hook).toFixed(1)} m`;
       }
     }
-    s += `<br>Rakety: ${this.rockets} &nbsp; Rušičky: ${this.flares}`;
+    s += `<br>Rakety ∞ &nbsp; Rušičky: ${this.flares}`;
     return s;
   }
   onRespawn() {

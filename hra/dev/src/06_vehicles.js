@@ -686,7 +686,7 @@ class Tank extends Vehicle {
     const kmh = Math.round(this.speed * 3.6);
     const rl = clamp(1 - this.reload / 3, 0, 1);
     let s = `<div class="vname">${this.name}</div><div style="font-size:30px;font-weight:700">${kmh} <small style="font-size:15px">km/h</small></div>`;
-    s += `Kanón: <span class="gauge"><i style="width:${rl * 100}%;background:${rl >= 1 ? '#6fdc5c' : '#f5c542'}"></i></span> ${rl >= 1 ? '<b>PRIPRAVENÝ</b>' : 'nabíja…'}`;
+    s += `Kanón ∞ <span class="gauge"><i style="width:${rl * 100}%;background:${rl >= 1 ? '#6fdc5c' : '#f5c542'}"></i></span> ${rl >= 1 ? '<b>PRIPRAVENÝ</b>' : 'nabíja…'}`;
     s += `<br>Veža: ${Math.round(((-this.turretYaw / DEG) % 360 + 360) % 360)}° &nbsp; Elevácia: ${(this.gunPitch / DEG).toFixed(1)}°`;
     return s;
   }
