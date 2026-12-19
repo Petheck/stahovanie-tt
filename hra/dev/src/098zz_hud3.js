@@ -195,7 +195,6 @@ function pauseMenuInit(g) {
       ['Peniaze', ph ? ph.wallet + ' €' : '—'],
       ['Dokončené zákazky', ph ? String(ph.done) : '—'],
       ['Aktívna zákazka', ph?.job ? ph.job.name : 'žiadna'],
-      ['Hľadanosť', g.wanted ? '★'.repeat(g.wanted.stars) + '☆'.repeat(5 - g.wanted.stars) : '—'],
       ['Zdravie', Math.round(p.health) + ' %'],
       ['Čas', pad(hh) + ':' + pad(mm)],
       ['Počasie', W[g.settings.weather] || 'Jasno'],
