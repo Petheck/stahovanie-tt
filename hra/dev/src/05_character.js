@@ -349,11 +349,11 @@ class Player extends Character {
       if (w.canFire()) this.fire();
       else if (w.ammo <= 0 && w.reloading <= 0 && inp.btnHit(0)) { if (w.reserve > 0) w.reload(); else game.audio.ui(200, 0.05, 'square', 0.05); }
     }
-    // zbieranie munície z padlých nepriateľov
+    // zbieranie ochrany z padlých nepriateľov
     for (const c of game.characters) {
       if (c.dead && c.enemy && !c.civ && !c.looted && c.body.position.distanceTo(this.body.position) < 2.2) {
-        c.looted = true; this.weapons[0].reserve += 30; this.weapons[1].reserve += 12; this.armor = Math.min(100, this.armor + 10);
-        game.hud.message('+30 nábojov, +10 vesta', 1.5); game.audio.ui(880, 0.08, 'triangle', 0.1);
+        c.looted = true; this.armor = Math.min(100, this.armor + 10);
+        game.hud.message('+10 vesta', 1.5); game.audio.ui(880, 0.08, 'triangle', 0.1);
       }
     }
     // pomalá regenerácia zdravia
@@ -366,7 +366,7 @@ class Player extends Character {
   }
   fire() {
     const w = this.weapon;
-    w.ammo--; w.cooldown = w.interval;
+    w.cooldown = w.interval;
     this.lastShotTime = game.time;
     const cam = game.camera;
     // cieľový bod = to, na čo mieri stred obrazovky

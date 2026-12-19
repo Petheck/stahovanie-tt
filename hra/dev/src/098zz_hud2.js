@@ -92,7 +92,7 @@ Game.prototype.drawWheel = function (ctx, W, H) {
     ctx.globalAlpha = 1;
     if (wp && !wp.melee && !wp.item) {
       ctx.font = `600 ${Math.round(R / 13)}px Segoe UI, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = sel ? '#ffffff' : '#9aa1a8';
-      ctx.fillText(`${wp.ammo} / ${wp.reserve}`, ix, iy + R * 0.2);
+      ctx.fillText('∞', ix, iy + R * 0.2);
     }
   }
   // stred: názov, popis a poradie

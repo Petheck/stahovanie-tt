@@ -42,6 +42,7 @@ function roadUnder(city, x, z) {
 // dopravné značky nesmú stáť na vozovke: presun na okraj / chodník, inak odstrániť
 function fixRoadSigns(S, city) {
   const zero = new THREE.Matrix4().makeScale(0, 0, 0); let moved = 0, hidden = 0;
+  const hide = (s) => { s.st = 2; s.hidden = true; s.pole[0].setMatrixAt(s.pole[1], zero); s.pole[0].instanceMatrix.needsUpdate = true; for (const [im, c] of s.pm) { im.setMatrixAt(c, zero); im.instanceMatrix.needsUpdate = true; } };
   const onRoad = (x, z, pad) => { const r = roadUnder(city, x, z); return r && r.d < r.hw + pad ? r : null; };
   for (const s of S.list) {
     const r = onRoad(s.x, s.z, 0.45); if (!r) continue;
@@ -54,13 +55,18 @@ function fixRoadSigns(S, city) {
       if (!onRoad(x, z, 0.4) && !city.occupied(x, z, 0.3)) { s.x = x; s.z = z; ok = true; break; }
     }
     if (ok) { S.setMat(s, null); moved++; continue; }
-    s.st = 2; s.hidden = true; s.pole[0].setMatrixAt(s.pole[1], zero); s.pole[0].instanceMatrix.needsUpdate = true;
-    for (const [im, c] of s.pm) { im.setMatrixAt(c, zero); im.instanceMatrix.needsUpdate = true; } hidden++;
+    hide(s); hidden++;
   }
+  // tá istá značka dvakrát tesne vedľa seba (dva blízke priechody, posunutá značka) → jedna
+  let dup = 0; const ang = (a) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+  for (let i = 0; i < S.list.length; i++) { const a = S.list[i]; if (a.hidden) continue; const ta = a.plates[0][0], two = a.plates.length > 1;
+    for (let j = i + 1; j < S.list.length; j++) { const b = S.list[j]; if (b.hidden || b.plates[0][0] !== ta || (a.x - b.x) ** 2 + (a.z - b.z) ** 2 > 16) continue;
+      const dr = ang(a.rot - b.rot); if (!(two ? dr < 0.6 || dr > Math.PI - 0.6 : dr < 0.6)) continue;
+      hide(b); dup++; } }
   S.list = S.list.filter((s) => !s.hidden);
   S.grid = new Map(); for (const s of S.list) { const gk = Math.floor(s.x / S.G) * 100003 + Math.floor(s.z / S.G); let a = S.grid.get(gk); if (!a) S.grid.set(gk, a = []); a.push(s); }
   for (const im of S.tiles) im.computeBoundingSphere();
-  return { moved, hidden, total: S.list.length };
+  return { moved, hidden, dup, total: S.list.length };
 }
 {
   // ---------------------------------------------------------------- budovy mimo oblasti: len hlavný tvar
@@ -135,11 +141,11 @@ function fixRoadSigns(S, city) {
     const city = this.base.city, st = (this.districtStats = {});
     // body infraštruktúry (lavičky, zastávky, koše, značky, fontány…) a podniky – ponechať len elektrické vedenie
     const ip = PDATA.ip, keep = [];
-    const ONROAD_DROP = new Set([INF.BENCH, INF.BIN, INF.RECYCLE, INF.POST, INF.INFO, INF.VENDING, INF.BIKE, INF.CHARGE, INF.HYDRANT, INF.ART]); // mobiliár nikdy nie na vozovke
+    const ONROAD_DROP = new Set([INF.BENCH, INF.BIN, INF.RECYCLE, INF.POST, INF.INFO, INF.VENDING, INF.BIKE, INF.CHARGE, INF.HYDRANT, INF.ART, INF.BOLLARD]); // mobiliár ani stĺpiky nikdy nie na vozovke (ani v parkovacom pruhu)
     for (let i = 0; i < ip.length; i += 4) {
       const t = ip[i], x = ip[i + 1] / 2, z = ip[i + 2] / 2;
       if (!DISTRICT_KEEP_INF.has(t) && DISTRICT_OUT(x, z)) continue;
-      if (ONROAD_DROP.has(t)) { const r = roadUnder(city, x, z); if (r && r.d < r.hw + 0.1) continue; }
+      if (ONROAD_DROP.has(t)) { const r = roadUnder(city, x, z); if (r && r.d < r.hw + (t === INF.BOLLARD ? 0.35 : 0.1)) continue; }
       keep.push(ip[i], ip[i + 1], ip[i + 2], ip[i + 3]);
     }
     st.ip = [ip.length / 4, keep.length / 4]; PDATA.ip = ip instanceof Int16Array ? new Int16Array(keep) : keep;
@@ -165,7 +171,21 @@ function fixRoadSigns(S, city) {
   const _ap = Game.prototype.applyPBR;
   Game.prototype.applyPBR = function (T) {
     const r = _ap.call(this, T); const M = this.city && this.city.mats, a = M && M.road, b = M && M.under;
-    if (a && b) { for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'envMap']) b[k] = a[k]; b.color.copy(a.color); if (a.normalScale) b.normalScale.copy(a.normalScale); b.roughness = a.roughness; b.needsUpdate = true; }
+    for (const [a, b] of [[M && M.road, M && M.under], [M && M.walk, M && M.walkFill]]) if (a && b) { for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'envMap']) b[k] = a[k]; b.color.copy(a.color); if (a.normalScale) b.normalScale.copy(a.normalScale); b.roughness = a.roughness; b.needsUpdate = true; }
     return r;
+  };
+}
+// maska trávy: vydláždené kliny (098s_roads.js, city.gapFill) bez trávy
+{
+  const _dm = CityGrass.prototype.drawMask;
+  CityGrass.prototype.drawMask = function (ax, az) {
+    _dm.call(this, ax, az);
+    const R = this.city && this.city.gapFill; if (!R || !R.length) return;
+    const c = this.ctx, W = 384, S = this.maskS || 192, k = W / S, x0 = ax - S / 2, z0 = az - S / 2; let any = false;
+    c.fillStyle = '#000';
+    for (let i = 0; i < R.length; i += 4) { if (R[i + 2] < x0 || R[i] > x0 + S || R[i + 3] < z0 || R[i + 1] > z0 + S) continue; c.fillRect((R[i] - x0) * k, (R[i + 1] - z0) * k, (R[i + 2] - R[i]) * k, (R[i + 3] - R[i + 1]) * k); any = true; }
+    if (!any) return;
+    const c2 = this.ctx2; c2.clearRect(0, 0, W, W); c2.filter = 'blur(1.3px)'; c2.drawImage(this.raw, 0, 0); c2.filter = 'none';
+    this.maskTex.needsUpdate = true;
   };
 }

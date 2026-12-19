@@ -12,7 +12,68 @@ const _jv = new THREE.Vector3(), _jF = new THREE.Vector3(), _jw = new THREE.Vect
 const _cw = new CANNON.Vec3(), _cr = new CANNON.Vec3(), _cpv = new CANNON.Vec3(), _cF = new CANNON.Vec3();
 const _jgF = new CANNON.Vec3(), _jgR = new CANNON.Vec3(), _jgU = new CANNON.Vec3(), _jgFw = new CANNON.Vec3(), _jgRt = new CANNON.Vec3();
 
-class Jet extends Vehicle {
+class Aircraft extends Vehicle {
+  constructor(...args){
+    super(...args);
+    this.weapons=AIR_WEAPONS;
+    this.missileCooldown=0;
+    this.missileSide=1;
+    this.resetLock();
+  }
+  get guided(){return this.weaponIndex===1;}
+  get hasGuidance(){return this.guided && this.locked && !!this.lockTarget && !this.lockTarget.destroyed;}
+  resetLock(){this.lockTarget=null;this.lockTime=0;this.locked=false;}
+  updateMissiles(dt){
+    this.missileCooldown=Math.max(0,this.missileCooldown-dt);
+    if(this.driver!==game.player)return;
+    if(this.guided)this.updateLock(dt);
+    if(this.ctrl.fire)this.launchMissile();
+  }
+  launchMissile() {
+    if(this.missileCooldown>0)return;
+    if(this.driver===game.player && this.weaponIndex===0)return;
+    this.missileCooldown=2;
+    this.missileSide=-this.missileSide;
+    const p=(this.rocketPods?_v1.copy(this.rocketPods[this.missileSide>0?1:0]):
+      _v1.set(this.missileSide*3.6,-.5,1.2)).applyQuaternion(this.renderQuat).add(this.renderPos);
+    if(this.driver===game.player && !this.hasGuidance){
+      // Rovnaký bod ako značka osi v leteckom HUD. Pohľad kamery je nezávislý.
+      const velocity=this.sightPoint(_v2).sub(p).setLength(520);
+      game.projectiles.spawn('rocket',p,velocity,{damage:200,radius:7,impulse:14000,size:.9,
+        team:this.team,owner:this.driver,ownerBody:this.body,grav:0,life:7,tracer:false});
+      game.audio.whoosh(p,1.6,1);
+      if(this.driver===game.player)game.wanted.onPlayerShot(p);
+      return;
+    }
+    const v = _v2.set(0, -3, -25).applyQuaternion(this.renderQuat).add(tv(this.body.velocity, _v3));
+    const target = this.locked && this.lockTarget ? this.lockTarget : null;
+    game.projectiles.fireMissile(p, v, target, this.team, this.driver, this.body);
+    if (this.driver === game.player) game.wanted.onPlayerShot(p);
+  }
+  // zameriavanie cieľa v kuželi pred lietadlom
+  sightPoint(out){return out.set(0,0,-2000).applyQuaternion(this.renderQuat).add(this.renderPos);}
+  updateLock(dt) {
+    const fwd = _v1.set(0, 0, -1).applyQuaternion(this.renderQuat);
+    let best = null, bestA = 22 * DEG;
+    for (const v of game.vehicles) {
+      if (v === this || v === this.cargo || v.destroyed) continue;
+      const tp = v.getAimPos(_v2).sub(this.renderPos);
+      const d = tp.length();
+      if (d < 150 || d > 4500) continue;
+      const a = Math.acos(clamp(tp.dot(fwd) / d, -1, 1));
+      // preferuj nepriateľov
+      const ang = v.ai ? a * 0.6 : a;
+      if (ang < bestA) { bestA = ang; best = v; }
+    }
+    if (best !== this.lockTarget) { this.lockTarget = best; this.lockTime = 0; this.locked = false; }
+    if (best) {
+      this.lockTime += dt;
+      if (!this.locked && this.lockTime > 1.5) { this.locked = true; }
+    }
+  }
+}
+
+class Jet extends Aircraft {
   constructor(ax, az, rot, respawnable = true, enemy = false) {
     super('jet', ax, az, rot, respawnable);
     this.enemyModel = enemy;
@@ -25,8 +86,7 @@ class Jet extends Vehicle {
     this.alpha = 0; this.beta = 0; this.gLoad = 1; this.alphaTrim = 0; this.stalled = false;
     this.lastVel = new THREE.Vector3(); this.airborne = false;
     this.gunCooldown = 0; this.ammo = 600; this.missiles = 6; this.flares = 40; this.flareQueue = 0; this.flareTimer = 0;
-    this.missileCooldown = 0; this.missileSide = 1;
-    this.lockTarget = null; this.lockTime = 0; this.locked = false;
+    this.tracerPhase=false;
     this.camMode = 'chase';
     this.stick = { p: 0, r: 0 };
     this.bankAssist = this.pedal = false; this.aileron = 0;
@@ -288,16 +348,18 @@ class Jet extends Vehicle {
     // dym z motora pri plnom ťahu nízko
     // zbrane a ovládanie (len hráč – AI nastavuje priamo ctrl)
     const c = this.ctrl;
-    this.gunCooldown -= dt; this.missileCooldown -= dt; this.flareTimer -= dt;
-    if (this.driver && c.fire && this.gunCooldown <= 0 && this.ammo > 0) {
-      this.gunCooldown = 1 / 18; this.ammo--;
+    this.gunCooldown -= dt; this.updateMissiles(dt); this.flareTimer -= dt;
+    if (this.driver && (this.driver===game.player ? c.fire2 : c.fire) && this.gunCooldown <= 0) {
+      const cannon=!!this.ai;
+      this.gunCooldown = cannon?1/18:1/25;
+      this.tracerPhase=!this.tracerPhase;
       const mp = this.gunMuzzle.getWorldPosition(new THREE.Vector3());
       const dir = _v2.set(0, 0.008, -1).normalize().applyQuaternion(this.renderQuat);
       applySpread(dir, (this.ai ? this.ai.spread : 0.25) * DEG);
       const vel = dir.multiplyScalar(1050).add(tv(this.body.velocity, _v4));
-      game.projectiles.spawn('bullet', mp, vel, { damage: 34, team: this.team, owner: this.driver, ownerBody: this.body, tracer: this.ammo % 2 === 0, thick: 0.09, grav: 0.2, life: 2.2 });
+      game.projectiles.spawn('bullet', mp, vel, { damage: cannon?34:18, team: this.team, owner: this.driver, ownerBody: this.body, tracer: this.tracerPhase, thick: cannon ? .09 : .055, grav: 0.2, life: 2.2 });
       game.effects.flash(mp, _v4.set(0, 0, -1).applyQuaternion(this.renderQuat), 0.9);
-      game.audio.shot(mp, 'heavy');
+      game.audio.shot(mp, cannon?'heavy':'rifle');
       if (this.driver === game.player) game.wanted.onPlayerShot(mp);
     }
     if (this.flareQueue > 0 && this.flareTimer <= 0 && this.flares > 0) {
@@ -306,7 +368,6 @@ class Jet extends Vehicle {
       const v = _v2.set(rand(-1, 1) * 18, -10, 12).applyQuaternion(this.renderQuat).add(tv(this.body.velocity, _v3).multiplyScalar(0.9));
       game.projectiles.dropFlare(p, v, this.team);
     }
-    if (this.driver === game.player) this.updateLock(dt);
     this.updateEngineSound(clamp(this.thrust / AIR.thrustDry, 0, 1) * 0.8 + 0.2, this.throttle, ab);
   }
   // ovládanie viazané na udalosti (hráč)
@@ -321,51 +382,23 @@ class Jet extends Vehicle {
     }
     if (inp.hit('KeyZ')) { this.flapsTarget = this.flapsTarget > 0.5 ? 0 : 1; game.hud.message(this.flapsTarget ? 'Klapky VYSUNUTÉ' : 'Klapky ZASUNUTÉ', 1.2); }
     if (inp.hit('KeyX')) this.flareQueue += 4;
-    if (inp.hit('KeyV')) this.camMode = this.camMode === 'chase' ? 'cockpit' : 'chase';
-    if (inp.btnHit(2)) this.launchMissile();
-  }
-  launchMissile() {
-    if (this.missiles <= 0 || this.missileCooldown > 0) return;
-    this.missiles--; this.missileCooldown = 0.7;
-    this.missileSide = -this.missileSide;
-    const p = _v1.set(this.missileSide * 3.6, -0.5, 1.2).applyQuaternion(this.renderQuat).add(this.renderPos);
-    const v = _v2.set(0, -3, -25).applyQuaternion(this.renderQuat).add(tv(this.body.velocity, _v3));
-    const target = this.locked && this.lockTarget ? this.lockTarget : null;
-    game.projectiles.fireMissile(p, v, target, this.team, this.driver, this.body);
-    if (this.missiles < this.pylonMeshes.length) this.pylonMeshes[this.missiles].visible = false;
-    if (this.driver === game.player) game.wanted.onPlayerShot(p);
-  }
-  // zameriavanie cieľa v kuželi pred lietadlom
-  updateLock(dt) {
-    const fwd = _v1.set(0, 0, -1).applyQuaternion(this.renderQuat);
-    let best = null, bestA = 22 * DEG;
-    for (const v of game.vehicles) {
-      if (v === this || v.destroyed) continue;
-      const tp = v.getAimPos(_v2).sub(this.renderPos);
-      const d = tp.length();
-      if (d < 150 || d > 4500) continue;
-      const a = Math.acos(clamp(tp.dot(fwd) / d, -1, 1));
-      // preferuj nepriateľov
-      const ang = v.ai ? a * 0.6 : a;
-      if (ang < bestA) { bestA = ang; best = v; }
-    }
-    if (best !== this.lockTarget) { this.lockTarget = best; this.lockTime = 0; this.locked = false; }
-    if (best && this.missiles > 0) {
-      this.lockTime += dt;
-      if (!this.locked && this.lockTime > 1.5) { this.locked = true; }
+    if (inp.hit('KeyV')) {
+      this.camMode=this.camMode==='chase'?'cockpit':'chase';
+      this.stick.p=this.stick.r=0;
+      game.cameraRig.flPitch=game.cameraRig.flYaw=0;
     }
   }
   hudInfo() {
     let s = `<div class="vname">${this.name}</div>`;
     s += `Plyn: <span class="gauge"><i style="width:${this.throttle * 100}%;background:${this.throttle > 0.9 ? '#ff8a3a' : '#f5c542'}"></i></span> ${Math.round(this.throttle * 100)} %${this.throttle > 0.9 ? ' <b style="color:#ff8a3a">PS</b>' : ''}`;
     s += `<br>Podvozok: <b>${this.gearPos > 0.98 ? 'VON' : this.gearPos < 0.02 ? 'ZASUNUTÝ' : 'POHYB'}</b> &nbsp; Klapky: <b>${Math.round(this.flaps * 100)} %</b>`;
-    s += `<br>Kanón: ${this.ammo} &nbsp; Strely: ${this.missiles} &nbsp; Rušičky: ${this.flares}`;
+    s += `<br>${this.weaponLabel} ∞ &nbsp; Rušičky: ${this.flares}`;
     if (this.gear.some(g => g.contact)) {
       const z = game.world.absZ(this.body.position.z);
       if (Math.abs(z-RUNWAY.z)<RUNWAY.w/2 && game.world.absX(this.body.position.x)>=RUNWAY.x0 && game.world.absX(this.body.position.x)<=RUNWAY.x1) {
         const vr = Math.ceil(3.6 * Math.sqrt(2*AIR.mass*GRAVITY / (1.225*AIR.S*(AIR.CL0+AIR.CLa*11*DEG+AIR.CLflaps*this.flaps))) * 1.1);
-        s += `<br>Vzlet · Z klapky · ${this.speed*3.6 >= vr ? '<b>↑ ZDVIHNI NOS</b>' : 'rotácia pri '+vr+' km/h'}`;
-      } else if (this.speed<13) s += this.taxi ? '<br><b>ROLOVANIE</b> · A / D smer · Space brzda' : '<br>W / S · vpred / vzad · A / D · smer · B · rolovanie';
+        s += `<br>Vzlet · Z klapky · ${this.speed*3.6 >= vr ? '<b>↓ ZDVIHNI NOS</b>' : 'rotácia pri '+vr+' km/h'}`;
+      } else if (this.speed<13) s += this.taxi ? '<br><b>ROLOVANIE</b> · A / D smer · R brzda' : '<br>W / S · vpred / vzad · A / D · smer · B · rolovanie';
       if (this.ctrl.brake) s += '<br><span class="warn">BRZDY</span>';
       else if (this.ctrl.throttle < 0) s += this.forward(_v1).dot(this.body.velocity) > .25 ? '<br>BRZDY' : '<br>CÚVANIE';
     } else if (this.ctrl.brake || this.ctrl.throttle < 0) s += '<br>VZDUŠNÁ BRZDA';
@@ -376,7 +409,7 @@ class Jet extends Vehicle {
     this.bankAssist = this.pedal = false; this.aileron = 0;
     this.taxi = false; this.noseSteer = 0; this.alphaTrim = 0;
     this.throttle = 0; this.thrust = 0; this.gearDown = true; this.gearPos = 1; this.flaps = 0; this.flapsTarget = 0;
-    this.ammo = 600; this.missiles = 6; this.flares = 40; this.lockTarget = null; this.locked = false;
+    this.ammo = 600; this.missiles = 6; this.flares = 40; this.resetLock(); this.missileCooldown=0;
     for (const m of this.pylonMeshes) m.visible = true;
     this.lastVel.set(0, 0, 0);
   }

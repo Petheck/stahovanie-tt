@@ -427,7 +427,7 @@
     <section data-pane="nastavenia">
       <div class="row"><span>Citlivosť myši</span><input type="range" id="setSens" min="0.2" max="3" step="0.05"></div>
       <div class="row"><span>Invertovať os Y (lietadlá)</span><input type="checkbox" id="setInv"></div>
-      <div class="row"><span>Stíhačka: myš ovláda knipel</span><input type="checkbox" id="setMouseFly"></div>
+      <div class="row"><span>Myš ovláda knipel v kokpite</span><input type="checkbox" id="setMouseFly"></div>
       <p class="pmNote">Tip: v režime celej obrazovky hra zachytí aj Ctrl+W, inak prehliadač pri Ctrl+W zatvorí kartu. Namiesto Ctrl môžeš všade použiť <b>C</b>.</p>
     </section>
     <section data-pane="svet">
@@ -455,8 +455,9 @@
         <tr><td>Myš</td><td>rozhliadanie</td></tr>
         <tr><td>Pravé tlačidlo</td><td>mierenie</td></tr>
         <tr><td>Ľavé tlačidlo</td><td>streľba, úder alebo použitie predmetu</td></tr>
-        <tr><td>R</td><td>nabiť</td></tr>
+        <tr><td>∞</td><td>neobmedzená munícia</td></tr>
         <tr><td>1 / 2</td><td>puška / pištoľ</td></tr>
+        <tr><td>Koliesko / Tab</td><td>prepínať zbrane / podržať pre koleso predmetov</td></tr>
         <tr><td>F</td><td>nastúpiť / vystúpiť</td></tr>
         <tr><td>F pri cudzom aute</td><td>ukradnúť auto (vodiča vyhodí)</td></tr>
         <tr><td>M</td><td>mapa – klik nastaví cieľ, trasa na minimape</td></tr>
@@ -475,41 +476,44 @@
         <tr><th colspan="2">TANK „MEDVEĎ“</th></tr>
         <tr><td>W / S</td><td>vpred / vzad</td></tr>
         <tr><td>A / D</td><td>otáčanie (aj na mieste)</td></tr>
-        <tr><td>Space</td><td>brzda oboch pásov</td></tr>
+        <tr><td>R</td><td>brzda oboch pásov</td></tr>
         <tr><td>Myš</td><td>mierenie veže</td></tr>
-        <tr><td>Ľavé tlačidlo</td><td>hlavný kanón (nabíjanie 3 s)</td></tr>
-        <tr><td>Pravé tlačidlo</td><td>koaxiálny guľomet</td></tr>
+        <tr><td>Koliesko</td><td>guľomet / kanón</td></tr>
+        <tr><td>Space</td><td>streľba · kanón sa nabíja 3 s</td></tr>
       </table>
       <table>
         <tr><th colspan="2">STÍHAČKA „SOKOL“</th></tr>
         <tr><td>W / S</td><td>plyn / brzda, na dráhe po zastavení cúvanie</td></tr>
         <tr><td>A / D</td><td>riadenie na dráhe, jemná zákruta vo vzduchu</td></tr>
-        <tr><td>↑ / ↓</td><td>nos hore / dole, pri vzlete drž W + ↑</td></tr>
+        <tr><td>↑ / ↓</td><td>nos dole / hore, pri vzlete drž W + ↓</td></tr>
         <tr><td>← / →</td><td>ostrý náklon vľavo / vpravo, funguje spolu s WASD</td></tr>
-        <tr><td>Myš</td><td>ručné ovládanie výškovky a krídeliek</td></tr>
+        <tr><td>Myš</td><td>zvonka oblet kamery 360°, v kokpite voliteľne knipel</td></tr>
         <tr><td>Shift / Ctrl (C)</td><td>nastaviť vyšší / nižší ťah motora</td></tr>
         <tr><td>Q / E</td><td>smerovka, na zemi predné koleso</td></tr>
         <tr><td>B</td><td>pomalé rolovanie z hangára, vypne sa plynom alebo brzdou</td></tr>
-        <tr><td>Space</td><td>brzdy kolies / aerodynamická brzda vo vzduchu</td></tr>
+        <tr><td>R</td><td>brzdy kolies / aerodynamická brzda vo vzduchu</td></tr>
         <tr><td>G</td><td>podvozok</td></tr>
         <tr><td>Z</td><td>klapky</td></tr>
-        <tr><td>Ľavé tlačidlo</td><td>kanón</td></tr>
-        <tr><td>Pravé tlačidlo</td><td>riadená strela (zamerať a pustiť)</td></tr>
+        <tr><td>Koliesko</td><td>guľomet / riadené strely / neriadené strely · názov sa na 1 s ukáže pri zameriavači</td></tr>
+        <tr><td>Space</td><td>streľba · drž pre dávku alebo ďalšiu raketu po 2 s</td></tr>
+        <tr><td>Navádzanie</td><td>bez zámku letí raketa podľa zameriavača, po ZAMERANÉ sleduje cieľ</td></tr>
         <tr><td>X</td><td>tepelné rušičky</td></tr>
         <tr><td>V</td><td>kamera z kokpitu / zvonka</td></tr>
-        <tr><td>Stredné tlačidlo</td><td>držať = rozhliadanie myšou</td></tr>
+        <tr><td>Stredné tlačidlo</td><td>zvonka vráti kameru za stíhačku, v kokpite podrž na rozhliadanie</td></tr>
         <tr><th colspan="2">VRTUĽNÍKY „BYVOL“ A „OSA“</th></tr>
         <tr><td>W / S</td><td>pohyb vpred / vzad na zemi aj vo vzduchu</td></tr>
         <tr><td>A / D</td><td>riadenie na zemi, jemná zákruta vo vzduchu</td></tr>
         <tr><td>↑ / ↓</td><td>nos hore a stúpanie / nos dole a klesanie</td></tr>
         <tr><td>← / →</td><td>ostrý náklon vľavo / vpravo</td></tr>
         <tr><td>Shift / Ctrl (C)</td><td>zvislý vzlet / pristátie bez náklonu</td></tr>
-        <tr><td>Space</td><td>brzda na zemi, spomalenie vo vzduchu</td></tr>
+        <tr><td>R</td><td>brzda na zemi, spomalenie vo vzduchu</td></tr>
         <tr><td>Q / E</td><td>otáčanie</td></tr>
         <tr><td>T</td><td>Byvol · spustiť magnet / odpojiť auto / navinúť</td></tr>
         <tr><td>J / K</td><td>predĺžiť / skrátiť lano, aj s nákladom</td></tr>
         <tr><td>B</td><td>pohľad pod trup na magnet</td></tr>
-        <tr><td>Ľavé tlačidlo</td><td>salva rakiet</td></tr>
+        <tr><td>Koliesko</td><td>guľomet / riadené strely / neriadené strely · názov sa na 1 s ukáže pri zameriavači</td></tr>
+        <tr><td>Space</td><td>streľba · drž pre dávku alebo ďalšiu raketu po 2 s</td></tr>
+        <tr><td>Navádzanie</td><td>bez zámku letí raketa podľa zameriavača, po ZAMERANÉ sleduje cieľ</td></tr>
         <tr><td>X</td><td>tepelné rušičky</td></tr>
         <tr><td>V</td><td>kamera z kabíny / zvonka</td></tr>
         <tr><th colspan="2">OSTATNÉ</th></tr>
@@ -687,6 +691,23 @@ class Settings {
 class Input {
   constructor(canvas) {
     this.canvas = canvas;
+    this.scrollSteps=0;
+    let remainder=0,lastWheel=-Infinity;
+    document.addEventListener('wheel',e=>{
+      if(!this.locked || !this.enabled || !game.started || game.paused || game.mapOpen ||
+          game.overlay || game.player.dead || game.wheel?.open || this.down('Tab') || !e.deltaY)return;
+      e.preventDefault();
+      // Jemné pohyby touchpadu spoj do krokov, klasický zárez reaguje hneď.
+      if(e.timeStamp-lastWheel>160 || remainder*e.deltaY<0)remainder=0;
+      lastWheel=e.timeStamp;
+      if(e.deltaMode || Math.abs(e.deltaY)>=32){
+        this.scrollSteps+=Math.sign(e.deltaY);remainder=0;
+      }else{
+        remainder+=e.deltaY;
+        const steps=Math.trunc(remainder/48);
+        this.scrollSteps+=steps;remainder-=steps*48;
+      }
+    },{passive:false});
     this.keys = new Set();
     this.hits = new Set();
     this.mouse = [false, false, false];
@@ -717,7 +738,7 @@ class Input {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === canvas;
-      if (!this.locked) { this.mouse = [false, false, false]; this.keys.clear(); }
+      if (!this.locked) { this.scrollSteps=0; remainder=0; this.mouse = [false, false, false]; this.keys.clear(); }
     });
   }
   lock() {
@@ -733,7 +754,7 @@ class Input {
   get shift() { return this.down('ShiftLeft') || this.down('ShiftRight'); }
   get ctrl() { return this.down('ControlLeft') || this.down('ControlRight') || this.down('KeyC'); }
   axis(neg, pos) { return (this.down(pos) ? 1 : 0) - (this.down(neg) ? 1 : 0); }
-  endFrame() { this.hits.clear(); this.mouseHits.fill(false); this.dx = 0; this.dy = 0; }
+  endFrame() { this.scrollSteps=0; this.hits.clear(); this.mouseHits.fill(false); this.dx = 0; this.dy = 0; }
 }
 
 // =====================================================================
@@ -3917,11 +3938,11 @@ class Player extends Character {
       if (w.canFire()) this.fire();
       else if (w.ammo <= 0 && w.reloading <= 0 && inp.btnHit(0)) { if (w.reserve > 0) w.reload(); else game.audio.ui(200, 0.05, 'square', 0.05); }
     }
-    // zbieranie munície z padlých nepriateľov
+    // zbieranie ochrany z padlých nepriateľov
     for (const c of game.characters) {
       if (c.dead && c.enemy && !c.civ && !c.looted && c.body.position.distanceTo(this.body.position) < 2.2) {
-        c.looted = true; this.weapons[0].reserve += 30; this.weapons[1].reserve += 12; this.armor = Math.min(100, this.armor + 10);
-        game.hud.message('+30 nábojov, +10 vesta', 1.5); game.audio.ui(880, 0.08, 'triangle', 0.1);
+        c.looted = true; this.armor = Math.min(100, this.armor + 10);
+        game.hud.message('+10 vesta', 1.5); game.audio.ui(880, 0.08, 'triangle', 0.1);
       }
     }
     // pomalá regenerácia zdravia
@@ -3934,7 +3955,7 @@ class Player extends Character {
   }
   fire() {
     const w = this.weapon;
-    w.ammo--; w.cooldown = w.interval;
+    w.cooldown = w.interval;
     this.lastShotTime = game.time;
     const cam = game.camera;
     // cieľový bod = to, na čo mieri stred obrazovky
@@ -3986,7 +4007,20 @@ function makeCtrl() {
     pitch: 0, roll: 0, bank: 0, yaw: 0, thrUp: false, thrDown: false, collective: null, freelook: false };
 }
 
+const AIR_WEAPONS=['Guľomet','Riadené strely','Neriadené strely'];
+const TANK_WEAPONS=['Guľomet','Kanón'];
+
 class Vehicle {
+  selectWeapon(steps){
+    const n=this.weapons.length;
+    this.weaponIndex=((this.weaponIndex+steps)%n+n)%n;
+    if(this.resetLock)this.resetLock();
+    this.weaponShownAt=game.time; // názov zbrane sa na 1 s ukáže pri zameriavači
+    game.audio.click();
+  }
+  get weaponLabel(){return this.weapons[this.weaponIndex];}
+  get reloadLeft(){return this.weaponIndex===0?0:Math.max(0,this.type==='tank'?this.reload:this.missileCooldown);}
+
   constructor(type, ax, az, rot, respawnable) {
     this.type = type; this.name = VEH_NAMES[type];
     this.isVehicle = true;
@@ -3995,6 +4029,8 @@ class Vehicle {
     this.destroyed = false; this.wreckTime = 0; this.burnTimer = 0;
     this.driver = null; this.ai = null;
     this.ctrl = makeCtrl();
+    this.weapons=type==='tank'?TANK_WEAPONS:null;
+    this.weaponIndex=0;
     this.prevPos = new THREE.Vector3(); this.prevQuat = new THREE.Quaternion();
     this.renderPos = new THREE.Vector3(); this.renderQuat = new THREE.Quaternion();
     this.root = new THREE.Group();
@@ -4663,7 +4699,7 @@ class Tank extends Vehicle {
     const kmh = Math.round(this.speed * 3.6);
     const rl = clamp(1 - this.reload / 3, 0, 1);
     let s = `<div class="vname">${this.name}</div><div style="font-size:30px;font-weight:700">${kmh} <small style="font-size:15px">km/h</small></div>`;
-    s += `Kanón: <span class="gauge"><i style="width:${rl * 100}%;background:${rl >= 1 ? '#6fdc5c' : '#f5c542'}"></i></span> ${rl >= 1 ? '<b>PRIPRAVENÝ</b>' : 'nabíja…'}`;
+    s += `Kanón ∞ <span class="gauge"><i style="width:${rl * 100}%;background:${rl >= 1 ? '#6fdc5c' : '#f5c542'}"></i></span> ${rl >= 1 ? '<b>PRIPRAVENÝ</b>' : 'nabíja…'}`;
     s += `<br>Veža: ${Math.round(((-this.turretYaw / DEG) % 360 + 360) % 360)}° &nbsp; Elevácia: ${(this.gunPitch / DEG).toFixed(1)}°`;
     return s;
   }
@@ -4687,7 +4723,68 @@ const _jv = new THREE.Vector3(), _jF = new THREE.Vector3(), _jw = new THREE.Vect
 const _cw = new CANNON.Vec3(), _cr = new CANNON.Vec3(), _cpv = new CANNON.Vec3(), _cF = new CANNON.Vec3();
 const _jgF = new CANNON.Vec3(), _jgR = new CANNON.Vec3(), _jgU = new CANNON.Vec3(), _jgFw = new CANNON.Vec3(), _jgRt = new CANNON.Vec3();
 
-class Jet extends Vehicle {
+class Aircraft extends Vehicle {
+  constructor(...args){
+    super(...args);
+    this.weapons=AIR_WEAPONS;
+    this.missileCooldown=0;
+    this.missileSide=1;
+    this.resetLock();
+  }
+  get guided(){return this.weaponIndex===1;}
+  get hasGuidance(){return this.guided && this.locked && !!this.lockTarget && !this.lockTarget.destroyed;}
+  resetLock(){this.lockTarget=null;this.lockTime=0;this.locked=false;}
+  updateMissiles(dt){
+    this.missileCooldown=Math.max(0,this.missileCooldown-dt);
+    if(this.driver!==game.player)return;
+    if(this.guided)this.updateLock(dt);
+    if(this.ctrl.fire)this.launchMissile();
+  }
+  launchMissile() {
+    if(this.missileCooldown>0)return;
+    if(this.driver===game.player && this.weaponIndex===0)return;
+    this.missileCooldown=2;
+    this.missileSide=-this.missileSide;
+    const p=(this.rocketPods?_v1.copy(this.rocketPods[this.missileSide>0?1:0]):
+      _v1.set(this.missileSide*3.6,-.5,1.2)).applyQuaternion(this.renderQuat).add(this.renderPos);
+    if(this.driver===game.player && !this.hasGuidance){
+      // Rovnaký bod ako značka osi v leteckom HUD. Pohľad kamery je nezávislý.
+      const velocity=this.sightPoint(_v2).sub(p).setLength(520);
+      game.projectiles.spawn('rocket',p,velocity,{damage:200,radius:7,impulse:14000,size:.9,
+        team:this.team,owner:this.driver,ownerBody:this.body,grav:0,life:7,tracer:false});
+      game.audio.whoosh(p,1.6,1);
+      if(this.driver===game.player)game.wanted.onPlayerShot(p);
+      return;
+    }
+    const v = _v2.set(0, -3, -25).applyQuaternion(this.renderQuat).add(tv(this.body.velocity, _v3));
+    const target = this.locked && this.lockTarget ? this.lockTarget : null;
+    game.projectiles.fireMissile(p, v, target, this.team, this.driver, this.body);
+    if (this.driver === game.player) game.wanted.onPlayerShot(p);
+  }
+  // zameriavanie cieľa v kuželi pred lietadlom
+  sightPoint(out){return out.set(0,0,-2000).applyQuaternion(this.renderQuat).add(this.renderPos);}
+  updateLock(dt) {
+    const fwd = _v1.set(0, 0, -1).applyQuaternion(this.renderQuat);
+    let best = null, bestA = 22 * DEG;
+    for (const v of game.vehicles) {
+      if (v === this || v === this.cargo || v.destroyed) continue;
+      const tp = v.getAimPos(_v2).sub(this.renderPos);
+      const d = tp.length();
+      if (d < 150 || d > 4500) continue;
+      const a = Math.acos(clamp(tp.dot(fwd) / d, -1, 1));
+      // preferuj nepriateľov
+      const ang = v.ai ? a * 0.6 : a;
+      if (ang < bestA) { bestA = ang; best = v; }
+    }
+    if (best !== this.lockTarget) { this.lockTarget = best; this.lockTime = 0; this.locked = false; }
+    if (best) {
+      this.lockTime += dt;
+      if (!this.locked && this.lockTime > 1.5) { this.locked = true; }
+    }
+  }
+}
+
+class Jet extends Aircraft {
   constructor(ax, az, rot, respawnable = true, enemy = false) {
     super('jet', ax, az, rot, respawnable);
     this.enemyModel = enemy;
@@ -4700,8 +4797,7 @@ class Jet extends Vehicle {
     this.alpha = 0; this.beta = 0; this.gLoad = 1; this.alphaTrim = 0; this.stalled = false;
     this.lastVel = new THREE.Vector3(); this.airborne = false;
     this.gunCooldown = 0; this.ammo = 600; this.missiles = 6; this.flares = 40; this.flareQueue = 0; this.flareTimer = 0;
-    this.missileCooldown = 0; this.missileSide = 1;
-    this.lockTarget = null; this.lockTime = 0; this.locked = false;
+    this.tracerPhase=false;
     this.camMode = 'chase';
     this.stick = { p: 0, r: 0 };
     this.bankAssist = this.pedal = false; this.aileron = 0;
@@ -4963,16 +5059,18 @@ class Jet extends Vehicle {
     // dym z motora pri plnom ťahu nízko
     // zbrane a ovládanie (len hráč – AI nastavuje priamo ctrl)
     const c = this.ctrl;
-    this.gunCooldown -= dt; this.missileCooldown -= dt; this.flareTimer -= dt;
-    if (this.driver && c.fire && this.gunCooldown <= 0 && this.ammo > 0) {
-      this.gunCooldown = 1 / 18; this.ammo--;
+    this.gunCooldown -= dt; this.updateMissiles(dt); this.flareTimer -= dt;
+    if (this.driver && (this.driver===game.player ? c.fire2 : c.fire) && this.gunCooldown <= 0) {
+      const cannon=!!this.ai;
+      this.gunCooldown = cannon?1/18:1/25;
+      this.tracerPhase=!this.tracerPhase;
       const mp = this.gunMuzzle.getWorldPosition(new THREE.Vector3());
       const dir = _v2.set(0, 0.008, -1).normalize().applyQuaternion(this.renderQuat);
       applySpread(dir, (this.ai ? this.ai.spread : 0.25) * DEG);
       const vel = dir.multiplyScalar(1050).add(tv(this.body.velocity, _v4));
-      game.projectiles.spawn('bullet', mp, vel, { damage: 34, team: this.team, owner: this.driver, ownerBody: this.body, tracer: this.ammo % 2 === 0, thick: 0.09, grav: 0.2, life: 2.2 });
+      game.projectiles.spawn('bullet', mp, vel, { damage: cannon?34:18, team: this.team, owner: this.driver, ownerBody: this.body, tracer: this.tracerPhase, thick: cannon ? .09 : .055, grav: 0.2, life: 2.2 });
       game.effects.flash(mp, _v4.set(0, 0, -1).applyQuaternion(this.renderQuat), 0.9);
-      game.audio.shot(mp, 'heavy');
+      game.audio.shot(mp, cannon?'heavy':'rifle');
       if (this.driver === game.player) game.wanted.onPlayerShot(mp);
     }
     if (this.flareQueue > 0 && this.flareTimer <= 0 && this.flares > 0) {
@@ -4981,7 +5079,6 @@ class Jet extends Vehicle {
       const v = _v2.set(rand(-1, 1) * 18, -10, 12).applyQuaternion(this.renderQuat).add(tv(this.body.velocity, _v3).multiplyScalar(0.9));
       game.projectiles.dropFlare(p, v, this.team);
     }
-    if (this.driver === game.player) this.updateLock(dt);
     this.updateEngineSound(clamp(this.thrust / AIR.thrustDry, 0, 1) * 0.8 + 0.2, this.throttle, ab);
   }
   // ovládanie viazané na udalosti (hráč)
@@ -4996,51 +5093,23 @@ class Jet extends Vehicle {
     }
     if (inp.hit('KeyZ')) { this.flapsTarget = this.flapsTarget > 0.5 ? 0 : 1; game.hud.message(this.flapsTarget ? 'Klapky VYSUNUTÉ' : 'Klapky ZASUNUTÉ', 1.2); }
     if (inp.hit('KeyX')) this.flareQueue += 4;
-    if (inp.hit('KeyV')) this.camMode = this.camMode === 'chase' ? 'cockpit' : 'chase';
-    if (inp.btnHit(2)) this.launchMissile();
-  }
-  launchMissile() {
-    if (this.missiles <= 0 || this.missileCooldown > 0) return;
-    this.missiles--; this.missileCooldown = 0.7;
-    this.missileSide = -this.missileSide;
-    const p = _v1.set(this.missileSide * 3.6, -0.5, 1.2).applyQuaternion(this.renderQuat).add(this.renderPos);
-    const v = _v2.set(0, -3, -25).applyQuaternion(this.renderQuat).add(tv(this.body.velocity, _v3));
-    const target = this.locked && this.lockTarget ? this.lockTarget : null;
-    game.projectiles.fireMissile(p, v, target, this.team, this.driver, this.body);
-    if (this.missiles < this.pylonMeshes.length) this.pylonMeshes[this.missiles].visible = false;
-    if (this.driver === game.player) game.wanted.onPlayerShot(p);
-  }
-  // zameriavanie cieľa v kuželi pred lietadlom
-  updateLock(dt) {
-    const fwd = _v1.set(0, 0, -1).applyQuaternion(this.renderQuat);
-    let best = null, bestA = 22 * DEG;
-    for (const v of game.vehicles) {
-      if (v === this || v.destroyed) continue;
-      const tp = v.getAimPos(_v2).sub(this.renderPos);
-      const d = tp.length();
-      if (d < 150 || d > 4500) continue;
-      const a = Math.acos(clamp(tp.dot(fwd) / d, -1, 1));
-      // preferuj nepriateľov
-      const ang = v.ai ? a * 0.6 : a;
-      if (ang < bestA) { bestA = ang; best = v; }
-    }
-    if (best !== this.lockTarget) { this.lockTarget = best; this.lockTime = 0; this.locked = false; }
-    if (best && this.missiles > 0) {
-      this.lockTime += dt;
-      if (!this.locked && this.lockTime > 1.5) { this.locked = true; }
+    if (inp.hit('KeyV')) {
+      this.camMode=this.camMode==='chase'?'cockpit':'chase';
+      this.stick.p=this.stick.r=0;
+      game.cameraRig.flPitch=game.cameraRig.flYaw=0;
     }
   }
   hudInfo() {
     let s = `<div class="vname">${this.name}</div>`;
     s += `Plyn: <span class="gauge"><i style="width:${this.throttle * 100}%;background:${this.throttle > 0.9 ? '#ff8a3a' : '#f5c542'}"></i></span> ${Math.round(this.throttle * 100)} %${this.throttle > 0.9 ? ' <b style="color:#ff8a3a">PS</b>' : ''}`;
     s += `<br>Podvozok: <b>${this.gearPos > 0.98 ? 'VON' : this.gearPos < 0.02 ? 'ZASUNUTÝ' : 'POHYB'}</b> &nbsp; Klapky: <b>${Math.round(this.flaps * 100)} %</b>`;
-    s += `<br>Kanón: ${this.ammo} &nbsp; Strely: ${this.missiles} &nbsp; Rušičky: ${this.flares}`;
+    s += `<br>${this.weaponLabel} ∞ &nbsp; Rušičky: ${this.flares}`;
     if (this.gear.some(g => g.contact)) {
       const z = game.world.absZ(this.body.position.z);
       if (Math.abs(z-RUNWAY.z)<RUNWAY.w/2 && game.world.absX(this.body.position.x)>=RUNWAY.x0 && game.world.absX(this.body.position.x)<=RUNWAY.x1) {
         const vr = Math.ceil(3.6 * Math.sqrt(2*AIR.mass*GRAVITY / (1.225*AIR.S*(AIR.CL0+AIR.CLa*11*DEG+AIR.CLflaps*this.flaps))) * 1.1);
-        s += `<br>Vzlet · Z klapky · ${this.speed*3.6 >= vr ? '<b>↑ ZDVIHNI NOS</b>' : 'rotácia pri '+vr+' km/h'}`;
-      } else if (this.speed<13) s += this.taxi ? '<br><b>ROLOVANIE</b> · A / D smer · Space brzda' : '<br>W / S · vpred / vzad · A / D · smer · B · rolovanie';
+        s += `<br>Vzlet · Z klapky · ${this.speed*3.6 >= vr ? '<b>↓ ZDVIHNI NOS</b>' : 'rotácia pri '+vr+' km/h'}`;
+      } else if (this.speed<13) s += this.taxi ? '<br><b>ROLOVANIE</b> · A / D smer · R brzda' : '<br>W / S · vpred / vzad · A / D · smer · B · rolovanie';
       if (this.ctrl.brake) s += '<br><span class="warn">BRZDY</span>';
       else if (this.ctrl.throttle < 0) s += this.forward(_v1).dot(this.body.velocity) > .25 ? '<br>BRZDY' : '<br>CÚVANIE';
     } else if (this.ctrl.brake || this.ctrl.throttle < 0) s += '<br>VZDUŠNÁ BRZDA';
@@ -5051,7 +5120,7 @@ class Jet extends Vehicle {
     this.bankAssist = this.pedal = false; this.aileron = 0;
     this.taxi = false; this.noseSteer = 0; this.alphaTrim = 0;
     this.throttle = 0; this.thrust = 0; this.gearDown = true; this.gearPos = 1; this.flaps = 0; this.flapsTarget = 0;
-    this.ammo = 600; this.missiles = 6; this.flares = 40; this.lockTarget = null; this.locked = false;
+    this.ammo = 600; this.missiles = 6; this.flares = 40; this.resetLock(); this.missileCooldown=0;
     for (const m of this.pylonMeshes) m.visible = true;
     this.lastVel.set(0, 0, 0);
   }
@@ -5069,7 +5138,7 @@ const HELI_CFG = {
 const WINCH = { max: 22, minLoaded: 4, limit: 2800, speed: 4 };
 const _hq = new THREE.Quaternion(), _hqi = new THREE.Quaternion();
 
-class Helicopter extends Vehicle {
+class Helicopter extends Aircraft {
   constructor(ax, az, rot, respawnable = true, variant = 'heli') {
     super(variant, ax, az, rot, respawnable);
     this.variant = variant;
@@ -5439,10 +5508,11 @@ class Helicopter extends Vehicle {
       game.effects.dust(_v1.set(this.renderPos.x, 0, this.renderPos.z), this.cfg.rotorR * 1.6, s * 2.2, dt);
     }
     const c = this.ctrl;
+    this.updateMissiles(dt);
     this.rocketCooldown -= dt; this.gunCooldown -= dt; this.flareTimer -= dt;
-    if (this.driver && c.fire && this.rocketCooldown <= 0 && this.rockets > 0) this.fireRockets();
-    if (this.variant === 'attack' && this.driver && c.fire2 && this.gunCooldown <= 0) this.fireChin();
-    if (this.variant === 'attack' && this.driver && c.hasAim) {
+    if (this.driver && this.driver!==game.player && c.fire && this.rocketCooldown <= 0 && this.rockets > 0) this.fireRockets();
+    if (this.driver && c.fire2 && this.gunCooldown <= 0) this.fireChin();
+    if (this.driver && c.hasAim) {
       const inv = _q1.copy(this.renderQuat).invert();
       const d = _v2.subVectors(c.aimPoint, this.chin.getWorldPosition(_v1)).applyQuaternion(inv);
       this.chinYaw = smoothAngle(this.chinYaw, clamp(Math.atan2(-d.x, -d.z), -1.4, 1.4), 6, dt);
@@ -5460,7 +5530,6 @@ class Helicopter extends Vehicle {
     this.rocketCooldown = 0.32;
     for (const pod of this.rocketPods) {
       if (this.rockets <= 0) break;
-      this.rockets--;
       const p = _v1.copy(pod).applyQuaternion(this.renderQuat).add(this.renderPos);
       const dir = _v2.set(0, -0.035, -1).normalize().applyQuaternion(this.renderQuat);
       if (this.ai && this.ctrl.hasAim) dir.copy(this.ctrl.aimPoint).sub(p).normalize();
@@ -5496,10 +5565,11 @@ class Helicopter extends Vehicle {
         if (car) s += `<br>${car.name} · magnet od strechy ${car.hookPoint(_v3).distanceTo(this.hook).toFixed(1)} m`;
       }
     }
-    s += `<br>Rakety: ${this.rockets} &nbsp; Rušičky: ${this.flares}`;
+    s += `<br>${this.weaponLabel} ∞ &nbsp; Rušičky: ${this.flares}`;
     return s;
   }
   onRespawn() {
+    this.resetLock();this.missileCooldown=0;
     if (this.cargo) this.release();
     this.camMode='chase'; this.winchAxis=0; this.winchTarget=0; this.tension=0;
     this.rpm = 0; this.collective = 0; this.rockets = this.cfg.rockets; this.flares = 30; this.winch = 'stowed'; this.cargo = null; this.cableLen = 0; }
@@ -6076,7 +6146,7 @@ class CameraRig {
     const v = p.inVehicle;
     const mouseDX = inp.dx * sens, mouseDY = inp.dy * sens;
     let mouseToCam = true;
-    if (v && v.type === 'jet' && g.settings.mouseFlight && !inp.btn(1)) mouseToCam = false;
+    if (v && v.type === 'jet' && v.camMode==='cockpit' && g.settings.mouseFlight && !inp.btn(1)) mouseToCam = false;
     if (mouseToCam && (Math.abs(inp.dx) + Math.abs(inp.dy) > 0)) this.lastMouseT = g.time;
     // spätný ráz
     const kick = this.kickV; this.kickV = 0;
@@ -6126,12 +6196,17 @@ class CameraRig {
     } else if (v.type === 'jet' && v.camMode === 'chase') {
       this.mode = 'air';
       this.smoothQ.slerp(v.renderQuat, 1 - Math.exp(-5 * dt));
-      this.updateFreelook(dt, mouseToCam, mouseDX, mouseDY);
+      if(inp.btnHit(1)){
+        this.flYaw=this.flPitch=0;
+      }else{
+        this.flYaw=(this.flYaw-mouseDX)%(Math.PI*2);
+        this.flPitch=clamp(this.flPitch-mouseDY,-1.23,1.23);
+      }
       const off = _v1.set(0, 3.6, 17.5).applyEuler(_e1.set(this.flPitch, this.flYaw, 0, 'YXZ')).applyQuaternion(this.smoothQ);
       cam.position.copy(v.renderPos).add(off);
       if (cam.position.y < 0.6) cam.position.y = 0.6;
       cam.up.set(0, 1, 0).applyQuaternion(this.smoothQ);
-      cam.lookAt(_v2.set(0, 1.4, -10).applyQuaternion(this.smoothQ).add(v.renderPos));
+      cam.lookAt(_v2.set(0,1.4,-10).applyEuler(_e1.set(this.flPitch,this.flYaw,0,'YXZ')).applyQuaternion(this.smoothQ).add(v.renderPos));
       targetFov = 72 + clamp((v.speed - 150) / 200, 0, 1) * 8;
       cam.near = 0.5;
     } else if ((v.type === 'jet' || v.type === 'heli' || v.type === 'attack') && v.camMode === 'cockpit') {
@@ -6238,7 +6313,7 @@ class HUD {
       this.set('wvis', this.el.weapon.style, 'display', 'block');
       const wp = p.weapon;
       this.set('wname', this.el.wname, 'textContent', wp.name + (wp.reloading > 0 ? ' – NABÍJAM' : ''));
-      if (!wp.item && !wp.melee) this.set('wammo', this.el.wammo, 'innerHTML', `${wp.ammo} <small>/ ${wp.reserve}</small>`);
+      if (!wp.item && !wp.melee) this.set('wammo', this.el.wammo, 'innerHTML', '∞');
       this.set('vehvis', this.el.veh, 'className', 'shadowtxt hidden');
       this.set('vehhpvis', this.el.vehhp, 'className', 'shadowtxt hidden');
     } else {
@@ -6281,7 +6356,27 @@ class HUD {
     if (v && !v.destroyed) {
       if (v.type === 'jet') lockState = this.drawJetHUD(ctx, v, W, H);
       else if (v.type === 'tank') this.drawTankHUD(ctx, v);
-      else if (v.type === 'heli' || v.type === 'attack') this.drawHeliHUD(ctx, v, W, H);
+      else if (v.type === 'heli' || v.type === 'attack') {
+        this.drawHeliHUD(ctx,v,W,H);
+        if(v.weaponIndex!==0 && !v.hasGuidance){
+          const point={};
+          if(this.project(v.sightPoint(_v3),point)){
+            ctx.strokeStyle='#7dff9a';ctx.strokeRect(point.x-6,point.y-6,12,12);
+          }
+        }
+        lockState=this.drawLock(ctx,v);
+      }
+      if(v.weapons){
+        // po prepnutí na 1 s obyčajný text pri zameriavači, pri nabíjaní čas pod ním
+        const shown=game.time-(v.weaponShownAt??-9), wait=v.reloadLeft;
+        ctx.save();ctx.textAlign='center';ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowOffsetX=1;ctx.shadowOffsetY=1;ctx.shadowBlur=0;
+        if(shown>=0&&shown<1){
+          ctx.globalAlpha=Math.min(1,(1-shown)*4);ctx.font='16px Segoe UI, Arial, sans-serif';ctx.fillStyle='#fff';
+          ctx.fillText(v.weaponLabel,W/2,H/2+46);ctx.globalAlpha=1;
+        }
+        if(wait>0){ctx.font='13px Segoe UI, Arial, sans-serif';ctx.fillStyle='rgba(255,255,255,.75)';ctx.fillText('nabíjam '+(Math.ceil(wait*10)/10).toFixed(1)+' s',W/2,H/2+66);}
+        ctx.restore();
+      }
     }
     if (incoming) {
       lockState = 3;
@@ -6291,7 +6386,7 @@ class HUD {
   }
   drawTankHUD(ctx, t) {
     const o = {};
-    if (t.hasImpact && this.project(t.impact, o)) {
+    if (t.weaponIndex===1 && t.hasImpact && this.project(t.impact, o)) {
       ctx.strokeStyle = t.reload <= 0 ? '#7dff9a' : '#ffcc55'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(o.x, o.y, 9, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(o.x - 16, o.y); ctx.lineTo(o.x - 5, o.y); ctx.moveTo(o.x + 5, o.y); ctx.lineTo(o.x + 16, o.y); ctx.moveTo(o.x, o.y + 5); ctx.lineTo(o.x, o.y + 16); ctx.stroke();
@@ -6349,7 +6444,7 @@ class HUD {
     const fwd = _v1.set(0, 0, -1).applyQuaternion(q);
     const o = {};
     // os lietadla
-    const nose = _v2.copy(j.renderPos).addScaledVector(fwd, 2000);
+    const nose = j.sightPoint(_v2);
     let bx = W / 2, by = H / 2;
     if (this.project(nose, o)) {
       bx = o.x; by = o.y;
@@ -6405,7 +6500,7 @@ class HUD {
     ctx.fillText(`POD ${j.gearPos > 0.98 ? 'VON' : j.gearPos < 0.02 ? 'ZAS' : '...'}  KL ${Math.round(j.flaps * 100)}%`, lx, ly + 60);
     ctx.textAlign = 'right';
     const rx = W / 2 + 330;
-    ctx.fillText(`KANÓN ${j.ammo}`, rx, ly); ctx.fillText(`STRELY ${j.missiles}`, rx, ly + 20); ctx.fillText(`RUŠIČKY ${j.flares}`, rx, ly + 40);
+    ctx.fillText(j.weaponLabel.toUpperCase()+' ∞',rx,ly+20); ctx.fillText(`RUŠIČKY ${j.flares}`, rx, ly + 40);
     // kurz
     const hdg = ((Math.atan2(fwd.x, -fwd.z) / DEG) + 360) % 360;
     ctx.textAlign = 'center'; ctx.font = 'bold 16px Consolas, monospace';
@@ -6418,7 +6513,7 @@ class HUD {
       ctx.fillText(String(((hv % 360) + 360) % 360 / 10 | 0), W / 2 + off, H / 2 - 200);
     }
     // knipel (myš)
-    if (game.settings.mouseFlight) {
+    if (j.camMode==='cockpit' && game.settings.mouseFlight) {
       const sx = W / 2 + j.stick.r * 60, sy = H / 2 + 150 - j.stick.p * 60;
       ctx.strokeStyle = 'rgba(125,255,154,0.35)'; ctx.strokeRect(W / 2 - 60, H / 2 + 90, 120, 120);
       ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.stroke();
@@ -6432,9 +6527,13 @@ class HUD {
     const agl = j.body.position.y;
     if (j.airborne && agl < 150 && (vs < -4 || (j.gearPos < 0.5 && agl < 60)) && blink) { ctx.fillStyle = '#ffb02f'; ctx.fillText('NÍZKA VÝŠKA', W / 2, warnY); }
     ctx.fillStyle = col;
-    // zameranie
+    return this.drawLock(ctx,j);
+  }
+  drawLock(ctx,j){
+    const o={},col='#7dff9a';
+    ctx.textAlign='center';
     let state = 0;
-    if (j.lockTarget && !j.lockTarget.destroyed && j.missiles > 0) {
+    if (j.guided && j.lockTarget && !j.lockTarget.destroyed) {
       const tp = j.lockTarget.getAimPos(_v5);
       if (this.project(tp, o)) {
         const d = tp.distanceTo(j.renderPos);
@@ -6895,6 +6994,7 @@ class Game {
     v.ctrl.collective = null;
     this.kbPitch = this.kbRoll = 0;
     if (v.stick) v.stick.p = v.stick.r = 0;
+    if(v.resetLock)v.resetLock();
     if (v.type === 'jet' && v.airborne === false) v.throttle = 0;
     this.cameraRig.onEnterVehicle(v);
     if (CITY_AI) this.wanted.onVehicleEntered(v);
@@ -6927,8 +7027,17 @@ class Game {
     if (!v) return;
     const c = v.ctrl;
     c.hasAim = true; c.aimPoint.copy(this.cameraRig.aimPoint);
-    c.fire = inp.btn(0); c.fire2 = inp.btn(2);
-    c.brake = inp.down('Space'); c.handbrake = inp.down('Space');
+    if(v.weapons){
+      if(inp.scrollSteps)v.selectWeapon(inp.scrollSteps);
+      // hit zachytí aj krátke stlačenie medzi dvoma snímkami.
+      const trigger=inp.down('Space') || inp.hit('Space');
+      c.fire=trigger && v.weaponIndex!==0;
+      c.fire2=trigger && v.weaponIndex===0;
+      c.brake=c.handbrake=inp.down('KeyR');
+    }else{
+      c.fire=inp.btn(0);c.fire2=inp.btn(2);
+      c.brake=c.handbrake=inp.down('Space');
+    }
     c.thrUp = inp.shift; c.thrDown = inp.ctrl;
     c.collective = null;
     c.throttle = inp.axis('KeyS', 'KeyW'); c.steer = inp.axis('KeyA', 'KeyD');
@@ -6936,10 +7045,10 @@ class Game {
     const kp = inp.axis('ArrowDown', 'ArrowUp'), kr = inp.axis('ArrowLeft', 'ArrowRight');
     c.yaw = inp.axis('KeyQ', 'KeyE');
     if (v.type === 'jet') {
-      this.kbPitch = approach(this.kbPitch, kp, dt * (kp ? 3 : 5));
+      this.kbPitch = approach(this.kbPitch, -kp, dt * (kp ? 3 : 5));
       this.kbRoll = approach(this.kbRoll, kr, dt * (kr ? 4 : 6));
       const st = v.stick;
-      if (this.settings.mouseFlight && !inp.btn(1)) {
+      if (v.camMode==='cockpit' && this.settings.mouseFlight && !inp.btn(1)) {
         const k = 0.0035 * this.settings.sens;
         st.p = clamp(st.p + inp.dy * k * (this.settings.invertY ? 1 : -1), -1, 1);
         st.r = clamp(st.r + inp.dx * k, -1, 1);
@@ -6950,7 +7059,6 @@ class Game {
       c.pitch = clamp(this.kbPitch + st.p, -1, 1);
       c.bank = this.kbRoll;
       c.roll = clamp(c.bank + st.r, -1, 1);
-      c.fire2 = false;
     } else {
       c.pitch = -kp; c.roll = kr;
     }
@@ -7756,6 +7864,12 @@ Helicopter.prototype.buildTransport = function () {
   }
   this.winchAttach = new THREE.Vector3(0, -1.65, 0);
   this.rocketPods = [new THREE.Vector3(-2.1, -0.75, -2.5), new THREE.Vector3(2.1, -0.75, -2.5)];
+  this.chin=new THREE.Group();
+  this.chin.position.set(0,-1.15,-5.95);R.add(this.chin);
+  A(new THREE.SphereGeometry(.26,10,7),MAT.metalDark,0,0,0,0,0,0,this.chin);
+  A(new THREE.CylinderGeometry(.055,.055,1.5,8),MAT.gun,0,0,-.8,Math.PI/2,0,0,this.chin);
+  this.chinMuzzle=new THREE.Object3D();this.chinMuzzle.position.z=-1.55;
+  this.chin.add(this.chinMuzzle);this.chinYaw=this.chinPitch=0;
   this.seatOffset = new THREE.Vector3(0, 0.9, -6.3);
   mergeChildrenByMaterial(R);
   for (const r of this.rotors) mergeChildrenByMaterial(r.spin);
@@ -15723,6 +15837,7 @@ const HANDS=(()=>{
 
 // =====================================================================
 // Prvá osoba, koleso a predmety v rukách.
+const QUICK_WEAPONS=['rifle','pistol','knife','fist'];
 const ITEM_ORDER=['pistol','rifle','knife','vodka','torch','fist'];
 Game.prototype.initGameplay = function () {
   const p = this.player;
@@ -15813,6 +15928,13 @@ Game.prototype.itemTick = function (dt) {
 Game.prototype.wheelTick = function () {
   const W = this.wheel, inp = this.input, p = this.player;
   const can = !p.inVehicle && !p.dead && this.started;
+  if(can && inp.scrollSteps && !W.open && !inp.down('Tab')){
+    const n=QUICK_WEAPONS.length, i=QUICK_WEAPONS.indexOf(p.weapon.key);
+    const start=i<0?(inp.scrollSteps>0?-1:0):i;
+    const key=QUICK_WEAPONS[((start+inp.scrollSteps)%n+n)%n];
+    const idx=p.weapons.findIndex(w=>w.key===key);
+    if(idx>=0 && idx!==p.wi){p.wi=idx; this.vm2.equipT=.35; this.audio.click();}
+  }
   if (can && inp.down('Tab')) {
     if (!W.open) { W.open = true; W.vx = 0; W.vy = 0; W.sel = ITEM_ORDER.indexOf(p.weapon.key); this.audio.ui(700, 0.04, 'sine', 0.05); }
     W.vx += inp.dx; W.vy += inp.dy; const L = Math.hypot(W.vx, W.vy);
@@ -15854,7 +15976,7 @@ Game.prototype.drawWheel = function (ctx, W, H) {
     const am = (a0 + a1) / 2, ix = cx + Math.cos(am) * (R + r0) / 2, iy = cy + Math.sin(am) * (R + r0) / 2;
     const key = ITEM_ORDER[i], wp = p.weapons.find((q) => q.key === key);
     drawItemIcon(ctx, key, ix, iy - 4, R / 150, sel ? '#15171b' : '#e9ecef');
-    if (wp && !wp.melee && !wp.item) { ctx.font = `600 ${Math.round(R / 13)}px Segoe UI, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = sel ? '#15171b' : '#aab0b8'; ctx.fillText(`${wp.ammo} / ${wp.reserve}`, ix, iy + R * 0.16); }
+    if (wp && !wp.melee && !wp.item) { ctx.font = `600 ${Math.round(R / 13)}px Segoe UI, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = sel ? '#15171b' : '#aab0b8'; ctx.fillText('∞', ix, iy + R * 0.16); }
   }
   // stred: názov vybraného
   ctx.beginPath(); ctx.arc(cx, cy, r0 - 6, 0, Math.PI * 2); ctx.fillStyle = 'rgba(10,11,14,0.85)'; ctx.fill();
@@ -17424,6 +17546,80 @@ class RemoteAircraft {
 //  CESTY 2: súvislé pásy so skosenými spojmi, križovatky ako vlastné polygóny so zaoblenými rohmi
 //  (polomer obrubníka), zaoblené konce, chodníky s obrubníkmi aj v oblúkoch – bez prekrývania textúr
 // =====================================================================
+// Úzke uzavreté trávnaté kliny medzi vykreslenými plochami ciest (samostatná funkcia – V8 ju optimalizuje, generátor stavby ciest je na to príliš veľký).
+function roadGapFill(buf) {
+  const gapT0 = performance.now(), CS = 0.5, CORE = 100, MAR = 30, NN = Math.round((CORE + 2 * MAR) / CS), fill = [];
+  let bx0 = 1e9, bz0 = 1e9, bx1 = -1e9, bz1 = -1e9; for (const [x, z] of PLAY_BORDER) { bx0 = Math.min(bx0, x); bz0 = Math.min(bz0, z); bx1 = Math.max(bx1, x); bz1 = Math.max(bz1, z); }
+  // trojuholníky plôch do dlaždíc
+  const TT = new Map(), tk = (ix, iz) => (ix + 5) * 1000 + iz + 5;
+  for (const key in buf) { if (buf[key].m === 'under') continue; const P = buf[key].pos;
+    for (let i = 0; i < P.length; i += 9) {
+      const mx0 = Math.min(P[i], P[i + 3], P[i + 6]), mx1 = Math.max(P[i], P[i + 3], P[i + 6]), mz0 = Math.min(P[i + 2], P[i + 5], P[i + 8]), mz1 = Math.max(P[i + 2], P[i + 5], P[i + 8]);
+      if (mx1 < bx0 - MAR || mx0 > bx1 + MAR || mz1 < bz0 - MAR || mz0 > bz1 + MAR) continue;
+      for (let ix = Math.floor((mx0 - MAR - bx0) / CORE); ix <= Math.floor((mx1 + MAR - bx0) / CORE); ix++) for (let iz = Math.floor((mz0 - MAR - bz0) / CORE); iz <= Math.floor((mz1 + MAR - bz0) / CORE); iz++) {
+        const k = tk(ix, iz); let t = TT.get(k); if (!t) TT.set(k, t = []); t.push(P[i], P[i + 2], P[i + 3], P[i + 5], P[i + 6], P[i + 8]); } } }
+  const gapT1 = performance.now(); let tR = 0, tF = 0, tP = 0, nTile = 0, nCand = 0, nTri = 0;
+  const EG = new Float64Array(8), EU = new Float64Array(12);
+  const cov = new Uint8Array(NN * NN), lab = new Int32Array(NN * NN), dist = new Uint16Array(NN * NN), st = new Int32Array(NN * NN);
+  for (const [k, T] of TT) {
+    const ix = Math.floor(k / 1000) - 5, iz = (k % 1000) - 5;
+    const ox = bx0 + ix * CORE - MAR, oz = bz0 + iz * CORE - MAR;
+    let any = false; for (let a = 0; a <= 6 && !any; a++) for (let b2 = 0; b2 <= 6; b2++) if (inDistrict(ox + MAR + CORE * a / 6, oz + MAR + CORE * b2 / 6)) { any = true; break; }
+    if (!any) continue; // dlaždica celá mimo hrateľnej oblasti
+    nTile++;
+    cov.fill(0); lab.fill(-1); const tr0 = performance.now(); nTri += T.length / 6;
+    for (let t = 0; t < T.length; t += 6) {
+      const ax = T[t], az = T[t + 1], cx = T[t + 2], cz = T[t + 3], dx = T[t + 4], dz = T[t + 5];
+      const ar = (cx - ax) * (dz - az) - (cz - az) * (dx - ax); if (Math.abs(ar) < 1e-6) continue; const sg = ar > 0 ? 1 : -1;
+      // polroviny hrán (rozšírené o 3 cm): sg·(ux·(z−z1) − uz·(x−x1)) ≥ −0,03 → pre riadok z interval x
+      EG[0] = ax; EG[1] = az; EG[2] = cx; EG[3] = cz; EG[4] = dx; EG[5] = dz; EG[6] = ax; EG[7] = az;
+      for (let e = 0; e < 3; e++) { const x1 = EG[e * 2], z1 = EG[e * 2 + 1], l = Math.hypot(EG[e * 2 + 2] - x1, EG[e * 2 + 3] - z1) || 1; EU[e * 4] = x1; EU[e * 4 + 1] = z1; EU[e * 4 + 2] = (EG[e * 2 + 2] - x1) / l; EU[e * 4 + 3] = (EG[e * 2 + 3] - z1) / l; }
+      const j0 = Math.max(0, Math.floor((Math.min(az, cz, dz) - oz) / CS - 1)), j1 = Math.min(NN - 1, Math.floor((Math.max(az, cz, dz) - oz) / CS + 1));
+      const xa = Math.min(ax, cx, dx) - 0.3, xb = Math.max(ax, cx, dx) + 0.3;
+      for (let j = j0; j <= j1; j++) { const z = oz + (j + 0.5) * CS; let lo = xa, hi = xb;
+        for (let e = 0; e < 3 && lo <= hi; e++) { const x1 = EU[e * 4], z1 = EU[e * 4 + 1], ux = EU[e * 4 + 2], uz = EU[e * 4 + 3];
+          const A = -sg * uz, Bc = sg * (ux * (z - z1) + uz * x1) + 0.03; // A·x + Bc ≥ 0 (rozšírenie 3 cm)
+          if (A > 1e-9) lo = Math.max(lo, -Bc / A); else if (A < -1e-9) hi = Math.min(hi, -Bc / A); else if (Bc < 0) hi = lo - 1; }
+        if (lo > hi) continue;
+        const i0 = Math.max(0, Math.ceil((lo - ox) / CS - 0.5)), i1 = Math.min(NN - 1, Math.floor((hi - ox) / CS - 0.5));
+        if (i1 >= i0) cov.fill(1, j * NN + i0, j * NN + i1 + 1); }
+    }
+    const tf0 = performance.now(); tR += tf0 - tr0;
+    for (let i = 0; i < NN; i++) { cov[i] = cov[(NN - 1) * NN + i] = cov[i * NN] = cov[i * NN + NN - 1] = 2; } // strážny okraj okna
+    let id = 0;
+    for (let s0 = 0; s0 < NN * NN; s0++) {
+      if (cov[s0] || lab[s0] >= 0) continue;
+      const cells = []; let border = false, big = false, sp = 0; st[sp++] = s0; lab[s0] = id;
+      while (sp) { const c = st[--sp]; if (!big) { cells.push(c); if (cells.length * CS * CS > 260) big = true; }
+        let n = c - 1, v = cov[n]; if (v === 0) { if (lab[n] < 0) { lab[n] = id; st[sp++] = n; } } else if (v === 2) border = true;
+        n = c + 1; v = cov[n]; if (v === 0) { if (lab[n] < 0) { lab[n] = id; st[sp++] = n; } } else if (v === 2) border = true;
+        n = c - NN; v = cov[n]; if (v === 0) { if (lab[n] < 0) { lab[n] = id; st[sp++] = n; } } else if (v === 2) border = true;
+        n = c + NN; v = cov[n]; if (v === 0) { if (lab[n] < 0) { lab[n] = id; st[sp++] = n; } } else if (v === 2) border = true; }
+      const myId = id++;
+      if (border || big || cells.length < 4) continue;
+      nCand++; const tp0 = performance.now();
+      let sx = 0, sz = 0, mi0 = 1e9, mi1 = -1, mj0 = 1e9, mj1 = -1; for (const c of cells) { const ci = c % NN, cj = (c / NN) | 0; sx += ci; sz += cj; mi0 = Math.min(mi0, ci); mi1 = Math.max(mi1, ci); mj0 = Math.min(mj0, cj); mj1 = Math.max(mj1, cj); }
+      const gx = ox + (sx / cells.length + 0.5) * CS, gz = oz + (sz / cells.length + 0.5) * CS;
+      if (gx < ox + MAR || gx >= ox + MAR + CORE || gz < oz + MAR || gz >= oz + MAR + CORE) continue; // patrí susednej dlaždici
+      if (!inDistrict(gx, gz) || Math.hypot(mi1 - mi0, mj1 - mj0) * CS > 48) continue;
+      // šírka: najväčšia vzdialenosť bunky od okraja komponentu (BFS)
+      let q = [], maxD = 1;
+      for (const c of cells) { dist[c] = 0; const ci = c % NN; if (cov[c - 1] || cov[c + 1] || cov[c - NN] || cov[c + NN] || ci === 0 || ci === NN - 1) { dist[c] = 1; q.push(c); } }
+      while (q.length) { const nq = []; for (const c of q) { const d = dist[c]; for (const n of [c - 1, c + 1, c - NN, c + NN]) if (lab[n] === myId && !dist[n]) { dist[n] = d + 1; maxD = d + 1; nq.push(n); } } q = nq; }
+      if (maxD * CS > 3.0) continue;
+      // klin (zbieha sa do špičky) alebo malá medzera – nie rovnomerne široký pás (stredový zelený pás, trávnik pri chodníku)
+      const A = cells.length * CS * CS, len = Math.hypot(mi1 - mi0 + 1, mj1 - mj0 + 1) * CS;
+      if (A > 30 && maxD * CS > 0.5 && A / (len * 2 * maxD * CS) > 0.72) continue; // prúžky do ~1 m vždy (vyzerajú ako chyba)
+      tP += performance.now() - tp0;
+      const rows = new Map(); for (const c of cells) { const cj = (c / NN) | 0; let r = rows.get(cj); if (!r) rows.set(cj, r = []); r.push(c % NN); }
+      for (const [cj, r] of rows) { r.sort((a, b) => a - b); let a0 = r[0];
+        for (let k2 = 1; k2 <= r.length; k2++) { if (k2 < r.length && r[k2] === r[k2 - 1] + 1) continue; const b0 = r[k2 - 1];
+          fill.push(ox + a0 * CS - 0.5, oz + cj * CS - 0.5, ox + (b0 + 1) * CS + 0.5, oz + (cj + 1) * CS + 0.5); if (k2 < r.length) a0 = r[k2]; } }
+    }
+  }
+  const prof = { bin: Math.round(gapT1 - gapT0), r: Math.round(tR), p: Math.round(tP), nTile, nCand, tiles: TT.size, nTri };
+  return { fill, prof, t0: gapT0 };
+}
 City.prototype.buildRoads = function (group) { for (const _ of this.buildRoadsGen(group)); }; // eslint-disable-line no-unused-vars
 // stavba ciest po krokoch (yield [podiel mesta 0–1, popis]) – percentá na načítavacej obrazovke
 City.prototype.buildRoadsGen = function* (group) {
@@ -17440,6 +17636,17 @@ City.prototype.buildRoadsGen = function* (group) {
     this.lines.push({ cls, name: PDATA.names[name] || '', flags, pts });
   }
   airportApproaches(this.lines);
+  // Ostrá vlásenka (otočenie o viac ako 120°) v jednej čiare: pásy oboch ramien by sa prekryli a orezali na úzke kliny.
+  // Čiara sa vo vrchole rozdelí – vrchol sa stane uzlom a dostane vlastný polygón križovatky.
+  if (typeof inDistrict === 'function') for (let li = 0; li < this.lines.length; li++) {
+    const L = this.lines[li], p = L.pts, n = p.length / 2; if (n < 3 || !ROAD_CLS[L.cls] || ROAD_CLS[L.cls].m !== 'asphalt') continue;
+    for (let k = 1; k < n - 1; k++) {
+      const ax = p[k * 2] - p[k * 2 - 2], az = p[k * 2 + 1] - p[k * 2 - 1], bx = p[k * 2 + 2] - p[k * 2], bz = p[k * 2 + 3] - p[k * 2 + 1];
+      const la = Math.hypot(ax, az), lb = Math.hypot(bx, bz); if (la < 1e-3 || lb < 1e-3) continue;
+      if ((ax * bx + az * bz) / (la * lb) > -0.5 || !inDistrict(p[k * 2], p[k * 2 + 1])) continue;
+      this.lines.push(Object.assign({}, L, { pts: p.slice(k * 2) })); L.pts = p.slice(0, k * 2 + 2); break; // zvyšok sa skontroluje ako nová čiara
+    }
+  }
   inferSidewalks(this.lines);
   this.mats.centre = streetFinish(new THREE.MeshStandardMaterial({roughness:.8}), 'centre');
   for (const L of this.lines) if (centreStreet(L)) L.apron = centreApron(L);
@@ -17920,6 +18127,17 @@ City.prototype.buildRoadsGen = function* (group) {
   }
   const apron=B('asphalt',.032);
   squareWalkPhysics(walkSegs,(a,b,c)=>tri(apron,a,b,c,apron.y));
+  // ------------------------------------------------ úzke trávnaté kliny medzi blízkymi cestami → dlažba (len hrateľná oblasť V01)
+  // Vykreslené plochy (vozovky, chodníky, križovatky) sa rastrujú do buniek 0,5 m po dlaždiciach 100 m (+30 m okraj); výpočet je v roadGapFill().
+  // Uzavretá tráva, ktorá je úzka (do ~6 m) a malá, sa vydláždi pod úrovňou chodníkov (okraje skryje vozovka a chodník).
+  if (typeof inDistrict === 'function' && typeof PLAY_BORDER !== 'undefined') {
+    if (!this.mats.walkFill) this.mats.walkFill = streetFinish(new THREE.MeshStandardMaterial({ map: TEX.concrete, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }), 'walk');
+    const { fill, prof, t0: gapT0 } = roadGapFill(buf), rects = (this.gapFill = []); this.gapProf = prof;
+    const fb = B('walkFill', 0.03);
+    for (let i = 0; i < fill.length; i += 4) { const [X0, Z0, X1, Z1] = [fill[i], fill[i + 1], fill[i + 2], fill[i + 3]];
+      tri(fb, [X0, Z0, 0, 0, 99], [X1, Z0, 0, 0, 99], [X1, Z1, 0, 0, 99], 0.03); tri(fb, [X0, Z0, 0, 0, 99], [X1, Z1, 0, 0, 99], [X0, Z1, 0, 0, 99], 0.03); rects.push(X0, Z0, X1, Z1); }
+    this.gapFillMs = Math.round(performance.now() - gapT0);
+  }
   yield [0.30, 'Mesto – značenie a terén ciest'];
   // ------------------------------------------------ terén: všetko okrem mostov sleduje výšku terénu
   const BG = 32, bgrid = new Map();
@@ -17956,6 +18174,11 @@ City.prototype.buildRoadsGen = function* (group) {
     addTiled(geo, b.m === 'asphalt' ? this.mats.road : this.mats[b.m], b.m === 'asphalt' || b.m === 'rail' ? 'far' : 'mid', (m) => { m.receiveShadow = true; });
   }
   if (curbs.pos.length) {
+    // všetky trojuholníky obrubníka natočiť hore: pri DoubleSide by rubová strana dostala normálu nadol (neosvetlený čierny pás)
+    { const P = curbs.pos, K = curbUV; for (let i = 0; i < P.length; i += 9) {
+      const ny = (P[i + 5] - P[i + 2]) * (P[i + 6] - P[i]) - (P[i + 3] - P[i]) * (P[i + 8] - P[i + 2]); if (ny >= 0) continue;
+      for (let c = 0; c < 3; c++) { const t = P[i + 3 + c]; P[i + 3 + c] = P[i + 6 + c]; P[i + 6 + c] = t; }
+      const u = (i / 9) * 6; for (let c = 0; c < 2; c++) { const t = K[u + 2 + c]; K[u + 2 + c] = K[u + 4 + c]; K[u + 4 + c] = t; } } }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(curbs.pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(curbs.pos.length).map((v, i) => (i % 3 === 1 ? 1 : 0)), 3));
@@ -20815,11 +21038,11 @@ function streetEdges(m,kind){
   const curb=kind==='curb';
   m.customProgramCacheKey=()=> 'street-'+kind;
   m.onBeforeCompile=sh=>{
-    sh.uniforms.uAge=streetUniforms.uAge;
+    sh.uniforms.uAge=streetUniforms.uAge; sh.uniforms.uWet=CITY_UNI.uWet;
     sh.vertexShader='varying vec4 vEdge;\n'+(curb?'attribute vec2 kerb;\n':'')+
       sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vEdge=vec4(position.xz,${curb?'kerb':'vec2(0.)'});`);
-    sh.fragmentShader='varying vec4 vEdge; uniform sampler2D uAge;\n'+
+    sh.fragmentShader='varying vec4 vEdge; uniform sampler2D uAge; uniform float uWet;\n'+
       sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
         vec3 fleck=texture2D(uAge,vEdge.xy/3.3).rgb;
         float age=texture2D(uAge,vEdge.xy/12.3).r;
@@ -20828,7 +21051,8 @@ function streetEdges(m,kind){
           if(paint<.35) discard;
           diffuseColor.rgb*=mix(.12,.83,smoothstep(.33,.63,paint));
         `:`
-          diffuseColor.rgb*=(.15+.68*age)*(.46+fleck.g)*(1.-.77*fleck.b);
+          // obrubník a jeho čelo: svetlý betón s patinou (pôvodne až 7 % farby → za dažďa v noci čierny pás)
+          diffuseColor.rgb*=(.58+.3*age)*(.8+.4*fleck.g)*(1.-.28*fleck.b)*(1.-.18*uWet);
         `}
         ${curb?`
           float joint=abs(fract(vEdge.z/1.04+.5)-.5);
@@ -27388,7 +27612,7 @@ Game.prototype.drawWheel = function (ctx, W, H) {
     ctx.globalAlpha = 1;
     if (wp && !wp.melee && !wp.item) {
       ctx.font = `600 ${Math.round(R / 13)}px Segoe UI, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = sel ? '#ffffff' : '#9aa1a8';
-      ctx.fillText(`${wp.ammo} / ${wp.reserve}`, ix, iy + R * 0.2);
+      ctx.fillText('∞', ix, iy + R * 0.2);
     }
   }
   // stred: názov, popis a poradie
@@ -28239,6 +28463,7 @@ function roadUnder(city, x, z) {
 // dopravné značky nesmú stáť na vozovke: presun na okraj / chodník, inak odstrániť
 function fixRoadSigns(S, city) {
   const zero = new THREE.Matrix4().makeScale(0, 0, 0); let moved = 0, hidden = 0;
+  const hide = (s) => { s.st = 2; s.hidden = true; s.pole[0].setMatrixAt(s.pole[1], zero); s.pole[0].instanceMatrix.needsUpdate = true; for (const [im, c] of s.pm) { im.setMatrixAt(c, zero); im.instanceMatrix.needsUpdate = true; } };
   const onRoad = (x, z, pad) => { const r = roadUnder(city, x, z); return r && r.d < r.hw + pad ? r : null; };
   for (const s of S.list) {
     const r = onRoad(s.x, s.z, 0.45); if (!r) continue;
@@ -28251,13 +28476,18 @@ function fixRoadSigns(S, city) {
       if (!onRoad(x, z, 0.4) && !city.occupied(x, z, 0.3)) { s.x = x; s.z = z; ok = true; break; }
     }
     if (ok) { S.setMat(s, null); moved++; continue; }
-    s.st = 2; s.hidden = true; s.pole[0].setMatrixAt(s.pole[1], zero); s.pole[0].instanceMatrix.needsUpdate = true;
-    for (const [im, c] of s.pm) { im.setMatrixAt(c, zero); im.instanceMatrix.needsUpdate = true; } hidden++;
+    hide(s); hidden++;
   }
+  // tá istá značka dvakrát tesne vedľa seba (dva blízke priechody, posunutá značka) → jedna
+  let dup = 0; const ang = (a) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+  for (let i = 0; i < S.list.length; i++) { const a = S.list[i]; if (a.hidden) continue; const ta = a.plates[0][0], two = a.plates.length > 1;
+    for (let j = i + 1; j < S.list.length; j++) { const b = S.list[j]; if (b.hidden || b.plates[0][0] !== ta || (a.x - b.x) ** 2 + (a.z - b.z) ** 2 > 16) continue;
+      const dr = ang(a.rot - b.rot); if (!(two ? dr < 0.6 || dr > Math.PI - 0.6 : dr < 0.6)) continue;
+      hide(b); dup++; } }
   S.list = S.list.filter((s) => !s.hidden);
   S.grid = new Map(); for (const s of S.list) { const gk = Math.floor(s.x / S.G) * 100003 + Math.floor(s.z / S.G); let a = S.grid.get(gk); if (!a) S.grid.set(gk, a = []); a.push(s); }
   for (const im of S.tiles) im.computeBoundingSphere();
-  return { moved, hidden, total: S.list.length };
+  return { moved, hidden, dup, total: S.list.length };
 }
 {
   // ---------------------------------------------------------------- budovy mimo oblasti: len hlavný tvar
@@ -28332,11 +28562,11 @@ function fixRoadSigns(S, city) {
     const city = this.base.city, st = (this.districtStats = {});
     // body infraštruktúry (lavičky, zastávky, koše, značky, fontány…) a podniky – ponechať len elektrické vedenie
     const ip = PDATA.ip, keep = [];
-    const ONROAD_DROP = new Set([INF.BENCH, INF.BIN, INF.RECYCLE, INF.POST, INF.INFO, INF.VENDING, INF.BIKE, INF.CHARGE, INF.HYDRANT, INF.ART]); // mobiliár nikdy nie na vozovke
+    const ONROAD_DROP = new Set([INF.BENCH, INF.BIN, INF.RECYCLE, INF.POST, INF.INFO, INF.VENDING, INF.BIKE, INF.CHARGE, INF.HYDRANT, INF.ART, INF.BOLLARD]); // mobiliár ani stĺpiky nikdy nie na vozovke (ani v parkovacom pruhu)
     for (let i = 0; i < ip.length; i += 4) {
       const t = ip[i], x = ip[i + 1] / 2, z = ip[i + 2] / 2;
       if (!DISTRICT_KEEP_INF.has(t) && DISTRICT_OUT(x, z)) continue;
-      if (ONROAD_DROP.has(t)) { const r = roadUnder(city, x, z); if (r && r.d < r.hw + 0.1) continue; }
+      if (ONROAD_DROP.has(t)) { const r = roadUnder(city, x, z); if (r && r.d < r.hw + (t === INF.BOLLARD ? 0.35 : 0.1)) continue; }
       keep.push(ip[i], ip[i + 1], ip[i + 2], ip[i + 3]);
     }
     st.ip = [ip.length / 4, keep.length / 4]; PDATA.ip = ip instanceof Int16Array ? new Int16Array(keep) : keep;
@@ -28362,8 +28592,22 @@ function fixRoadSigns(S, city) {
   const _ap = Game.prototype.applyPBR;
   Game.prototype.applyPBR = function (T) {
     const r = _ap.call(this, T); const M = this.city && this.city.mats, a = M && M.road, b = M && M.under;
-    if (a && b) { for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'envMap']) b[k] = a[k]; b.color.copy(a.color); if (a.normalScale) b.normalScale.copy(a.normalScale); b.roughness = a.roughness; b.needsUpdate = true; }
+    for (const [a, b] of [[M && M.road, M && M.under], [M && M.walk, M && M.walkFill]]) if (a && b) { for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'envMap']) b[k] = a[k]; b.color.copy(a.color); if (a.normalScale) b.normalScale.copy(a.normalScale); b.roughness = a.roughness; b.needsUpdate = true; }
     return r;
+  };
+}
+// maska trávy: vydláždené kliny (098s_roads.js, city.gapFill) bez trávy
+{
+  const _dm = CityGrass.prototype.drawMask;
+  CityGrass.prototype.drawMask = function (ax, az) {
+    _dm.call(this, ax, az);
+    const R = this.city && this.city.gapFill; if (!R || !R.length) return;
+    const c = this.ctx, W = 384, S = this.maskS || 192, k = W / S, x0 = ax - S / 2, z0 = az - S / 2; let any = false;
+    c.fillStyle = '#000';
+    for (let i = 0; i < R.length; i += 4) { if (R[i + 2] < x0 || R[i] > x0 + S || R[i + 3] < z0 || R[i + 1] > z0 + S) continue; c.fillRect((R[i] - x0) * k, (R[i + 1] - z0) * k, (R[i + 2] - R[i]) * k, (R[i + 3] - R[i + 1]) * k); any = true; }
+    if (!any) return;
+    const c2 = this.ctx2; c2.clearRect(0, 0, W, W); c2.filter = 'blur(1.3px)'; c2.drawImage(this.raw, 0, 0); c2.filter = 'none';
+    this.maskTex.needsUpdate = true;
   };
 }
 

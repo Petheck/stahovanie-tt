@@ -9,7 +9,7 @@ const HELI_CFG = {
 const WINCH = { max: 22, minLoaded: 4, limit: 2800, speed: 4 };
 const _hq = new THREE.Quaternion(), _hqi = new THREE.Quaternion();
 
-class Helicopter extends Vehicle {
+class Helicopter extends Aircraft {
   constructor(ax, az, rot, respawnable = true, variant = 'heli') {
     super(variant, ax, az, rot, respawnable);
     this.variant = variant;
@@ -379,10 +379,11 @@ class Helicopter extends Vehicle {
       game.effects.dust(_v1.set(this.renderPos.x, 0, this.renderPos.z), this.cfg.rotorR * 1.6, s * 2.2, dt);
     }
     const c = this.ctrl;
+    this.updateMissiles(dt);
     this.rocketCooldown -= dt; this.gunCooldown -= dt; this.flareTimer -= dt;
-    if (this.driver && c.fire && this.rocketCooldown <= 0 && this.rockets > 0) this.fireRockets();
-    if (this.variant === 'attack' && this.driver && c.fire2 && this.gunCooldown <= 0) this.fireChin();
-    if (this.variant === 'attack' && this.driver && c.hasAim) {
+    if (this.driver && this.driver!==game.player && c.fire && this.rocketCooldown <= 0 && this.rockets > 0) this.fireRockets();
+    if (this.driver && c.fire2 && this.gunCooldown <= 0) this.fireChin();
+    if (this.driver && c.hasAim) {
       const inv = _q1.copy(this.renderQuat).invert();
       const d = _v2.subVectors(c.aimPoint, this.chin.getWorldPosition(_v1)).applyQuaternion(inv);
       this.chinYaw = smoothAngle(this.chinYaw, clamp(Math.atan2(-d.x, -d.z), -1.4, 1.4), 6, dt);
@@ -400,7 +401,6 @@ class Helicopter extends Vehicle {
     this.rocketCooldown = 0.32;
     for (const pod of this.rocketPods) {
       if (this.rockets <= 0) break;
-      this.rockets--;
       const p = _v1.copy(pod).applyQuaternion(this.renderQuat).add(this.renderPos);
       const dir = _v2.set(0, -0.035, -1).normalize().applyQuaternion(this.renderQuat);
       if (this.ai && this.ctrl.hasAim) dir.copy(this.ctrl.aimPoint).sub(p).normalize();
@@ -436,10 +436,11 @@ class Helicopter extends Vehicle {
         if (car) s += `<br>${car.name} · magnet od strechy ${car.hookPoint(_v3).distanceTo(this.hook).toFixed(1)} m`;
       }
     }
-    s += `<br>Rakety: ${this.rockets} &nbsp; Rušičky: ${this.flares}`;
+    s += `<br>${this.weaponLabel} ∞ &nbsp; Rušičky: ${this.flares}`;
     return s;
   }
   onRespawn() {
+    this.resetLock();this.missileCooldown=0;
     if (this.cargo) this.release();
     this.camMode='chase'; this.winchAxis=0; this.winchTarget=0; this.tension=0;
     this.rpm = 0; this.collective = 0; this.rockets = this.cfg.rockets; this.flares = 30; this.winch = 'stowed'; this.cargo = null; this.cableLen = 0; }

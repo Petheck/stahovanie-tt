@@ -9,7 +9,20 @@ function makeCtrl() {
     pitch: 0, roll: 0, bank: 0, yaw: 0, thrUp: false, thrDown: false, collective: null, freelook: false };
 }
 
+const AIR_WEAPONS=['Guľomet','Riadené strely','Neriadené strely'];
+const TANK_WEAPONS=['Guľomet','Kanón'];
+
 class Vehicle {
+  selectWeapon(steps){
+    const n=this.weapons.length;
+    this.weaponIndex=((this.weaponIndex+steps)%n+n)%n;
+    if(this.resetLock)this.resetLock();
+    this.weaponShownAt=game.time; // názov zbrane sa na 1 s ukáže pri zameriavači
+    game.audio.click();
+  }
+  get weaponLabel(){return this.weapons[this.weaponIndex];}
+  get reloadLeft(){return this.weaponIndex===0?0:Math.max(0,this.type==='tank'?this.reload:this.missileCooldown);}
+
   constructor(type, ax, az, rot, respawnable) {
     this.type = type; this.name = VEH_NAMES[type];
     this.isVehicle = true;
@@ -18,6 +31,8 @@ class Vehicle {
     this.destroyed = false; this.wreckTime = 0; this.burnTimer = 0;
     this.driver = null; this.ai = null;
     this.ctrl = makeCtrl();
+    this.weapons=type==='tank'?TANK_WEAPONS:null;
+    this.weaponIndex=0;
     this.prevPos = new THREE.Vector3(); this.prevQuat = new THREE.Quaternion();
     this.renderPos = new THREE.Vector3(); this.renderQuat = new THREE.Quaternion();
     this.root = new THREE.Group();
@@ -686,7 +701,7 @@ class Tank extends Vehicle {
     const kmh = Math.round(this.speed * 3.6);
     const rl = clamp(1 - this.reload / 3, 0, 1);
     let s = `<div class="vname">${this.name}</div><div style="font-size:30px;font-weight:700">${kmh} <small style="font-size:15px">km/h</small></div>`;
-    s += `Kanón: <span class="gauge"><i style="width:${rl * 100}%;background:${rl >= 1 ? '#6fdc5c' : '#f5c542'}"></i></span> ${rl >= 1 ? '<b>PRIPRAVENÝ</b>' : 'nabíja…'}`;
+    s += `Kanón ∞ <span class="gauge"><i style="width:${rl * 100}%;background:${rl >= 1 ? '#6fdc5c' : '#f5c542'}"></i></span> ${rl >= 1 ? '<b>PRIPRAVENÝ</b>' : 'nabíja…'}`;
     s += `<br>Veža: ${Math.round(((-this.turretYaw / DEG) % 360 + 360) % 360)}° &nbsp; Elevácia: ${(this.gunPitch / DEG).toFixed(1)}°`;
     return s;
   }

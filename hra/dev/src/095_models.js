@@ -558,6 +558,12 @@ Helicopter.prototype.buildTransport = function () {
   }
   this.winchAttach = new THREE.Vector3(0, -1.65, 0);
   this.rocketPods = [new THREE.Vector3(-2.1, -0.75, -2.5), new THREE.Vector3(2.1, -0.75, -2.5)];
+  this.chin=new THREE.Group();
+  this.chin.position.set(0,-1.15,-5.95);R.add(this.chin);
+  A(new THREE.SphereGeometry(.26,10,7),MAT.metalDark,0,0,0,0,0,0,this.chin);
+  A(new THREE.CylinderGeometry(.055,.055,1.5,8),MAT.gun,0,0,-.8,Math.PI/2,0,0,this.chin);
+  this.chinMuzzle=new THREE.Object3D();this.chinMuzzle.position.z=-1.55;
+  this.chin.add(this.chinMuzzle);this.chinYaw=this.chinPitch=0;
   this.seatOffset = new THREE.Vector3(0, 0.9, -6.3);
   mergeChildrenByMaterial(R);
   for (const r of this.rotors) mergeChildrenByMaterial(r.spin);

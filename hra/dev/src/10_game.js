@@ -20,7 +20,7 @@ class CameraRig {
     const v = p.inVehicle;
     const mouseDX = inp.dx * sens, mouseDY = inp.dy * sens;
     let mouseToCam = true;
-    if (v && v.type === 'jet' && g.settings.mouseFlight && !inp.btn(1)) mouseToCam = false;
+    if (v && v.type === 'jet' && v.camMode==='cockpit' && g.settings.mouseFlight && !inp.btn(1)) mouseToCam = false;
     if (mouseToCam && (Math.abs(inp.dx) + Math.abs(inp.dy) > 0)) this.lastMouseT = g.time;
     // spätný ráz
     const kick = this.kickV; this.kickV = 0;
@@ -70,12 +70,17 @@ class CameraRig {
     } else if (v.type === 'jet' && v.camMode === 'chase') {
       this.mode = 'air';
       this.smoothQ.slerp(v.renderQuat, 1 - Math.exp(-5 * dt));
-      this.updateFreelook(dt, mouseToCam, mouseDX, mouseDY);
+      if(inp.btnHit(1)){
+        this.flYaw=this.flPitch=0;
+      }else{
+        this.flYaw=(this.flYaw-mouseDX)%(Math.PI*2);
+        this.flPitch=clamp(this.flPitch-mouseDY,-1.23,1.23);
+      }
       const off = _v1.set(0, 3.6, 17.5).applyEuler(_e1.set(this.flPitch, this.flYaw, 0, 'YXZ')).applyQuaternion(this.smoothQ);
       cam.position.copy(v.renderPos).add(off);
       if (cam.position.y < 0.6) cam.position.y = 0.6;
       cam.up.set(0, 1, 0).applyQuaternion(this.smoothQ);
-      cam.lookAt(_v2.set(0, 1.4, -10).applyQuaternion(this.smoothQ).add(v.renderPos));
+      cam.lookAt(_v2.set(0,1.4,-10).applyEuler(_e1.set(this.flPitch,this.flYaw,0,'YXZ')).applyQuaternion(this.smoothQ).add(v.renderPos));
       targetFov = 72 + clamp((v.speed - 150) / 200, 0, 1) * 8;
       cam.near = 0.5;
     } else if ((v.type === 'jet' || v.type === 'heli' || v.type === 'attack') && v.camMode === 'cockpit') {
@@ -182,7 +187,7 @@ class HUD {
       this.set('wvis', this.el.weapon.style, 'display', 'block');
       const wp = p.weapon;
       this.set('wname', this.el.wname, 'textContent', wp.name + (wp.reloading > 0 ? ' – NABÍJAM' : ''));
-      if (!wp.item && !wp.melee) this.set('wammo', this.el.wammo, 'innerHTML', `${wp.ammo} <small>/ ${wp.reserve}</small>`);
+      if (!wp.item && !wp.melee) this.set('wammo', this.el.wammo, 'innerHTML', '∞');
       this.set('vehvis', this.el.veh, 'className', 'shadowtxt hidden');
       this.set('vehhpvis', this.el.vehhp, 'className', 'shadowtxt hidden');
     } else {
@@ -225,7 +230,27 @@ class HUD {
     if (v && !v.destroyed) {
       if (v.type === 'jet') lockState = this.drawJetHUD(ctx, v, W, H);
       else if (v.type === 'tank') this.drawTankHUD(ctx, v);
-      else if (v.type === 'heli' || v.type === 'attack') this.drawHeliHUD(ctx, v, W, H);
+      else if (v.type === 'heli' || v.type === 'attack') {
+        this.drawHeliHUD(ctx,v,W,H);
+        if(v.weaponIndex!==0 && !v.hasGuidance){
+          const point={};
+          if(this.project(v.sightPoint(_v3),point)){
+            ctx.strokeStyle='#7dff9a';ctx.strokeRect(point.x-6,point.y-6,12,12);
+          }
+        }
+        lockState=this.drawLock(ctx,v);
+      }
+      if(v.weapons){
+        // po prepnutí na 1 s obyčajný text pri zameriavači, pri nabíjaní čas pod ním
+        const shown=game.time-(v.weaponShownAt??-9), wait=v.reloadLeft;
+        ctx.save();ctx.textAlign='center';ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowOffsetX=1;ctx.shadowOffsetY=1;ctx.shadowBlur=0;
+        if(shown>=0&&shown<1){
+          ctx.globalAlpha=Math.min(1,(1-shown)*4);ctx.font='16px Segoe UI, Arial, sans-serif';ctx.fillStyle='#fff';
+          ctx.fillText(v.weaponLabel,W/2,H/2+46);ctx.globalAlpha=1;
+        }
+        if(wait>0){ctx.font='13px Segoe UI, Arial, sans-serif';ctx.fillStyle='rgba(255,255,255,.75)';ctx.fillText('nabíjam '+(Math.ceil(wait*10)/10).toFixed(1)+' s',W/2,H/2+66);}
+        ctx.restore();
+      }
     }
     if (incoming) {
       lockState = 3;
@@ -235,7 +260,7 @@ class HUD {
   }
   drawTankHUD(ctx, t) {
     const o = {};
-    if (t.hasImpact && this.project(t.impact, o)) {
+    if (t.weaponIndex===1 && t.hasImpact && this.project(t.impact, o)) {
       ctx.strokeStyle = t.reload <= 0 ? '#7dff9a' : '#ffcc55'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(o.x, o.y, 9, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(o.x - 16, o.y); ctx.lineTo(o.x - 5, o.y); ctx.moveTo(o.x + 5, o.y); ctx.lineTo(o.x + 16, o.y); ctx.moveTo(o.x, o.y + 5); ctx.lineTo(o.x, o.y + 16); ctx.stroke();
@@ -293,7 +318,7 @@ class HUD {
     const fwd = _v1.set(0, 0, -1).applyQuaternion(q);
     const o = {};
     // os lietadla
-    const nose = _v2.copy(j.renderPos).addScaledVector(fwd, 2000);
+    const nose = j.sightPoint(_v2);
     let bx = W / 2, by = H / 2;
     if (this.project(nose, o)) {
       bx = o.x; by = o.y;
@@ -349,7 +374,7 @@ class HUD {
     ctx.fillText(`POD ${j.gearPos > 0.98 ? 'VON' : j.gearPos < 0.02 ? 'ZAS' : '...'}  KL ${Math.round(j.flaps * 100)}%`, lx, ly + 60);
     ctx.textAlign = 'right';
     const rx = W / 2 + 330;
-    ctx.fillText(`KANÓN ${j.ammo}`, rx, ly); ctx.fillText(`STRELY ${j.missiles}`, rx, ly + 20); ctx.fillText(`RUŠIČKY ${j.flares}`, rx, ly + 40);
+    ctx.fillText(j.weaponLabel.toUpperCase()+' ∞',rx,ly+20); ctx.fillText(`RUŠIČKY ${j.flares}`, rx, ly + 40);
     // kurz
     const hdg = ((Math.atan2(fwd.x, -fwd.z) / DEG) + 360) % 360;
     ctx.textAlign = 'center'; ctx.font = 'bold 16px Consolas, monospace';
@@ -362,7 +387,7 @@ class HUD {
       ctx.fillText(String(((hv % 360) + 360) % 360 / 10 | 0), W / 2 + off, H / 2 - 200);
     }
     // knipel (myš)
-    if (game.settings.mouseFlight) {
+    if (j.camMode==='cockpit' && game.settings.mouseFlight) {
       const sx = W / 2 + j.stick.r * 60, sy = H / 2 + 150 - j.stick.p * 60;
       ctx.strokeStyle = 'rgba(125,255,154,0.35)'; ctx.strokeRect(W / 2 - 60, H / 2 + 90, 120, 120);
       ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.stroke();
@@ -376,9 +401,13 @@ class HUD {
     const agl = j.body.position.y;
     if (j.airborne && agl < 150 && (vs < -4 || (j.gearPos < 0.5 && agl < 60)) && blink) { ctx.fillStyle = '#ffb02f'; ctx.fillText('NÍZKA VÝŠKA', W / 2, warnY); }
     ctx.fillStyle = col;
-    // zameranie
+    return this.drawLock(ctx,j);
+  }
+  drawLock(ctx,j){
+    const o={},col='#7dff9a';
+    ctx.textAlign='center';
     let state = 0;
-    if (j.lockTarget && !j.lockTarget.destroyed && j.missiles > 0) {
+    if (j.guided && j.lockTarget && !j.lockTarget.destroyed) {
       const tp = j.lockTarget.getAimPos(_v5);
       if (this.project(tp, o)) {
         const d = tp.distanceTo(j.renderPos);
@@ -839,6 +868,7 @@ class Game {
     v.ctrl.collective = null;
     this.kbPitch = this.kbRoll = 0;
     if (v.stick) v.stick.p = v.stick.r = 0;
+    if(v.resetLock)v.resetLock();
     if (v.type === 'jet' && v.airborne === false) v.throttle = 0;
     this.cameraRig.onEnterVehicle(v);
     if (CITY_AI) this.wanted.onVehicleEntered(v);
@@ -871,8 +901,17 @@ class Game {
     if (!v) return;
     const c = v.ctrl;
     c.hasAim = true; c.aimPoint.copy(this.cameraRig.aimPoint);
-    c.fire = inp.btn(0); c.fire2 = inp.btn(2);
-    c.brake = inp.down('Space'); c.handbrake = inp.down('Space');
+    if(v.weapons){
+      if(inp.scrollSteps)v.selectWeapon(inp.scrollSteps);
+      // hit zachytí aj krátke stlačenie medzi dvoma snímkami.
+      const trigger=inp.down('Space') || inp.hit('Space');
+      c.fire=trigger && v.weaponIndex!==0;
+      c.fire2=trigger && v.weaponIndex===0;
+      c.brake=c.handbrake=inp.down('KeyR');
+    }else{
+      c.fire=inp.btn(0);c.fire2=inp.btn(2);
+      c.brake=c.handbrake=inp.down('Space');
+    }
     c.thrUp = inp.shift; c.thrDown = inp.ctrl;
     c.collective = null;
     c.throttle = inp.axis('KeyS', 'KeyW'); c.steer = inp.axis('KeyA', 'KeyD');
@@ -880,10 +919,10 @@ class Game {
     const kp = inp.axis('ArrowDown', 'ArrowUp'), kr = inp.axis('ArrowLeft', 'ArrowRight');
     c.yaw = inp.axis('KeyQ', 'KeyE');
     if (v.type === 'jet') {
-      this.kbPitch = approach(this.kbPitch, kp, dt * (kp ? 3 : 5));
+      this.kbPitch = approach(this.kbPitch, -kp, dt * (kp ? 3 : 5));
       this.kbRoll = approach(this.kbRoll, kr, dt * (kr ? 4 : 6));
       const st = v.stick;
-      if (this.settings.mouseFlight && !inp.btn(1)) {
+      if (v.camMode==='cockpit' && this.settings.mouseFlight && !inp.btn(1)) {
         const k = 0.0035 * this.settings.sens;
         st.p = clamp(st.p + inp.dy * k * (this.settings.invertY ? 1 : -1), -1, 1);
         st.r = clamp(st.r + inp.dx * k, -1, 1);
@@ -894,7 +933,6 @@ class Game {
       c.pitch = clamp(this.kbPitch + st.p, -1, 1);
       c.bank = this.kbRoll;
       c.roll = clamp(c.bank + st.r, -1, 1);
-      c.fire2 = false;
     } else {
       c.pitch = -kp; c.roll = kr;
     }
