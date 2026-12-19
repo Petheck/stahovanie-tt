@@ -660,7 +660,9 @@ class StationArea {
   }
   bike(b, x, z, k) {
     const M = this.M, cols = [0xa11d1d, 0x1d3f8a, 0x222222, 0xd8d8d8, 0x2f6e3c, 0x6a2a6e], c = cols[k % cols.length];
-    b.push(x + 0.18, this.pavingHeight(b) + .006, z, Math.PI / 2 + (k % 2 ? 0.05 : -0.05));
+    // Spodný okraj 18-uholníkového kolesa siaha 6,5 mm pod lokálnu nulu.
+    // Pri ŽST prechádzajú pod kolesami aj 3 mm zvýšené pásy dlažby.
+    b.push(x + 0.18, this.pavingHeight(b) + (b.F === this.A ? .009 : .007), z, Math.PI / 2 + (k % 2 ? 0.05 : -0.05));
     for (const s of [-0.53, 0.53]) { const g = new THREE.TorusGeometry(0.34, 0.022, 5, 18).translate(s, 0.35, 0); b.add(M.paint, g, 0x151515, 0); b.tube(M.steel, s, 0.35, -0.02, s, 0.35, 0.02, 0.012, STC.steel); }
     b.tube(M.paint, -0.53, 0.35, 0, -0.05, 0.38, 0, 0.022, c); b.tube(M.paint, -0.05, 0.38, 0, 0.42, 0.85, 0, 0.022, c); b.tube(M.paint, -0.53, 0.35, 0, -0.12, 0.82, 0, 0.02, c);
     b.tube(M.paint, -0.12, 0.82, 0, 0.42, 0.85, 0, 0.022, c); b.tube(M.paint, 0.42, 0.85, 0, 0.53, 0.35, 0, 0.02, c); b.tube(M.paint, -0.05, 0.38, 0, -0.12, 0.82, 0, 0.022, c);
@@ -1098,9 +1100,9 @@ Object.assign(StationArea.prototype, {
   busForecourt(b) {
     const M=this.M, W=0xebece9, dark=0x30373b, y=this.pavingHeight(b);
     const floor=(x,z,X,Z,h,color,mat=M.paver)=>b.flat(mat,[[x,z],[x,Z],[X,Z],[X,z]],h,color,2);
-    floor(-24,31.7,28,46.8,y,0xd7d5ce);
+    floor(-24,31.7,29.9,46.8,y,0xd7d5ce);
     // Dlažba pri nadväzujúcom chodníku, sokel a priečniky výkladov trafiky.
-    floor(-24,46.76,28,47.78,.092,0xcac9be);
+    floor(-24,46.76,29.9,47.78,.092,0xcac9be);
     b.boxc(M.metal,-13.6,.33,38.326,15,.42,.048,0x64686a);
     for(let k=0;k<6;k++){
       const x=-19.9+k*2.4;
@@ -1110,8 +1112,8 @@ Object.assign(StationArea.prototype, {
       for(let k=0;k<6;k++)b.boxc(M.metal,x,2.09+k*.06,38.38,1.71,.031,.034,0x535955);
     }
     // Vodiaci pás prechádza od priechodu na sever k nástupištiam.
-    for(const [x,z,X,Z] of [[-21,44.1,19.65,44.45],[19.3,31.8,19.65,44.1],[-2.15,31.8,-1.8,44.1],[19.3,44.45,19.65,49.8]]){
-      floor(x,z,X,Z,Z>47?.176:y+.009,0xb36151,M.dots);
+    for(const [x,z,X,Z] of [[-21,44.1,19.65,44.45],[19.3,31.8,19.65,44.1],[-2.15,31.8,-1.8,44.1],[19.3,44.45,19.65,48.6],[19.65,48.25,25.9,48.6],[25.55,48.6,25.9,50.35]]){
+      floor(x,z,X,Z,Z>47?.13:y+.009,0xb36151,M.dots);
     }
     const post=(s,d,h)=>{
       b.boxc(M.paint,s,h/2,d,.135,h,.135,W);
@@ -1224,21 +1226,6 @@ Object.assign(StationArea.prototype, {
     }
     b.cyl(M.metal,30.23,.1,46.2,.044,2.88,0xbfc4c5);
     this.signQuad(b,'parking',30.23,2.63,46.26,.74,.74,0);
-    // Vodorovné značenie na rozvetvení A. Hlinku.
-    for(let i=0;i<9;i++){
-      const d=55.4+i*.64,s=17.6+i*.43;
-      b.flat(M.paint,[[s,d],[s+3.3,d-1.42],[s+3.52,d-1.11],[s+.22,d+.31]],.066,0xe6e1d3);
-    }
-    b.flat(M.concrete,[[12.1,57.3],[15,57.3],[24.8,81.4],[19.1,87.6]],.052,0x47474a,5);
-    const left=d=>12.34+.225*(d-53.3);
-    const right=d=>Math.min(14.03+.69*(d-59.3),19.09+.30*(d-66.1));
-    for(let i=0;i<17;i++){
-      const d=59.6+i*1.18,x=(left(d)+right(d))/2+.22;
-      for(const edge of [left,right]){
-        b.flat(M.paint,[[x,d+.76],[edge(d),d],[edge(d+.45),d+.45],[x+.13,d+1.21]],.063,0xd4d3c9);
-        b.flat(M.paint,[[edge(d)-.05,d],[edge(d)+.05,d],[edge(d+1.18)+.05,d+1.18],[edge(d+1.18)-.05,d+1.18]],.064,0xd4d3c9);
-      }
-    }
     // Spevnené odstavné plochy medzi vnútornou cestou a nástupišťami.
     floor(-2.6,13.85,48.5,25.85,.059,0x656462,M.concrete);
     for(const s of [1,15,18,33,47])floor(s,14,s+.11,25,.069,0xdbd6b7,M.paint);
