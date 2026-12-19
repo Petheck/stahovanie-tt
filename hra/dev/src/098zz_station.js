@@ -611,7 +611,7 @@ class StationArea {
     const M = this.M, zA = 11.58;
     // dlažba (štvorce 40 cm) od fasády po obslužnú cestu
     const poly = [[-4, zA - 0.2], [70.0, zA - 0.2], [70.0, 9.0], [84, 9.0], [86, 24.0], [64, 27.0], [22, 26.9], [12, 21.5], [-4, 17.8]];
-    b.flat(M.square, poly, 0.035, 0xffffff, 3.2);
+    b.flat(M.square, poly, this.pavingHeight(b), 0xffffff, 3.2);
     // hnedočervené pásy v dlažbe
     for (const [x0, z0, x1, z1] of [[-2, 13.2, 21.9, 13.6], [33, 17.2, 70, 17.6], [8, 23.8, 64, 24.2], [44.4, 11.6, 44.8, 26.8], [60.2, 11.6, 60.6, 26.8]]) b.flat(M.square, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], 0.038, 0xa65a48, 3.2);
     // stĺpiky pozdĺž obrubníka
@@ -650,10 +650,17 @@ class StationArea {
     b.pop(); b.push(x, 0, z, 0.15); b.coll(-h2, 0, -h2, h2, H, h2); b.pop();
   }
   bollard(b, x, z) { const M = this.M; b.cyl(M.paint, x, 0, z, 0.075, 0.82, 0x1e1e1e, 10); b.cyl(M.paint, x, 0.82, z, 0.075, 0.05, 0x1e1e1e, 10, 0.05); b.cyl(M.steel, x, 0.66, z, 0.078, 0.05, 0xdadada, 10); b.coll(x - 0.08, 0, z - 0.08, x + 0.08, 0.85, z + 0.08); }
-  bikeRack(b, x, z) { const M = this.M; for (const s of [-1, 1]) { b.tube(M.steel, x + s * 0.0, 0, z - 0.3 * s, x, 0.55, z - 0.3 * s, 0.018, STC.steel); } b.tube(M.steel, x, 0.55, z - 0.3, x, 0.55, z + 0.3, 0.018, STC.steel); b.tube(M.steel, x, 0.05, z - 0.6, x, 0.05, z + 0.6, 0.02, STC.steel); }
+  // Dlažba pred železničnou stanicou a pod oboma prístreškami AS.
+  pavingHeight(b) { return b.F === this.B ? 0.108 : 0.035; }
+  bikeRack(b, x, z) {
+    const M = this.M, y = this.pavingHeight(b);
+    for (const d of [z - .3, z + .3]) b.tube(M.steel, x, y, d, x, y + .55, d, .018, STC.steel);
+    b.tube(M.steel, x, y + .55, z - .3, x, y + .55, z + .3, .018, STC.steel);
+    b.tube(M.steel, x, y + .05, z - .6, x, y + .05, z + .6, .02, STC.steel);
+  }
   bike(b, x, z, k) {
     const M = this.M, cols = [0xa11d1d, 0x1d3f8a, 0x222222, 0xd8d8d8, 0x2f6e3c, 0x6a2a6e], c = cols[k % cols.length];
-    b.push(x + 0.18, 0, z, Math.PI / 2 + (k % 2 ? 0.05 : -0.05));
+    b.push(x + 0.18, this.pavingHeight(b) + .006, z, Math.PI / 2 + (k % 2 ? 0.05 : -0.05));
     for (const s of [-0.53, 0.53]) { const g = new THREE.TorusGeometry(0.34, 0.022, 5, 18).translate(s, 0.35, 0); b.add(M.paint, g, 0x151515, 0); b.tube(M.steel, s, 0.35, -0.02, s, 0.35, 0.02, 0.012, STC.steel); }
     b.tube(M.paint, -0.53, 0.35, 0, -0.05, 0.38, 0, 0.022, c); b.tube(M.paint, -0.05, 0.38, 0, 0.42, 0.85, 0, 0.022, c); b.tube(M.paint, -0.53, 0.35, 0, -0.12, 0.82, 0, 0.02, c);
     b.tube(M.paint, -0.12, 0.82, 0, 0.42, 0.85, 0, 0.022, c); b.tube(M.paint, 0.42, 0.85, 0, 0.53, 0.35, 0, 0.02, c); b.tube(M.paint, -0.05, 0.38, 0, -0.12, 0.82, 0, 0.022, c);
@@ -1088,7 +1095,7 @@ Object.assign(StationArea.prototype, {
   // Pohľad z A. Hlinku (máj 2025). Os s ide na fotke zľava doprava.
   // Pás pred budovami ostáva priechodný aj pri obsadenom parkovisku.
   busForecourt(b) {
-    const M=this.M, W=0xebece9, dark=0x30373b, y=.108;
+    const M=this.M, W=0xebece9, dark=0x30373b, y=this.pavingHeight(b);
     const floor=(x,z,X,Z,h,color,mat=M.paver)=>b.flat(mat,[[x,z],[x,Z],[X,Z],[X,z]],h,color,2);
     floor(-24,31.7,28,46.8,y,0xd7d5ce);
     // Dlažba pri nadväzujúcom chodníku, sokel a priečniky výkladov trafiky.

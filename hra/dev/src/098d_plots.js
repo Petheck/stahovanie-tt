@@ -162,7 +162,8 @@ class Plots {
     if (typeof v01ExtraFences === 'function') for (const [ft, pts] of v01ExtraFences()) for (let k = 0; k < pts.length - 2; k += 2) addRun(pts[k], pts[k + 1], pts[k + 2], pts[k + 3], ft);
     let plots = 0;
     for (let i = 0; i < city.n; i++) {
-      if (inBaseAbs(city.bx[i],city.bz[i]) || city.cls[i] !== 0 || city.centre.fronts.has(i)) continue;
+      // Nahradené budovy stanice nemajú vlastný dvor ani plot cez priechod.
+      if (city.heroSkip?.has(i) || inBaseAbs(city.bx[i],city.bz[i]) || city.cls[i] !== 0 || city.centre.fronts.has(i)) continue;
       const w = city.bw[i], d = city.bd[i]; if (w * d > 450 || w * d < 40) continue;
       const cx = city.bx[i], cz = city.bz[i], c = Math.cos(city.ba[i]), s = Math.sin(city.ba[i]);
       const P = (lx, lz) => [cx + lx * c - lz * s, cz + lx * s + lz * c];

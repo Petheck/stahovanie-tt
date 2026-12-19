@@ -12122,7 +12122,8 @@ class Plots {
     if (typeof v01ExtraFences === 'function') for (const [ft, pts] of v01ExtraFences()) for (let k = 0; k < pts.length - 2; k += 2) addRun(pts[k], pts[k + 1], pts[k + 2], pts[k + 3], ft);
     let plots = 0;
     for (let i = 0; i < city.n; i++) {
-      if (inBaseAbs(city.bx[i],city.bz[i]) || city.cls[i] !== 0 || city.centre.fronts.has(i)) continue;
+      // Nahradené budovy stanice nemajú vlastný dvor ani plot cez priechod.
+      if (city.heroSkip?.has(i) || inBaseAbs(city.bx[i],city.bz[i]) || city.cls[i] !== 0 || city.centre.fronts.has(i)) continue;
       const w = city.bw[i], d = city.bd[i]; if (w * d > 450 || w * d < 40) continue;
       const cx = city.bx[i], cz = city.bz[i], c = Math.cos(city.ba[i]), s = Math.sin(city.ba[i]);
       const P = (lx, lz) => [cx + lx * c - lz * s, cz + lx * s + lz * c];
@@ -12926,6 +12927,124 @@ Game.prototype.applyPBR = function (T) {
 //  obchodov so skutočnými názvami podnikov
 // =====================================================================
 const INF = { LAMP: 1, BENCH: 2, BUS: 3, GIVEWAY: 4, STOP: 5, SIGNAL: 6, BIN: 7, RECYCLE: 8, POST: 9, FOUNTAIN: 10, HYDRANT: 11, POLE: 12, TOWER: 13, ART: 14, INFO: 15, VENDING: 16, ATM: 17, BOLLARD: 18, CHARGE: 19, WATER: 20, BIKE: 21, TRAFO: 22 };
+// Jedna spoločná textúra aj geometria pre celý rad. Posledná časť atlasu
+// ostáva biela pre diely s farbou vo vrcholoch.
+function recycleLabels() {
+  return canvasTex(512,g=>{
+    g.fillStyle='#fff';g.fillRect(0,0,512,512);
+    for(const [i,name,color,info] of [
+      [0,'SKLO','#12774a','FĽAŠE A POHÁRE'],
+      [1,'PAPIER','#1d5598','NOVINY A KARTÓN'],
+      [2,'PLASTY','#bd8708','PET FĽAŠE A OBALY']
+    ]){
+      g.save();g.translate(0,i*152);
+      g.fillStyle='#eeeede';g.fillRect(4,4,504,140);
+      g.fillStyle=color;g.fillRect(9,9,494,90);
+      g.fillStyle='#fff';g.textAlign='center';g.font='900 72px Arial';
+      g.fillText(name,290,80);
+      g.font='bold 25px Arial';g.fillStyle='#253335';g.fillText(info,256,130);
+      g.fillStyle='#fff';
+      if(i===1){
+        g.fillRect(42,25,54,49);g.fillRect(34,33,5,49);g.fillRect(34,77,55,5);
+        g.fillStyle=color;for(let j=0;j<4;j++)g.fillRect(49,33+j*10,39,4);
+      }else{
+        g.fillRect(57,17,20,7);g.fillRect(60,26,14,16);
+        g.beginPath();g.roundRect(47,37,40,52,10);g.fill();
+        g.fillStyle=color;g.fillRect(52,52,30,17);
+        if(i===2)for(const y of [45,74,79])g.fillRect(46,y,42,2);
+      }
+      g.restore();
+    }
+    g.fillStyle='#dedfd8';g.fillRect(389,460,120,45);
+    g.fillStyle='#23292b';g.font='bold 19px Arial';g.fillText('1100 L',395,480);
+    for(let i=0;i<34;i++)g.fillRect(397+i*3,484,1+(i%3===0),16);
+    // Reflexný červenobiely pás pri krajoch.
+    for(let i=0;i<5;i++){
+      g.fillStyle='#c63828';g.beginPath();g.moveTo(i*48,462);g.lineTo(i*48+24,462);
+      g.lineTo(i*48+56,504);g.lineTo(i*48+32,504);g.fill();
+    }
+  },{repeat:false});
+}
+function recycleRow(){
+  const parts=[],black=0x202428,steel=0x969da0;
+  function add(geo,col,rect){
+    const g=geo.index?geo.toNonIndexed():geo,uv=g.attributes.uv;
+    const c=new THREE.Color(col),rgb=new Float32Array(uv.count*3);
+    for(let j=0;j<uv.count;j++){
+      c.toArray(rgb,3*j);
+      if(rect)uv.setXY(j,(rect[0]+uv.getX(j)*rect[2])/512,1-(rect[1]+(1-uv.getY(j))*rect[3])/512);
+      else uv.setXY(j,.64,.06);
+    }
+    g.setAttribute('color',new THREE.BufferAttribute(rgb,3));parts.push(g);
+  }
+  for(const [i,col,edge] of [[0,0x227647,0x32905e],[1,0x2358a1,0x3575c1],[2,0xe3aa13,0xffcb25]]){
+    const x=(i-1)*1.55;
+    const box=(u,y,z,w,h,d,c)=>add(new THREE.BoxGeometry(w,h,d).translate(x+u,y,z),c);
+    const axle=(u,y,z,r,w,c)=>add(new THREE.CylinderGeometry(r,r,w,10).rotateZ(Math.PI/2).translate(x+u,y,z),c);
+    // Lisované telo, zúžené dno, zrazené rohy a vystúpený obvodový lem.
+    function shell(rings,c){
+      const ps=[],idx=[];
+      for(const [y,w,d] of rings){
+        const n=ps.length/3,b=.072;
+        for(const [u,v] of [[-w+b,d],[w-b,d],[w,d-b],[w,-d+b],[w-b,-d],[-w+b,-d],[-w,-d+b],[-w,d-b]])ps.push(x+u,y,v);
+        if(n)for(let k=0;k<8;k++){
+          const a=n+k,b=n+(k+1)%8;idx.push(a-8,b-8,a,a,b-8,b);
+        }
+      }
+      const n=ps.length/3-8;
+      for(let j=1;j<7;j++)idx.push(n,n+j,n+j+1,0,j+1,j);
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(ps,3));
+      g.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(ps.length/3*2),2));
+      g.setIndex(idx);g.computeVertexNormals();add(g,c);
+    }
+    shell([[.223,.53,.39],[.29,.575,.44],[1.22,.647,.502],[1.296,.65,.505]],col);
+    shell([[1.21,.651,.51],[1.245,.694,.546],[1.304,.694,.546]],edge);
+    shell([[1.307,.698,.55],[1.355,.698,.55],[1.415,.661,.505],[1.485,.622,.284],[1.51,.59,.19]],0x30363c);
+    for(const s of [-1,1]){
+      // Čapy vyklápača, madlá, otočné kolieska s vidlicami.
+      axle(s*.663,1.08,0,.088,.094,black);axle(s*.712,1.08,0,.059,.02,steel);
+      box(s*.662,.93,0,.04,.39,.2,edge);
+      box(s*.706,1.206,0,.039,.037,.58,black);
+      for(const t of [-1,1]){
+        box(s*.676,1.206,t*.27,.083,.05,.05,black);
+        const u=s*.46,v=t*.343;
+        box(u,.211,v,.103,.119,.078,steel);
+        axle(u,.10,v,.105,.069,0x171a1c);axle(u,.10,v,.056,.075,steel);
+        axle(u,.10,v,.021,.085,black);
+        box(s*.487,.788,t*.47,.055,.86,.066,edge);
+        // Bočné odrazky sú na oboch stranách, aj pri pohľade z dvora.
+        add(new THREE.PlaneGeometry(.245,.052).rotateZ(Math.PI/2).rotateY(t<0?Math.PI:0)
+          .translate(x+s*.487,1.025,t*.505),0xffffff,[50,463,140,39]);
+      }
+      const side=s<0?Math.PI:0;
+      add(new THREE.PlaneGeometry(.734,.216).rotateX(.067).rotateY(side)
+        .translate(x,.908,s*.489),0xffffff,[1,i*152+1,510,146]);
+      add(new THREE.PlaneGeometry(.184,.07).rotateX(.067).rotateY(side)
+        .translate(x+.27*s,.603,s*.466),0xffffff,[389,460,120,45]);
+      box(0,.468,s*.459,.916,.053,.025,edge);
+      // Úchyt pod prednou hranou veka s dvomi krátkymi podperami.
+      box(0,1.303,s*.549,.34,.042,.02,black);
+      for(const u of [-.157,.157])box(u,1.324,s*.535,.031,.072,.044,black);
+      for(const a of [-1,1]){
+        axle(.42*a,1.351,s*.516,.04,.2,black);
+        box(a*.46,1.5,s*.10,.048,.045,.2,0x41494e);
+      }
+      // Zapustený vhadzovací otvor na sklonenom veku.
+      const lid=(geo,c)=>add(geo.rotateX(-1.265).rotateY(side).translate(x,1.457,s*.394),c);
+      if(i===1){
+        lid(new THREE.PlaneGeometry(.824,.114),0x090b0d);
+        for(const t of [-1,1]){
+          lid(new THREE.BoxGeometry(.85,.016,.018).translate(0,t*.059,.006),0x646c71);
+          lid(new THREE.BoxGeometry(.016,.117,.018).translate(t*.417,0,.006),0x51585e);
+        }
+      }else{
+        lid(new THREE.CircleGeometry(.107,20),0x090b0d);
+        lid(new THREE.TorusGeometry(.111,.012,5,20),0x60666c);
+      }
+    }
+  }
+  return mergeGeometries(parts);
+}
 function infraGeos() {
   const C = (geo, col, j = 0) => colorize(geo.index ? geo.toNonIndexed() : geo, col, j);
   const B = (w, h, d, x, y, z, col) => C(new THREE.BoxGeometry(w, h, d).translate(x, y, z), col);
@@ -12938,7 +13057,7 @@ function infraGeos() {
     glass: M([new THREE.PlaneGeometry(3.3, 2.1).translate(0, 1.25, 0.8).toNonIndexed(), new THREE.PlaneGeometry(1.4, 2.1).rotateY(Math.PI / 2).translate(-1.65, 1.25, 0.1).toNonIndexed(), new THREE.PlaneGeometry(1.4, 2.1).rotateY(Math.PI / 2).translate(1.65, 1.25, 0.1).toNonIndexed()]),
     signpole: Y(0.035, 0.035, 2.6, 0, 0, 0, 0x8d9296, 6),
     bin: M([Y(0.22, 0.2, 0.75, 0, 0.1, 0, 0x3d4a3a, 10), Y(0.24, 0.24, 0.04, 0, 0.85, 0, 0x2a2f2a, 10), Y(0.04, 0.04, 0.9, 0.3, 0, 0, 0x3a3d40, 6)]),
-    recycle: M([B(1.4, 1.5, 1.1, -1.55, 0.75, 0, 0x2f6b3a), B(1.4, 1.5, 1.1, 0, 0.75, 0, 0x2c55a0), B(1.4, 1.5, 1.1, 1.55, 0.75, 0, 0xd8b52a), B(1.42, 0.1, 1.12, -1.55, 1.55, 0, 0x333333), B(1.42, 0.1, 1.12, 0, 1.55, 0, 0x333333), B(1.42, 0.1, 1.12, 1.55, 1.55, 0, 0x333333)]),
+    recycle: recycleRow(),
     post: M([Y(0.04, 0.04, 1.0, 0, 0, 0, 0x2b2b2b, 6), B(0.4, 0.5, 0.25, 0, 1.2, 0, 0xe07b1a), B(0.42, 0.06, 0.27, 0, 1.47, 0, 0xc9661a)]),
     fountain: M([Y(3.2, 3.4, 0.55, 0, 0, 0, 0xc9c3b6, 20), Y(0.5, 0.6, 1.6, 0, 0, 0, 0xbab3a5, 10), Y(1.0, 0.8, 0.25, 0, 1.6, 0, 0xbab3a5, 12)]),
     water: Y(3.0, 3.0, 0.05, 0, 0.47, 0, 0x5a8fa8, 20),
@@ -13040,7 +13159,7 @@ class Infra {
     const plateTex = (draw) => { const t = canvasTex(128, draw, { repeat: false }); return new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide }); };
     const stopM = plateTex((g, s) => { g.clearRect(0, 0, s, s); g.beginPath(); for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * Math.PI * 2; g.lineTo(s / 2 + Math.cos(a) * s * 0.48, s / 2 + Math.sin(a) * s * 0.48); } g.closePath(); g.fillStyle = '#fff'; g.fill(); g.beginPath(); for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * Math.PI * 2; g.lineTo(s / 2 + Math.cos(a) * s * 0.43, s / 2 + Math.sin(a) * s * 0.43); } g.closePath(); g.fillStyle = '#c4161c'; g.fill(); g.fillStyle = '#fff'; g.font = 'bold 34px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('STOP', s / 2, s / 2 + 2); });
     const giveM = plateTex((g, s) => { g.clearRect(0, 0, s, s); g.beginPath(); g.moveTo(4, 10); g.lineTo(s - 4, 10); g.lineTo(s / 2, s - 6); g.closePath(); g.fillStyle = '#c4161c'; g.fill(); g.beginPath(); g.moveTo(24, 22); g.lineTo(s - 24, 22); g.lineTo(s / 2, s - 34); g.closePath(); g.fillStyle = '#fff'; g.fill(); });
-    const mats = { glass, water, citySpray:water, stopP: stopM, giveP: giveM };
+    const mats = { recycle: new THREE.MeshStandardMaterial({map:recycleLabels(),vertexColors:true,flatShading:true,roughness:.72}), glass, water, citySpray:water, stopP: stopM, giveP: giveM };
     const geos = Object.assign({}, G, { stopP: G.plate, giveP: G.plate });
     this.geos = geos; this.mats = mats; this.vegMat = veg;
     // inštancie po dlaždiciach 400 m
@@ -26282,7 +26401,7 @@ class StationArea {
     const M = this.M, zA = 11.58;
     // dlažba (štvorce 40 cm) od fasády po obslužnú cestu
     const poly = [[-4, zA - 0.2], [70.0, zA - 0.2], [70.0, 9.0], [84, 9.0], [86, 24.0], [64, 27.0], [22, 26.9], [12, 21.5], [-4, 17.8]];
-    b.flat(M.square, poly, 0.035, 0xffffff, 3.2);
+    b.flat(M.square, poly, this.pavingHeight(b), 0xffffff, 3.2);
     // hnedočervené pásy v dlažbe
     for (const [x0, z0, x1, z1] of [[-2, 13.2, 21.9, 13.6], [33, 17.2, 70, 17.6], [8, 23.8, 64, 24.2], [44.4, 11.6, 44.8, 26.8], [60.2, 11.6, 60.6, 26.8]]) b.flat(M.square, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], 0.038, 0xa65a48, 3.2);
     // stĺpiky pozdĺž obrubníka
@@ -26321,10 +26440,17 @@ class StationArea {
     b.pop(); b.push(x, 0, z, 0.15); b.coll(-h2, 0, -h2, h2, H, h2); b.pop();
   }
   bollard(b, x, z) { const M = this.M; b.cyl(M.paint, x, 0, z, 0.075, 0.82, 0x1e1e1e, 10); b.cyl(M.paint, x, 0.82, z, 0.075, 0.05, 0x1e1e1e, 10, 0.05); b.cyl(M.steel, x, 0.66, z, 0.078, 0.05, 0xdadada, 10); b.coll(x - 0.08, 0, z - 0.08, x + 0.08, 0.85, z + 0.08); }
-  bikeRack(b, x, z) { const M = this.M; for (const s of [-1, 1]) { b.tube(M.steel, x + s * 0.0, 0, z - 0.3 * s, x, 0.55, z - 0.3 * s, 0.018, STC.steel); } b.tube(M.steel, x, 0.55, z - 0.3, x, 0.55, z + 0.3, 0.018, STC.steel); b.tube(M.steel, x, 0.05, z - 0.6, x, 0.05, z + 0.6, 0.02, STC.steel); }
+  // Dlažba pred železničnou stanicou a pod oboma prístreškami AS.
+  pavingHeight(b) { return b.F === this.B ? 0.108 : 0.035; }
+  bikeRack(b, x, z) {
+    const M = this.M, y = this.pavingHeight(b);
+    for (const d of [z - .3, z + .3]) b.tube(M.steel, x, y, d, x, y + .55, d, .018, STC.steel);
+    b.tube(M.steel, x, y + .55, z - .3, x, y + .55, z + .3, .018, STC.steel);
+    b.tube(M.steel, x, y + .05, z - .6, x, y + .05, z + .6, .02, STC.steel);
+  }
   bike(b, x, z, k) {
     const M = this.M, cols = [0xa11d1d, 0x1d3f8a, 0x222222, 0xd8d8d8, 0x2f6e3c, 0x6a2a6e], c = cols[k % cols.length];
-    b.push(x + 0.18, 0, z, Math.PI / 2 + (k % 2 ? 0.05 : -0.05));
+    b.push(x + 0.18, this.pavingHeight(b) + .006, z, Math.PI / 2 + (k % 2 ? 0.05 : -0.05));
     for (const s of [-0.53, 0.53]) { const g = new THREE.TorusGeometry(0.34, 0.022, 5, 18).translate(s, 0.35, 0); b.add(M.paint, g, 0x151515, 0); b.tube(M.steel, s, 0.35, -0.02, s, 0.35, 0.02, 0.012, STC.steel); }
     b.tube(M.paint, -0.53, 0.35, 0, -0.05, 0.38, 0, 0.022, c); b.tube(M.paint, -0.05, 0.38, 0, 0.42, 0.85, 0, 0.022, c); b.tube(M.paint, -0.53, 0.35, 0, -0.12, 0.82, 0, 0.02, c);
     b.tube(M.paint, -0.12, 0.82, 0, 0.42, 0.85, 0, 0.022, c); b.tube(M.paint, 0.42, 0.85, 0, 0.53, 0.35, 0, 0.02, c); b.tube(M.paint, -0.05, 0.38, 0, -0.12, 0.82, 0, 0.022, c);
@@ -26759,7 +26885,7 @@ Object.assign(StationArea.prototype, {
   // Pohľad z A. Hlinku (máj 2025). Os s ide na fotke zľava doprava.
   // Pás pred budovami ostáva priechodný aj pri obsadenom parkovisku.
   busForecourt(b) {
-    const M=this.M, W=0xebece9, dark=0x30373b, y=.108;
+    const M=this.M, W=0xebece9, dark=0x30373b, y=this.pavingHeight(b);
     const floor=(x,z,X,Z,h,color,mat=M.paver)=>b.flat(mat,[[x,z],[x,Z],[X,Z],[X,z]],h,color,2);
     floor(-24,31.7,28,46.8,y,0xd7d5ce);
     // Dlažba pri nadväzujúcom chodníku, sokel a priečniky výkladov trafiky.
