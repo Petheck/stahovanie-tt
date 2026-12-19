@@ -56,6 +56,7 @@ class KerbPhysics {
     for (let k = 0; k < 340; k++) {
       const b = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, material: game.pmat.ground, collisionFilterGroup: CG.STATIC, collisionFilterMask: MASK_ALL });
       b.addShape(new CANNON.Box(new CANNON.Vec3(1, 0.2, 1))); b.position.set(0, -600, 0); b.userData = { kind: 'kerb', on: false };
+      b.shapes[0].collisionFilterMask &= ~CG.VEHICLE;
       this.pool.push(b);
     }
     this.last = [1e9, 1e9]; this.count = 0;

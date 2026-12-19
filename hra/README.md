@@ -191,6 +191,8 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 
 ## Nárazy
 
+- Po pustení plynu brzdí motor cez kolesá na zemi. Na rovine auto postupne zastaví aj po cúvaní. S počas jazdy dopredu stále brzdí výrazne silnejšie.
+- Chodníky a nízke ostrovčeky na autobusovej stanici dvíhajú kolesá cez pruženie. Karoséria sa o ich hrany nezachytáva. Pri rýchlej jazde tri lúče na nárazníku kontrolujú prekážky v nasledujúcom kroku. Po náraze sa krátko tlmí odskok a preklápanie.
 - Autá pri náraze reagujú fyzikálne a počuť úder. Karoséria, lak aj zdravie auta zostanú nezmenené. Zbrane a výbuchy majú svoj pôvodný účinok.
 - Pri náraze do pouličnej lampy od 5 m/s lampa spadne a zhasne. Dopravné značky sa pri prejazde autom zvalia na zem. Obnovenie mapy vráti lampy a značky na miesto.
 - Stromy, ploty, fasády a ostatné vybavenie ulíc zostávajú pri náraze celé. Ručné otváranie brán aj používanie nástrojov zostáva funkčné.
