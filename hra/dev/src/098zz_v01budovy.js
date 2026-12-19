@@ -32,15 +32,15 @@ const V01B_DBG = { roofs: 0, flatKocky: 0, skipped: 0 };
 
 // ---------------------------------------------------------------- 1) rozklad pôdorysu na maximálne obdĺžniky
 // Vráti obdĺžniky v lokálnom rámci budovy [cx, cz, hw, hd] alebo null, ak tvar nie je pravouhlý.
-function v01RoofRects(C, i) {
+function v01RoofRects(C, i, loose = false) {
   const rings = C.rings(i); if (rings.length !== 1) return null;
-  const R = rings[0], m = R.length / 2; if (m < 5) return null;
+  const R = rings[0], m = R.length / 2; if (m < (loose ? 4 : 5)) return null;
   const c = Math.cos(C.ba[i]), s = Math.sin(C.ba[i]), w = C.bw[i], d = C.bd[i];
   // hrany musia byť približne rovnobežné s osami budovy (do 12°)
   for (let k = 0; k < m; k++) {
     const k2 = (k + 1) % m, dx = R[k2 * 2] - R[k * 2], dz = R[k2 * 2 + 1] - R[k * 2 + 1], L = Math.hypot(dx, dz); if (L < 0.6) continue;
     const lx = Math.abs(dx * c + dz * s) / L, lz = Math.abs(-dx * s + dz * c) / L;
-    if (Math.min(lx, lz) > 0.21) return null;
+    if (Math.min(lx, lz) > (loose ? (L < 7 ? 1 : 0.5) : 0.21)) return null;
   }
   const cs = 0.4, nx = Math.min(80, Math.ceil(w / cs)), nz = Math.min(80, Math.ceil(d / cs)), sx = w / nx, sz = d / nz;
   const F = new Uint8Array(nx * nz); let occ = 0;
@@ -70,19 +70,19 @@ function v01RoofRects(C, i) {
   const area = (r) => (r[1] - r[0] + 1) * (r[3] - r[2] + 1);
   let rects = cand.filter((r, k) => !cand.some((q, j) => j !== k && q[0] <= r[0] && q[1] >= r[1] && q[2] <= r[2] && q[3] >= r[3] && area(q) > area(r)));
   // úzke prúžky pri šikmých hranách (pod 2,6 m) zakryje presah susednej strechy
-  rects = rects.filter((r) => Math.min((r[1] - r[0] + 1) * sx, (r[3] - r[2] + 1) * sz) >= 2.6).sort((a, b) => area(b) - area(a)).slice(0, 4);
+  rects = rects.filter((r) => Math.min((r[1] - r[0] + 1) * sx, (r[3] - r[2] + 1) * sz) >= 2.6).sort((a, b) => area(b) - area(a)).slice(0, loose ? 6 : 4);
   if (!rects.length) return null;
   const cov = new Uint8Array(nx * nz); let cv = 0;
   for (const r of rects) for (let a = r[0]; a <= r[1]; a++) for (let b = r[2]; b <= r[3]; b++) if (!cov[a * nz + b]) { cov[a * nz + b] = 1; cv++; }
-  if (cv < occ * 0.88) return null;
+  if (cv < occ * (loose ? 0.75 : 0.88)) return null;
   return rects.map((r) => [-w / 2 + (r[0] + r[1] + 1) / 2 * sx, -d / 2 + (r[2] + r[3] + 1) / 2 * sz, (r[1] - r[0] + 1) * sx / 2, (r[3] - r[2] + 1) * sz / 2]);
 }
 
 // valba nad každým obdĺžnikom, rovnaký sklon → úžľabia vzniknú prienikom
-function v01DrawRoofs(C, G, i, rects, rcol, fcol) {
+function v01DrawRoofs(C, G, i, rects, rcol, fcol, slope) {
   const h = C.bh[i], c = Math.cos(C.ba[i]), s = Math.sin(C.ba[i]), ov = 0.35, y0 = h - 0.15;
   const P = (lx, lz, y, u) => [C.bx[i] + lx * c - lz * s, y, C.bz[i] + lx * s + lz * c, u];
-  let k = V01_BUDOVY.slope;
+  let k = slope || V01_BUDOVY.slope;
   for (const r of rects) k = Math.min(k, V01_BUDOVY.maxRise / (Math.min(r[2], r[3]) + ov));
   const inOther = (lx, lz, self) => rects.some((r, j) => j !== self && Math.abs(lx - r[0]) < r[2] - 0.05 && Math.abs(lz - r[1]) < r[3] - 0.05);
   const gc = hash01(i, 70) < 0.6 ? 0x8f9396 : 0x5b4031, soffit = new THREE.Color(fcol).multiplyScalar(0.62).getHex();
@@ -112,7 +112,7 @@ function v01DrawRoofs(C, G, i, rects, rcol, fcol) {
     G.fine = false;
   });
   // komín na najväčšom krídle (tehla, krycia doska)
-  if (hash01(i, 7) < 0.7) {
+  if (C.cls[i] === 0 && hash01(i, 7) < 0.7) {
     const [cx, cz, hw, hd] = rects[0], alongX = hw >= hd, a = (hash01(i, 8) - 0.5) * (alongX ? hw : hd), b = (hash01(i, 6) < 0.5 ? -1 : 1) * Math.min(hw, hd) * 0.3;
     const [lx, lz] = alongX ? [cx + a, cz + b] : [cx + b, cz + a], q = P(lx, lz, 0, 0), rise = k * (Math.min(hw, hd) + 0.35);
     G.box(q[0], q[2], 0.56, rise + 0.8, 0.56, h, c, s, 0x8a4a3a, i);
@@ -262,13 +262,34 @@ class V01PowerPlant {
   const _fix = City.prototype.fixRoofs;
   City.prototype.fixRoofs = function () {
     this.v01Fix = new Map(); this.v01Hero = new Set();
+    const restyle = [];
     for (const [i, x, z, o] of V01_BUDOVY.fix) {
       if (!at(this, i, x, z)) continue;
-      if (this._fc && o.fc) this._fc[i] = o.fc;
-      if (this._rc && o.rc) this._rc[i] = o.rc;
+      if (this._fc && o.fc) { this._fc[i] = o.fc; (this.fcRaw ||= new Map()).set(i, o.fc); }
+      if (this._rc && o.rc) { this._rc[i] = o.rc; (this.rcRaw ||= new Map()).set(i, o.rc); }
+      // oprava chybných údajov (výška, druh budovy, tvar strechy) – len za behu, súbory dát sa nemenia
+      if (o.cls !== undefined) this.cls[i] = o.cls;
+      if (o.h) this.bh[i] = o.h;
+      if (o.roof !== undefined) { this.roof[i] = o.roof; if (!o.roof) this.rh[i] = 0; }
+      if (o.cls !== undefined || o.h) restyle.push(i);
       this.v01Fix.set(i, o);
     }
     const r = _fix.call(this);
+    for (const [i, , , o] of V01_BUDOVY.fix) if (this.v01Fix.get(i) === o && o.roofAfter) {
+      // valba podľa fotky aj pri susedovi (fixRoofs by z nej spravil sedlo so štítom)
+      this.roof[i] = o.roofAfter; this.rax[i] = 0; this.att[i] = 0;
+      this.rh[i] = Math.min(6.5, Math.min(this.bw[i], this.bd[i]) * (o.roofAfter === 1 ? 0.42 : 0.36));
+    }
+    for (const [i, , , o] of V01_BUDOVY.fix) if (this.v01Fix.get(i) === o && (o.h || o.roof !== undefined || o.roofAfter)) {
+      this.colH[i] = this.curH[i] = this.bh[i] + this.rh[i] * 0.5;
+      this.maxHp[i] = this.hp[i] = clamp(Math.sqrt(this.bw[i] * this.bd[i] * this.colH[i]) * 9, 120, 1600);
+    }
+    // štýl fasády (typ, vek, šambrána) pre shader podľa opraveného druhu a výšky
+    if (restyle.length && this.styleData) {
+      const TY = { A: 1, B: 2, C: 3, D: 4, F: 5, G: 6 };
+      for (const i of restyle) { this._facSt && this._facSt.delete(i); const st = facStyle(this, i); this.styleData[i * 4] = TY[st.type] || 6; this.styleData[i * 4 + 1] = Math.round(st.age * 255); this.styleData[i * 4 + 2] = st.trim; this.styleData[i * 4 + 3] = st.insulated ? 255 : 0; }
+      this.styleTex.needsUpdate = true;
+    }
     for (const [i, x, z] of V01_BUDOVY.hero) if (at(this, i, x, z)) { this.v01Hero.add(i); this.maxHp[i] = this.hp[i] = 1e9; }
     return r;
   };
@@ -277,12 +298,13 @@ class V01PowerPlant {
     const r = _br.call(this);
     this.v01Roofs = new Map();
     for (let i = 0; i < this.n; i++) {
-      if (this.cls[i] !== 0 || this.roof[i] !== 0 || this.bh[i] > 7.6 || i === PRIOR.id || this.v01Hero.has(i) || (this.heroSkip && this.heroSkip.has(i))) continue;
+      const fix = this.v01Fix.get(i);
+      if ((!fix?.hip && (this.cls[i] !== 0 || this.bh[i] > 7.6)) || fix?.roof === 0 || this.roof[i] !== 0 || i === PRIOR.id || this.v01Hero.has(i) || (this.heroSkip && this.heroSkip.has(i))) continue;
       if (!V01.inArea(this.bx[i], this.bz[i]) || this.tower.has(i)) continue;
-      const fix = this.v01Fix.get(i), A = this.polyArea(this.rings(i));
-      if (A < 35 || A > 450) continue;
-      const rects = v01RoofRects(this, i);
-      if (!rects || (rects.length < 2 && !fix?.hip)) { V01B_DBG.skipped++; continue; }
+      const A = this.polyArea(this.rings(i));
+      if (A < 35 || (A > 450 && !fix?.hip)) continue;
+      const rects = v01RoofRects(this, i, !!fix?.hip);
+      if (!rects || (rects.length < 2 && !fix?.hip)) { V01B_DBG.skipped++; if (fix?.hip) (V01B_DBG.hipFail ||= []).push(i); continue; }
       // dvojpodlažné „kocky“ (70. roky) ostávajú časťou s rovnou strechou
       if (!fix?.hip && hash01(i, 901) > (this.bh[i] < 5 ? 0.85 : 0.5)) { V01B_DBG.flatKocky++; continue; }
       // dom prilepený k rovnako vysokému susedovi (radová zástavba) necháme bez presahov
@@ -293,7 +315,7 @@ class V01PowerPlant {
         for (const sg of [1, -1]) { const px = mx + ox * sg, pz = mz + oz * sg; if (this.inRing(R, px, pz)) continue;
           this.near(px, pz, 4, (j) => { if (j !== i && this.bh[j] >= this.bh[i] - 0.3 && this.dist2D(j, px, pz) < 0.25) party = true; }); }
       }
-      if (party) { V01B_DBG.skipped++; continue; }
+      if (party && !fix?.hip) { V01B_DBG.skipped++; continue; }
       this.v01Roofs.set(i, rects); V01B_DBG.roofs++;
     }
     this.v01Stats = V01B_DBG;
@@ -303,8 +325,8 @@ class V01PowerPlant {
   City.prototype.buildBody = function (G, i) {
     _bb.call(this, G, i);
     const rects = this.v01Roofs && this.v01Roofs.get(i); if (!rects) return;
-    const rcol = this._rc && this._rc[i] ? soften(this._rc[i], 0.25) : B_ROOF_P[Math.floor(hash01(i, 2) * B_ROOF_P.length)];
-    v01DrawRoofs(this, G, i, rects, rcol, this.fcolA ? this.fcolA[i] : 0xdddddd);
+    const rcol = this.rcRaw?.get(i) ?? (this._rc && this._rc[i] ? soften(this._rc[i], 0.25) : B_ROOF_P[Math.floor(hash01(i, 2) * B_ROOF_P.length)]);
+    v01DrawRoofs(this, G, i, rects, rcol, this.fcolA ? this.fcolA[i] : 0xdddddd, this.v01Fix.get(i)?.slope);
   };
   const _b1 = City.prototype.buildOne;
   City.prototype.buildOne = function (G, i) { if (this.v01Hero && this.v01Hero.has(i)) return; return _b1.call(this, G, i); };

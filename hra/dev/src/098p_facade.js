@@ -799,7 +799,7 @@ class FacadeDetail {
       const [gx, gz] = P(u, 0, -D + 0.005), gi = this.put('glass', gx, y0, gz, ang, 1, 1, 1);
       if (gi >= 0) { const g = this.B.glass.m.geometry, aw = g.attributes.aWin.array, as = g.attributes.aSize.array; aw[gi * 4] = facHash(i, si, 3132); aw[gi * 4 + 1] = facHash(i, si, 3133) < 0.55 ? 1 : 0; aw[gi * 4 + 2] = -1; aw[gi * 4 + 3] = 0.8; as[gi * 3] = W; as[gi * 3 + 1] = H; as[gi * 3 + 2] = 0.45; }
       // markíza (látková, šikmá) nad výkladom
-      if (facHash(i, si, 3134) < 0.45) {
+      if (facHash(i, si, 3134) < 0.45 && !this.city.v01Fix?.get(i)?.noAwn) { // bez markíz, kde ich fotka nemá (098zz_v01budovy.js)
         const cloth = [0x224c52, 0x802d35, 0x224373, 0x875531, 0x3d5a2a][Math.floor(facHash(i, si, 3135) * 5)];
         const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.35));
         const [ax2, az2] = P(u, 0, 0.5); this.putQ('awn', ax2, y0 + H + 0.32, az2, q, W + 0.3, 0.03, 1.05, cloth);

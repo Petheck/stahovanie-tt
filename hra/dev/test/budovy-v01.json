@@ -12,5 +12,13 @@
   ["klastorska", -2246, 160, -2290, 250, "Kláštorská"],
   ["klastorska_sever", -2340, 380, -2400, 480, "Kláštorská – sever"],
   ["janosikova", -2102, 380, -2080, 500, "Jánošíkova"],
-  ["janosikova_juh", -2143, 160, -2125, 262, "Jánošíkova – juh"]
+  ["janosikova_juh", -2143, 160, -2125, 262, "Jánošíkova – juh"],
+  ["zil_kocka", -3425, 437, -3330, 430, "Žilinská pri Kocke a vežiakoch, Lidl (záber 1)"],
+  ["zil_billa", -3262, 452, -3200, 495, "Billa s prístreškom a pylónom (záber 4)"],
+  ["zil_emaila", -3040, 438, -3000, 465, "Emaila s červeným pásom (záber 6)"],
+  ["zil_aqua", -2530, 566, -2470, 615, "Aquacentrum a pylón (záber 7)"],
+  ["zil_versi", -2452, 646, -2400, 700, "Versi, Kozmetika pri Kláštorskej (záber 9, 10)"],
+  ["zil_cintorin", -2240, 738, -2120, 735, "múr a brána cintorína (záber 11)"],
+  ["zil_hostinec", -2078, 731, -1990, 722, "Hostinec, betónový plot (záber 14)"],
+  ["zil_muzeum", -1810, 710, -1700, 705, "betónové ploty, pamätník s krížom (záber 16, 17)"]
 ]

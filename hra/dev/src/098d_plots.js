@@ -3,9 +3,9 @@
 //  POZEMKY – oplotenie rodinných domov (pletivo, drevený plot, kovové tyče,
 //  múrik, živý plot), vráta a bránky (E), stromy pri uliciach, kríky
 // =====================================================================
-const F_WIRE = 0, F_WOOD = 1, F_BARS = 2, F_WALL = 3, F_HEDGE = 4, F_GATE_BARS = 5, F_GATE_WOOD = 6;
-const F_H = [1.6, 1.35, 1.5, 1.7, 1.5, 1.5, 1.4];
-const F_NAMES = ['pletivo', 'drevený plot', 'kovový plot', 'múr', 'živý plot', 'kovová brána', 'drevená brána'];
+const F_WIRE = 0, F_WOOD = 1, F_BARS = 2, F_WALL = 3, F_HEDGE = 4, F_GATE_BARS = 5, F_GATE_WOOD = 6, F_PANEL = 7;
+const F_H = [1.6, 1.35, 1.5, 1.7, 1.5, 1.5, 1.4, 2.0];
+const F_NAMES = ['pletivo', 'drevený plot', 'kovový plot', 'múr', 'živý plot', 'kovová brána', 'drevená brána', 'betónový plot'];
 // Niektoré mapové body kmeňov sú priamo na osi Žilinskej. Pri načítaní
 // presuň celý strom (model aj kolíziu) na voľný okraj tej istej ulice.
 // Zdrojové body mapy a poradie inštancií sa nemenia.
@@ -48,6 +48,14 @@ function fenceTextures() {
     for (let k = -h; k < s + h; k += 9) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + h, h); g.stroke(); g.beginPath(); g.moveTo(k + h, 0); g.lineTo(k, h); g.stroke(); }
     g.fillStyle = '#5c7a60'; g.fillRect(0, 0, 5, h); g.fillRect(0, 2, s, 2); g.fillRect(0, h - 4, s, 2);
   }, { h: 96 });
+  // betónový panelový plot: pole 2 m (u = 0..1), štyri panely nad sebou, stĺpik vľavo
+  CITY_TEX.panel = canvasTex(256, (g, s, h) => {
+    g.fillStyle = '#a9a7a1'; g.fillRect(0, 0, s, h);
+    for (let k = 0; k < 900; k++) { const v = 150 + Math.random() * 40; g.fillStyle = `rgba(${v},${v - 2},${v - 6},0.35)`; g.fillRect(Math.random() * s, Math.random() * h, 2 + Math.random() * 3, 2 + Math.random() * 3); }
+    for (let r = 1; r < 4; r++) { const y = h * r / 4; g.fillStyle = 'rgba(70,68,64,0.55)'; g.fillRect(0, y - 1, s, 2); g.fillStyle = 'rgba(220,218,212,0.35)'; g.fillRect(0, y + 1, s, 2); }
+    g.fillStyle = '#8f8d87'; g.fillRect(0, 0, 14, h); g.fillStyle = 'rgba(40,38,35,0.35)'; g.fillRect(14, 0, 3, h);
+    for (let k = 0; k < 40; k++) { g.fillStyle = 'rgba(60,70,55,0.12)'; g.fillRect(Math.random() * s, h * (0.85 + Math.random() * 0.15), 6, 4); } // špina pri zemi
+  }, { h: 256 });
   CITY_TEX.wood = canvasTex(256, (g, s, h) => {
     g.clearRect(0, 0, s, h); g.fillStyle = '#6b4a2e'; g.fillRect(0, h * 0.22, s, 9); g.fillRect(0, h * 0.72, s, 9);
     const n = 16, w = s / n;
@@ -116,6 +124,7 @@ class Plots {
       mk({ map: T.leaf, color: 0xffffff }),
     ];
     this.mats[F_GATE_BARS] = this.mats[F_BARS]; this.mats[F_GATE_WOOD] = this.mats[F_WOOD];
+    this.mats[F_PANEL] = mk({ map: T.panel, color: 0xffffff });
     this.buildMeshes();
     this.buildVeg();
     // fyzika – len úseky okolo hráča
@@ -138,15 +147,19 @@ class Plots {
     // Vyrež iba kolidujúci úsek ešte pred priradením ID a delením na
     // diely. Zvyšok oplotenia končí s rezervou za hranou asfaltu.
     const addRun = (x1,z1,x2,z2,t) => {
-      const pad=(t===F_HEDGE ? .4 : t===F_WALL ? .14 : .08)+.45;
+      const pad=(t===F_HEDGE ? .4 : t===F_WALL || t===F_PANEL ? .14 : .08)+.45;
       city.roadSpace.outside(x1,z1,x2,z2,pad,(a,b,c,d)=>addSection(a,b,c,d,t));
     };
     // skutočné ploty a múry z mapových dát
     { const d = PDATA.il; if (d) for (let i = 0; i < d.length;) { const t = d[i], n = d[i + 1]; i += 2; const pts = []; for (let k = 0; k < n; k++) pts.push(d[i + k * 2] / 2, d[i + k * 2 + 1] / 2); i += n * 2;
       if (t !== 3 && t !== 4) continue;
       if (pts.some((v, k) => k % 2 === 0 && inBaseAbs(v, pts[k + 1]))) continue;
-      const ft = t === 4 ? F_WALL : hash01(n, Math.round(pts[0])) < 0.6 ? F_WIRE : F_WOOD;
+      // typ plotu overený na fotkách (098zz_v01zilinska.js) má prednosť pred náhodným výberom
+      const ov = typeof v01FenceType === 'function' ? v01FenceType(pts, t) : -1;
+      const ft = ov >= 0 ? ov : t === 4 ? F_WALL : hash01(n, Math.round(pts[0])) < 0.6 ? F_WIRE : F_WOOD;
       for (let k = 0; k < pts.length - 2; k += 2) addRun(pts[k], pts[k + 1], pts[k + 2], pts[k + 3], ft); } }
+    // ploty overené na fotkách, ktoré v mapových dátach chýbajú (098zz_v01zilinska.js)
+    if (typeof v01ExtraFences === 'function') for (const [ft, pts] of v01ExtraFences()) for (let k = 0; k < pts.length - 2; k += 2) addRun(pts[k], pts[k + 1], pts[k + 2], pts[k + 3], ft);
     let plots = 0;
     for (let i = 0; i < city.n; i++) {
       if (inBaseAbs(city.bx[i],city.bz[i]) || city.cls[i] !== 0 || city.centre.fronts.has(i)) continue;
@@ -245,8 +258,8 @@ class Plots {
         const t = S.t[i], key = t === F_GATE_BARS ? F_BARS : t === F_GATE_WOOD ? F_WOOD : t;
         const b = byT[key] || (byT[key] = { p: [], uv: [], n: [], f: [] });
         const x1 = S.x1[i], z1 = S.z1[i], x2 = S.x2[i], z2 = S.z2[i], L = Math.hypot(x2 - x1, z2 - z1), h = F_H[t];
-        if (key === F_WALL || key === F_HEDGE) {
-          const th = key === F_WALL ? 0.13 : 0.4, ux = (x2 - x1) / L, uz = (z2 - z1) / L, nx = -uz * th, nz = ux * th;
+        if (key === F_WALL || key === F_HEDGE || key === F_PANEL) {
+          const th = key === F_WALL ? 0.13 : key === F_PANEL ? 0.07 : 0.4, ux = (x2 - x1) / L, uz = (z2 - z1) / L, nx = -uz * th, nz = ux * th;
           const q = [[x1 + nx, z1 + nz], [x2 + nx, z2 + nz], [x2 - nx, z2 - nz], [x1 - nx, z1 - nz]];
           const face = (a, bb, y0, y1, nnx, nny, nnz, u0, u1) => { b.p.push(a[0], y0, a[1], bb[0], y0, bb[1], bb[0], y1, bb[1], a[0], y0, a[1], bb[0], y1, bb[1], a[0], y1, a[1]); for (let r = 0; r < 6; r++) { b.n.push(nnx, nny, nnz); b.f.push(i); } b.uv.push(u0, y0 / 2, u1, y0 / 2, u1, y1 / 2, u0, y0 / 2, u1, y1 / 2, u0, y1 / 2); };
           face(q[0], q[1], 0, h, -uz, 0, ux, 0, L / 2); face(q[2], q[3], 0, h, uz, 0, -ux, 0, L / 2);
@@ -269,7 +282,7 @@ class Plots {
         g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
         g.setAttribute('fid', new THREE.Float32BufferAttribute(b.f, 1));
         g.computeBoundingSphere(); freeAfterUpload(g);
-        const m = new THREE.Mesh(g, this.mats[key]); m.receiveShadow = true; m.castShadow = +key === F_WALL || +key === F_HEDGE;
+        const m = new THREE.Mesh(g, this.mats[key]); m.receiveShadow = true; m.castShadow = +key === F_WALL || +key === F_HEDGE || +key === F_PANEL;
         this.group.add(m); this.tiles.push(m);
       }
     }
@@ -437,7 +450,7 @@ class Plots {
   gateOf(i) { const S = this.secs; return S.t[i] === F_GATE_BARS || S.t[i] === F_GATE_WOOD; }
   fit(b, i) {
     const S = this.secs, t = S.t[i], x1 = S.x1[i], z1 = S.z1[i], x2 = S.x2[i], z2 = S.z2[i], L = Math.hypot(x2 - x1, z2 - z1), h = F_H[t];
-    const sh = b.shapes[0]; sh.halfExtents.set(L / 2, h / 2, t === F_HEDGE ? 0.4 : t === F_WALL ? 0.14 : 0.08);
+    const sh = b.shapes[0]; sh.halfExtents.set(L / 2, h / 2, t === F_HEDGE ? 0.4 : t === F_WALL || t === F_PANEL ? 0.14 : 0.08);
     refitStaticBox(sh); b.updateBoundingRadius();
     b.position.set(game.world.localX((x1 + x2) / 2), h / 2, game.world.localZ((z1 + z2) / 2));
     b.quaternion.setFromEuler(0, -Math.atan2(z2 - z1, x2 - x1), 0);
