@@ -51,6 +51,17 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
 
 ## Aktuálne rozšírenia
 
+- **Tank: fyzika pásov a periskop (december 2026).** `Tank.fixedUpdate` v `06_vehicles.js` nepoužíva trenie cannon-es (trup sa zeme nedotýka),
+  pásy sú 12 lúčov s pružinou a vlastnou pozdĺžnou/bočnou silou. Kĺzanie spôsobovali: bočná sila orezaná na 0,42·N, rozdiel pásov nezávislý od rýchlosti
+  (zákruta žiadala ~8,5 m/s², pásy dali ~4), dobeh rampou 2 m/s² a len rýchlostný tlmič na svahu. Teraz: bočné vedenie podľa bočnej rýchlosti ťažiska
+  (`-vlB·m/12·24`, μ 0,9 – nebráni otáčaniu, ktoré riadia pásy), rozdiel pásov `min(0,8; 5,8/|v|)`, rozjazd 1,6 m/s², brzdenie prevodovkou 5,5 m/s²,
+  statické držanie integrálom posunu (`holdF`, `holdL`). Merania pred/po: sklz v zákrute 41,5 % → 1,2 %, dobeh 7,4 s/57 m → 2,7 s/21 m,
+  svah 20° za 5 s 1,2/2,3 m → 0,11 m. Streľba: `fillPlayerCtrl` (10_game.js) pridá pre tank ľavé tlačidlo k Space; pravé tlačidlo = periskop
+  (`cameraRig.mode === 'scope'`, `cameraRig.scope`, FOV 14°, kamera na veži, mierenie × FOV/70), prekrytie `HUD.drawTankScope`.
+  Veža počíta balistickú eleváciu z ústia hlavne, granát dopadne do bodu mierenia (test: 0,1 m na 190 m). Test `dev/test/tank-handling.js`
+  (`MEASURE=1` len vypíše čísla, `SHOTS=priečinok/` uloží zábery kamery a periskopu; zábery sú v `referencie/tank_*.jpg`).
+  `098z_perf.js`: vozidlo hráča skryté skôr z diaľky (`_fcHid`, napr. po teleporte či respawne) sa znova zobrazí – predtým ostalo neviditeľné.
+
 - **Voľné odbočky vo V01.** `098s_clearance.js` koriguje vybrané obslužné príjazdy podľa pôvodných súradníc ešte pred vytvorením uzlov a GPS.
   Dočasný index `city.roadSpace` zahŕňa jazdné pásy, polkruhové ukončenia, oblúky križovatiek a parkovacie zálivy.
   Pri osádzaní objektu kontroluj celý pôdorys funkciou `blocked`, dlhé ploty rozdeľ cez `outside`. Index sa po `initTown` uvoľní.

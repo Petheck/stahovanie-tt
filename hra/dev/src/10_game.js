@@ -91,6 +91,15 @@ class CameraRig {
       cam.quaternion.copy(v.renderQuat).multiply(_q1.setFromEuler(_e1.set(this.flPitch, this.flYaw, 0, 'YXZ')));
       cam.up.set(0, 1, 0).applyQuaternion(v.renderQuat);
       targetFov = 75; cam.near = 0.1;
+    } else if (v.type === 'tank' && !v.destroyed && inp.btn(2)) {
+      // periskop / zameriavací ďalekohľad: priblíženie 5×, mierenie myšou úmerne priblíženiu
+      this.mode = 'scope';
+      const z = this.fov / 70;
+      this.yaw -= mouseDX * z; this.pitch = clamp(this.pitch - mouseDY * z + kick * 0.3, -0.35, 0.45);
+      const sight = _v2.set(0.62, 1.3, -1.1); v.turret.localToWorld(sight);
+      const f = _v3.set(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch));
+      cam.position.copy(sight); cam.up.set(0, 1, 0); cam.lookAt(_v5.copy(sight).add(f));
+      targetFov = 14; cam.near = 0.6;
     } else {
       // pozemné vozidlá a vrtuľníky – orbit okolo vozidla
       this.mode = 'chase';
@@ -128,6 +137,7 @@ class CameraRig {
     const hit = physRay(from, to, MASK_SHOT, v ? v.body : null, v && v.cargo ? v.cargo.body : null);
     if (hit && hit.dist > 2) this.aimPoint.copy(hit.point); else this.aimPoint.copy(to);
   }
+  get scope() { return this.mode === 'scope'; }
   updateFreelook(dt, active, dx, dy) {
     if (active) { this.flYaw = clamp(this.flYaw - dx, -2.6, 2.6); this.flPitch = clamp(this.flPitch - dy, -1.2, 1.2); }
     else { this.flYaw = smooth(this.flYaw, 0, 4, dt); this.flPitch = smooth(this.flPitch, 0, 4, dt); }
@@ -229,7 +239,7 @@ class HUD {
     for (const m of game.projectiles.missiles) if (m.target && (m.target === v || m.target === p) && !m.dead) incoming = true;
     if (v && !v.destroyed) {
       if (v.type === 'jet') lockState = this.drawJetHUD(ctx, v, W, H);
-      else if (v.type === 'tank') this.drawTankHUD(ctx, v);
+      else if (v.type === 'tank') { if (game.cameraRig.scope) this.drawTankScope(ctx, v, W, H); else this.drawTankHUD(ctx, v); }
       else if (v.type === 'heli' || v.type === 'attack') {
         this.drawHeliHUD(ctx,v,W,H);
         if(v.weaponIndex!==0 && !v.hasGuidance){
@@ -240,8 +250,8 @@ class HUD {
         }
         lockState=this.drawLock(ctx,v);
       }
-      if(v.weapons){
-        // po prepnutí na 1 s obyčajný text pri zameriavači, pri nabíjaní čas pod ním
+      if(v.weapons&&!(v.type==='tank'&&game.cameraRig.scope)){
+        // po prepnutí na 1 s obyčajný text pri zameriavači, pri nabíjaní čas pod ním (v periskope má vlastný údaj)
         const shown=game.time-(v.weaponShownAt??-9), wait=v.reloadLeft;
         ctx.save();ctx.textAlign='center';ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowOffsetX=1;ctx.shadowOffsetY=1;ctx.shadowBlur=0;
         if(shown>=0&&shown<1){
@@ -257,6 +267,43 @@ class HUD {
       if (Math.floor(game.time * 4) % 2 === 0) { ctx.fillStyle = '#ff3b2f'; ctx.font = 'bold 28px Segoe UI, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⚠ RAKETA! [X] RUŠIČKY ⚠', W / 2, H * 0.3); }
     }
     game.audio.setLockTone(lockState, dt);
+  }
+  // periskop tanku: tmavý okraj okolo priezoru, jemný kríž, stupnica vzdialenosti, diaľkomer
+  drawTankScope(ctx, t, W, H) {
+    const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.47, rig = game.cameraRig;
+    ctx.save();
+    ctx.fillStyle = '#050607'; ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(cx, cy, R, 0, Math.PI * 2, true); ctx.fill();
+    const vg = ctx.createRadialGradient(cx, cy, R * 0.72, cx, cy, R); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.85)');
+    ctx.fillStyle = vg; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.9)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+    // pixely na radián pri aktuálnom FOV
+    const k = (H / 2) / Math.tan(game.camera.fov * DEG / 2), mil = k / 1000;
+    const ink = 'rgba(12,14,12,0.92)', glow = 'rgba(235,240,230,0.55)';
+    const line = (x1, y1, x2, y2, w) => { ctx.lineWidth = w + 2; ctx.strokeStyle = glow; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.lineWidth = w; ctx.strokeStyle = ink; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
+    // vodorovná čiara s medzerou a značky po 5 mil
+    line(cx - R * 0.9, cy, cx - 14, cy, 1.6); line(cx + 14, cy, cx + R * 0.9, cy, 1.6);
+    for (let m = 5; m * mil < R * 0.85; m += 5) { const h = m % 10 === 0 ? 9 : 5; line(cx - m * mil, cy - h, cx - m * mil, cy, 1.2); line(cx + m * mil, cy - h, cx + m * mil, cy, 1.2); }
+    // stredová krokva
+    line(cx - 9, cy + 9, cx, cy, 1.6); line(cx, cy, cx + 9, cy + 9, 1.6);
+    line(cx, cy + 16, cx, cy + R * 0.9, 1.4);
+    // stupnica vzdialenosti: pokles granátu bez korekcie pre 400–2000 m (stovky metrov)
+    ctx.font = '12px Consolas, monospace'; ctx.textAlign = 'left';
+    for (const r of [400, 800, 1200, 1600, 2000]) {
+      const drop = Math.asin(Math.min(1, GRAVITY * r / (TANK_SHELL_SPEED * TANK_SHELL_SPEED))) / 2, y = cy + Math.tan(drop) * k;
+      if (y > cy + R * 0.85) break;
+      line(cx - 7, y, cx + 7, y, 1.2); ctx.fillStyle = glow; ctx.fillText(String(r / 100), cx + 11, y + 4); ctx.fillStyle = ink; ctx.fillText(String(r / 100), cx + 10, y + 3);
+    }
+    // diaľkomer a stav nabitia
+    const dist = rig.aimPoint.distanceTo(game.camera.position), ready = t.weaponIndex !== 1 || t.reload <= 0;
+    ctx.font = 'bold 15px Consolas, monospace'; ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(cx - 62, cy + R * 0.62 - 15, 124, 42);
+    ctx.fillStyle = '#e8ede4'; ctx.fillText(`${Math.round(dist)} m`, cx, cy + R * 0.62 + 2);
+    ctx.font = '12px Consolas, monospace'; ctx.fillStyle = ready ? '#9fe8a8' : '#ffcd70';
+    ctx.fillText(t.weaponIndex === 1 ? (ready ? 'KANÓN PRIPRAVENÝ' : 'NABÍJAM ' + Math.max(0, t.reload).toFixed(1) + ' s') : 'GUĽOMET', cx, cy + R * 0.62 + 20);
+    // kam práve mieri hlaveň (kým sa veža dotáča)
+    const o = {};
+    if (t.weaponIndex === 1 && t.hasImpact && this.project(t.impact, o) && Math.hypot(o.x - cx, o.y - cy) > 8 && Math.hypot(o.x - cx, o.y - cy) < R) { ctx.strokeStyle = '#ffcd70'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(o.x, o.y, 6, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.restore();
   }
   drawTankHUD(ctx, t) {
     const o = {};
@@ -904,7 +951,8 @@ class Game {
     if(v.weapons){
       if(inp.scrollSteps)v.selectWeapon(inp.scrollSteps);
       // hit zachytí aj krátke stlačenie medzi dvoma snímkami.
-      const trigger=inp.down('Space') || inp.hit('Space');
+      // Tank strieľa aj ľavým tlačidlom; pravé (podržané) je periskop, nie streľba.
+      const trigger=inp.down('Space') || inp.hit('Space') || (v.type==='tank' && (inp.btn(0) || inp.btnHit(0)));
       c.fire=trigger && v.weaponIndex!==0;
       c.fire2=trigger && v.weaponIndex===0;
       c.brake=c.handbrake=inp.down('KeyR');

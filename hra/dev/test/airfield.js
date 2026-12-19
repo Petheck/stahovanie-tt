@@ -69,7 +69,7 @@ async function exerciseAirfield() {
   const climb=j.body.position.y,flightX=g.world.absX(j.body.position.x);
   hit('F');place(-1356,118);hit('F');
   check(player.inVehicle===tank,'nástup do prvého tanku');
-  step(124,'KeyW');
+  step(150,'KeyW'); // ťažký tank sa rozbieha pomalšie (~1,6 m/s²)
   const tankX=g.world.absX(tank.body.position.x);
   check(tankX<-1371 && tank.health===tank.maxHealth,'výjazd tanku z garáže '+tankX);
   const count=g.scene.children.length;

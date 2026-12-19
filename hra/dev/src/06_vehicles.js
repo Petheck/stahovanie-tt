@@ -553,6 +553,7 @@ class Tank extends Vehicle {
     this.turretYaw = 0; this.gunPitch = 0;
     this.reload = 0; this.coaxCooldown = 0;
     this.trackL = 0; this.trackR = 0; // cieľové rýchlosti pásov (s rampou)
+    this.holdF = 0; this.holdL = 0; // statické držanie na svahu
     this.trackSpeedL = 0; this.trackSpeedR = 0; this.trackOffL = 0; this.trackOffR = 0;
     this.rays = [];
     for (const s of [-1, 1]) for (let i = 0; i < 6; i++) this.rays.push({ x: s * 1.45, z: -3.1 + i * 1.24, side: s, comp: 0, contact: false });
@@ -583,12 +584,14 @@ class Tank extends Vehicle {
     const thr = powered ? clamp(c.throttle, -1, 1) : 0;
     const st = powered ? clamp(c.steer, -1, 1) * (thr < 0 ? -1 : 1) : 0;
     // Rozdiel otáčok pásov vznikne hneď, aj pri rozjazde na plný plyn.
+    // Ťažký tank: rozjazd ~1,6 m/s², bez plynu brzdí prevodovka ~5,5 m/s², brzda (R) 7 m/s².
     const mean = (this.trackL + this.trackR) * .5;
     const target = thr * (thr >= 0 ? 15 : 5.5);
-    const rate = !powered ? 8 : !thr ? 2 : mean * thr < 0 ? 6 : 2.6;
+    const rate = !powered ? 7 : !thr ? 5.5 : mean * thr < 0 ? 6 : 1.6;
     const drive = approach(mean, target, dt * rate);
-    const turn = st * (1.35 - .035 * Math.abs(drive));
-    const diff = approach((this.trackL - this.trackR) * .5, turn, dt * 5);
+    // Rozdiel pásov obmedzený tak, aby bočné zrýchlenie v oblúku neprekročilo ~4 m/s² (pásy ho udržia bez šmyku).
+    const turn = st * Math.min(0.8, 5.8 / Math.max(0.1, Math.abs(drive))); // na mieste ~32°/s
+    const diff0 = (this.trackL - this.trackR) * .5, diff = approach(diff0, turn, dt * (Math.abs(turn) < Math.abs(diff0) ? 10 : 5));
     this.trackL = drive + diff;
     this.trackR = drive - diff;
     const up = _tkU.set(0, 1, 0); q.vmult(up, up);
@@ -596,6 +599,10 @@ class Tank extends Vehicle {
     const right = _tkRt.set(1, 0, 0); q.vmult(right, right);
     let contacts = 0;
     const rest = 0.95;
+    // Statické držanie (stojaci tank na svahu): integrál posunu pozdĺž aj naprieč pásov, pri jazde sa vynuluje.
+    const vNow = b.velocity, vfB = vNow.dot(fwd), vlB = vNow.dot(right);
+    const holding = Math.abs(drive) < 0.05 && Math.abs(diff) < 0.05 && Math.abs(vfB) < 1.2;
+    if (holding) { this.holdF = (this.holdF || 0) + vfB * dt; this.holdL = (this.holdL || 0) + vlB * dt; } else { this.holdF = 0; this.holdL = 0; }
     const wp = _tkW, rel = _tkR, pv = _tkV, F = _tkF;
     for (const r of this.rays) {
       const lp = _tkL.set(r.x, 0, r.z);
@@ -617,13 +624,15 @@ class Tank extends Vehicle {
       r.comp = comp;
       const N = fs;
       // trakcia pásov
-      const vf = pv.dot(fwd), vl = pv.dot(right);
+      const vf = pv.dot(fwd);
       const target = r.side < 0 ? this.trackL : this.trackR;
       const brake = this.driver ? 0 : 1;
-      let fl = (brake ? -vf : (target - vf)) * mShare * 14;
+      let fl = (brake ? -vf : (target - vf)) * mShare * 14 - this.holdF * mShare * 30;
       fl = clamp(fl, -1.0 * N, 1.0 * N);
-      let fa = -vl * mShare * 7;
-      fa = clamp(fa, -0.42 * N, 0.42 * N);
+      // Pás sa do strany nešmýka: tuhé bočné vedenie, trenie ~0,9 (predtým 0,42 → kĺzanie ako na ľade).
+      // bočná rýchlosť ťažiska (nie bodu pásu) → brzdí šmyk do strany, ale nebráni otáčaniu, ktoré riadia pásy
+      let fa = -vlB * mShare * 24 - this.holdL * mShare * 30;
+      fa = clamp(fa, -0.9 * N, 0.9 * N);
       F.set(up.x * fs + fwd.x * fl + right.x * fa, up.y * fs + fwd.y * fl + right.y * fa, up.z * fs + fwd.z * fl + right.z * fa);
       b.applyForce(F, rel);
     }
@@ -653,7 +662,14 @@ class Tank extends Vehicle {
     if (this.driver && c.hasAim) {
       const inv = _q1.copy(this.renderQuat).invert();
       const tp = this.turret.getWorldPosition(_v1); tp.y += 0.45;
-      const d = _v2.subVectors(c.aimPoint, tp).applyQuaternion(inv);
+      // balistika: elevácia, pri ktorej granát (185 m/s, gravitácia) dopadne presne do bodu mierenia
+      const mz = this.muzzle.getWorldPosition(_v4), d = _v2.subVectors(c.aimPoint, mz), xh = Math.hypot(d.x, d.z);
+      if (xh > 1) {
+        const V2 = TANK_SHELL_SPEED * TANK_SHELL_SPEED, disc = V2 * V2 - GRAVITY * (GRAVITY * xh * xh + 2 * d.y * V2);
+        const th = disc > 0 ? Math.atan((V2 - Math.sqrt(disc)) / (GRAVITY * xh)) : Math.PI / 4;
+        d.set(d.x / xh * Math.cos(th), Math.sin(th), d.z / xh * Math.cos(th));
+      }
+      d.applyQuaternion(inv);
       const ty = Math.atan2(-d.x, -d.z);
       const dy = wrapAngle(ty - this.turretYaw);
       this.turretYaw = wrapAngle(this.turretYaw + clamp(dy, -30 * DEG * dt, 30 * DEG * dt));
@@ -736,7 +752,7 @@ class Tank extends Vehicle {
     s += `<br>Veža: ${Math.round(((-this.turretYaw / DEG) % 360 + 360) % 360)}° &nbsp; Elevácia: ${(this.gunPitch / DEG).toFixed(1)}°`;
     return s;
   }
-  onRespawn() { this.turretYaw = 0; this.gunPitch = 0; this.trackL = this.trackR = 0; }
+  onRespawn() { this.turretYaw = 0; this.gunPitch = 0; this.trackL = this.trackR = 0; this.holdF = this.holdL = 0; }
 }
 const TANK_SHELL_SPEED = 185;
 const _tkW = new CANNON.Vec3(), _tkR = new CANNON.Vec3(), _tkV = new CANNON.Vec3(), _tkF = new CANNON.Vec3();
