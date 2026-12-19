@@ -248,8 +248,14 @@ otáčanie vrtuľníka.
   Magnet zachytáva neobsadené autá do 2,8 t. **J** predlžuje lano, **K** ho skracuje.
   Maximálna dĺžka je 22 m. Ďalšie **T** odpojí náklad. Pri prudkom preťažení môže odpadnúť.
 
-Test `node test/airfield.js` v priečinku `dev` preverí hliadku, rolovanie, vzlet troch typov
-strojov, manipuláciu s autom a modely vzdialených pilotov v prehliadači.
+Zábery rýchlomera v rozlíšení 1920 × 1080 sú [v aute](dev/merania/rychlomer-auto.jpg)
+a [pri vzlete Sokola](dev/merania/rychlomer-sokol.jpg).
+
+V priečinku `dev` spusti `node test/airfield.js` na kontrolu rolovania, vzletu troch typov
+strojov, manipulácie s autom a modelov vzdialených pilotov. Test `node test/flight-controls.js`
+overí kombinované vstupy, zatáčanie, cúvanie, brzdenie a pristátie vrtuľníkov.
+Oba testy zachovávajú hranicu V01. Samostatné merania `jet.js` a `jet2.js` ju počas
+dlhých manévrov dočasne vypínajú a pred pristátím ju obnovia.
 
 ## Poznámky k ovládaniu
 - Namiesto **Ctrl** funguje všade aj **C** – Ctrl+W by v prehliadači zatvorilo kartu

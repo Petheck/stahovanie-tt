@@ -209,7 +209,9 @@ class Jet extends Vehicle {
       const comp = g.len - hit.dist;
       _cr.set(_cw.x - b.position.x, _cw.y - b.position.y, _cw.z - b.position.z);
       b.getVelocityAtWorldPoint(_cw, _cpv);
-      const vUp = _cpv.dot(up);
+      // Náraz a tlmenie závisia od približovania k povrchu. Pri zdvihnutom
+      // nose by os trupu započítala do nárazu aj rýchlosť pozdĺž dráhy.
+      const vUp = _cpv.dot(hit.normal);
       // tvrdé pristátie
       if (g.prevComp === 0 && vUp < -4.2 && !this.destroyed) hardHit = Math.max(hardHit, -vUp);
       let fs = g.k * comp - g.c * vUp;
