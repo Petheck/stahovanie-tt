@@ -50,7 +50,7 @@ class CrashWorld {
         const v=car.body.velocity;
         v.x=x*.7; v.z=z*.7;
       }
-      game.audio.impact(car.renderPos,true);
+      game.audio.crash(car.renderPos,.6);
     }
     game.lifeT=0;
     this.pending.length=0;

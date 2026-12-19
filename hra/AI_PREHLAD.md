@@ -67,6 +67,11 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
 
 ## Aktuálne rozšírenia
 
+- **Zvuky zo súborov (december 2026).** `hra/zvuky/` (MP3 jednorazové zvuky, WAV slučky motorov; zdroj a úseky v `zvuky/ZDROJE.md`).
+  `098zz_sounds.js` obaľuje `AudioManager`: `loadSamples` (fetch + `decodeAudioData`, preskočí ticho na začiatku), `playSample`,
+  `shot`/`explosion` zo súborov, nové `launch` (rakety, predtým `whoosh`) a `crash` (nárazy vozidiel, predtým `impact`), motory auta a tanku
+  ako slučka s `playbackRate` podľa otáčok. Bez súborov (file://, chyba siete) ostáva pôvodná syntéza. Test `dev/test/sounds.js` cez HTTP.
+
 - **Štart a minimapa (december 2026).** `DISTRICT_SPAWN` (098zz_district.js) = chodník A. Hlinku (-3418,6, -151,1), pohľad na vstupný nápis
   AS PIEŠČANY (`signQuad 'asp'` v rámci B, s = −1,35, d = 41,12, smer +d); kamera = `DISTRICT_SPAWN[2] + 1,28`. Značka severu „S“ na minimape vypnutá.
 

@@ -162,7 +162,7 @@ class Vehicle {
       this.impactSource = null;
       if (!this.destroyed) {
         if (this.type !== 'car') this.damage(Math.pow(v - this.crashThreshold, 1.5) * this.crashFactor, src, 'neutral');
-        game.audio.impact(this.renderPos, true);
+        game.audio.crash(this.renderPos, v / this.crashThreshold);
         if (this.type !== 'car' && v > this.crashThreshold * 2) game.effects.shakeAt(this.renderPos, 0.3);
       }
     }

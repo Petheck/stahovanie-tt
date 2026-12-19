@@ -411,7 +411,7 @@ class Helicopter extends Aircraft {
       applySpread(dir, (this.ai ? this.ai.spread * 0.5 : 0.6) * DEG);
       game.projectiles.spawn('rocket', p, dir.multiplyScalar(230).add(tv(this.body.velocity, _v3)), { damage: 200, radius: 7, impulse: 14000, size: 0.9, team: this.team, owner: this.driver, ownerBody: this.body, grav: 0.12, life: 7, tracer: false });
       game.effects.flash(p, _v4.set(0, 0, -1).applyQuaternion(this.renderQuat), 1);
-      game.audio.whoosh(p, 0.9, 0.7);
+      game.audio.launch(p, 0.9, 0.7);
     }
     if (this.driver === game.player) game.wanted.onPlayerShot(this.renderPos);
   }

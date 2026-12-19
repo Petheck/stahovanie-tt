@@ -284,6 +284,8 @@ dlhých manévrov dočasne vypínajú a pred pristátím ju obnovia.
   na mieste sa otáča ~28°/s, po pustení plynu zastaví z plnej rýchlosti za ~3 s a na svahu stojí.
 - Všetky vozidlá s kolesami (autá, džíp, autobus, podvozok stíhačky) brzdia o 40 % kratšie, z 100 km/h auto zastaví na ~25 m (`node test/brake.js`).
 - Autá majú o 35 % väčšiu priľnavosť pneumatík a zatáčajú ostrejšie, bez prevracania (`node test/car-grip.js`).
+- Výstrely, výbuchy, rakety, nárazy a motory áut a tanku hrajú skutočné nahrávky z `zvuky/` (zoznam v `zvuky/ZDROJE.md`).
+  Keď sa hra otvorí priamo zo súboru (file://), zvuky sa nenačítajú a ostanú syntetické.
 - `node test/armament.js` v priečinku `dev` overí výber zbraní, kameru a streľbu. `node test/tank-handling.js` zmeria sklz, dobeh, svah a streľbu tanku.
 
 ## Pieščany City – Balanced

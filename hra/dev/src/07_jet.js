@@ -41,7 +41,7 @@ class Aircraft extends Vehicle {
       const velocity=this.sightPoint(_v2).sub(p).setLength(520);
       game.projectiles.spawn('rocket',p,velocity,{damage:200,radius:7,impulse:14000,size:.9,
         team:this.team,owner:this.driver,ownerBody:this.body,grav:0,life:7,tracer:false});
-      game.audio.whoosh(p,1.6,1);
+      game.audio.launch(p,1.6,1);
       if(this.driver===game.player)game.wanted.onPlayerShot(p);
       return;
     }

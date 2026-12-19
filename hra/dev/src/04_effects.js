@@ -430,7 +430,7 @@ class Projectiles {
   fireMissile(pos, vel, target, team, owner, ownerBody) {
     const m = new Missile(pos, vel, target, team, owner, ownerBody);
     this.missiles.push(m);
-    game.audio.whoosh(pos, 1.6, 1);
+    game.audio.launch(pos, 1.6, 1);
     return m;
   }
   dropFlare(pos, vel, team) {
