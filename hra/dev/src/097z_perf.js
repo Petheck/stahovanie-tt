@@ -203,7 +203,16 @@ class ContactSolver extends CANNON.GSSolver {
     const list=this.view.bodies, tick=++this.stepId, key=this.stamp;
     list.length=0;
     for (let i=0; i<this.equations.length; i++) {
-      const {bi,bj}=this.equations[i];
+      const eq=this.equations[i], {bi,bj}=eq;
+      // Cannon 0.20 nastaví pri tvorbe kontaktu medze trenia v N (μ·m·g),
+      // GSSolver ich použije na impulz. Pri škrtnutí podvozka o zem by
+      // jediný bod ubrzdil až 5,4 m/s za krok a preklopil auto cez hranu.
+      if (eq instanceof CANNON.FrictionEquation &&
+          ((bi.material?.name==='ground' && bj.userData?.entity?.type==='car') ||
+           (bj.material?.name==='ground' && bi.userData?.entity?.type==='car'))) {
+        eq.minForce *= dt;
+        eq.maxForce *= dt;
+      }
       if (bi[key]!==tick) { bi[key]=tick; list.push(bi); }
       if (bj[key]!==tick) { bj[key]=tick; list.push(bj); }
     }

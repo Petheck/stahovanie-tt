@@ -65,7 +65,11 @@ class Vehicle {
     if (this.destroyed) return;
     const v = Math.abs(e.contact.getImpactVelocityAlongNormal());
     if (this.type === 'car') {
-      if (v > 1 && Math.abs(e.contact.ni?.y ?? 0) < .75) this.vehicle.settleTime = .35;
+      if (v > 1 && e.contact.ni && Math.abs(e.contact.ni.y) < .75) {
+        // Stabilizácia nárazníka nesmie zastaviť prevrátenie po tvrdom bočnom náraze.
+        this.body.vectorToLocalFrame(e.contact.ni, _c1);
+        if (v < 20 || Math.abs(_c1.z) >= Math.abs(_c1.x)) this.vehicle.settleTime = .35;
+      }
       if (game.crash?.hit(e.body?.userData?.ci, this, v)) return;
     }
     if (this.collideCooldown > 0) return;
@@ -251,6 +255,20 @@ const bumperFrom = new CANNON.Vec3(), bumperTo = new CANNON.Vec3();
 const bumperHit = new CANNON.RaycastResult();
 const bumperFilter = {collisionFilterMask: CG.STATIC, skipBackfaces: true};
 class RoadVehicle extends CANNON.RaycastVehicle {
+  castRay(wheel) {
+    const depth = super.castRay(wheel), hit = wheel.raycastResult;
+    if (!hit.body || hit.hitNormalWorld.y >= .5) return depth;
+    // Naklonený lúč môže zasiahnuť zvislý bok obrubníka. Na takej ploche
+    // by Cannon použil až 10× silu pružiny a preniesol bočné trenie nahor.
+    // Rovnaký stav ako pri lúči bez opory. Kontakt karosérie ostáva aktívny.
+    wheel.isInContact = false;
+    hit.reset();
+    wheel.suspensionLength = wheel.suspensionRestLength;
+    wheel.suspensionRelativeVelocity = 0;
+    wheel.clippedInvContactDotSuspension = 1;
+    wheel.directionWorld.scale(-1, hit.hitNormalWorld);
+    return -1;
+  }
   // Pri rýchlosti 45 m/s prejde auto za krok 75 cm. Ak už predok prenikol
   // hlbšie než je výška prekážky, Cannon ho môže vytlačiť nahor namiesto späť.
   // Obmedz iba posun kolmo do steny na vzdialenosť po skutočný kontakt.
@@ -310,7 +328,7 @@ class Car extends Vehicle {
     if (sedan) { this.gears = [3.2, 2.1, 1.45, 1.08, 0.82]; this.hookY = 0.9; this.aimOffsetY = 0.2; this.smokeY = 0.5; }
     if (bus) { this.gears = [3.4, 2.0, 1.35, 1.0, 0.75]; this.finalDrive = 12.4; this.wheelR = 0.5; this.hookY = 3.2; this.aimOffsetY = 1.2; this.smokeY = 1.6; this.crashThreshold = 12;
       this.exitOffsets = [new THREE.Vector3(2.3, 0, -4.9), new THREE.Vector3(-2.3, 0, -4.9), new THREE.Vector3(0, 0, 7.4), new THREE.Vector3(0, 3.6, 0)]; }
-    this.gripF = 1.6; this.gripR = 1.5; this.gripHB = 0.95; this.rollBase = 0.25; this.rollSlope = 0.5; this.steerK = 10; this.hbYaw = 0.28;
+    this.gripF = 1.6; this.gripR = 1.5; this.drifting = false; this.rollBase = 0.25; this.steerK = 10;
     // realistické jazdné vlastnosti: osobné auto ~10 s na 100 km/h, max ~180 km/h; džíp pomalší
     this.torqueK = bus ? 0.52 : sedan ? 0.4 : 0.42; this.cdA = bus ? 4.6 : sedan ? 0.72 : 1.15; this.brakeHold = 0; this.rearGrip = this.gripR;
     this.gunYaw = 0; this.gunPitch = 0; this.gunCooldown = 0;
@@ -350,8 +368,10 @@ class Car extends Vehicle {
     const veh = new RoadVehicle({ chassisBody: body, indexRightAxis: 0, indexUpAxis: 1, indexForwardAxis: 2 });
     veh.updateWheelTransform=wheelTransform;
     body.getVelocityAtWorldPoint=velocityAtPoint;
+    // Rameno bočnej sily závisí od výšky auta. Rýchlosť už vstupuje
+    // do sily pneumatík, ďalšie zväčšenie ramena odľahčovalo vnútorné kolesá.
     const wo = { radius: this.wheelR, directionLocal: new CANNON.Vec3(0, -1, 0), suspensionStiffness: 34, suspensionRestLength: 0.42,
-      frictionSlip: 2.6, dampingRelaxation: 2.4, dampingCompression: 4.4, maxSuspensionForce: 200000, rollInfluence: 0.45,
+      frictionSlip: 2.6, dampingRelaxation: 2.4, dampingCompression: 4.4, maxSuspensionForce: 200000, rollInfluence: this.rollBase,
       axleLocal: new CANNON.Vec3(-1, 0, 0), chassisConnectionPointLocal: new CANNON.Vec3(), maxSuspensionTravel: 0.32,
       customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true };
     for (const [x, z, radius] of (spec ? spec.wheels : bus ? [[-1.0, -2.7], [1.0, -2.7], [-1.0, 2.75], [1.0, 2.75]] : [[-0.86, -1.32], [0.86, -1.32], [-0.86, 1.32], [0.86, 1.32]])) {
@@ -401,9 +421,22 @@ class Car extends Vehicle {
     // aerodynamický odpor a valivý odpor
     const v = b.velocity, sp = v.length();
     if (sp > 0.5) { const k = 0.5 * 1.2 * this.cdA * sp + 0.015 * b.mass * GRAVITY / sp; b.applyForce(_c2.set(-v.x * k, -v.y * k * 0.2, -v.z * k)); }
-    // riadenie – uhol klesá s rýchlosťou
-    const maxSteer = 0.58 / (1 + absV / this.steerK);
-    this.steerVal = approach(this.steerVal, -c.steer * maxSteer, dt * (Math.abs(c.steer) > 0.01 ? 2.2 : 3.5));
+    // Po ručnej sleduj uhol medzi smerom jazdy a pozdĺžnou osou auta.
+    // Pri kontre potrebuje vodič väčší rejd aj vo vysokej rýchlosti.
+    const hb = !!(c.handbrake && this.driver);
+    let slip = 0;
+    if ((hb || this.drifting) && this.driver && !this.isBus && vf > 4) {
+      b.vectorToLocalFrame(v, _c2);
+      slip = Math.atan2(_c2.x, vf);
+    }
+    this.drifting = !this.isBus && vf > 4 && (hb || Math.abs(slip) > .035);
+    const slide = clamp((Math.abs(slip) - .04) / .28, 0, 1);
+    const counter = !hb && slip * c.steer > .045;
+    // Predstih 120 ms pri rotácii, pri vyrovnávaní rejd plynule klesá.
+    const maxSteer = counter ? clamp(Math.abs(slip) + c.steer*b.angularVelocity.y*.12, .04, .58)
+                             : .58 / (1 + absV / this.steerK);
+    const steerRate = counter ? 4 : Math.abs(c.steer) > .01 ? 2.2 : 3.5;
+    this.steerVal = approach(this.steerVal, -c.steer * maxSteer, dt * steerRate);
     veh.setSteeringValue(this.steerVal, 0); veh.setSteeringValue(this.steerVal, 1);
     // pohon 4×4 (35/65)
     // cannon: kladná sila tlačí vozidlo v smere -Z pri našej orientácii osí → znamienko
@@ -413,7 +446,6 @@ class Car extends Vehicle {
     const fr = spec ? spec.front : this.isBus ? 0 : 0.35;
     veh.applyEngineForce(F * fr / 2, 0); veh.applyEngineForce(F * fr / 2, 1);
     veh.applyEngineForce(F * (1 - fr) / 2, 2); veh.applyEngineForce(F * (1 - fr) / 2, 3);
-    const hb = c.handbrake && this.driver;
     // Brzdenie motorom po pustení plynu v oboch smeroch. Cannon očakáva
     // maximálny impulz na koleso a aplikuje ho iba pri kontakte s vozovkou.
     if (this.driver && !this.isBus && !hb && Math.abs(thr) <= .05) {
@@ -423,17 +455,16 @@ class Car extends Vehicle {
     for (let i = 0; i < 4; i++) veh.setBrake(brake, i);
     if (!this.driver) for (let i = 0; i < 4; i++) veh.setBrake(18, i);
     if (hb) { veh.setBrake(14, 2); veh.setBrake(14, 3); veh.applyEngineForce(0, 2); veh.applyEngineForce(0, 3); }
-    veh.wheelInfos[0].frictionSlip = veh.wheelInfos[1].frictionSlip = this.gripF;
-    // ručná brzda uvoľní zadok (šmyk), plyn v zákrute udrží drift; priľnavosť sa vracia postupne
-    const powerSlide = thr > 0.8 && Math.abs(c.steer) > 0.5 && absV > 9 && this.driver;
-    const rgT = hb ? this.gripHB : powerSlide ? this.gripR * 0.78 : this.gripR;
-    this.rearGrip = approach(this.rearGrip, rgT, dt * (rgT < this.rearGrip ? 6 : 1.6));
+    // Pri veľkom uhle šmyku predok postupne stráca bočné vedenie.
+    // Plyn s kontrou vráti záber zadnej náprave. Rotáciu vytvárajú len
+    // pneumatiky v kontakte s vozovkou, bez prídavného momentu na karosérii.
+    veh.wheelInfos[0].frictionSlip = veh.wheelInfos[1].frictionSlip = this.gripF * (1 - .46*slide);
+    const powerSlide = !counter && thr > .8 && Math.abs(c.steer) > .5 && absV > 9 && this.driver;
+    const handGrip = this.drifting ? .8 + .5*slide : .95;
+    const targetGrip = hb ? handGrip : powerSlide ? this.gripR * .78 : this.gripR;
+    const recovery = 1.6 + (counter ? 2.4*Math.max(thr, 0) : 0);
+    this.rearGrip = approach(this.rearGrip, targetGrip, dt * (targetGrip < this.rearGrip ? 6 : recovery));
     veh.wheelInfos[2].frictionSlip = veh.wheelInfos[3].frictionSlip = this.rearGrip;
-    // stabilita klesá s rýchlosťou – pri prudkej zákrute vo vysokej rýchlosti sa džíp môže prevrátiť
-    const ri = this.rollBase + this.rollSlope * clamp((absV - 16) / 14, 0, 1);
-    for (const w of veh.wheelInfos) w.rollInfluence = ri;
-    // pomoc pri šmyku s ručnou brzdou
-    if (hb && absV > 6) { _c3.set(0, 1, 0); q.vmult(_c3, _c3); const k = -c.steer * this.hbYaw * b.mass * Math.min(1, absV / 15); b.torque.x += _c3.x * k; b.torque.y += _c3.y * k; b.torque.z += _c3.z * k; }
     // prevrátenie
     if (this.isFlipped() && sp < 4) this.flipTimer += dt; else this.flipTimer = 0;
     veh.sweepBumper(dt, vf);
@@ -522,6 +553,7 @@ class Tank extends Vehicle {
     this.turretYaw = 0; this.gunPitch = 0;
     this.reload = 0; this.coaxCooldown = 0;
     this.trackL = 0; this.trackR = 0; // cieľové rýchlosti pásov (s rampou)
+    this.holdF = 0; this.holdL = 0; // statické držanie na svahu
     this.trackSpeedL = 0; this.trackSpeedR = 0; this.trackOffL = 0; this.trackOffR = 0;
     this.rays = [];
     for (const s of [-1, 1]) for (let i = 0; i < 6; i++) this.rays.push({ x: s * 1.45, z: -3.1 + i * 1.24, side: s, comp: 0, contact: false });
@@ -552,12 +584,14 @@ class Tank extends Vehicle {
     const thr = powered ? clamp(c.throttle, -1, 1) : 0;
     const st = powered ? clamp(c.steer, -1, 1) * (thr < 0 ? -1 : 1) : 0;
     // Rozdiel otáčok pásov vznikne hneď, aj pri rozjazde na plný plyn.
+    // Ťažký tank: rozjazd ~1,6 m/s², bez plynu brzdí prevodovka ~5,5 m/s², brzda (R) 7 m/s².
     const mean = (this.trackL + this.trackR) * .5;
     const target = thr * (thr >= 0 ? 15 : 5.5);
-    const rate = !powered ? 8 : !thr ? 2 : mean * thr < 0 ? 6 : 2.6;
+    const rate = !powered ? 7 : !thr ? 5.5 : mean * thr < 0 ? 6 : 1.6;
     const drive = approach(mean, target, dt * rate);
-    const turn = st * (1.35 - .035 * Math.abs(drive));
-    const diff = approach((this.trackL - this.trackR) * .5, turn, dt * 5);
+    // Rozdiel pásov obmedzený tak, aby bočné zrýchlenie v oblúku neprekročilo ~4 m/s² (pásy ho udržia bez šmyku).
+    const turn = st * Math.min(0.8, 5.8 / Math.max(0.1, Math.abs(drive))); // na mieste ~32°/s
+    const diff0 = (this.trackL - this.trackR) * .5, diff = approach(diff0, turn, dt * (Math.abs(turn) < Math.abs(diff0) ? 10 : 5));
     this.trackL = drive + diff;
     this.trackR = drive - diff;
     const up = _tkU.set(0, 1, 0); q.vmult(up, up);
@@ -565,6 +599,10 @@ class Tank extends Vehicle {
     const right = _tkRt.set(1, 0, 0); q.vmult(right, right);
     let contacts = 0;
     const rest = 0.95;
+    // Statické držanie (stojaci tank na svahu): integrál posunu pozdĺž aj naprieč pásov, pri jazde sa vynuluje.
+    const vNow = b.velocity, vfB = vNow.dot(fwd), vlB = vNow.dot(right);
+    const holding = Math.abs(drive) < 0.05 && Math.abs(diff) < 0.05 && Math.abs(vfB) < 1.2;
+    if (holding) { this.holdF = (this.holdF || 0) + vfB * dt; this.holdL = (this.holdL || 0) + vlB * dt; } else { this.holdF = 0; this.holdL = 0; }
     const wp = _tkW, rel = _tkR, pv = _tkV, F = _tkF;
     for (const r of this.rays) {
       const lp = _tkL.set(r.x, 0, r.z);
@@ -586,13 +624,15 @@ class Tank extends Vehicle {
       r.comp = comp;
       const N = fs;
       // trakcia pásov
-      const vf = pv.dot(fwd), vl = pv.dot(right);
+      const vf = pv.dot(fwd);
       const target = r.side < 0 ? this.trackL : this.trackR;
       const brake = this.driver ? 0 : 1;
-      let fl = (brake ? -vf : (target - vf)) * mShare * 14;
+      let fl = (brake ? -vf : (target - vf)) * mShare * 14 - this.holdF * mShare * 30;
       fl = clamp(fl, -1.0 * N, 1.0 * N);
-      let fa = -vl * mShare * 7;
-      fa = clamp(fa, -0.42 * N, 0.42 * N);
+      // Pás sa do strany nešmýka: tuhé bočné vedenie, trenie ~0,9 (predtým 0,42 → kĺzanie ako na ľade).
+      // bočná rýchlosť ťažiska (nie bodu pásu) → brzdí šmyk do strany, ale nebráni otáčaniu, ktoré riadia pásy
+      let fa = -vlB * mShare * 24 - this.holdL * mShare * 30;
+      fa = clamp(fa, -0.9 * N, 0.9 * N);
       F.set(up.x * fs + fwd.x * fl + right.x * fa, up.y * fs + fwd.y * fl + right.y * fa, up.z * fs + fwd.z * fl + right.z * fa);
       b.applyForce(F, rel);
     }
@@ -622,7 +662,14 @@ class Tank extends Vehicle {
     if (this.driver && c.hasAim) {
       const inv = _q1.copy(this.renderQuat).invert();
       const tp = this.turret.getWorldPosition(_v1); tp.y += 0.45;
-      const d = _v2.subVectors(c.aimPoint, tp).applyQuaternion(inv);
+      // balistika: elevácia, pri ktorej granát (185 m/s, gravitácia) dopadne presne do bodu mierenia
+      const mz = this.muzzle.getWorldPosition(_v4), d = _v2.subVectors(c.aimPoint, mz), xh = Math.hypot(d.x, d.z);
+      if (xh > 1) {
+        const V2 = TANK_SHELL_SPEED * TANK_SHELL_SPEED, disc = V2 * V2 - GRAVITY * (GRAVITY * xh * xh + 2 * d.y * V2);
+        const th = disc > 0 ? Math.atan((V2 - Math.sqrt(disc)) / (GRAVITY * xh)) : Math.PI / 4;
+        d.set(d.x / xh * Math.cos(th), Math.sin(th), d.z / xh * Math.cos(th));
+      }
+      d.applyQuaternion(inv);
       const ty = Math.atan2(-d.x, -d.z);
       const dy = wrapAngle(ty - this.turretYaw);
       this.turretYaw = wrapAngle(this.turretYaw + clamp(dy, -30 * DEG * dt, 30 * DEG * dt));
@@ -705,7 +752,7 @@ class Tank extends Vehicle {
     s += `<br>Veža: ${Math.round(((-this.turretYaw / DEG) % 360 + 360) % 360)}° &nbsp; Elevácia: ${(this.gunPitch / DEG).toFixed(1)}°`;
     return s;
   }
-  onRespawn() { this.turretYaw = 0; this.gunPitch = 0; this.trackL = this.trackR = 0; }
+  onRespawn() { this.turretYaw = 0; this.gunPitch = 0; this.trackL = this.trackR = 0; this.holdF = this.holdL = 0; }
 }
 const TANK_SHELL_SPEED = 185;
 const _tkW = new CANNON.Vec3(), _tkR = new CANNON.Vec3(), _tkV = new CANNON.Vec3(), _tkF = new CANNON.Vec3();

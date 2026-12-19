@@ -267,7 +267,12 @@ dlhých manévrov dočasne vypínajú a pred pristátím ju obnovia.
 - **Space** odpáli vybranú zbraň. Pri držaní strieľa guľomet dávkou, rakety majú spoločnú dvojsekundovú prestávku a kanón tanku sa nabíja tri sekundy. Prepnutie zbrane prestávku neskráti.
 - V režime navádzania raketa bez zámku okamžite vyletí podľa zameriavača. Po **ZAMERANÉ** ďalšia raketa sleduje cieľ. Neriadená strela vždy letí podľa značky nosa. Po prepnutí sa názov zbrane na 1 s ukáže obyčajným textom pri zameriavači, čas do ďalšej strely vidíš pod ním.
 - Náboje a rakety sú neobmedzené. Prestávky medzi výstrelmi aj počet tepelných rušičiek zostávajú zachované.
-- `node test/armament.js` v priečinku `dev` overí výber zbraní, kameru a streľbu.
+- **Tank Medveď** strieľa **Space** aj **ľavým tlačidlom myši** (oba rovnako, vybranú zbraň). Podržaním **pravého tlačidla** sa pozeráš periskopom:
+  priblíženie 5× s plynulým prechodom, jemný kríž so stupnicou, diaľkomer a stav nabitia. Myš mieri citlivejšie podľa priblíženia.
+  Veža dopočíta balistiku, takže granát dopadne do stredu kríža. Po pustení pravého tlačidla sa vráti bežná kamera.
+- Tank jazdí ako ťažký pásový stroj: rozjazd ~5 s na 30 km/h, max. ~54 km/h, v zákrute sa nešmýka do strany (pri rýchlosti zatáča v širšom oblúku),
+  na mieste sa otáča ~28°/s, po pustení plynu zastaví z plnej rýchlosti za ~3 s a na svahu stojí.
+- `node test/armament.js` v priečinku `dev` overí výber zbraní, kameru a streľbu. `node test/tank-handling.js` zmeria sklz, dobeh, svah a streľbu tanku.
 
 ## Pieščany City – Balanced
 

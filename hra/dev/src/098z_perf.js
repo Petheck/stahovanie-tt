@@ -58,7 +58,8 @@ Game.prototype.perfCull = function () {
   // vozidlá: ďaleko sa nekreslia (na zemi ~700 m, zo vzduchu po hmlu)
   const lim = air ? fogFar : Math.min(fogFar, 750), lim2 = lim * lim, pv = this.player.inVehicle;
   for (const v of this.vehicles) {
-    if (!v.root || v === pv) continue;
+    if (!v.root) continue;
+    if (v === pv) { if (v._fcHid) { v.root.visible = true; v._fcHid = false; } continue; } // vozidlo hráča skryté ešte z diaľky (teleport, respawn)
     const p = v.body.position, d2 = (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2, far = d2 > lim2;
     if (v.paint && !far){
       // Projekčná veľkosť auta v pixeloch, hysterézia pri hranici LOD.

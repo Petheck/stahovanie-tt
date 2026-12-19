@@ -1,15 +1,16 @@
 // Poradie zodpovedá FLEET_DATA a ID v multiplayeri. Referenčné verzie,
 // približné kg, 0–100 s, km/h, predný podiel pohonu, brzdy m/s², grip, riadenie, CdA.
+// Brzdy na mokrej vozovke vrátane nábehu pedála dávajú približne 40–42 m zo 100 km/h.
 const FLEET = [
-  ['Porsche Cayman GT4', 1340,4.4,295,0,11.3,1.90,11.4,.69],
-  ['Audi A7 55 TFSI', 1815,5.3,250,.4,10.2,1.64,9.7,.62],
-  ['Audi RS Q8', 2315,3.8,250,.4,10.5,1.69,9.3,.96],
-  ['Corvette C7 Stingray', 1539,4.2,290,0,11.1,1.85,11,.68],
-  ['Mercedes-AMG S 63 4MATIC+', 2070,3.5,250,.33,10.4,1.71,9.8,.66],
-  ['Nissan GT-R Nismo', 1703,2.8,315,.4,11.5,1.98,11.1,.60],
-  ['Audi R8 V10 plus', 1580,3.2,330,.3,11.4,1.94,11.5,.71],
+  ['Porsche Cayman GT4', 1340,4.4,295,0,9.9,1.90,11.4,.69],
+  ['Audi A7 55 TFSI', 1815,5.3,250,.4,9.6,1.64,9.7,.62],
+  ['Audi RS Q8', 2315,3.8,250,.4,9.7,1.69,9.3,.96],
+  ['Corvette C7 Stingray', 1539,4.2,290,0,9.8,1.85,11,.68],
+  ['Mercedes-AMG S 63 4MATIC+', 2070,3.5,250,.33,9.65,1.71,9.8,.66],
+  ['Nissan GT-R Nismo', 1703,2.8,315,.4,10,1.98,11.1,.60],
+  ['Audi R8 V10 plus', 1580,3.2,330,.3,9.95,1.94,11.5,.71],
   ['Range Rover Sport SDV6', 2178,7.3,209,.5,9.4,1.51,8.7,1.02],
-  ['Škoda Octavia RS', 1480,6.4,250,1,10.1,1.62,10,.63]
+  ['Škoda Octavia RS', 1480,6.4,250,1,9.55,1.62,10,.63]
 ].map(([name,mass,sprint,top,front,stop,grip,steer,drag],id)=>{
   const [[width,height,length],wheels] = FLEET_DATA[id];
   const radius=(wheels[0][2]+wheels[2][2])/2;

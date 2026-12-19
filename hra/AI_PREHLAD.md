@@ -21,6 +21,25 @@ Meranie spúšťaj z `dev` pri bežiacom HTTP serveri v priečinku hra. Nastav G
 > Tento súbor je vstupný bod pre ďalšiu AI (alebo človeka), ktorá bude pokračovať vo vývoji.
 > Prečítaj ho celý pred akoukoľvek zmenou. Krátke pravidlá sú aj v `hra/CLAUDE.md`.
 
+### Autá vo V01 – stabilita a ovládanie šmyku
+
+- Na rovnej dráhe stačilo v pôvodnom builde `9c1811b` pri 180 km/h prudko zatočiť. V `06_vehicles.js` sa s rýchlosťou zvyšoval koeficient ramena bočnej sily kolies až o 0,5 (pri džípe z 0,25 na 0,75). Po odľahčení vnútorných kolies sa spodná hrana karosérie zaprela o zem. Teraz má každý model pevný `rollInfluence` podľa svojej výšky.
+- Cannon-es 0.20 nastaví medze trenia podľa sily μ·m·g, riešič ich aplikuje na impulz. Pri kontakte podvozka so zemou to dovolilo zmenu rýchlosti až 5,4 m/s na bod za krok. `ContactSolver` v `097z_perf.js` iba pre trenie auta o materiál `ground` prevádza silu na impulz násobením dĺžkou kroku (0,09 m/s pri 60 Hz). Normálový kontakt, nárazy do stien a iné vozidlá používajú pôvodný výpočet.
+- Lúč kolesa v `RoadVehicle.castRay` odmietne príliš strmú plochu (zložka Y normály pod 0,5). Bok obrubníka sa tak nestane oporou pružiny. Jeho vrch zostáva prejazdný. Pôvodná stabilizácia nárazníka sa pri výskoku na rovine neaktivovala. Pri tvrdom bočnom náraze od 20 m/s už nebráni prevráteniu. Oprava výskoku nepridáva obmedzenie zvislej rýchlosti.
+- V civilnom aute pri 60–85 km/h drž smer zákruty a medzerník približne pol sekundy. Pusti obe klávesy, pridaj W a krátko zatoč proti šmyku. Keď sa smer pohybu zhoduje s predkom auta, povoľ riadenie. Pri kontre sa kolesá môžu natočiť viac podľa uhla šmyku a rotácie auta. Plyn urýchli návrat priľnavosti zadných kolies. Ručná už nepridáva umelý krútiaci moment.
+- Z `hra/dev` spusti samostatne `VW=800 VH=450 node test/car-jump.js` a `node test/contact-solver.js`. Premenná `RESULTS` voliteľne určuje súbor JSON s jednotlivými jazdami. Test používa 1/60 s, 90 krokov ustálenia, zadanú počiatočnú rýchlosť a najviac 300 krokov manévru. Zdvih sa meria voči ustálenej výške karosérie, zvislá rýchlosť iba nahor. Na rovine a pri obrubníku ide o maximá z 11 áut pri 100, 130, 140 a 180 km/h.
+
+| Manéver | Zdvih pred → po (m) | Rýchlosť nahor pred → po (m/s) |
+| --- | ---: | ---: |
+| Priama brzda | 0,0068 → 0,0060 | 0,067 → 0,058 |
+| Plný rejd | 10,702 → 0,0039 | 13,811 → 0,027 |
+| Brzda a rejd | 11,402 → 0,0079 | 14,312 → 0,042 |
+| Plyn a rejd | 13,479 → 0,0063 | 15,769 → 0,045 |
+| Brzda cez obrubník 12,5 cm | 1,354 → 0,088 | 3,811 → 0,563 |
+| Šikmý prejazd s rejdom | 10,726 → 0,140 | 13,849 → 0,719 |
+
+Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 127 na 0 zo 176. Pri šikmom prejazde obrubníka zostal krátky výpadok opory v 8 jazdách, najviac 7 krokov za jazdu. Brzdy v `098zz_fleet.js` sú nastavené na 40,15–42,33 m zo 100 km/h po rýchlosť pod 1 km/h. Po pol sekunde na ručnej pri 60, 85 a 110 km/h v oboch smeroch zvládlo všetkých 66 jázd s plynom a kontrou návrat pod 3° šmyku a 0,22 rad/s rotácie za 0,33–0,73 s. Aj pri samostatnej skúške na letiskovej dráhe cez vstupy D + medzerník, potom W + A, dosiahlo Porsche pri 85 km/h šmyk 25,9° a vyrovnalo sa. Bočný náraz Porsche do pevnej bariéry pri 120 km/h auto prevrátil.
+
 ## Optimalizované podklady
 
 - Bežný build naďalej spúšťa `bash dev/build.sh` v priečinku hra. Komprimované podklady sú v Gite.
@@ -31,6 +50,17 @@ Meranie spúšťaj z `dev` pri bežiacom HTTP serveri v priečinku hra. Nastav G
 - Pri HTTP teste s podporou kompresie použi v dev `CHECK_ASSETS=1 PROFILE=high node test/city-cost.js`. Náhradné načítanie otestuje `NO_WORKERS=1 node test/environment.js`. Výsledky porovnania sú v `dev/MERANIA.md`.
 
 ## Aktuálne rozšírenia
+
+- **Tank: fyzika pásov a periskop (december 2026).** `Tank.fixedUpdate` v `06_vehicles.js` nepoužíva trenie cannon-es (trup sa zeme nedotýka),
+  pásy sú 12 lúčov s pružinou a vlastnou pozdĺžnou/bočnou silou. Kĺzanie spôsobovali: bočná sila orezaná na 0,42·N, rozdiel pásov nezávislý od rýchlosti
+  (zákruta žiadala ~8,5 m/s², pásy dali ~4), dobeh rampou 2 m/s² a len rýchlostný tlmič na svahu. Teraz: bočné vedenie podľa bočnej rýchlosti ťažiska
+  (`-vlB·m/12·24`, μ 0,9 – nebráni otáčaniu, ktoré riadia pásy), rozdiel pásov `min(0,8; 5,8/|v|)`, rozjazd 1,6 m/s², brzdenie prevodovkou 5,5 m/s²,
+  statické držanie integrálom posunu (`holdF`, `holdL`). Merania pred/po: sklz v zákrute 41,5 % → 1,2 %, dobeh 7,4 s/57 m → 2,7 s/21 m,
+  svah 20° za 5 s 1,2/2,3 m → 0,11 m. Streľba: `fillPlayerCtrl` (10_game.js) pridá pre tank ľavé tlačidlo k Space; pravé tlačidlo = periskop
+  (`cameraRig.mode === 'scope'`, `cameraRig.scope`, FOV 14°, kamera na veži, mierenie × FOV/70), prekrytie `HUD.drawTankScope`.
+  Veža počíta balistickú eleváciu z ústia hlavne, granát dopadne do bodu mierenia (test: 0,1 m na 190 m). Test `dev/test/tank-handling.js`
+  (`MEASURE=1` len vypíše čísla, `SHOTS=priečinok/` uloží zábery kamery a periskopu; zábery sú v `referencie/tank_*.jpg`).
+  `098z_perf.js`: vozidlo hráča skryté skôr z diaľky (`_fcHid`, napr. po teleporte či respawne) sa znova zobrazí – predtým ostalo neviditeľné.
 
 - **Voľné odbočky vo V01.** `098s_clearance.js` koriguje vybrané obslužné príjazdy podľa pôvodných súradníc ešte pred vytvorením uzlov a GPS.
   Dočasný index `city.roadSpace` zahŕňa jazdné pásy, polkruhové ukončenia, oblúky križovatiek a parkovacie zálivy.

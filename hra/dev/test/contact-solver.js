@@ -27,3 +27,32 @@ function run(solver) {
 }
 assert.deepEqual(run(new ContactSolver()),run(new CANNON.GSSolver()));
 console.log('600 krokov s rovnakými polohami, rotáciami, rýchlosťami a spánkom.');
+
+// Pri škrtnutí o zem sa má za krok stratiť najviac μ·g·dt rýchlosti
+// na bod kontaktu. Skontroluj oba smery páru aj recykláciu rovníc.
+function scrape(type,material,reverse,dt){
+  const w=new CANNON.World({solver:new ContactSolver(),gravity:new CANNON.Vec3(0,-9.82,0)});
+  w.defaultContactMaterial.friction=.55;
+  const ground=new CANNON.Body({mass:0,material:new CANNON.Material(material),shape:new CANNON.Plane()});
+  ground.quaternion.setFromEuler(-Math.PI/2,0,0);
+  const car=new CANNON.Body({mass:1500,shape:new CANNON.Sphere(.5),fixedRotation:true,linearDamping:0});
+  car.userData={entity:{type}};
+  w.addBody(reverse?car:ground);
+  w.addBody(reverse?ground:car);
+  const loss=type==='car'&&material==='ground' ? .55*9.82*dt : .55*9.82;
+  for(let i=0;i<4;i++){
+    car.position.set(0,.499,0);
+    car.velocity.set(50,0,0);
+    car.aabbNeedsUpdate=true;
+    w.step(dt);
+    assert.equal(w.contacts.length,1);
+    assert(Math.abs(50-car.velocity.x-loss)<1e-6);
+  }
+}
+for(const dt of [1/60,1/120]){
+  scrape('car','ground',false,dt);
+  scrape('car','ground',true,dt);
+  scrape('tank','ground',false,dt);
+  scrape('car','static',false,dt);
+}
+console.log('Trenie auta o zem zodpovedá dĺžke kroku, ostatné páry bez zmeny.');

@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 process.env.INIT='let seed=12345; Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);';
 (async()=>{
-  const {browser,page,errors}=await open({w:1920,h:1080});
+  const {browser,page,errors}=await open({w:+process.env.VW||1920,h:+process.env.VH||1080});
   try {
     page.setDefaultTimeout(180000);
     await page.evaluate(()=>{window.__game.testMode=true;});
