@@ -46,6 +46,7 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
 - V `dev/src/098zz_station.js` stavia `busForecourt` dva priechody, bufet, prístrešky, dlažbu, parkovisko a značenie. Nahrádza aj generické objekty 9698 a 9699 vrátane kolízií. Tri autobusy z `busDisplay` sú pevná dekorácia bez simulácie MHD. Šesť miest pre autá využíva `city.bays`.
 - Vnútorné chodníky na dvoch ramenách pri šrafovaní rieši `098s_roads.js`, výsadbu `098zz_district.js` a masku trávy pri presunoch hráča `098z_perf.js` v `maskJob`.
 - Z priečinka `hra/dev` spusti postupne `VW=800 VH=450 node test/as-hlinku.js` a `VW=800 VH=450 node test/road-contact.js`. Prvý test kontroluje priechody a pevné objekty pomocou kolíznych lúčov a uloží šesť záberov do `out/as`. Druhý overuje aj prejazd obrubníkov a kontakty áut.
+- Zábery z hry v 1080p zachytávajú pohľad [pred úpravou](dev/verzia01/stanica/pred.jpg) a [po úprave](dev/verzia01/stanica/po.jpg), [príchod z A. Hlinku](dev/verzia01/stanica/hlinku.jpg) a [detail vstupu s bufetom](dev/verzia01/stanica/bufet.jpg).
 
 ## Optimalizované podklady
 
