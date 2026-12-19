@@ -222,6 +222,10 @@ a `node --check`.
     Nočné presvetlenie fasád budov je o niečo silnejšie (`1 - uNight * 0.72`).
   - Testy: `test/v01shots.js` (zábery z rovnakých miest, `LABEL`, `ONLY`, `EXTRA`, `JUNC`, `GATE`, `SHED`, `HTML` = iná zostava),
     `test/areadump.js` (inventár oblasti), `test/occprobe.js` s `CX/CZ` (počty kreslení v oblasti).
+- **HUD 2 (`098zz_hud2.js`, `10_game.js`, `00_shell.html`)**: minimapa je obdĺžnik (`#mmwrap`) s mapou naklonenou v perspektíve
+  (CSS `rotateX` na plátne 440 px, kreslí sa v súradniciach 200 × 200), nočná paleta `MM_COL`, tyrkysová trasa so žiarou a značka
+  cieľa (kosoštvorec s vlajočkou). Cieľ v 3D: svietiaci valec s bežiacimi pásmi, otáčavý prstenec, šípky a slabý lúč (`buildWaypointMarker`).
+  Koleso predmetov (Tab): tmavé sklo, tyrkysový vybraný diel, poradie a náboje. Vlastný štýl hry, nie kópia inej hry. Test: `test/hudshot.js`.
 - **Výkon**: statická geometria je zlúčená/instancovaná po dlaždiciach s vypínaním podľa vzdialenosti;
   pamäť geometrie sa po nahratí do GPU uvoľní (`freeAfterUpload`). **Nikdy neukladaj closure z `buildRoads`**
   (podrží celý rozsah s poliami geometrie – stovky MB).

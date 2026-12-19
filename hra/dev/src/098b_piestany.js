@@ -521,18 +521,18 @@ Minimap.prototype.drawCity = function (g, ax, az, span, z) {
 };
 Minimap.prototype.paintCity = function (g, ax, az, span, z) {
   if (!this.cityTiles) return;
-  g.fillStyle = '#41552f'; g.fill(this.greenPath, 'evenodd');
-  g.fillStyle = '#4f86ad'; g.fill(this.waterPath, 'evenodd');
+  g.fillStyle = MM_COL.green; g.fill(this.greenPath, 'evenodd');
+  g.fillStyle = MM_COL.water; g.fill(this.waterPath, 'evenodd');
   const T = this.tileSize, vis = this.cityTiles.filter((t) => t.x + T > ax - span && t.x < ax + span && t.z + T > az - span && t.z < az + span);
   g.lineCap = 'round';
-  if (z > 0.3) { g.fillStyle = '#b8ad98'; for (const t of vis) g.fill(t.bld, 'evenodd'); }
+  if (z > 0.3) { g.fillStyle = MM_COL.bld; for (const t of vis) g.fill(t.bld, 'evenodd'); }
   const lw = (m, px) => Math.max(m, px / z);
-  g.strokeStyle = '#5a5248'; g.lineWidth = lw(3, 1); for (const t of vis) g.stroke(t.rail);
-  g.strokeStyle = '#4f86ad'; g.lineWidth = lw(3, 1); for (const t of vis) g.stroke(t.water);
-  if (z > 0.5) { g.strokeStyle = '#9b9280'; g.lineWidth = lw(2, 0.8); for (const t of vis) g.stroke(t.foot); }
-  g.strokeStyle = '#d8d4cc'; g.lineWidth = lw(6, 1.5); for (const t of vis) g.stroke(t.minor);
-  g.strokeStyle = '#f2c24e'; g.lineWidth = lw(10, 2.5); for (const t of vis) g.stroke(t.major);
-  g.strokeStyle = '#d7e3ed'; g.lineWidth = lw(2, 1); g.stroke(this.borderPath);
+  g.strokeStyle = MM_COL.rail; g.lineWidth = lw(3, 1); for (const t of vis) g.stroke(t.rail);
+  g.strokeStyle = MM_COL.water; g.lineWidth = lw(3, 1); for (const t of vis) g.stroke(t.water);
+  if (z > 0.5) { g.strokeStyle = MM_COL.foot; g.lineWidth = lw(2, 0.8); for (const t of vis) g.stroke(t.foot); }
+  g.strokeStyle = MM_COL.minor; g.lineWidth = lw(6, 1.5); for (const t of vis) g.stroke(t.minor);
+  g.strokeStyle = MM_COL.major; g.lineWidth = lw(10, 2.5); for (const t of vis) g.stroke(t.major);
+  g.strokeStyle = MM_COL.border; g.lineWidth = lw(2, 1); g.stroke(this.borderPath);
 };
 // ---------------------------------------------------------------- zaparkované autá (dajú sa ukradnúť)
 class ParkedManager {
@@ -755,8 +755,9 @@ Minimap.prototype.drawRoute = function (g, z) {
     this.routePath.moveTo(r[0],r[1]);
     for (let k=2;k<r.length;k+=2) this.routePath.lineTo(r[k],r[k+1]);
   }
-  g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 7 / z; g.stroke(this.routePath);
-  g.strokeStyle = '#c45cff'; g.lineWidth = 4.5 / z; g.stroke(this.routePath);
+  g.strokeStyle = 'rgba(47,224,200,0.22)'; g.lineWidth = 13 / z; g.stroke(this.routePath); // žiara
+  g.strokeStyle = 'rgba(5,10,12,0.75)'; g.lineWidth = 8 / z; g.stroke(this.routePath);
+  g.strokeStyle = MM_COL.route; g.lineWidth = 5 / z; g.stroke(this.routePath);
 };
 
 // ---------------------------------------------------------------- veľká mapa (M) – výber cieľa

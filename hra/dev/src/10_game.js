@@ -400,6 +400,8 @@ class HUD {
 // =====================================================================
 //  MINIMAPA
 // =====================================================================
+// farby minimapy (nočná paleta hry)
+const MM_COL = { bg: '#1c2127', out: '#07090b', green: '#1f2b20', water: '#24506e', bld: '#363d46', foot: '#4a525c', minor: '#8d959f', major: '#d4d9de', rail: '#4c4640', border: '#9fe8ff', route: '#2fe0c8' };
 class Minimap {
   constructor(base) {
     this.cv = document.getElementById('minimap');
@@ -444,10 +446,10 @@ class Minimap {
     const z = this.zoom;
     const cf = game.camera.getWorldDirection(_v1);
     const yaw = Math.atan2(-cf.x, -cf.z);
+    const k2 = this.cv.width / S; g.setTransform(k2, 0, 0, k2, 0, 0); // ostrá mapa na väčšom plátne (súradnice ostávajú 200 × 200)
     g.save();
     g.clearRect(0, 0, S, S);
-    g.beginPath(); g.arc(R, R, R, 0, Math.PI * 2); g.clip();
-    g.fillStyle = '#4b5d36'; g.fillRect(0, 0, S, S);
+    g.fillStyle = MM_COL.bg; g.fillRect(0, 0, S, S);
     g.translate(R, R); g.rotate(yaw); g.scale(z, z); g.translate(-ax, -az);
     // mriežka 500 m pre orientáciu
     const span = R / z * 1.5;
@@ -459,9 +461,9 @@ class Minimap {
     g.stroke();
     // prístupová cesta von zo základne
     if(this.borderPath){
-      g.fillStyle='#040507';g.fillRect(ax-span,az-span,2*span,2*span);
+      g.fillStyle=MM_COL.out;g.fillRect(ax-span,az-span,2*span,2*span);
       g.clip(this.borderPath);
-      g.fillStyle='#4b5d36';g.fillRect(ax-span,az-span,2*span,2*span);
+      g.fillStyle=MM_COL.bg;g.fillRect(ax-span,az-span,2*span,2*span);
     }
     this.drawCity && this.drawCity(g, ax, az, span, z);
     this.drawRoute && this.drawRoute(g, z);
@@ -500,29 +502,34 @@ class Minimap {
       const dx = (game.world.absX(u.v.renderPos.x) - ax), dz = (game.world.absZ(u.v.renderPos.z) - az);
       const c = Math.cos(yaw), s = Math.sin(yaw);
       let x = (dx * c - dz * s) * z, y = (dx * s + dz * c) * z;
-      const d = Math.hypot(x, y);
+      const d = Math.max(Math.abs(x), Math.abs(y));
       if (d > R - 8) { x *= (R - 8) / d; y *= (R - 8) / d; g.fillStyle = '#ff3b2f'; g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill(); }
     }
     // cieľ navigácie (na okraji, ak je ďaleko)
     if (game.waypoint) {
       const dx = game.waypoint.x - ax, dz = game.waypoint.z - az, c = Math.cos(yaw), s = Math.sin(yaw);
-      let x = (dx * c - dz * s) * z, y = (dx * s + dz * c) * z; const d = Math.hypot(x, y);
-      if (d > R - 9) { x *= (R - 9) / d; y *= (R - 9) / d; }
-      g.fillStyle = '#c45cff'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 5.5, 0, Math.PI * 2); g.fill(); g.stroke();
+      let x = (dx * c - dz * s) * z, y = (dx * s + dz * c) * z; const d = Math.max(Math.abs(x), Math.abs(y) * 1.15);
+      if (d > R - 10) { x *= (R - 10) / d; y *= (R - 10) / d; }
+      // značka cieľa: kosoštvorec s vlajočkou (vlastný symbol)
+      g.save(); g.translate(x, y); g.fillStyle = MM_COL.route; g.strokeStyle = '#0b1214'; g.lineWidth = 1.6;
+      g.beginPath(); g.moveTo(0, -7); g.lineTo(6, 0); g.lineTo(0, 7); g.lineTo(-6, 0); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#0b1214'; g.fillRect(-1, -3.5, 1.4, 6); g.beginPath(); g.moveTo(0.4, -3.5); g.lineTo(3.4, -2.2); g.lineTo(0.4, -0.9); g.fill(); g.restore();
     }
     // hráč – šípka
     const pf = v ? v.forward(_v2) : _v2.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
     const pyaw = Math.atan2(-pf.x, -pf.z);
     g.rotate(yaw - pyaw);
-    g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 1.5;
-    g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 7); g.lineTo(0, 3); g.lineTo(-6, 7); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(0, 3, 9, 9, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#f4f7fa'; g.strokeStyle = '#0b1214'; g.lineWidth = 1.8;
+    g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = MM_COL.route; g.beginPath(); g.moveTo(0, -6); g.lineTo(3.2, 3.6); g.lineTo(0, 1.6); g.closePath(); g.fill();
     g.restore();
     // sever
     g.save(); g.translate(R, R); g.rotate(yaw);
-    g.fillStyle = '#f5c542'; g.font = 'bold 13px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('S', 0, -R + 10);
+    g.fillStyle = 'rgba(11,18,20,0.85)'; g.beginPath(); g.arc(0, -R + 26, 8, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#f5c542'; g.font = 'bold 11px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('S', 0, -R + 26.5);
     g.restore();
-    g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 2; g.beginPath(); g.arc(R, R, R - 1, 0, Math.PI * 2); g.stroke();
   }
 }
 

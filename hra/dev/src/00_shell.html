@@ -111,6 +111,16 @@
   #street,#navinfo { left:calc(var(--mapSize) + var(--gap) + 14px); right:auto; text-align:left; width:min(45vw,380px); overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
   #street { bottom:21px; font-size:14px; letter-spacing:.04em }
   #navinfo { bottom:43px; color:#96ffe5 }
+  /* Minimapa: obdĺžnikový rám, mapa v perspektíve (naklonená dopredu), sklo s jemným leskom */
+  #hud { --mapW:calc(var(--mapSize) * 1.42) }
+  #mmwrap { position:absolute; left:var(--gap); bottom:36px; width:var(--mapW); height:var(--mapSize); overflow:hidden; border-radius:9px; background:#1c2127;
+    box-shadow:0 0 0 1px rgba(159,232,255,.28), 0 0 0 3px rgba(8,11,13,.85), 0 8px 22px rgba(0,0,0,.65); perspective:calc(var(--mapSize) * 2.4); }
+  #mmwrap #minimap { position:absolute; left:50%; top:auto; bottom:calc(var(--mapSize) * -0.62); right:auto; width:calc(var(--mapW) * 1.34); height:calc(var(--mapW) * 1.34);
+    margin-left:calc(var(--mapW) * -0.67); border:0; border-radius:0; box-shadow:none; filter:none; transform:rotateX(46deg); transform-origin:50% 50%; }
+  #mmglass { position:absolute; inset:0; pointer-events:none; border-radius:9px;
+    background:linear-gradient(180deg, rgba(10,14,17,.72) 0%, rgba(10,14,17,0) 34%), linear-gradient(0deg, rgba(10,14,17,.35), rgba(10,14,17,0) 22%); }
+  #bars { width:var(--mapW) }
+  #street,#navinfo { left:calc(var(--mapW) + var(--gap) + 14px) }
   #msg { bottom:24%; font-size:clamp(13px,1.3vw,18px); width:max-content; max-width:42vw; border:1px solid #ffffff20; border-radius:12px; background:#0b1524dd; padding:9px 16px }
   #hint { top:16px; left:var(--gap); font-size:12px; background:#081421ac; padding:7px 12px; border-radius:8px; color:#e7f6ff }
   #prompt { top:58px; left:var(--gap); font-size:13px }
@@ -149,7 +159,7 @@
   <div id="zone" class="shadowtxt hidden">⚠ ZAKÁZANÁ ZÓNA ⚠</div>
   <div id="msg" class="shadowtxt"></div>
   <div id="prompt" class="shadowtxt hidden"></div>
-  <canvas id="minimap" width="200" height="200"></canvas>
+  <div id="mmwrap"><canvas id="minimap" width="440" height="440"></canvas><div id="mmglass"></div></div>
   <div id="vehhp" class="shadowtxt hidden">Stav vozidla<div class="bar"><i></i></div></div>
   <div id="bars">
     <div class="bar" id="hpbar"><i></i></div>
