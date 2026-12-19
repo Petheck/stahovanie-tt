@@ -1130,7 +1130,7 @@ class Game {
     const SP = DISTRICT_SPAWN;
     this.player.respawn(SP[0] + rand(-2, 2), SP[1] + rand(-2, 2));
     this.cameraRig.yaw = SP[2] + 1.28; this.cameraRig.pitch = -0.1;
-    this.hud.message('Návrat na Staničnú', 2.5);
+    this.hud.message('Návrat na autobusovú stanicu', 2.5);
   }
   updateDebugInfo() {
     this.dbgT = (this.dbgT || 0) - 1;
