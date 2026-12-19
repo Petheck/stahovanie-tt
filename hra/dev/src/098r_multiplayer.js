@@ -219,7 +219,8 @@ function mpProxyCar(variant, paint, model = -1) {
     const car = new Car(0, -20000, 0, false, variant, paint, model);
     game.physics.removeBody(car.body); if (car.vehicle) car.vehicle.removeFromWorld(game.physics);
     car.root.parent && car.root.parent.remove(car.root);
-    if (!car.spec) car.wheelMeshes.forEach((w, i) => w.position.set(i % 2 ? 0.86 : -0.86, variant === 'sedan' ? -0.45 : -0.6, i < 2 ? -1.32 : 1.32));
+    if(car.spec || car.motorSpec)carLightRig(car).rig.visible=true;
+    else car.wheelMeshes.forEach((w, i) => w.position.set(i % 2 ? 0.86 : -0.86, variant === 'sedan' ? -0.45 : -0.6, i < 2 ? -1.32 : 1.32));
     MP_CARS.set(key, car.root);
   }
   const g = MP_CARS.get(key).clone(); game.scene.add(g); return g;

@@ -42,19 +42,35 @@ Game.prototype.lifeTick = function (dt) {
   this.ensureLights();
   const cam = this.camera.position, gx0 = this.base.group.position.x, gz0 = this.base.group.position.z;
   if (this.stars) { this.stars.position.copy(cam); this.stars.visible = this.wx.cloud < .8; this.stars.material.opacity = .34 * (1 - this.wx.cloud); }
-  if (this.flash) {
-    const on = this.flashOn && !this.player.inVehicle && !this.player.dead;
-    this.flash.intensity = on ? 75 : 0;
-    if (on) { const f = this.camera.getWorldDirection(_v1); this.flash.position.copy(cam).addScaledVector(f, 0.4); this.flash.position.y -= 0.25; this.flash.target.position.copy(cam).addScaledVector(f, 12); }
-  }
-  // svetlomety a zadné svetlá auta hráča
-  if (this.headL) {
-    const v = this.player.inVehicle, on = v && (v.type === 'car' || v.type === 'tank') && !v.destroyed;
-    this.headL.intensity = on ? 190 : 0; this.tailL.intensity = on ? (v.lightState && v.lightState.brake ? 9 : 2.5) : 0;
-    if (on) {
-      const f = v.forward(_v1), bp = v.renderPos;
-      this.headL.position.set(bp.x + f.x * 2.4, bp.y + 0.55, bp.z + f.z * 2.4); this.headL.target.position.set(bp.x + f.x * 26, bp.y - 1.4, bp.z + f.z * 26);
-      this.tailL.position.set(bp.x - f.x * 2.8, bp.y + 0.4, bp.z - f.z * 2.8);
+  // Počas jazdy je baterka voľná. Ako druhý svetlomet nemení počet
+  // svetiel v programe GPU ani nepridáva ďalší priechod cez scénu.
+  const v=this.player.inVehicle;
+  if(v && !v.destroyed && (v.type==='car' || v.type==='tank')){
+    const spec=v.spec || v.motorSpec;
+    const front=spec?spec.length*.5:v.isBus?5.15:2.4;
+    const profile=spec && MOTOR_LENSES[spec.id][0];
+    const x=profile?(profile[0]+profile[1])*.005:.84;
+    const y=profile?(profile[2]+profile[3])*.005-spec.base:.36;
+    for(let i=0;i<2;i++){
+      const side=i?1:-1,light=i?this.flash:this.headL;
+      light.color.setHex(0xf3f6ff);
+      light.intensity=80;
+      light.angle=.51;light.penumbra=.88;light.distance=55;light.decay=1.14;
+      light.position.set(side*x,y,-front-.045).applyQuaternion(v.renderQuat).add(v.renderPos);
+      light.target.position.set(side*2.35,y-1.6,-front-22).applyQuaternion(v.renderQuat).add(v.renderPos);
+    }
+    this.tailL.intensity=v.lightState?.brake ? .16 : 0;
+    this.tailL.position.set(0,y-.44,front+.85).applyQuaternion(v.renderQuat).add(v.renderPos);
+  }else{
+    this.headL.intensity=this.tailL.intensity=0;
+    const on=this.flashOn && !v && !this.player.dead;
+    this.flash.intensity=on?75:0;
+    if(on){
+      this.flash.color.setHex(0xfff2dc);
+      this.flash.angle=.42;this.flash.penumbra=.55;this.flash.distance=48;this.flash.decay=1.1;
+      const f=this.camera.getWorldDirection(_v1);
+      this.flash.position.copy(cam).addScaledVector(f,.4);this.flash.position.y-=.25;
+      this.flash.target.position.copy(cam).addScaledVector(f,12);
     }
   }
   this.lifeT = (this.lifeT || 0) - dt;
@@ -140,8 +156,16 @@ Game.prototype.lifeTick = function (dt) {
 const CARL = {};
 function carLightMats() {
   if (CARL.head) return CARL;
-  CARL.head = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 3.0, 2.6), toneMapped: false });
-  CARL.rev = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.4, 2.3), toneMapped: false });
+  const light=color=>new THREE.MeshBasicMaterial({color,toneMapped:false,side:THREE.DoubleSide});
+  CARL.head=light(0xf3f7ff);
+  CARL.rev=light(0xfff8ed);
+  CARL.amber=light(0xff950d);
+  return CARL;
+}
+// Samostatná textúra pre autobus, osobné autá používajú iba svetlomety.
+function busLightMats(){
+  carLightMats();
+  if(CARL.beam)return CARL;
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256; const c = cv.getContext('2d');
   // kužeľ svetla na vozovke (jasný pri aute, slabne do diaľky a do strán)
   const img = c.createImageData(128, 256);
@@ -159,49 +183,8 @@ function carLightMats() {
   return CARL;
 }
 function carLightRig(car) {
-  const M = carLightMats(), root = car.root;
-  // Rozmery sú v priestore karosérie, nezávisia od natočenia kolies.
-  const sedan = car.variant === 'sedan';
-  const bb = new THREE.Box3();
-  if (!sedan) (car.chassisGroup || root).traverse(ch => {
-    if (!ch.geometry) return;
-    if (!ch.geometry.boundingBox) ch.geometry.computeBoundingBox();
-    ch.updateMatrix();
-    bb.union(ch.geometry.boundingBox.clone().applyMatrix4(ch.matrix));
-  });
-  if (!sedan && bb.isEmpty()) return null;
-  const spec=car.spec;
-  const front=spec?-spec.length/2:sedan?-2.30:bb.min.z, rear=spec?spec.length/2:sedan?2.30:bb.max.z;
-  const y0=spec?-spec.base:sedan?-.716:bb.min.y, hw=spec?spec.width*.46:sedan?.826:(bb.max.x-bb.min.x)/2;
-  const ly=spec?y0+spec.height*.46:sedan?.102:y0+.85, ty=spec?y0+spec.height*.56:sedan?.145:y0+.9;
-  const rig = new THREE.Group(); root.add(rig);
-  const q = CARL.quad ||= new THREE.PlaneGeometry(1, 1);
-  q.userData.shared = true;
-  for (const s of [-1, 1]) {
-    const h = new THREE.Mesh(q, M.head); h.scale.set(0.37, sedan ? .041 : .1, 1); h.position.set(s * hw * 0.66, ly, front - 0.03); h.rotation.y = Math.PI; rig.add(h);
-  }
-  const tailMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 0.05, 0.03), toneMapped: false });
-  for (const s of [-1, 1]) { const t = new THREE.Mesh(q, tailMat); t.scale.set(0.37, sedan ? .041 : .1, 1); t.position.set(s * hw * 0.7, ty, rear + 0.03); rig.add(t); }
-  const signals=[];
-  if(sedan) for(const side of [-1,1]) {
-    const strip=new THREE.Mesh(q,tailMat);
-    strip.scale.set(.045,.078,1); strip.position.set(side*hw*.9,ty-.038,rear+.032); rig.add(strip);
-    for(const dir of [-1,1]){
-      const light=new THREE.Mesh(q,CARL.amber ||= new THREE.MeshBasicMaterial({color:new THREE.Color(4,1.3,.01),toneMapped:false}));
-      light.scale.set(.152,.036,1); light.position.set(side*hw*.755,(dir<0?ly:ty)-.06,dir*(rear+.037));
-      light.rotation.y=dir<0?Math.PI:0; light.visible=false;
-      rig.add(light); signals.push(light);
-    }
-  }
-  tailMat.userData.own=true;
-  const revs = [];
-  for (const s of [-1, 1]) { const r = new THREE.Mesh(q, M.rev); r.scale.set(0.11, 0.04, 1); r.position.set(s * hw * 0.51, ty-.065, rear + 0.035); r.visible = false; rig.add(r); revs.push(r); }
-  const beam = new THREE.Mesh(q, M.beam); beam.rotation.x = -Math.PI / 2; beam.scale.set(4.2, 15, 1); beam.position.set(0, y0 + 0.05, front - 7.6); rig.add(beam);
-  const glowMat = new THREE.MeshBasicMaterial({ map: M.redTex, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 });
-  const glow = new THREE.Mesh(q, glowMat); glow.rotation.x = -Math.PI / 2; glow.scale.set(2.4, 1.6, 1); glow.position.set(0, y0 + 0.05, rear + 0.8); rig.add(glow);
-  rig.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
-  glowMat.userData.own=true;
-  return { rig, signals, tailMat, revs, glowMat, beam };
+  const spec=car.spec || car.motorSpec;
+  return spec?motorRig(car,spec):null;
 }
 {
   const _cu = Car.prototype.update;
@@ -219,16 +202,16 @@ function carLightRig(car) {
     const c = this.ctrl, b = this.body;
     _v1.set(0, 0, -1).applyQuaternion(b.quaternion);
     const vf = _v1.x * b.velocity.x + _v1.y * b.velocity.y + _v1.z * b.velocity.z;
-    for(const light of L.signals) light.visible = Math.floor(game.time*2.7)%2===0 &&
-      (this.signal ? this.signal*light.position.x>0 : c.steer*light.position.x>.23);
+    const turn=this.signal || (Math.abs(c.steer)>.35?c.steer:0);
+    for(let i=0;i<L.signals.length;i++)
+      L.signals[i].visible=Math.floor(game.time*2.7)%2===0 && turn*(i?1:-1)>0;
     const rev = this.gear < 0 && c.throttle < -0.05;
     const brake = (!rev && c.throttle < -0.05 && vf > 0.3) || !!c.handbrake || (this.ai && this.ai.braking);
     this.lightState ||= {};
     this.lightState.brake = brake;
     this.lightState.rev = rev;
-    const k = brake ? 3.4 : 0.9;
-    L.tailMat.color.setRGB(k, k * 0.05, k * 0.03);
-    L.glowMat.opacity = brake ? 0.2 : 0.07;
+    L.tailMat.color.setHex(brake?0xff3931:0xc61020);
+    if(L.glowMat)L.glowMat.opacity=brake?.2:.07;
     for (const r of L.revs) r.visible = rev;
   };
 }
@@ -283,6 +266,10 @@ Game.prototype.prepareDrive=async function(prog){
     drawSpeedo(ctx,reference,overlay.width,overlay.height);
     ctx.clearRect(0,0,overlay.width,overlay.height);
     for(const spec of FLEET){
+      samples.add(spec.plates.clone());
+      for(const geo of spec.compactRims)samples.add(new THREE.Mesh(geo,fleetTrim));
+      for(const geo of Object.values(spec.lenses))
+        samples.add(new THREE.Mesh(geo,carLightMats().head));
       for(const lod of [0,1]){
         for(const {type,geo} of fleetParts(spec.id,lod)){
           const mat=type==='paint'?reference.paint:type==='glass'?fleetGlass:fleetTrim;

@@ -28,7 +28,7 @@ Car.prototype.buildBus = function (g) {
   this.wheelMeshes = [];
   for (let i = 0; i < 4; i++) { const w = new THREE.Mesh(m.wheel.geo, m.wheel.mats); w.castShadow = true; this.root.add(w); this.wheelMeshes.push(w); }
   // svetlá: žiara reflektorov v krytoch, zadné skupiny, cúvacie, kužeľ a odraz
-  const M = carLightMats(), rig = new THREE.Group(); this.root.add(rig);
+  const M = busLightMats(), rig = new THREE.Group(); this.root.add(rig);
   const q = new THREE.PlaneGeometry(1, 1), D = CITYBUS.dims;
   for (const L of m.lampSpots) { const h = new THREE.Mesh(q, M.head); h.scale.set(L.rad * 6, L.rad * 6, 1); h.position.set(L.x + L.nx * 0.02, L.y + BUS_G, L.z + L.nz * 0.02); h.rotation.y = Math.atan2(L.nx, L.nz) + Math.PI; rig.add(h); }
   const tailMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 0.05, 0.03), toneMapped: false });

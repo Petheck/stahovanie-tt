@@ -302,6 +302,11 @@ class Car extends Vehicle {
     const spec = this.spec = sedan ? FLEET[model] : null;
     if (spec) buildFleetCar(this,spec);
     else this.buildModel();
+    if(this.motorSpec){
+      const pan=new THREE.Mesh(this.motorSpec.floor,motorTrim());
+      pan.position.y=-this.motorSpec.base;
+      this.chassisGroup.add(pan);
+    }
     const body = new CANNON.Body({ mass: spec ? spec.mass : bus ? 11000 : sedan ? 1350 : 1800, material: game.pmat.vehicle, collisionFilterGroup: CG.VEHICLE, collisionFilterMask: MASK_ALL });
     if (bus) {
       body.addShape(new CANNON.Box(new CANNON.Vec3(1.21, 1.3, 4.8)), new CANNON.Vec3(0, 0.75, 0));
@@ -468,6 +473,11 @@ class Car extends Vehicle {
       const t = veh.wheelInfos[i].worldTransform;
       const w = this.wheelMeshes[i];
       w.position.set(t.position.x - b.position.x, t.position.y - b.position.y, t.position.z - b.position.z).applyQuaternion(inv);
+      // Pri prevrátení nechaj koleso v dosahu ramena aj bez kontaktu lúča.
+      if(this.spec || this.motorSpec){
+        const rest=(this.spec || this.motorSpec).base-veh.wheelInfos[i].radius;
+        w.position.y=clamp(w.position.y,-rest-.09,-rest+.085);
+      }
       w.quaternion.set(t.quaternion.x, t.quaternion.y, t.quaternion.z, t.quaternion.w).premultiply(inv);
     }
   }
