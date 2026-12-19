@@ -1,0 +1,10 @@
+# Cloudflare (wrangler --assets=./hra): na web ide len hra – index.html a textúry tex/
+dev
+server
+foto
+referencie
+predmety
+predmety in hands
+*.md
+PRESNOST.txt
+.assetsignore

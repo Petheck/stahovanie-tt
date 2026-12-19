@@ -80,7 +80,7 @@ class KerbPhysics {
       const b = this.free.pop(); if (!b) break;
       const k=i/9*5, boxes=this.boxes, sh=b.shapes[0];
       sh.halfExtents.set(boxes[k+2], .225, boxes[k+3]);
-      sh.updateConvexPolyhedronRepresentation(); sh.updateBoundingSphereRadius(); b.updateBoundingRadius();
+      refitStaticBox(sh); b.updateBoundingRadius();
       b.position.set(game.world.localX(boxes[k]), S[i+8]-.225, game.world.localZ(boxes[k+1]));
       b.quaternion.setFromAxisAngle(_kerbUp.set(0,1,0),boxes[k+4]);
       b.aabbNeedsUpdate = true; this.asg.set(i, b);
@@ -167,7 +167,8 @@ class StreetSigns {
       for (const [j, jj] of [[0, 1], [n - 1, n - 2]]) {
         let ux = p[j * 2] - p[jj * 2], uz = p[j * 2 + 1] - p[jj * 2 + 1]; const l = Math.hypot(ux, uz) || 1; ux /= l; uz /= l;
         const x = p[j * 2] + ux * 0.9 - uz * 0.6, z = p[j * 2 + 1] + uz * 0.9 + ux * 0.6, rot = Math.atan2(-uz, ux);
-        add(x, z, rot, [['zebra', 0], ['zebra', Math.PI]]);
+        const site = centreSign(city,x,z,ux,uz);
+        if (site) add(...site, rot, [['zebra', 0], ['zebra', Math.PI]]);
       }
     }
     // pešie zóny: vjazd z vozovky na dlažbu

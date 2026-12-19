@@ -18,8 +18,8 @@ Najznámejšie budovy (pozri kap. 6) dostanú plný vlastný 3D model so skutoč
 **Záväzné pravidlá (platia vždy):**
 1. Mapu a geodáta (`098_pdata.js`, `098_border.js`, `098_tdata.js`) nemeň: polohy, pôdorysy ani výšky.
    Vylepšuje sa len to, čo sa na existujúce pôdorysy stavia.
-2. Žiadne Google dáta (3D Tiles, Street View, Maps). Žiadne platené assety bez súhlasu. Textúry a modely iba CC0
-   (ambientCG, Poly Haven, Kenney, Quaternius) alebo vlastné. Fotky budov iba od používateľa.
+2. Dáta z Google Maps a snímky zo Street View môžeš používať v súlade s podmienkami Googlu. Žiadne platené assety bez súhlasu. Textúry a modely iba CC0
+   (ambientCG, Poly Haven, Kenney, Quaternius) alebo vlastné. Fotky budov do hry preberaj iba od používateľa.
 3. Nič z GTA ani z iných hier: žiadne modely, textúry, mená ani logá.
 4. Výkon: cieľ 60 FPS na profile VYSOKÝ, bez sekania pri presune mestom. Profil NÍZKY musí ostať hrateľný na slabom PC.
    Používaj zavedené vzory: zásobníky, inštancovanie, `prewarm()`, `freeAfterUpload`, dlaždice a postupnú stavbu.

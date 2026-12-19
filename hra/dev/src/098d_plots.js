@@ -108,7 +108,7 @@ class Plots {
       for (let k = 0; k < pts.length - 2; k += 2) addRun(pts[k], pts[k + 1], pts[k + 2], pts[k + 3], ft); } }
     let plots = 0;
     for (let i = 0; i < city.n; i++) {
-      if (city.cls[i] !== 0) continue;
+      if (city.cls[i] !== 0 || city.centre.fronts.has(i)) continue;
       const w = city.bw[i], d = city.bd[i]; if (w * d > 450 || w * d < 40) continue;
       const cx = city.bx[i], cz = city.bz[i], c = Math.cos(city.ba[i]), s = Math.sin(city.ba[i]);
       const P = (lx, lz) => [cx + lx * c - lz * s, cz + lx * s + lz * c];
@@ -259,10 +259,38 @@ class Plots {
     { const t0 = performance.now(); this.plantStats = vegPlanting(city, trees, this.bushes, this.beds); this.plantStats.ms = Math.round(performance.now() - t0); }
     // inštancie: stromy (mesto + ulice + parky), kríky, kvety
     this.treeTiles = []; this.bushTiles = [];
+    // Pred kinom je otvorený trávnik s fontánou. Ponechaj mapované stromy.
+    for(const list of [trees,this.bushes,this.beds]){
+      let n=0;
+      for(let j=0;j<list.length;j+=4){
+        const x=list[j],z=list[j+1];
+        if(x>-3589 && x<-3542 && z>1286 && z<1333) {
+          const u=-(x+3547)*.654+(z-1315.25)*.756;
+          const d=-(x+3547)*.756-(z-1315.25)*.654;
+          if(u>-2 && u<20 && d>0 && d<29)continue;
+        }
+        for(let l=0;l<4;l++)list[n++]=list[j+l];
+      }
+      list.length=n;
+    }
     const allTrees = city.vegItems.concat(trees);
     // stromy: detailné 3D (kmeň, vetvy, karty listov) okolo kamery, ďalej impostory
     squarePlanting(allTrees,this.bushes,this.beds);
+    // Odstráň iba odvodenú nízku zeleň v dláždenej pešej zóne, ponechaj mapové stromy.
+    for(const list of [this.beds,this.bushes,this.flowers]) {
+      let write=0;
+      for(let j=0;j<list.length;j+=4) {
+        const x=list[j],z=list[j+1];
+        if (x>-3960 && x<-3660 && z>1280 && z<1560) {
+          const r=city.nearestRoad(x,z,8,8,11);
+          if (r && r.d<city.lines[r.li].apron) continue;
+        }
+        for(let k=0;k<4;k++) list[write++]=list[j+k];
+      }
+      list.length=write;
+    }
     priorPlanting(allTrees,this.bushes,this.beds);
+    for(const [x,z] of city.centre.saplings)allTrees.push(x,z,'maple',.64);
     this.veg = new VegTrees(this.group, allTrees); this.treeTiles = this.veg.tiles;
     { const w = game.world, v = this.veg;
       if (w.conifers) { w.conifers.geometry = v.loGeo.spruce; w.conifers.material = v.loMatFar; w.conifers.customDepthMaterial = v.loDepthFar; }
@@ -367,7 +395,7 @@ class Plots {
   fit(b, i) {
     const S = this.secs, t = S.t[i], x1 = S.x1[i], z1 = S.z1[i], x2 = S.x2[i], z2 = S.z2[i], L = Math.hypot(x2 - x1, z2 - z1), h = F_H[t];
     const sh = b.shapes[0]; sh.halfExtents.set(L / 2, h / 2, t === F_HEDGE ? 0.4 : t === F_WALL ? 0.14 : 0.08);
-    sh.updateConvexPolyhedronRepresentation(); sh.updateBoundingSphereRadius(); b.updateBoundingRadius();
+    refitStaticBox(sh); b.updateBoundingRadius();
     b.position.set(game.world.localX((x1 + x2) / 2), h / 2, game.world.localZ((z1 + z2) / 2));
     b.quaternion.setFromEuler(0, -Math.atan2(z2 - z1, x2 - x1), 0);
     b.aabbNeedsUpdate = true; b.userData.fid = i;

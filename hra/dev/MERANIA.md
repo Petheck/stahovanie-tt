@@ -1,5 +1,95 @@
 # Meranie jazdy v Pieščanoch
 
+## Optimalizácia enginu z e4c29bd na 663a351
+
+[Technické zmeny, rozhodnutia v 15 oblastiach a príkazy na zopakovanie](OPTIMALIZACIA.md)
+
+**Medián priemerov simulácie klesol o 25,5 % a P99 o 19,5 %.** Nástup vrátane prvého kroku klesol na 5,6 ms. V každom behu zostali 3 až 4 kroky nad 16,67 ms. Bez fyzickej GPU sa nedá potvrdiť 60 FPS, 1 % low, 0,1 % low, VRAM ani čas GPU na RTX 3060.
+
+### Metóda a výsledky
+
+Chromium 156.0.8078.79, Playwright 1.62.1, SwiftShader, lokálne HTTP, nové kontexty, 1920 × 1080, Balanced, seed 12345. Hlavná scéna a render targety majú rovnaké rozmery. Tri samostatné behy každej verzie bez súbežných benchmarkov. FIXED_PARKING=1 v oboch verziách izoluje náhodný výber vozidiel od tvorby UUID v Three.js. Pred úpravami sa zmeral aj e4c29bd s pôvodným generátorom, vtedy vyšlo v aute 294 volaní a 870 048 trojuholníkov. Pri izolovanom výbere bolo v pozadí iné auto. Testy porovnávajú zhodnú scénu.
+
+`prof.js` meria 6 000 krokov po 1/60 s, Audi A7 55 TFSI, riadený presun po GPS 45 m/s, približne 4,5 km zo 14,76 km trasy. `city-cost.js` používa Porsche Cayman GT4 pri gymnáziu, x = −3597,383, z = 992,990. Rozjazd má 600 krokov. V diagnostickom behu prvý kontakt s iným vozidlom v kroku 89 pri 10,329 m/s v oboch verziách. Kreslenie je samostatné. Z času simulácie sa nepočíta FPS.
+
+Časy v ms okrem načítania. V hranatých zátvorkách je rozsah troch behov. Úspora vychádza z mediánov. Prvý stĺpec uvádza historické merania vysokej kvality podľa zadania. Staršie medzivýsledky c8a0eb5 a 20775b1 sú nižšie, pôvodné časy pred všetkými optimalizáciami chýbajú.
+
+| Ukazovateľ | Pôvodná vysoká kvalita | e4c29bd | 663a351 | Úspora |
+|---|---:|---:|---:|---:|
+| Jazda, priemer | — | 1,00642 [0,98037–1,02428] | 0,74972 [0,73032–0,76587] | 25,5 % |
+| P50 | — | 0,8 | 0,6 | 25,0 % |
+| P95 | — | 1,9 [1,9–2] | 1,6 [1,5–1,7] | 15,8 % |
+| P99 | — | 4,1 [4–4,6] | 3,3 [2,9–3,5] | 19,5 % |
+| P99,9 | — | 16,3 [16,3–17,5] | 15,9 [14,7–15,9] | 2,5 % |
+| Maximum behu | — | 27,2 [22,7–53,1] | 28,6 [20,3–30,3] | −5,1 % |
+| Nad 8,33 ms | — | 29 [28–34] | 23 [19–24] | 20,7 % |
+| Nad 16,67 ms | — | 6 [5–9] | 3 [3–4] | 50,0 % |
+| Nad 33,33 ms | — | 0 [0–1] | 0 | — |
+| Nástup | — | 10,1 [9,2–13] | 5,6 [5–6] | 44,6 % |
+| Náraz v kroku 89 | — | 3,4 [3,4–3,6] | 3,3 [3,1–3,4] | 2,9 % |
+| Rozjazd, priemer | — | 1,112 [1,02633–1,2565] | 0,88217 [0,87383–0,886] | 20,7 % |
+| Rozjazd, P99 | — | 3,6 [3–5,3] | 3,2 [2,8–3,2] | 11,1 % |
+| Rozjazd, maximum | — | 9 [5,7–37,7] | 5,5 [5,3–6,3] | 38,9 % |
+| Načítanie v sekundách | — | 23,25 [23,12–23,31] | 25,39 [24,09–25,65] | −9,2 % |
+| Volania v aute | 1 394 | 294 | 223 | 24,1 % |
+| Trojuholníky v aute | 6 242 142 | 868 662 | 708 009 | 18,5 % |
+| Volania pešo | 1 398 | 348 | 270 | 22,4 % |
+| Trojuholníky pešo | 6 500 451 | 997 371 | 789 718 | 20,8 % |
+
+### Kde zostáva práca
+
+Výlučné časy z frame-cost.js, priemer cez 18 000 krokov na verziu. Maximum je jednotlivý zaznamenaný čas vrátane prípadného prerušenia vlákna. Maximá nesčítavať. Vzorky pod prahom 0,049 ms sa v exporte počítajú ako nula. Presnosť časovača je obmedzená, malé rozdiely môžu byť šum.
+
+| Časť | Pred, ms | Po, ms | Najviac po, ms |
+|---|---:|---:|---:|
+| Kontakty | 0,09296 | 0,09637 | 15,6 |
+| Riešič | 0,06386 | 0,06632 | 15,5 |
+| Zvyšok kroku fyziky | 0,25344 | 0,05322 | 15,6 |
+| Mesto | 0,04333 | 0,04716 | 16,5 |
+| Široká fáza | 0,03817 | 0,03829 | 15,5 |
+| HUD | 0,03488 | 0,03042 | 15,6 |
+| Vozidlá | 0,03301 | 0,02747 | 4,2 |
+| Pozemky | 0,02754 | 0,02420 | 12,5 |
+| Fasády | 0,01974 | 0,01994 | 14,3 |
+| Kamera | 0,02073 | 0,01582 | 11,5 |
+| Tráva | 0,01433 | 0,01318 | 4,5 |
+| Pevný krok vozidiel | 0,01291 | 0,01211 | 11,5 |
+| Detaily obrubníkov | 0,02578 | 0,00646 | 0,6 |
+
+Najhorší finálny krok trval 30,3 ms, z toho 21 ms v plots.refresh. V inom behu pripadlo 19,4 ms na minimapu. V8 pri samostatnom profilovaní často vzorkoval physRay a test prekrytia ov. Profil obsahuje aj réžiu merania a serializácie výsledkov. Samostatný čas lúčov kolies nebol izolovaný.
+
+Cloud mal päť dostupných CPU s kvótou štyroch. Počas finálnych behov zaznamenala celá cgroup 49, 49 a 48 periód obmedzovania. Dodatočný pár cez taskset -c 0-3 mal nula takých periód. Priemer 0,9013 → 0,7394 ms, P99 3,5 → 3,4 ms, maximum 22,4 → 25,9 ms, nad 16,67 ms 1 → 4, nástup 9,9 → 5,2 ms. Samotné obmedzenie CPU nevysvetľuje všetky špičky.
+
+Samostatné CDP stopy e4c29bd a 2330092 pred predprípravou tachometra zachytili 40 a 36 udalostí MinorGC alebo MajorGC na hlavnom vlákne so súčtom 88,185 a 85,326 ms. Pri najdlhšom pôvodnom kroku bolo 43,754 ms nástenného času a 17,917 ms CPU vlákna, pri upravenom 34,634 a 24,506 ms. Ani jeden sa neprekrýval s týmito GC udalosťami. Rozdiel času sám neurčuje, na čo vlákno čakalo. Tieto stopy sú diagnostické a nevstupujú do porovnania troch behov.
+
+### Vozidlá, vstupy a sieť
+
+| Model | Namerané 0–100 km/h v s | km/h po 2 s brzdenia zo 100 |
+|---|---:|---:|
+| Porsche Cayman GT4 | 4,40 | 20,0 |
+| Audi A7 55 TFSI | 5,28 | 27,6 |
+| Audi RS Q8 | 3,80 | 25,5 |
+| Corvette C7 Stingray | 4,18 | 21,4 |
+| Mercedes-AMG S 63 4MATIC+ | 3,50 | 26,3 |
+| Nissan GT-R Nismo | 2,80 | 18,9 |
+| Audi R8 V10 plus | 3,20 | 19,4 |
+| Range Rover Sport SDV6 | 7,28 | 32,8 |
+| Škoda Octavia RS | 6,38 | 28,2 |
+
+Všetkých deväť na samostatnej trati zatáčalo, kolesá mali geometriu. Test crash.js mal štyri kontakty. Prvý krok nárazu do lampy v samostatnej skúške stúpol z 9,6 na 12,7 ms. Lampa spadla, zhasla, uvoľnila cestu, značka spadla a reset obnovil stav. Karoséria aj zdravie ostali rovnaké. Toto je iná kolízia ako krok 89.
+
+Test response.js meral od klávesovej udalosti po návrat z render, vrátane čakania na requestAnimationFrame. Pri W, A, D, medzerníku, V, V vyšlo 9,2 / 639,8 / 4 169,7 / 3 859,9 / 4 188,9 / 4 178,1 ms. S desynchronized vyšlo 643 / 51,8 / 3 909,6 / 4 212,9 / 3 953,4 / 3 927,5 ms. Šesť vzoriek so softvérovým vykresľovaním nestačí na odporúčanie zmeny. Ovládanie reagovalo v najbližšom testovanom kroku vrátane kabíny a návratu. Test nezahŕňa odozvu displeja.
+
+V prototypovej simulácii 1 200 meraných krokov po 100 zahrievacích boli polohy, rotácie a rýchlosti identické. Priemer a P95 v ms pre priamy výpočet 0,0213 a 0,050, prenosné buffery 0,0569 a 0,135, SharedArrayBuffer 0,0394 a 0,080. Meraný bol celý obrat správy v ľahkej scéne. Výsledok nehovorí, aký výkon by mala kompletná hra presunutá do workera.
+
+Oba serverové testy prešli na testovacej databáze vrátane účtu, uloženého postupu, hosťa a dvoch WebSocket klientov. Test klienta pri rovnakom stave odoslal 11 zo 150 aktualizácií za 10 s. Overil zmenu stavu, preťažený socket a odpojenie. Fleet overil aj tieň a odstránenie vzdialeného modelu. Oba testy telefónu a zákaziek prešli po doplnení konštánt do testu. Živé účty ani verejný server neboli použité.
+
+### Pamäť a obraz
+
+Osem riadených presunov gymnázium – letisko striedavo oboma smermi, spolu 37 904 krokov a približne 28,4 km. Po GC bola pamäť JS v MB 153 / 153 / 153 / 154 / 154 / 154 / 154 / 154. Geometrie 475 / 558 / 560 / 561 / 562 / 562 / 562 / 562. Textúry 216 / 218 / 219 / 220 / 221 / 221 / 221 / 221. Stabilne 112 programov, 104 poslucháčov DOM a 10 preStep. Najviac 2 868 registrovaných telies a 60 kontaktov. Na konci každého prejazdu bolo 11 aktívnych nestatických telies. Posledné štyri priechody nevykázali rast týchto počítadiel. Kreslili sa tri kontrolné snímky na prejazd. Viachodinová hra s nepretržitým vykresľovaním ostáva neoverená.
+
+Deväť dvojíc PNG 1920 × 1080 malo nula rozdielnych RGB pixelov. Zábery pešo a v aute pri gymnáziu dopĺňa Winterova, park, aleja, chodník, tráva, zeleň a mokrý asfalt. Test prostredia prešiel aj bez workerov a WEBGL_multi_draw, pri daždi, na výšku aj pri zmene veľkosti okna. Kontrola statických záberov nevylučuje chyby pri pohybe. Samostatné meranie maximálnych rýchlostí, driftu, streľby, výbuchov a všetkých trás cez stanicu, Váh či Sĺňavu sa nevykonalo.
+
 ## Jazda bez deformácií pri 1920 × 1080
 
 Porovnanie c8a0eb5 a 20775b1, pred poslednou úpravou dopadu značiek a ukladania rýchlosti nárazu. Jeden beh na verziu, CPU 0–3, Chromium so SwiftShaderom, seed 12345. Meria sa čas aktualizácie hry vrátane HUD bez vykreslenia 3D scény. Na 60 FPS má celá snímka 16,67 ms vrátane renderovania. Pod tento limit sa musí zmestiť aj práca mimo simulácie.

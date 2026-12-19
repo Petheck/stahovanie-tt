@@ -438,7 +438,7 @@ Game.prototype.initTown = async function (prog) {
   buildPrior(this);
   checkParking(this);
   if (CITY_AI) this.city.walkRoutes.push(...this.prior.walks, ...this.prior.walksIn); // trasy pri a v OD Prior (obrys budovy by ich odfiltroval)
-  this.parkedMgr.fill(PDATA.spawn[0],PDATA.spawn[1],16);
+  this.parkedMgr.fill(DISTRICT_SPAWN[0],DISTRICT_SPAWN[1],16);
   if (CITY_AI) for(const [route,t] of this.city.squareWalks) this.civMgr.walk(route,t);
   this.initShadows();
   if (this.initCrash) this.initCrash();
@@ -460,7 +460,7 @@ Game.prototype.enforceBorder = function (dt) {
     this.streetT = 0.5;
     const ax = this.world.absX(this.focusPos.x), az = this.world.absZ(this.focusPos.z);
     const inBase = ax > BASE.minX && ax < BASE.maxX && az > BASE.minZ && az < BASE.maxZ;
-    const name = inBase ? 'Letecká základňa Kobalt' : this.city.streetAt(ax, az);
+    const name = inBase ? AIRFIELD_NAME : this.city.streetAt(ax, az);
     const el = document.getElementById('street');
     if (el && el.textContent !== name) el.textContent = name;
   }
@@ -535,7 +535,7 @@ Minimap.prototype.paintCity = function (g, ax, az, span, z) {
   if (z > 0.5) { g.strokeStyle = '#9b9280'; g.lineWidth = lw(2, 0.8); for (const t of vis) g.stroke(t.foot); }
   g.strokeStyle = '#d8d4cc'; g.lineWidth = lw(6, 1.5); for (const t of vis) g.stroke(t.minor);
   g.strokeStyle = '#f2c24e'; g.lineWidth = lw(10, 2.5); for (const t of vis) g.stroke(t.major);
-  g.strokeStyle = 'rgba(255,60,40,0.9)'; g.lineWidth = lw(8, 2); g.stroke(this.borderPath);
+  g.strokeStyle = '#d7e3ed'; g.lineWidth = lw(2, 1); g.stroke(this.borderPath);
 };
 // ---------------------------------------------------------------- zaparkované autá (dajú sa ukradnúť)
 class ParkedManager {
@@ -620,6 +620,11 @@ class Nav {
       if (!(L.cls >= 1 && L.cls <= 7)) return;
       const p = L.pts, n = p.length / 2; let len = 0;
       for (let k = 0; k < n - 1; k++) len += Math.hypot(p[k * 2 + 2] - p[k * 2], p[k * 2 + 3] - p[k * 2 + 1]);
+      // Dlhé úseky môžu viesť cez zatvorenú časť aj pri oboch koncoch v oblasti.
+      for(let k=0;k<p.length;k+=2){
+        if(!inDistrict(p[k],p[k+1]))return;
+        if(k>0 && !inDistrict((p[k]+p[k-2])/2,(p[k+1]+p[k-1])/2))return;
+      }
       this.len[li] = len;
       const a = node(p[0], p[1]), b = node(p[n * 2 - 2], p[n * 2 - 1]);
       this.ends[li * 2] = a; this.ends[li * 2 + 1] = b;
@@ -689,6 +694,7 @@ function baseLeg(x, z) {
   return airfieldRoute(x,z,GATE_W.x,GATE_W.z);
 }
 Game.prototype.setWaypoint = function (x, z, label) {
+  if(!inDistrict(x,z))return;
   this.waypoint = { x, z, label: label || '' }; this.routeT = 0; this.route = null;
   if (!this.wpBeam) {
     this.wpBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 160, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffc83c, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, fog: false }));
@@ -764,7 +770,8 @@ class BigMap {
     const cv = this.cv;
     cv.addEventListener('mousedown', (e) => { this.drag = { x: e.clientX, y: e.clientY, cx: this.cx, cz: this.cz, moved: false }; });
     window.addEventListener('mousemove', (e) => {
-      if (game.mapOpen && e.target === cv) { this.mouse = this.toWorld(e.clientX, e.clientY); if (!this.drag) this.draw(); }
+      if(game.mapOpen && !this.drag && e.target===cv)
+        cv.style.cursor=inDistrict(...this.toWorld(e.clientX,e.clientY))?'crosshair':'not-allowed';
       if (!this.drag || !game.mapOpen) return;
       const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y;
       if (Math.abs(dx) + Math.abs(dy) > 4) this.drag.moved = true;
@@ -773,22 +780,29 @@ class BigMap {
     window.addEventListener('mouseup', (e) => {
       if (!this.drag || !game.mapOpen) { this.drag = null; return; }
       const moved = this.drag.moved; this.drag = null;
-      if (!moved && e.target === cv && e.button === 0) { const [x, z] = this.toWorld(e.clientX, e.clientY); game.setWaypoint(x, z, game.city.streetAt(x, z) || (inBaseAbs(x, z) ? 'Základňa' : '')); this.draw(); }
+      if (!moved && e.target === cv && e.button === 0) { const [x, z] = this.toWorld(e.clientX, e.clientY); if(!inDistrict(x,z))return; game.setWaypoint(x, z, game.city.streetAt(x, z) || (inBaseAbs(x, z) ? 'Základňa' : '')); this.draw(); }
     });
     cv.addEventListener('contextmenu', (e) => { e.preventDefault(); game.clearWaypoint(); this.draw(); });
     cv.addEventListener('wheel', (e) => {
       e.preventDefault();
       const [x0, z0] = this.toWorld(e.clientX, e.clientY);
-      this.s = clamp(this.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2), 0.04, 3);
+      this.s = clamp(this.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2), this.fitScale, 4);
       const [x1, z1] = this.toWorld(e.clientX, e.clientY);
       this.cx += x0 - x1; this.cz += z0 - z1; this.draw();
     }, { passive: false });
     document.getElementById('mapClose').onclick = () => game.toggleMap(false);
-    document.getElementById('mapBase').onclick = () => { game.setWaypoint(-180, -64, 'Kobalt · hangáre'); this.draw(); };
-    document.getElementById('mapGym').onclick = () => { const g = PDATA.gym || PDATA.spawn; game.setWaypoint(g[0], g[1], 'Gymnázium P. de Coubertina'); this.draw(); };
+    document.getElementById('mapBase').onclick = () => { game.setWaypoint(-180, -64, AIRFIELD_NAME+' · hangáre'); this.draw(); };
+    document.getElementById('mapStation').onclick = () => {game.setWaypoint(-3481,-170,'Železničná stanica');this.draw();};
+    document.getElementById('mapOverview').onclick = () => this.overview();
     document.getElementById('mapClear').onclick = () => { game.clearWaypoint(); this.draw(); };
-    document.getElementById('mapMe').onclick = () => { this.center(); this.draw(); };
-    window.addEventListener('resize', () => { if (game.mapOpen) this.draw(); });
+    document.getElementById('mapMe').onclick = () => { this.s=Math.max(this.s,.85);this.center(); this.draw(); };
+    window.addEventListener('resize', () => { if (game.mapOpen) this.overview(); });
+  }
+  overview(){
+    const w=this.cv.clientWidth,h=this.cv.clientHeight;
+    this.fitScale=Math.max(.035,Math.min((h-(w<=850?144:112))/4423,(w-90)/1200));
+    this.s=this.fitScale;this.cx=-1380;this.cz=146;this.drag=null;
+    this.draw();
   }
   // sever (skutočný) hore: herné +x je sever, +z východ
   toWorld(px, py) { const r = this.cv.getBoundingClientRect(); return [this.cx - (py - r.top - r.height / 2) / this.s, this.cz + (px - r.left - r.width / 2) / this.s]; }
@@ -797,22 +811,51 @@ class BigMap {
   draw() {
     const cv = this.cv, W = cv.width = cv.clientWidth, H = cv.height = cv.clientHeight, g = this.g, s = this.s, mm = this.mm;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#56693f'; g.fillRect(0, 0, W, H);
-    g.setTransform(0, -s, s, 0, W / 2 - s * this.cz, H / 2 + s * this.cx);
-    g.fillStyle = '#4b6236'; g.fill(mm.greenPath, 'evenodd');
-    g.fillStyle = '#4f86ad'; g.fill(mm.waterPath, 'evenodd');
-    const T = mm.tileSize, span = Math.max(W, H) / s;
-    const vis = mm.cityTiles.filter((t) => t.x + T > this.cx - span && t.x < this.cx + span && t.z + T > this.cz - span && t.z < this.cz + span);
-    const lw = (px) => px / s;
-    g.lineCap = 'round'; g.lineJoin = 'round';
-    if (s > 0.2) { g.fillStyle = '#b8ad98'; for (const t of vis) g.fill(t.bld, 'evenodd'); }
-    g.strokeStyle = '#5a5248'; g.lineWidth = lw(1.5); for (const t of vis) g.stroke(t.rail);
-    g.strokeStyle = '#4f86ad'; g.lineWidth = Math.max(3, lw(1)); for (const t of vis) g.stroke(t.water);
-    if (s > 0.6) { g.strokeStyle = '#9b9280'; g.lineWidth = Math.max(2, lw(1)); for (const t of vis) g.stroke(t.foot); }
-    g.strokeStyle = '#e4e0d6'; g.lineWidth = Math.max(6, lw(1.5)); for (const t of vis) g.stroke(t.minor);
-    g.strokeStyle = '#f2c24e'; g.lineWidth = Math.max(10, lw(3)); for (const t of vis) g.stroke(t.major);
-    g.drawImage(mm.baseImg, mm.ox, mm.oz);
-    g.strokeStyle = 'rgba(255,60,40,0.9)'; g.lineWidth = lw(3); g.stroke(mm.borderPath);
+    this.cx=clamp(this.cx,-3592,831);this.cz=clamp(this.cz,-528,825);
+    document.getElementById('mapClear').disabled=!game.waypoint;
+    g.fillStyle='#000';g.fillRect(0,0,W,H);
+    g.save();
+    g.setTransform(0,-s,s,0,W/2-s*this.cz,H/2+s*this.cx);
+    const path=mm.borderPath, lw=px=>px/s;
+    g.lineJoin='round';g.lineCap='round';
+    // Studený svetlý okraj sa stráca do čiernej. Dáta za hranicou sa nekreslia.
+    g.save();
+    g.fillStyle='#171c21';
+    for(const radius of [34,15,6]){
+      g.shadowColor='rgba(169,213,233,.78)';g.shadowBlur=radius;g.fill(path);
+    }
+    g.restore();
+    g.clip(path);
+    g.fillStyle='#1b1d1f';g.fill(path);
+    g.fillStyle='#20272a';g.fill(mm.greenPath,'evenodd');
+    g.fillStyle='#44555d';g.fill(mm.waterPath,'evenodd');
+    const T=mm.tileSize,span=Math.max(W,H)/s;
+    const vis=mm.cityTiles.filter(t=>t.x+T>this.cx-span&&t.x<this.cx+span&&t.z+T>this.cz-span&&t.z<this.cz+span);
+    g.fillStyle=s>.45?'#42464a':'#303337';
+    for(const t of vis)g.fill(t.bld,'evenodd');
+    const lines=(key,col,width,min)=>{
+      g.strokeStyle=col;g.lineWidth=Math.max(width,lw(min));
+      for(const t of vis)g.stroke(t[key]);
+    };
+    lines('rail','#62676b',1.45,.52);
+    lines('water','#52616b',2,.6);
+    lines('foot','#52565a',1.2,.42);
+    lines('minor','#a9adb1',4,.88);
+    lines('major','#e1e4e6',7,1.56);
+    // Použi presné tvary základne bez zelenej podkladovej vrstvy radaru.
+    for(const r of game.base.mapShapes){
+      if(r.type==='fence'){
+        g.strokeStyle='#6b737a';g.lineWidth=lw(.9);
+        g.strokeRect(r.x-r.sx/2,r.z-r.sz/2,r.sx,r.sz);continue;
+      }
+      g.save();g.translate(r.x,r.z);g.rotate(-r.rot);
+      g.fillStyle=({road:'#a1a6a9',runway:'#a9afb3',taxi:'#80878b',apron:'#565d61',hangar:'#7f888c'})[r.type]||'#484d51';
+      g.fillRect(-r.sx/2,-r.sz/2,r.sx,r.sz);g.restore();
+    }
+    g.strokeStyle='#22272c';g.lineWidth=Math.max(2,lw(.9));g.setLineDash([26,19]);
+    g.beginPath();g.moveTo(-700,-250);g.lineTo(700,-250);g.stroke();g.setLineDash([]);
+    g.beginPath();g.moveTo(-830,317.5);g.lineTo(-800,330);g.strokeStyle='#a1a6a9';g.lineWidth=Math.max(9,lw(1));g.stroke();
+    g.strokeStyle='#d5e1e6';g.lineWidth=lw(1.7);g.stroke(path);
     // trasa
     const r = game.route;
     if (r && r.length >= 4) {
@@ -820,16 +863,21 @@ class BigMap {
       g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = lw(9); g.stroke();
       g.strokeStyle = '#c45cff'; g.lineWidth = lw(5.5); g.stroke();
     }
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    // popisy
-    const label = (x, z, txt, col) => { const [px, py] = this.toScreen(x, z); g.font = 'bold 13px Arial'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,0.75)'; g.strokeText(txt, px, py); g.fillStyle = col || '#fff'; g.fillText(txt, px, py); };
-    label(0, 0, 'LETECKÁ ZÁKLADŇA KOBALT', '#ffd8d0');
-    if (s >= 0.33) {
-      label(-180,-65,'A1–A3 · SOKOL','#ffe5a2'); label(-650,-85,'A4 · SOKOL','#ffe5a2');
-      label(310,-85,'BYVOL  /  OSA','#b8edff'); label(GATE_W.x,GATE_W.z,'VSTUP','#ffd8d0');
+    g.restore();
+    const label=(x,z,name,side=1)=>{
+      const [px,py]=this.toScreen(x,z);
+      g.font='600 12px Arial';g.textAlign=side>0?'left':'right';
+      g.strokeStyle='#000';g.lineWidth=3;g.fillStyle='#e2e8eb';
+      g.beginPath();g.arc(px,py,3,0,Math.PI*2);g.stroke();g.fill();
+      g.strokeText(name,px+side*9,py+4);g.fillText(name,px+side*9,py+4);
+    };
+    label(460,45,AIRFIELD_NAME);
+    label(-3406,-220,'STANICA',-1);
+    if(s>.4){
+      label(-800,330,'Vrátnica');label(310,-85,'Heliport');
+      label(-3124,165,'Mojmírova');label(-2105,379,'Jánošíkova');
+      label(-2476,612,'Kláštorská');label(-2881,485,'Žilinská cesta');
     }
-    if (PDATA.gym) label(PDATA.gym[0] + 20, PDATA.gym[1], 'Gymnázium P. de Coubertina', '#fff3c0');
-    for (const k in PDATA.poi) if (k !== 'Centrum') label(PDATA.poi[k][0], PDATA.poi[k][1], k, '#e8f2ff');
     // cieľ
     const w = game.waypoint;
     if (w) {
@@ -844,11 +892,15 @@ class BigMap {
     g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2;
     g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 4); g.lineTo(-8, 9); g.closePath(); g.fill(); g.stroke();
     g.restore();
-    // GPS hráča a kurzora
-    g.font = '12px Arial'; g.textAlign = 'right'; g.fillStyle = '#fff';
-    g.fillText('Ty: ' + gpsText(game.world.absX(fp.x), game.world.absZ(fp.z)) + (this.mouse ? '   ·   kurzor: ' + gpsText(this.mouse[0], this.mouse[1]) : ''), W - 20, H - 40);
+    g.font='bold 14px Arial';g.fillStyle='#e5edf1';g.textAlign='center';
+    g.fillText('S',W-37,34);g.beginPath();g.moveTo(W-37,41);
+    g.lineTo(W-44,65);g.lineTo(W-37,59);g.lineTo(W-30,65);g.fill();
+    if(w){
+      g.textAlign='right';g.font='600 14px Arial';g.fillStyle='#debaff';
+      g.fillText((w.label||'Cieľ')+'  ·  '+Math.round(Math.hypot(w.x-game.world.absX(fp.x),w.z-game.world.absZ(fp.z)))+' m',W-20,H-48);
+    }
     // mierka
-    const m = s > 1 ? 50 : s > 0.3 ? 200 : s > 0.1 ? 500 : 1000;
+    const m=[1000,500,200,100,50,25,10].find(d=>d*s<132)||10;
     g.fillStyle = '#fff'; g.fillRect(20, H - 30, m * s, 4); g.font = '12px Arial'; g.textAlign = 'left'; g.fillText(m >= 1000 ? m / 1000 + ' km' : m + ' m', 20, H - 36);
   }
 }
@@ -862,7 +914,7 @@ Game.prototype.toggleMap = function (on) {
     document.getElementById('pause').classList.add('hidden');
     this.paused = true; this.audio.setVolume(0);
     if (this.input.locked) document.exitPointerLock();
-    this.bigmap.center(); this.bigmap.draw();
+    this.bigmap.overview();
   } else {
     this.mapOpen = false; el.classList.add('hidden'); this.overlay = null;
     this.afterOverlayClosed();

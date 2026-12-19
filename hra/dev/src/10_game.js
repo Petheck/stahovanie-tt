@@ -143,6 +143,7 @@ class HUD {
     this.el = { hud: $('hud'), cross: $('crosshair'), stars: $('stars'), hp: $('hpbar').firstElementChild, ar: $('arbar').firstElementChild,
       wname: document.querySelector('#weapon .name'), wammo: document.querySelector('#weapon .ammo'), weapon: $('weapon'), prompt: $('prompt'), msg: $('msg'),
       zone: $('zone'), veh: $('vehpanel'), vehhp: $('vehhp'), fps: $('fps'), dmg: $('damage') };
+    this.conditionBar=this.el.vehhp.querySelector('i');
     this.starSpans = [...this.el.stars.children];
     this.promptHtml = ''; this.msgT = 0; this.hitT = 0; this.lastHealth = 100;
     this.overlay = document.getElementById('overlay');
@@ -198,10 +199,6 @@ class HUD {
       }
       this.set('vehhpvis', this.el.vehhp, 'className', 'shadowtxt');
       const hp = v.health / v.maxHealth;
-      if (!this.conditionBar) {
-        this.el.vehhp.innerHTML = 'Stav vozidla<div class="bar"><i></i></div>';
-        this.conditionBar=this.el.vehhp.querySelector('i');
-      }
       if (this.condition !== hp) {
         this.condition=hp;
         this.conditionBar.style.width=hp*100+'%';
@@ -465,6 +462,11 @@ class Minimap {
     for (let zz = gz0; zz < az + span; zz += 500) { g.moveTo(ax - span, zz); g.lineTo(ax + span, zz); }
     g.stroke();
     // prístupová cesta von zo základne
+    if(this.borderPath){
+      g.fillStyle='#040507';g.fillRect(ax-span,az-span,2*span,2*span);
+      g.clip(this.borderPath);
+      g.fillStyle='#4b5d36';g.fillRect(ax-span,az-span,2*span,2*span);
+    }
     this.drawCity && this.drawCity(g, ax, az, span, z);
     this.drawRoute && this.drawRoute(g, z);
     for (const s of this.outer) {
@@ -601,6 +603,7 @@ class Game {
     // fyzika
     const w = new CANNON.World({ solver: new ContactSolver(), gravity: new CANNON.Vec3(0, -GRAVITY, 0) });
     w.broadphase = new HashBroadphase(w); // mriežka 8 m (097z_perf.js) namiesto SAP – páry aj lúče len v okolí
+    installMovingStep(w);
     w.collisionMatrix = new FastCollisionMatrix(); w.collisionMatrixPrevious = new FastCollisionMatrix();
     w.allowSleep = true;
     w.solver.iterations = 8;
@@ -630,7 +633,7 @@ class Game {
     this.effects = new Effects(this.scene);
     this.projectiles = new Projectiles();
     this.wanted = new WantedSystem();
-    const SP = PDATA.spawn || [GATE_ABS.x, GATE_ABS.z, GATE_RY];
+    const SP = DISTRICT_SPAWN;
     this.player = new Player(SP[0], SP[1]);
     this.cameraRig = new CameraRig();
     this.cameraRig.yaw = SP[2] + 1.28;
@@ -653,7 +656,8 @@ class Game {
     for (const v of this.vehicles) { v.syncPrev(); v.interpolate(1); if (v.updateWheels) v.updateWheels(); }
     for (const c of this.characters) c.syncPrev();
     for (const pr of this.props) { pr.syncPrev(); pr.sync(1); }
-    requestAnimationFrame((t) => this.loop(t));
+    this.nextFrame=this.loop.bind(this);
+    requestAnimationFrame(this.nextFrame);
   }
   makeVehicle(type, ax, az, rot, respawnable) {
     if (type === 'car') return new Car(ax, az, rot, respawnable);
@@ -806,7 +810,7 @@ class Game {
     };
     if (where === 'runway') setPos(this.world.localX(RUNWAY.x0 + 80), 1.5, this.world.localZ(RUNWAY.z + 30));
     else if (where === 'gate') setPos(this.world.localX(GATE_ABS.x), 1.5, this.world.localZ(GATE_ABS.z));
-    else if (where === 'town') { const c = PDATA.spawn || PDATA.poi['Kolonádový most']; setPos(this.world.localX(c[0]), 1.5, this.world.localZ(c[1])); }
+    else if (where === 'town') { const c = DISTRICT_SPAWN; setPos(this.world.localX(c[0]), 1.5, this.world.localZ(c[1])); }
     else if (where === 'far') { const b = v ? v.body : p.body; setPos(b.position.x + 5000, b.position.y + 1, b.position.z); }
     else if (where === 'air') {
       const b = v ? v.body : p.body;
@@ -976,7 +980,7 @@ class Game {
   }
   // --------------------------------------------------------- hlavná slučka
   loop(now) {
-    requestAnimationFrame((t) => this.loop(t));
+    requestAnimationFrame(this.nextFrame);
     let dt = (now - this.last) / 1000; this.last = now;
     if (!(dt > 0)) dt = 0.016;
     dt = Math.min(dt, 0.1);
@@ -992,6 +996,9 @@ class Game {
   }
   // jedna snímka hernej logiky (bez vykreslenia) – používa ju aj testovací režim
   frame(dt) {
+    // Mäkký limit iba na vizuálne úlohy. Zvyšok času nechávame pre
+    // pevné kroky, aktualizáciu kamery a odoslanie snímky.
+    this.detailDeadline=performance.now()+2.5;
     this.time += dt;
     const inp = this.input;
     const p = this.player;
@@ -1120,10 +1127,10 @@ class Game {
     this.pendingSoldiers = [];
     this.spawnSoldiers();
     if (this.player.inVehicle) this.exitVehicle(true);
-    const SP = PDATA.spawn || [GATE_ABS.x, GATE_ABS.z, GATE_RY];
+    const SP = DISTRICT_SPAWN;
     this.player.respawn(SP[0] + rand(-2, 2), SP[1] + rand(-2, 2));
     this.cameraRig.yaw = SP[2] + 1.28; this.cameraRig.pitch = -0.1;
-    this.hud.message('Návrat pred Gymnázium Pierra de Coubertina', 2.5);
+    this.hud.message('Návrat na Staničnú', 2.5);
   }
   updateDebugInfo() {
     this.dbgT = (this.dbgT || 0) - 1;

@@ -24,6 +24,11 @@ const COLL_SHAPES = {
   lamp: [[0.11, 3.25, 0.11, 0, 3.25, 0]],
   blamp: [[0.12, 3.75, 0.12, 0, 3.75, 0]],
 };
+Object.assign(COLL_SHAPES, {
+  citySeat:COLL_SHAPES.bench, cityStop:COLL_SHAPES.shelter, cityKiosk:COLL_SHAPES.vending,
+  cinemaBowl:[[1.53,.32,1.53,0,.32,0],[.28,1.37,.28,0,1.37,0]],
+  cityPool:[[.64,.95,.64,0,.95,0]], patio:[[.88,.43,.33,0,.43,0]], drinking:[[.18,.54,.18,0,.54,0]]
+});
 class PropColliders {
   constructor() {
     const list = []; // x, z, ang, hx, hy, hz, y
@@ -37,6 +42,19 @@ class PropColliders {
     for(const [x,z,r] of SNP.benches)add(...SNP.world(x,z),SNP.angle+r,[[.99,.43,.3,0,.43,0]]);
     for(const [x,z] of SNP.lamps)add(...SNP.world(x,z),0,COLL_SHAPES.lamp);
     for(const x of [-3.34,3.34])add(...SNP.world(x,-2.62),0,[[.1,3.82,.1,0,3.82,0]]);
+    for(const {x,z,a,length} of game.city.pools.edges)
+      add(x,z,a,[[length*.5,.21,.18,0,.21,0]]);
+    for(const [x,z] of game.city.centre.saplings)add(x,z,0,[[.15,1.1,.15,0,1.1,0]]);
+    const arcade=game.city.centre.arcade;
+    if(arcade)for(const u of arcade.pillars){
+      const [x,,z]=frontPoint(arcade,u,0,2.9);
+      add(x,z,-Math.atan2(arcade.uz,arcade.ux),[[.18,1.4,.18,0,1.4,0]],1,null,5,arcade.id);
+    }
+    const cinema=game.city.centre.cinema;
+    if(cinema)for(const u of [9.58,16.76]){
+      const [x,,z]=frontPoint(cinema,u,0,2.94);
+      add(x,z,-Math.atan2(cinema.uz,cinema.ux),[[.1,1.8,.1,0,1.8,0]],1,null,5,cinema.id);
+    }
     // mestský mobiliár (polohy z dát)
     const it = (game.infra && game.infra.items) || {};
     for (const k in it) { const sh = COLL_SHAPES[k]; if (!sh) continue; const a = it[k]; for (let i = 0; i < a.length; i += 4) add(a[i], a[i + 1], a[i + 2], sh, a[i + 3], null, 1, this.kinds.indexOf(k), i); }
@@ -75,7 +93,7 @@ class PropColliders {
     const R=70, G=this.G, L=this.L, cand=this.nearby.rows;
     for (let gx = Math.floor((ax - R) / G); gx <= Math.floor((ax + R) / G); gx++) for (let gz = Math.floor((az - R) / G); gz <= Math.floor((az + R) / G); gz++) {
       const a = this.grid.get(gx * 100003 + gz); if (!a) continue;
-      for (const i of a) { if (this.dead[i]) continue; const d = (L[i * 7] - ax) ** 2 + (L[i * 7 + 1] - az) ** 2; if (d < R * R) this.nearby.add(d,i); }
+      for (const i of a) { if (this.dead[i] || (this.src[i*3]===5 && game.city.state[this.src[i*3+1]]===2)) continue; const d = (L[i * 7] - ax) ** 2 + (L[i * 7 + 1] - az) ** 2; if (d < R * R) this.nearby.add(d,i); }
     }
     // objekt, v ktorom práve stojí vozidlo (spawn, teleport), sa nezapne – inak by sa auto zaklinilo;
     // zapne sa pri ďalšom obnovení, keď je miesto voľné
@@ -96,7 +114,7 @@ class PropColliders {
       if (this.asg.has(ci)) continue;
       const b = this.free.pop(); if (!b) break;
       const i = ci * 7, sh = b.shapes[0];
-      sh.halfExtents.set(L[i + 3], L[i + 4], L[i + 5]); sh.updateConvexPolyhedronRepresentation(); sh.updateBoundingSphereRadius(); b.updateBoundingRadius();
+      sh.halfExtents.set(L[i + 3], L[i + 4], L[i + 5]); refitStaticBox(sh); b.updateBoundingRadius();
       b.position.set(game.world.localX(L[i]), L[i + 6], game.world.localZ(L[i + 1]));
       b.quaternion.setFromAxisAngle(_pcUp, L[i + 2]); b.aabbNeedsUpdate = true; b.userData.ci = ci; this.asg.set(ci, b);
     }

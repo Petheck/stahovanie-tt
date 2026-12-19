@@ -6,8 +6,13 @@ const fs=require('node:fs');
 const low=process.argv.includes('--low');
 process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.stringify({profile:'${low?'low':'high'}',autoQ:true,res:.6,msaa:true,post:false,volume:.32,sens:1.75}));`;
 if(process.env.NO_WORKERS)process.env.INIT+='window.Worker=undefined;';
+if(process.env.NO_MULTI_DRAW)process.env.INIT+=`
+  const glProto=WebGL2RenderingContext.prototype, ext=glProto.getExtension;
+  glProto.getExtension=function(name){return name==='WEBGL_multi_draw'?null:ext.call(this,name);};
+`;
+process.env.INIT+=';let seed=12345;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);';
 (async()=>{
-  const {browser,page,errors}=await open(process.env.GALLERY?{w:1280,h:720}:{w:800,h:450});
+  const {browser,page,errors}=await open({w:+process.env.VW||800,h:+process.env.VH||450});
   try{
     page.setDefaultTimeout(180000);
     await page.evaluate(()=>{window.g=window.__game;g.testMode=true;});
@@ -25,7 +30,7 @@ if(process.env.NO_WORKERS)process.env.INIT+='window.Worker=undefined;';
       g.input.keys.add('KeyW');advance(82);g.input.keys.delete('KeyW');
       g.render();
       const veg=g.plots.veg;
-      return {walked:Math.hypot(pos.x-x,pos.z-z),profile:g.settings.profile,pbr:g.pbrState,
+      return {batches:g._perf.batches?.length,walked:Math.hypot(pos.x-x,pos.z-z),profile:g.settings.profile,pbr:g.pbrState,
         pits:g.city.erosion.length,mirror:!!g.waterView,env:!!g.city.mats.road.envMap,worker:g.fleetWorker,ktx:g.ktxMaps,grass:g.cityGrass.blades.visible,
         trees:[...veg.hi.values()].reduce((s,t)=>s+t.bark.count,0),stones:veg.floor.stone.count,
         litter:veg.floor.litter.count,gl:g.renderer.getContext().getError()};
@@ -33,6 +38,7 @@ if(process.env.NO_WORKERS)process.env.INIT+='window.Worker=undefined;';
     console.log(result);
     assert.ok(result.walked>1 && result.trees>0 && result.pits>0);
     assert.equal(result.gl,0);
+    if(process.env.NO_MULTI_DRAW)assert.equal(result.batches,0);
     assert.equal(result.profile,'balanced');
     const config=await page.evaluate(()=>{
       g.settings.save();

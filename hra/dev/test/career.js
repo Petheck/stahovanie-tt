@@ -9,7 +9,7 @@ function setup(){
   const empty=()=>{};
   const element={addEventListener:empty,classList:{add:empty,remove:empty}};
   const CityPhone=vm.runInNewContext(source+'\nCityPhone',{
-    CITY_HOST:null,window:{addEventListener:empty},
+    CITY_HOST:null,selectedLook:0,GATE_W:{x:-800,z:330},window:{addEventListener:empty},
     localStorage:{getItem:()=>stored,setItem:(key,v)=>{stored=v;}},
     document:{getElementById:()=>element}
   });

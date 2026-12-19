@@ -1,5 +1,8 @@
 # PIEŠČANY – 3D akčná hra v prehliadači (multiplayer)
 
+> **[VERZIA 01 · Stanica – Letisko](../VERZIA01.md)** je aktuálna hrateľná mapa.
+> Detaily dopĺňame iba vo vyznačenej časti Piešťan vrátane základne. Staršie opisy celého mesta sú technický kontext.
+
 Hra je `index.html` (HTML + CSS + JS + komprimované mapové dáta) a priečinok `tex/` s fotografickými
 PBR textúrami (CC0, ambientCG a Poly Haven). Knižnice `three@0.160.0` a `cannon-es@0.20.0` sa načítajú cez importmap
 z `cdn.jsdelivr.net`, takže pri prvom spustení treba internet.
@@ -137,13 +140,16 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
   (sirény, majáky, navigácia po uliciach), policajti vystúpia a zasahujú; armáda až od 3 hviezd.
   Streľba v blízkosti polície spustí hľadanosť.
 - **Pohľad z prvej osoby** používa ruky podľa postavy. Zameriavač sa zobrazuje pri AK a pištoli.
-- Hra začína pred **Gymnáziom Pierra de Coubertina** (Námestie SNP); tam sa hráč aj vracia po smrti.
-- Mapa má **hranicu** pre peších a pozemné vozidlá. Stíhačky a oba typy vrtuľníkov ju môžu preletieť.
+- Nová hra a návrat po smrti začínajú na **Staničnej**. Uložená poloha mimo oblasti sa pri prihlásení preskočí.
+- Oblasť od stanice po letisko má spoločnú **hranicu** pre peších, vozidlá a lietadlá. Do vzdialenosti 25 m sa objaví priesvitná červená bariéra.
 - **Vojenská základňa** stojí na mieste piešťanského letiska (dráha v smere 014° ako skutočná,
   posunutá o 140 m, aby Žilinská cesta viedla mimo plotu). **Brána** je na mieste, kde do letiska
   v skutočnosti ústi prístupová cesta od Žilinskej cesty (juhozápadný roh areálu).
-  Na základni Kobalt je 1 400 m dlhá dráha 01/19. V štyroch otvorených hangároch stoja stíhačky
-  Sokol. Na plochách H1 a H3 sú nákladné Byvoly, na H2 je ľahká Osa.
+  Nad oboma pruhmi je spoločná strecha s označením vstupu a výjazdu. Závory za
+  vrátnicou sa zdvihnú pri priblížení. Zelené svetlá signalizujú zdvihnuté ramená.
+  Na základni Pieščany je 1 400 m dlhá dráha 01/19. V štyroch otvorených hangároch stoja stíhačky
+  Sokol. Pred tromi hlavnými hangármi sú vyznačené stojiská s oblúkmi k rolovacej dráhe.
+  Na plochách H1 a H3 sú nákladné Byvoly, na H2 je ľahká Osa.
   Prvý vstup do areálu alebo prelet do výšky 120 m privolá hliadku a znamená najmenej jednu
   hviezdičku až do odchodu. Samotný pobyt ďalšie body nepridáva. Krádež vojenskej techniky,
   streľba, zranenia a škody zvyšujú hľadanosť. Rovnaké vozidlo sa pri opakovanom nasadnutí
@@ -161,8 +167,9 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
   sivá, čierna, modrá…). **Krádež áut ako v GTA**: pri aute
   v premávke stlač **F** – vodiča vyhodíš a ujde; pri uliciach stoja aj zaparkované autá, ktoré sa
   dajú ukradnúť.
-- **Mapa (M)**: celé Piešťany, posun ťahaním, priblíženie kolieskom, klik = cieľ (pravé tlačidlo
-  zruší), rýchle tlačidlá „Navigovať na základňu / gymnázium“. **Navigácia** vypočíta trasu po
+- **Mapa (M)** ukazuje sprístupnenú časť Piešťan. Ťahaním ju posunieš, kolieskom priblížiš
+  okolo kurzora, ľavým kliknutím nastavíš cieľ a pravým ho zrušíš. Panel ponúka prehľad,
+  polohu hráča a rýchlu navigáciu na stanicu alebo letisko. Čierna plocha je uzavretá. **Navigácia** vypočíta trasu po
   skutočných uliciach (A* nad grafom ulíc) a ukáže ju fialovou čiarou na minimape aj mape, s
   hodnotou vzdialenosti; pri odbočení z trasy sa prepočíta, v cieli stojí svetelný stĺp.
 - Hráč pešo (puška, pištoľ, padák), džíp s guľometom, tank, stíhačka, transportný vrtuľník
@@ -215,7 +222,7 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 - Pred vstupom do hry sa pripraví okolie, vozidlá, postavy a shadery. Priebeh ukazuje aktuálnu činnosť.
 - Merania a ich obmedzenia sú v [dev/MERANIA.md](dev/MERANIA.md).
 
-## Lietanie na základni Kobalt
+## Lietanie na základni Pieščany
 
 V telefóne (**P → Navigácia**) vyber bránu, hangáre alebo heliport. **M → Navigovať na základňu**
 vedie cez kontrolné stanovište pred hangáre. Nastupuješ cez **F**, kameru prepínaš cez **V**.
@@ -256,6 +263,72 @@ Nastavenia citlivosti, ovládania a zvuku zostávajú v pauze. Staršie voľby g
   kaluže s odrazmi oblohy a svetiel), fasády stmavnú, padajú kvapky, je počuť dážď; po daždi cesty
   pomaly schnú. Vietor hýbe stromami a kríkmi.
 - Hmla: viditeľnosť ~200 m, obloha zošedne a splynie s hmlou.
+
+## Hrateľná oblasť
+
+Spoločný obrys pre mapu, minimapu, hráča a navigáciu je v `dev/src/098_border.js`.
+Južná časť vychádza z náčrtu pri stanici. Severné pokračovanie za hranicou náčrtu
+zahŕňa cestu k vrátnici aj celú hernú základňu Pieščany. Táto úprava obmedzuje
+pohyb a zobrazenie mapy, dáta zvyšku mesta sú stále súčasťou hry.
+Test pri lokálnom HTTP serveri spusti v `hra/dev` pomocou
+`GAME_URL=http://127.0.0.1:3001/ SHOTS=out/oblast node test/district.js`.
+
+## Teplická, Aupark a Winterova
+
+Tieto modely sú uložené v projekte mimo aktuálnej hrateľnej oblasti.
+
+Teplická má 39 a Winterova 64 pomenovaných úsekov vrátane odbočiek a pešej zóny.
+Dlažba, výklady, prístrešky a označenie ulíc sa generujú v `dev/src/098zz_centre.js`.
+Individuálne modely a grafika výkladov sú v `dev/src/098zz_landmarks.js`.
+
+
+- Pri pohľade od pešej zóny smerom ku Kalinčiakovej je vľavo rad obchodov pod kolonádou
+  (približne 160 m). Vpravo za parčíkom pri Beethovenovej je vstup do Kina Fontána.
+  Nízke priečelie a vyššia sála v modeli nahrádzajú pôvodný odhad 28 m pre celý objekt.
+- Na Teplickej majú individuálne spracované strechy domy č. 50 a 83. Prízemia prevádzok
+  pozdĺž ulice používajú rôzne typy výkladov podľa názvov a kategórií.
+- Os ulíc, pôdorysy, názvy prevádzok, mapované body mobiliára a obrysy nádrží
+  pochádzajú z existujúcich dát hry. Podkladové súbory PDATA, PLAY_BORDER a TDATA ostávajú
+  nezmenené. Rozmery modelov, priradenie výkladov ku konkrétnym stenám, farby, záhradky,
+  časť mobiliára a vzhľad ostatných domov sú odhady. Zhoda so Street View nebola overená.
+
+Ako vizuálne podklady poslúžili [mestská fotogaléria KSC Fontána](https://www.msks-piestany.sk/ksc-fontana/fotogaleria)
+a fotografie na Wikimedia Commons pre [kino](https://commons.wikimedia.org/wiki/File:Piešťany_-_kino_Fontána.jpg),
+[kolonádu](https://commons.wikimedia.org/wiki/Category:Colonnade_in_Piešťany),
+[pešiu zónu](https://commons.wikimedia.org/wiki/Category:Winterova_(Piešťany)),
+[Teplickú 50](https://commons.wikimedia.org/wiki/File:PN_Teplicka_50.JPG)
+a [Teplickú 83](https://commons.wikimedia.org/wiki/File:PN_Teplicka_83.JPG).
+V hre sú vlastné modely aj kreslené textúry. Pri spustení hry sa fotografie nesťahujú.
+
+Test v `hra/dev` spusti príkazom `GAME_URL=http://127.0.0.1:3001/ SHOTS=out/centrum node test/centre.js`
+pri spustenom HTTP serveri v priečinku `hra` na porte 3001. Bez `SHOTS` sa vykoná kratšia
+kontrola troch miest. Hra používa jednotný profil `balanced`.
+
+### Aupark a priľahlé ulice
+
+V `dev/src/098zz_aupark.js` sú hrany vonkajšieho prstenca budovy 5119
+číslované od nuly. Hrany 32 a 33 tvoria presklené nárožie, 34 je vstup
+od Teplickej a 28 je druhý portál smerom k Nitrianskej. Pri aktualizácii
+mapových dát skontroluj číslovanie hrán aj polohy vstupov. Geometria používa
+dávky budov mesta a presklenia zdieľajú atlas 2048 × 2048 s ostatnými výkladmi.
+Svetlá pri výkladoch využívajú súčasný limit aktívnych svetiel.
+
+Podkladom pre obklad, striešky, pásové okná a značky na nároží boli
+[denný a nočný pohľad NEPI Rockcastle](https://nepirockcastle.com/portfolio/aupark-shopping-center-piestany/)
+a [fotografia z roku 2010](https://commons.wikimedia.org/wiki/Category:Aupark_Piešťany).
+Ide o vizuálnu rekonštrukciu. Značky na nároží vychádzajú zo starších záberov.
+Ich aktuálne poradie ani nájomcovia nie sú overení. Zadná zásobovacia fasáda,
+presné rozmery, umiestnenie stojanov a výsadba sú odhadnuté. Pasáž za sklom
+je kreslený motív bez priechodného interiéru.
+
+Na Teplickej sa upravuje 39 úsekov, 92 budov a 46 mapových prevádzok.
+V okolí Auparku sa dlažba a fasády rozširujú na 17 úsekov Nitrianskej,
+9 Hviezdoslavovej, 15 Námestia slobody a 3 Rázusovej. Ide o priľahlé časti ulíc.
+Fotografickú kontrolu desiatich pohľadov spustíš v `hra/dev` pri rovnakom HTTP serveri.
+
+```sh
+VW=1920 VH=1080 GAME_URL=http://127.0.0.1:3001/ MALL=1 SHOTS=out/aupark node test/centre.js
+```
 
 ## Geografické dáta a presnosť
 - Zdroj: **Overture Maps** (release 2026-11-18; obsahuje dáta © prispievatelia OpenStreetMap, ODbL)

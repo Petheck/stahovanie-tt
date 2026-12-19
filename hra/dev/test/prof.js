@@ -43,6 +43,14 @@ function throttledPeriods(){
   if(process.env.TRACE)await browser.startTracing(page,{
     path:process.env.TRACE, categories:['devtools.timeline','blink.user_timing','v8','v8.gc']
   });
+  const cdp=process.env.PROFILE_DIR?await page.context().newCDPSession(page):null;
+  if(cdp){
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.setSamplingInterval',{interval:500});
+    await cdp.send('HeapProfiler.startSampling',{samplingInterval:32768,
+      includeObjectsCollectedByMinorGC:true,includeObjectsCollectedByMajorGC:true});
+    await cdp.send('Profiler.start');
+  }
   const before=throttledPeriods();
   const CH = 150;
   for (let f0 = 0; f0 < FRAMES; f0 += CH) {
@@ -79,6 +87,27 @@ function throttledPeriods(){
   }
   if(before!==null)console.log('CPU throttled periods (whole cgroup):',throttledPeriods()-before);
   if(process.env.TRACE)await browser.stopTracing();
+  if(cdp){
+    const dir=process.env.PROFILE_DIR;
+    fs.mkdirSync(dir,{recursive:true});
+    const {profile}=await cdp.send('Profiler.stop');
+    const {profile:heap}=await cdp.send('HeapProfiler.stopSampling');
+    fs.writeFileSync(dir+'/drive.cpuprofile',JSON.stringify(profile));
+    fs.writeFileSync(dir+'/drive.heapprofile',JSON.stringify(heap));
+    const top=(values,unit)=>{
+      console.log(unit);
+      for(const [key,value] of [...values].sort((a,b)=>b[1]-a[1]).slice(0,16))console.log(value,key);
+    };
+    const stats=new Map(),alloc=new Map();
+    const add=(dest,node,n)=>{
+      const f=node.callFrame;
+      const key=(f.functionName||'(anonymous)')+' '+f.url.split('/').pop().slice(0,48)+':'+(f.lineNumber+1);
+      dest.set(key,(dest.get(key)||0)+n);
+    };
+    for(const n of profile.nodes)add(stats,n,n.hitCount);
+    const visit=n=>{add(alloc,n,n.selfSize);for(const child of n.children||[])visit(child);};
+    visit(heap.head);top(stats,'V8 samples');top(alloc,'Sampled bytes');
+  }
   // súhrn
   const ts = all.map((o) => o.t).sort((a, b) => a - b), ph = all.map((o) => o.ph).sort((a, b) => a - b);
   const q = (a, p) => a[Math.ceil(a.length * p)-1];

@@ -301,7 +301,7 @@ TERR.dropAll = function (group, skip) {
 Game.prototype.terrainDrop = function () {
   if (!TERR.ready) return;
   const t0 = performance.now(), skip = new Set(), C = this.city;
-  for (const k of ['road', 'walk', 'dirt', 'path', 'rail', 'cobble', 'curb', 'curbV', 'mark', 'rail2', 'paving', 'asphalt', 'water', 'green', 'zebra']) if (C.mats[k]) skip.add(C.mats[k]);
+  for (const k of ['road', 'walk', 'centre', 'dirt', 'path', 'rail', 'cobble', 'curb', 'curbV', 'mark', 'rail2', 'paving', 'asphalt', 'water', 'green', 'zebra']) if (C.mats[k]) skip.add(C.mats[k]);
   for (const t of C.tiles) { skip.add(t); if (t.userData.ao) skip.add(t.userData.ao); }
   if (this.terrain) for (const t of this.terrain.tiles) skip.add(t);
   if (this.playBorder && this.playBorder.mesh) skip.add(this.playBorder.mesh);

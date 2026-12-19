@@ -113,6 +113,7 @@ function facStyle(city, i) {
 // balkóny: bitová maska stĺpcov okien na stene (0 = bez balkónov); balkóny sú na podlažiach 1 až po posledné celé
 function facBalMask(city, i, ri, k, L, door) {
   if (ri !== 0 || city.cls[i] !== 1 || city.bh[i] < 8.5 || L < 9) return 0;
+  if (i===CENTRE.mall || i===CENTRE.cinema || city.centre?.fronts.get(i)?.get(k)?.landmark) return 0;
   const st = facStyle(city, i);
   if (st.type !== 'B' && st.type !== 'C' && st.type !== 'D' && st.type !== 'F') return 0;
   if (facHash(i, k, 555) > (L >= 14 ? 0.72 : 0.3)) return 0;
@@ -686,7 +687,7 @@ class FacadeDetail {
     }
   }
   building(i, ax, az) {
-    if(i===4541||i===6339||i===PRIOR.id)return false;
+    if(i===4541||i===6339||i===PRIOR.id || i===CENTRE.mall || i===CENTRE.cinema)return false;
     const C = this.city, cls = C.cls[i];
     if (cls === 3 || cls === 4 || C.state[i] !== 0) return false;
     const kind = B_KIND[cls] ?? 0; if (kind > 1.5) return false;
@@ -707,10 +708,12 @@ class FacadeDetail {
         // pokrýva pohyb kamery počas zostavovania ďalšej sady.
         if ((ax-x1)*nx+(az-z1)*nz < -32) continue;
         const at = (u, off) => [x1 + ux * u + nx * off, z1 + uz * u + nz * off];
+        const front = ri === 0 && C.centre.fronts.get(i)?.get(k);
+        const retail = front && front.shops.length && i!==CENTRE.villa83;
         // rímsa pod strechou, sokel, zvod
-        if (h > 4.5 && cls !== 5) { const [cx, cz] = at(L / 2, 0); this.put('cornice', cx, by + h, cz, ang, L + 0.3, st.type === 'D' ? 1.25 : 1, st.type === 'D' ? 1.3 : 1, st.trim ? st.trimCol : new THREE.Color(fcol).multiplyScalar(1.04).getHex()); }
-        { const [cx, cz] = at(L / 2, 0); const ph = st.type === 'A' ? 0.45 : st.type === 'C' ? 0.9 : 0.75; this.put('plinth', cx, by, cz, ang, L + 0.01, ph, 1, st.plinth); }
-        if (ri === 0 && L > 5 && h > 3.5 && cls !== 5) {
+        if (!front && h > 4.5 && cls !== 5) { const [cx, cz] = at(L / 2, 0); this.put('cornice', cx, by + h, cz, ang, L + 0.3, st.type === 'D' ? 1.25 : 1, st.type === 'D' ? 1.3 : 1, st.trim ? st.trimCol : new THREE.Color(fcol).multiplyScalar(1.04).getHex()); }
+        if (!retail) { const [cx, cz] = at(L / 2, 0); const ph = st.type === 'A' ? 0.45 : st.type === 'C' ? 0.9 : 0.75; this.put('plinth', cx, by, cz, ang, L + 0.01, ph, 1, st.plinth); }
+        if (!retail && ri === 0 && L > 5 && h > 3.5 && cls !== 5) {
           const u = 0.3, [px, pz] = at(u, 0.16);
           this.put('pipe', px, by + 0.35, pz, ang, 1, h - 0.35, 1, 0x7b8086);
           for (let y = 1.6; y < h - 0.3; y += 1.6) this.put('clamp', px, by + y, pz, ang, 1, 1, 1, 0x6d7176);
@@ -735,9 +738,9 @@ class FacadeDetail {
         }
         const bmask = facBalMask(C, i, ri, k, L, door), bi = bmask ? facBalInfo(st, cw) : null;
         const ex = [nz, -nx]; // lokálna os x rámu (z = von zo steny)
-        if (kind === 1 && h + 0.35 >= 3) this.shopfront(i, st, L, door, at, ang, by, ex, [nx, nz], key);
+        if (!retail && kind === 1 && h + 0.35 >= 3) this.shopfront(i, st, L, door, at, ang, by, ex, [nx, nz], key);
         for (let fl = 0; (fl + 1) * 3 <= h + 0.35; fl++) {
-          if (kind === 1 && fl === 0) continue; // výklady prízemia: shopfront()
+          if ((retail || kind === 1) && fl === 0) continue; // výklady prízemia: shopfront()
           for (let ci = 0; ci < n; ci++) {
             const u = (ci + 0.5) * cw; if (fl === 0 && nearDoor(u)) continue;
             const bal = fl > 0 && bmask && facBalHas(bmask, ci);
@@ -883,7 +886,7 @@ class FacadeDetail {
       if (this.B.glass.n > this.capWin) break;
       this.curD = d;
       if (this.building(i,ax,az)) done.add(i);
-      if (performance.now() - t0 > 1.25) { yield; t0 = performance.now(); }
+      if (performance.now() - t0 > this.sliceMs) { yield; t0 = performance.now(); }
     }
     return done;
   }
@@ -925,6 +928,7 @@ class FacadeDetail {
     this.mesh.visible = true;
     const ax = game.world.absX(cp.x), az = game.world.absZ(cp.z);
     if (this.job) {
+      this.sliceMs=clamp(game.detailDeadline-performance.now(),.35,1.25);
       const r = this.job.next();
       if (r.done) { this.commit(r.value); this.job = null; }
       return;
@@ -934,6 +938,7 @@ class FacadeDetail {
     // skladá sa do neviditeľnej sady
     this.B = this.sets[1 - this.front];
     for (const e of Object.values(this.B)) e.n = 0;
+    this.sliceMs=1.25;
     this.job = this.build(ax, az);
     // prvé zostavenie (načítanie) naraz, aby sa shadery pripravili pri štarte
     if (!this.started) { this.started = true; let r; do { r = this.job.next(); } while (!r.done); this.commit(r.value); this.job = null; }

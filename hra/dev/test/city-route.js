@@ -3,8 +3,9 @@
 const {open}=require('./run');
 const assert=require('node:assert/strict');
 process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.stringify({profile:'low',res:1,autoQ:false}))";
+process.env.INIT+=';let seed=12345;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);';
 (async()=>{
-  const {browser,page,errors}=await open({w:640,h:360});
+  const {browser,page,errors}=await open({w:+process.env.VW||640,h:+process.env.VH||360});
   try {
     page.setDefaultTimeout(240000);
     const cdp=await page.context().newCDPSession(page);
@@ -37,7 +38,7 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
         const {car,path,length}=window.routeTest,g=window.__game,b=car.body;
         const speed=45,N=Math.ceil(length*60/speed);
         const draws=[];
-        let index=reverse?path.length-1:0,peakTrees=0,peakBodies=0;
+        let index=reverse?path.length-1:0,peakTrees=0,peakBodies=0,peakContacts=0;
         for(let i=0;i<N;i++){
           const dist=reverse?length-i*speed/60:i*speed/60;
           while(index+1<path.length && path[index+1].start<dist)index++;
@@ -50,6 +51,7 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
           b.angularVelocity.setZero();b.aabbNeedsUpdate=true;
           g.frame(1/60);
           g.input.endFrame();
+          peakContacts=Math.max(peakContacts,g.physics.contacts.length);
           peakBodies=Math.max(peakBodies,g.physics.bodies.length);
           const trees=g.plots.veg.bodies.reduce((n,b)=>n+(b.userData.treeIdx>=0),0);
           if(trees>peakTrees)peakTrees=trees;
@@ -60,13 +62,17 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
             draws.push({calls,triangles});
           }
         }
-        return {steps:N,draws,peakTrees,peakBodies,driving:g.player.inVehicle===car,
+        return {steps:N,draws,peakTrees,peakBodies,peakContacts,
+          active:g.physics.bodies.filter(b=>b.type!==2&&b.sleepState!==2).length,
+          preStep:g.physics._listeners?.preStep?.length,programs:g.renderer.info.programs.length,
+          driving:g.player.inVehicle===car,
           ai:g.civilians.length+g.soldiers.length+g.ais.length+g.wanted.units.length,
           vehicles:g.vehicles.length,gl:g.renderer.getContext().getError(),...g.renderer.info.memory};
       },leg%2);
       await cdp.send('HeapProfiler.collectGarbage');
       const heap=await cdp.send('Runtime.getHeapUsage');
-      console.log(leg,result,Math.round(heap.usedSize/1e6),'MB JS');
+      const dom=await cdp.send('Memory.getDOMCounters');
+      console.log(leg,{...result,dom},Math.round(heap.usedSize/1e6),'MB JS');
       assert(result.driving&&!result.ai&&!result.gl&&result.peakTrees>0);
     }
     assert(!errors.some(x=>/pageerror|shader error/i.test(x)),errors.join('\n'));
