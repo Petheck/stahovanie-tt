@@ -18826,8 +18826,135 @@ function roadGapFill(buf) {
     }
   }
   const prof = { bin: Math.round(gapT1 - gapT0), r: Math.round(tR), p: Math.round(tP), nTile, nCand, tiles: TT.size, nTri };
-  return { fill, prof, t0: gapT0 };
+  return { fill:mergePavingRows(fill,CS), prof, t0: gapT0 };
 }
+// Po rozšírení klinov o okraj sa susedné riadky prekrývajú až trikrát.
+// Zjednoť ich v pôvodnom polmetrovom rastri aj pre masku trávy.
+function mergePavingRows(rects, step) {
+  const rows = new Map(), out = [];
+  for (let i=0; i<rects.length; i+=4) {
+    for (let z=rects[i+1]; z<rects[i+3]; z+=step) {
+      if (!rows.has(z)) rows.set(z, []);
+      rows.get(z).push([rects[i], rects[i+2]]);
+    }
+  }
+  const ends = new Map();
+  for (const z of [...rows.keys()].sort((a,b)=>a-b)) {
+    const row = rows.get(z).sort((a,b)=>a[0]-b[0]);
+    for (let i=0; i<row.length;) {
+      let [x,end] = row[i++];
+      while (i<row.length && row[i][0]<=end) end=Math.max(end,row[i++][1]);
+      const prev=ends.get(x);
+      if (prev!==undefined && out[prev+2]===end && out[prev+3]===z) out[prev+3]+=step;
+      else {
+        ends.set(x,out.length);
+        out.push(x,z,end,z+step);
+      }
+    }
+  }
+  return out;
+}
+
+// Pásy, nárožia a ukončenia sa môžu prekrývať aj v jednom meshi.
+// Pred delením na dlaždice ponechaj na spoločnej ploche iba prvý povrch.
+// Porovnáva sa len jedna vrstva naraz, nie most s cestou či farba s asfaltom.
+function trimStreetOverlaps(p, attributes) {
+  const cells=new Map(), seen=new Int32Array(p.length/9), cuts=new Map();
+  const eps=1e-8, size=8;
+  // Zahodíme aj nulové steny (napr. úplne priame napojenie dvoch ulíc).
+  const empty=[];
+  // tri() aj obrubníky sú orientované nahor (v rovine XZ v smere hodín).
+  function separate(i,j) {
+    for (let k=0;k<9;k+=3) {
+      const a=i+k,b=i+(k+3)%9, x=p[a],z=p[a+2],dx=p[b]-x,dz=p[b+2]-z;
+      if (dz*(p[j]-x)-dx*(p[j+2]-z)<=eps &&
+          dz*(p[j+3]-x)-dx*(p[j+5]-z)<=eps &&
+          dz*(p[j+6]-x)-dx*(p[j+8]-z)<=eps) return true;
+    }
+    return false;
+  }
+  function vertex(i) {
+    const v=p.slice(i,i+3);
+    for(const [a,n] of attributes) for(let k=0;k<n;k++) v.push(a[i/3*n+k]);
+    return v;
+  }
+  // Rozdeľ konvexný zvyšok podľa troch polrovín. Časti vonku ponechaj,
+  // vo vnútri odhoď. Na nových hranách interpoluj aj UV a profil ulice.
+  function subtract(poly,j,out) {
+    const start=out.length;
+    let inside=poly;
+    for(let k=0;k<9;k+=3) {
+      const a=j+k,b=j+(k+3)%9, x=p[a],z=p[a+2],dx=p[b]-x,dz=p[b+2]-z;
+      const side=v=>dz*(v[0]-x)-dx*(v[2]-z);
+      const next=[], outside=[];
+      let u=inside[inside.length-1],du=side(u);
+      for(const v of inside) {
+        const dv=side(v);
+        if ((du>eps && dv< -eps) || (du< -eps && dv>eps)) {
+          const t=du/(du-dv), hit=u.map((value,i)=>value+t*(v[i]-value));
+          next.push(hit); outside.push(hit);
+        }
+        if (dv>=-eps) next.push(v);
+        if (dv<=eps) outside.push(v);
+        u=v;du=dv;
+      }
+      if(next.length<3) {out.length=start;out.push(poly);return;}
+      if(outside.length>=3) out.push(outside);
+      inside=next;
+    }
+  }
+  for(let i=0;i<p.length;i+=9) {
+    const y=p[i+1];
+    // Nerež šikmé steny výtlkov, nájazdy ani svahy.
+    if(y!==p[i+4] || y!==p[i+7]) continue;
+    if ((p[i+5]-p[i+2])*(p[i+6]-p[i])-(p[i+3]-p[i])*(p[i+8]-p[i+2])<=eps) {
+      cuts.set(i,empty);
+      continue;
+    }
+    const x0=Math.floor(Math.min(p[i],p[i+3],p[i+6])/size),x1=Math.floor(Math.max(p[i],p[i+3],p[i+6])/size);
+    const z0=Math.floor(Math.min(p[i+2],p[i+5],p[i+8])/size),z1=Math.floor(Math.max(p[i+2],p[i+5],p[i+8])/size);
+    let pieces;
+    for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){
+      const key=x*100003+z;
+      let list=cells.get(key);
+      if (!list) cells.set(key,list=[]);
+      for(const j of list) {
+        if (seen[j/9]===i || p[j+1]!==y) continue;
+        seen[j/9]=i;
+        if (separate(i,j) || separate(j,i)) continue;
+        const next=[];
+        for(const poly of pieces || [[vertex(i),vertex(i+3),vertex(i+6)]]) subtract(poly,j,next);
+        pieces=next;
+        if (!pieces.length) break;
+      }
+      list.push(i);
+    }
+    if (pieces) cuts.set(i,pieces);
+  }
+  if(!cuts.size) return;
+  // Pôvodné trojuholníky počas hľadania slúžili ako masky. Až teraz
+  // zbaľ nezmenené na mieste, bez druhej kópie celého mesta.
+  const streams=[[p,3],...attributes];
+  let written=0;
+  for(let i=0;i<p.length;i+=9){
+    if(cuts.has(i)) continue;
+    if(written!==i) for(const [a,n] of streams) {
+      const src=i/3*n, dst=written/3*n;
+      for(let k=0;k<3*n;k++) a[dst+k]=a[src+k];
+    }
+    written+=9;
+  }
+  for(const [a,n] of streams) a.length=written/3*n;
+  for(const pieces of cuts.values()) for(const poly of pieces) for(let k=2;k<poly.length;k++){
+    const a=poly[0],b=poly[k-1],c=poly[k];
+    if ((b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2])<=eps) continue;
+    for(const v of [a,b,c]) {
+      let u=0;
+      for(const [arr,n] of streams) for(let l=0;l<n;l++) arr.push(v[u++]);
+    }
+  }
+}
+
 City.prototype.buildRoads = function (group) { for (const _ of this.buildRoadsGen(group)); }; // eslint-disable-line no-unused-vars
 // stavba ciest po krokoch (yield [podiel mesta 0–1, popis]) – percentá na načítavacej obrazovke
 City.prototype.buildRoadsGen = function* (group) {
@@ -19212,11 +19339,21 @@ City.prototype.buildRoadsGen = function* (group) {
       if (full.length>=2) band(B('centre',.032),full,-L.apron,L.apron,.032,L.cls===8?3:30);
     }
     if (P.length >= 2) band(B(L.apron && L.cls===8 ? 'centre' : c.m, c.y), (L.flags & 2) ? P : densT(P), -hw, hw, c.y, hw);
-    // súvislý podklad vozovky bez orezania – zaplní škáry v zložitých križovatkách (pod všetkými pásmi ciest)
+    // Podklad patrí iba pod odrezané konce na križovatkách. Uprostred
+    // pásu by presvital cez výtlky hlbšie než rozdiel oboch vrstiev.
     if (c.m === 'asphalt' && L.cls <= 7 && !(L.flags & 2) && (L.trim[0] > 0.05 || L.trim[1] > 0.05)) {
       // vlastný materiál posunutý v hĺbke dozadu: skutočná vozovka ho vždy prekryje (žiadne blikanie z diaľky)
       if (!this.mats.under) { const m = this.roadMaterial(); m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 4; this.mats.under = m; }
-      const Pu = cut(p, 0, 0, total); if (Pu.length >= 2) band(B('under', 0.034), densT(Pu), -hw, hw, 0.034, hw);
+      const pad=(start,end)=>{
+        const Pu=cut(p,start,total-end,total);
+        if(Pu.length>=2) band(B('under',.034),densT(Pu),-hw,hw,.034,hw);
+      };
+      const a=L.trim[0]+.3, b=total-L.trim[1]-.3;
+      if(a>=b) pad(0,total);
+      else {
+        if(L.trim[0]>.05) pad(0,a);
+        if(L.trim[1]>.05) pad(b,total);
+      }
     }
     // zaoblený koniec slepej cesty
     const N0 = nodes.get(nk(c.m, p[0], p[1]));
@@ -19448,6 +19585,11 @@ City.prototype.buildRoadsGen = function* (group) {
   drape(curbs.pos); drape(vert.pos); drape(marks.pos);
   for (let i = 0; i < walkSegs.length; i += 9) { const cx = (walkSegs[i] + walkSegs[i + 4]) / 2, cz = (walkSegs[i + 1] + walkSegs[i + 5]) / 2; if (!onBridge(cx, cz)) walkSegs[i + 8] += TERR.h(cx, cz); }
   this.walkSegs = new Float32Array(walkSegs); this.walkCorners = corners.length; this.junctions = junc.length;
+  const layers=Object.values(buf).filter(b=>['asphalt','under','walk','path','dirt','cobble','centre'].includes(b.m));
+  for (const [i,b] of layers.entries()) {
+    yield [0.31+0.02*i/layers.length, 'Mesto – spájanie povrchov ulíc'];
+    trimStreetOverlaps(b.pos, [[b.uv,2],[b.rd,3],[b.wear,2]]);
+  }
   yield [0.33, 'Mesto – geometria ciest'];
   // ------------------------------------------------ meshe (rozdelené do dlaždíc podľa dohľadu – kreslí sa len okolie v zábere)
   this.roadTiles = this.roadTiles || [];
@@ -19471,6 +19613,7 @@ City.prototype.buildRoadsGen = function* (group) {
       const ny = (P[i + 5] - P[i + 2]) * (P[i + 6] - P[i]) - (P[i + 3] - P[i]) * (P[i + 8] - P[i + 2]); if (ny >= 0) continue;
       for (let c = 0; c < 3; c++) { const t = P[i + 3 + c]; P[i + 3 + c] = P[i + 6 + c]; P[i + 6 + c] = t; }
       const u = (i / 9) * 6; for (let c = 0; c < 2; c++) { const t = K[u + 2 + c]; K[u + 2 + c] = K[u + 4 + c]; K[u + 4 + c] = t; } } }
+    trimStreetOverlaps(curbs.pos, [[curbUV,2]]);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(curbs.pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(curbs.pos.length).map((v, i) => (i % 3 === 1 ? 1 : 0)), 3));
