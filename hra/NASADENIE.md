@@ -24,6 +24,8 @@ hráčov naraz (až 100 spojení, každý vidí najviac 60 najbližších hráč
    - Vetva na nasadzovanie: `release` (odporúčané, pozri nižšie).
    - Build command: nechaj prázdne. Deploy command: `npx wrangler deploy`. Root directory: `/`.
    - Ak už Worker `piescany` existuje, rovnaké nastavenie nájdeš v jeho **Settings → Build**.
+   - Vetva sa pri importe predvyplní na `main` (web sťahovacej firmy). Po vytvorení projektu ju zmeň v
+     **Settings → Build → Branch control** na `release`. Repository URL: `https://github.com/Petheck/stahovanie-tt`.
 4. **Doména pre hru:** vo Workeri `piescany` otvor **Settings → Domains & Routes → Add → Custom domain**
    a zadaj `piescany.com` (prípadne aj `www.piescany.com`). Certifikát HTTPS vybaví Cloudflare sám.
 
