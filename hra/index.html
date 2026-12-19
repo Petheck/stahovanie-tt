@@ -24451,8 +24451,8 @@ function priorLot(P) {
     }
   };
   rack(3.0, 37.8, 4, 's'); rack(23.2, -.9, 3, 't');
-  priorBike(K, 3.0, 39.0, .04, 0x2c2d33); priorBike(K, 22.4, 2.2, Math.PI + .08, 0x1c1c1e, -.14);
-  priorBike(K, -.85, 27.6, Math.PI / 2, 0x8a1f1f, -.12);
+  priorBike(K, 3.0, 39.0, .04, 0x2c2d33, SW); priorBike(K, 22.4, 2.2, Math.PI + .08, 0x1c1c1e, AY, -.14);
+  priorBike(K, -.85, 27.6, Math.PI / 2, 0x8a1f1f, SW, -.12);
   const bin = (t, s) => { K.cyl('ext', t, .11, .95, s, .29, 0x6b4a30, 14, 11); K.cyl('met', t, .95, 1.02, s, .32, 0x2a2b2d, 14, 0); K.col(t - .3, t + .3, 0, 1, s - .3, s + .3); };
   bin(20.6, 1.85); bin(-1.0, 33.0); bin(-4.6, 45.3); bin(-84.4, 45.2); bin(-10.8, 27.9);
   const stand = (t, s, along, spr) => {
@@ -24477,9 +24477,11 @@ function priorLot(P) {
   ];
 }
 // bicykel opretý o stojan (ang = smer bicykla v rovine t, s; lean = náklon)
-function priorBike(K, t, s, ang, col, lean = 0) {
+function priorBike(K, t, s, ang, col, ground, lean = 0) {
   const ca = Math.cos(ang), sa = Math.sin(ang);
-  const P = (u, y, w = 0) => { const ww = w + y * lean; return [t + ca * u - sa * ww, y, s + sa * u + ca * ww]; };
+  // Zdvihni celý rám o rozdiel medzi osou kolesa a spodkom nakloneného plášťa.
+  const lift = ground + .33 * Math.cos(lean) + .022 - .34;
+  const P = (u, y, w = 0) => { const ww = w + y * lean; return [t + ca * u - sa * ww, y + lift, s + sa * u + ca * ww]; };
   for (const u of [-.53, .53]) {
     const c = P(u, .34);
     K.geo('met', new THREE.TorusGeometry(.33, .022, 5, 20).rotateX(lean).rotateY(-ang).translate(c[0], c[1], c[2]), 0x141414, 0);
@@ -26450,7 +26452,9 @@ class StationArea {
   }
   bike(b, x, z, k) {
     const M = this.M, cols = [0xa11d1d, 0x1d3f8a, 0x222222, 0xd8d8d8, 0x2f6e3c, 0x6a2a6e], c = cols[k % cols.length];
-    b.push(x + 0.18, this.pavingHeight(b) + .006, z, Math.PI / 2 + (k % 2 ? 0.05 : -0.05));
+    // Spodný okraj 18-uholníkového kolesa siaha 6,5 mm pod lokálnu nulu.
+    // Pri ŽST prechádzajú pod kolesami aj 3 mm zvýšené pásy dlažby.
+    b.push(x + 0.18, this.pavingHeight(b) + (b.F === this.A ? .009 : .007), z, Math.PI / 2 + (k % 2 ? 0.05 : -0.05));
     for (const s of [-0.53, 0.53]) { const g = new THREE.TorusGeometry(0.34, 0.022, 5, 18).translate(s, 0.35, 0); b.add(M.paint, g, 0x151515, 0); b.tube(M.steel, s, 0.35, -0.02, s, 0.35, 0.02, 0.012, STC.steel); }
     b.tube(M.paint, -0.53, 0.35, 0, -0.05, 0.38, 0, 0.022, c); b.tube(M.paint, -0.05, 0.38, 0, 0.42, 0.85, 0, 0.022, c); b.tube(M.paint, -0.53, 0.35, 0, -0.12, 0.82, 0, 0.02, c);
     b.tube(M.paint, -0.12, 0.82, 0, 0.42, 0.85, 0, 0.022, c); b.tube(M.paint, 0.42, 0.85, 0, 0.53, 0.35, 0, 0.02, c); b.tube(M.paint, -0.05, 0.38, 0, -0.12, 0.82, 0, 0.022, c);
@@ -26887,9 +26891,9 @@ Object.assign(StationArea.prototype, {
   busForecourt(b) {
     const M=this.M, W=0xebece9, dark=0x30373b, y=this.pavingHeight(b);
     const floor=(x,z,X,Z,h,color,mat=M.paver)=>b.flat(mat,[[x,z],[x,Z],[X,Z],[X,z]],h,color,2);
-    floor(-24,31.7,28,46.8,y,0xd7d5ce);
+    floor(-24,31.7,29.9,46.8,y,0xd7d5ce);
     // Dlažba pri nadväzujúcom chodníku, sokel a priečniky výkladov trafiky.
-    floor(-24,46.76,28,47.78,.092,0xcac9be);
+    floor(-24,46.76,29.9,47.78,.092,0xcac9be);
     b.boxc(M.metal,-13.6,.33,38.326,15,.42,.048,0x64686a);
     for(let k=0;k<6;k++){
       const x=-19.9+k*2.4;

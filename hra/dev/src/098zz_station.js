@@ -660,7 +660,9 @@ class StationArea {
   }
   bike(b, x, z, k) {
     const M = this.M, cols = [0xa11d1d, 0x1d3f8a, 0x222222, 0xd8d8d8, 0x2f6e3c, 0x6a2a6e], c = cols[k % cols.length];
-    b.push(x + 0.18, this.pavingHeight(b) + .006, z, Math.PI / 2 + (k % 2 ? 0.05 : -0.05));
+    // Spodný okraj 18-uholníkového kolesa siaha 6,5 mm pod lokálnu nulu.
+    // Pri ŽST prechádzajú pod kolesami aj 3 mm zvýšené pásy dlažby.
+    b.push(x + 0.18, this.pavingHeight(b) + (b.F === this.A ? .009 : .007), z, Math.PI / 2 + (k % 2 ? 0.05 : -0.05));
     for (const s of [-0.53, 0.53]) { const g = new THREE.TorusGeometry(0.34, 0.022, 5, 18).translate(s, 0.35, 0); b.add(M.paint, g, 0x151515, 0); b.tube(M.steel, s, 0.35, -0.02, s, 0.35, 0.02, 0.012, STC.steel); }
     b.tube(M.paint, -0.53, 0.35, 0, -0.05, 0.38, 0, 0.022, c); b.tube(M.paint, -0.05, 0.38, 0, 0.42, 0.85, 0, 0.022, c); b.tube(M.paint, -0.53, 0.35, 0, -0.12, 0.82, 0, 0.02, c);
     b.tube(M.paint, -0.12, 0.82, 0, 0.42, 0.85, 0, 0.022, c); b.tube(M.paint, 0.42, 0.85, 0, 0.53, 0.35, 0, 0.02, c); b.tube(M.paint, -0.05, 0.38, 0, -0.12, 0.82, 0, 0.022, c);
@@ -1097,9 +1099,9 @@ Object.assign(StationArea.prototype, {
   busForecourt(b) {
     const M=this.M, W=0xebece9, dark=0x30373b, y=this.pavingHeight(b);
     const floor=(x,z,X,Z,h,color,mat=M.paver)=>b.flat(mat,[[x,z],[x,Z],[X,Z],[X,z]],h,color,2);
-    floor(-24,31.7,28,46.8,y,0xd7d5ce);
+    floor(-24,31.7,29.9,46.8,y,0xd7d5ce);
     // Dlažba pri nadväzujúcom chodníku, sokel a priečniky výkladov trafiky.
-    floor(-24,46.76,28,47.78,.092,0xcac9be);
+    floor(-24,46.76,29.9,47.78,.092,0xcac9be);
     b.boxc(M.metal,-13.6,.33,38.326,15,.42,.048,0x64686a);
     for(let k=0;k<6;k++){
       const x=-19.9+k*2.4;
