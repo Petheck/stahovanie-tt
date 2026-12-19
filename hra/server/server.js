@@ -106,10 +106,13 @@ const server=createServer(async(req,res)=>{
 });
 
 // Oddelený kanál pre polohu a vizuály. Ekonomika sa medzi hráčmi nezdieľa.
+const cleanNick=n=>String(n||'').replace(/[<>\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g,'').trim().slice(0,16);
 const room=new WebSocketServer({noServer:true,maxPayload:4096});
 server.on('upgrade',(req,socket,head)=>{
-  if(new URL(req.url,'http://x').pathname!=='/room'||req.headers.origin!==origin||room.clients.size>=24)return socket.destroy();
-  const identity=lookup.get(session(req),Date.now())?.name;
+  const url=new URL(req.url,'http://x');
+  if(url.pathname!=='/room'||req.headers.origin!==origin||room.clients.size>=24)return socket.destroy();
+  // Po pripojení alebo obnove môže chat predbehnúť prvú polohu hráča.
+  const identity=lookup.get(session(req),Date.now())?.name || cleanNick(url.searchParams.get('n'));
   room.handleUpgrade(req,socket,head,ws=>{ws.name=identity;room.emit('connection',ws,req);});
 });
 const vector=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<100000);
@@ -132,7 +135,7 @@ function state(s){
   }
   const w=['rifle','pistol','knife','vodka','torch','fist'].includes(s.w)?s.w:'fist';
   const punch=w==='fist'&&Number.isFinite(s.punch)?Math.max(-1,Math.min(1,s.punch)):0;
-  return {p:s.p,w,punch,look:Number.isInteger(s.look)&&s.look>=0&&s.look<14?s.look:0,n:String(s.n||'').replace(/[<>\x00-\x1f]/g,'').slice(0,16),o:s.o|0,
+  return {p:s.p,w,punch,look:Number.isInteger(s.look)&&s.look>=0&&s.look<14?s.look:0,n:cleanNick(s.n),o:s.o|0,
     s:Number.isFinite(s.s)?Math.max(0,Math.min(500,s.s)):0,y:Number.isFinite(s.y)?s.y:0,
     dd:s.dd?1:0,hp:Math.max(0,Math.min(100,s.hp|0)),
     v:vehicle};

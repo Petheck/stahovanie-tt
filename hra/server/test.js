@@ -38,13 +38,25 @@ test('Účty, postup, izolácia hosťa a dvaja hráči', {timeout:14000},async t
   assert.equal((await config(cookie)).save,null);
   const login=await post('/login',form);
   assert.deepEqual((await config(login.headers.get('set-cookie').split(';')[0])).save,progress);
-  const join=async()=>{
-    const socket=new WebSocket(origin.replace('http','ws')+'/room',{origin});
+  const join=async(name='')=>{
+    const socket=new WebSocket(origin.replace('http','ws')+'/room?n='+encodeURIComponent(name),{origin});
     t.after(()=>socket.terminate());
     const [hello]=await once(socket,'message');
     return [socket,JSON.parse(hello).id];
   };
-  const [a,id]=await join(),[b]=await join();
+  const [a,id]=await join('Adam'),[b]=await join();
+  // Správa odoslaná ihneď po pripojení má správne meno ešte pred prvou polohou.
+  const text='Ľudia z Piešťan '.repeat(11);
+  const chat=async socket=>{
+    for(;;){
+      const msg=JSON.parse((await once(socket,'message'))[0]);
+      if(msg.chat)return msg.chat;
+    }
+  };
+  const echo=chat(a),received=chat(b);
+  a.send(JSON.stringify({chat:text}));
+  assert.deepEqual(await received,{id,n:'Adam',t:text.slice(0,160)});
+  assert.deepEqual(await echo,await received);
   a.send(JSON.stringify({n:'Adam',look:12,w:'fist',punch:-.85,p:[1,2,3],v:{t:'car',r:'sedan',q:[0,0,0,1],m:0,c:3}}));
   let players;
   do{players=JSON.parse((await once(b,'message'))[0]).players;}while(!players.length);

@@ -174,21 +174,25 @@
   #weapon { top:44px; transform-origin:top right; transform:scale(.8) }
   #mplist { position:absolute; left:var(--gap); top:var(--mpTop,52px); font-size:12px; line-height:1.4; background:#081421ac; padding:6px 11px; border-radius:8px; min-width:150px; max-width:230px; pointer-events:none; color:#e7f6ff }
   #mplist[hidden] { display:none }
-  #chat { position:absolute; left:var(--gap); bottom:calc(36px + var(--mapSize) + 30px); width:min(420px,42vw); font:500 13px/1.4 "Segoe UI",system-ui,sans-serif; color:#fff; pointer-events:none; z-index:3 }
-  #chat .log { max-height:min(32vh,260px); overflow:hidden; display:flex; flex-direction:column; gap:2px }
-  #chat .log > div { flex:none; background:#000000a0; padding:2px 8px; border-radius:3px; text-shadow:0 1px 2px #000; overflow-wrap:anywhere }
+  #chat { position:absolute; left:var(--gap); bottom:calc(var(--mapSize) + 60px); width:min(316px,calc(100vw - 2 * var(--gap))); font:400 12px/1.35 "Segoe UI",system-ui,sans-serif; color:#f3f3f3; pointer-events:none; z-index:3 }
+  #chat .log { max-height:min(20vh,124px); overflow:hidden; display:flex; flex-direction:column; gap:2px }
+  #chat .log > div { flex:none; padding:2px 6px; overflow-wrap:anywhere }
+  #chat:not(.open) .log > div { background:#111214a6; border-radius:3px }
   #chat:not(.open) .log > div.old { display:none }
-  #chat .log b { color:#7fe3ff; margin-right:6px } #chat .log .mine b { color:#defe58 } #chat .log .sys { color:#c9d3da; font-style:italic }
-  #chat.open { pointer-events:auto }
-  #chat.open .log { overflow-y:auto; background:#00000059; border-radius:6px; padding:4px; scrollbar-width:thin }
-  #chat .bar { display:flex; gap:4px; margin-top:4px }
-  #chat .bar[hidden],#chat .tip[hidden] { display:none }
-  #chat input { flex:1; min-width:0; background:#000000c0; color:#fff; border:1px solid #ffffff55; border-radius:4px; padding:7px 9px; font:inherit; outline:none; user-select:text }
-  #chat input:focus { border-color:#defe58 }
-  #chat .bar button { width:40px; border:0; border-radius:4px; background:#defe58; color:#141912; font:700 16px Arial; cursor:pointer }
-  #chat .bar button:hover { background:#fff }
-  #chat .tip { font-size:11px; color:#d6dee4; margin-top:3px; text-shadow:0 1px 2px #000 }
-  #chat .tip b { color:#defe58 }
+  #chat .log b { color:#c6d3df; font-weight:600; margin-right:6px }
+  #chat .log .mine b { color:#dfd3bf }
+  #chat .log .sys { color:#c7c7c7; font-style:italic }
+  #chat.open { pointer-events:auto; background:#141517df; padding:5px; box-sizing:border-box; border-radius:6px }
+  #chat.open .log:not(:empty) { max-height:clamp(36px,calc(100vh - var(--mapSize) - 190px),min(27vh,190px)); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; margin-bottom:4px }
+  #chat form { display:flex; height:32px; border-radius:4px; background:#ffffff0d; box-shadow:inset 0 0 0 1px #ffffff38 }
+  #chat form:focus-within { box-shadow:inset 0 0 0 1px #ffffff65 }
+  #chat form[hidden],#chat .tip[hidden] { display:none }
+  #chat input { flex:1; min-width:0; background:none; color:#fff; border:0; padding:0 8px; font:inherit; outline:none; user-select:text }
+  #chat input::placeholder { color:#bdbdbd }
+  #chat form button { display:grid; place-items:center; width:34px; padding:0; border:0; border-radius:4px; background:none; color:#ddd; cursor:pointer }
+  #chat form button:hover,#chat form button:focus-visible { background:#ffffff1a; color:white }
+  #chat .tip { font-size:10.5px; color:#bbb; margin:3px 3px 0 }
+  #chat .tip.warn { color:#ebd6b7 }
   @media (max-height:600px) { body:has(#chat.open) #mplist { visibility:hidden } }
   #mplist .h { color:#7fe3ff; font-weight:700; letter-spacing:.1em; font-size:10.5px; margin-bottom:2px }
   #mplist .r { display:flex; justify-content:space-between; gap:12px; white-space:nowrap }
@@ -310,12 +314,12 @@
 <div id="hud" class="hidden">
   <div id="crosshair" style="display:none"></div>
   <div id="stars" class="shadowtxt"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
-  <div id="hint" class="shadowtxt">P · Mobil　 M · Mapa　 H · Ovládanie</div>
+  <div id="hint" class="shadowtxt">P · Mobil　 M · Mapa　 H · Ovládanie　 C · Chat</div>
   <div id="dispatch"></div>
   <div id="godmode"><b>Smrteľný</b><span>N · nesmrteľnosť</span></div>
   <div id="chat"><div class="log" role="log" aria-live="polite"></div>
-    <form class="bar" hidden><input id="chatIn" maxlength="160" autocomplete="off" spellcheck="false" placeholder="Napíš správu…" aria-label="Správa do chatu"><button type="submit" aria-label="Odoslať" title="Odoslať">➤</button></form>
-    <div class="tip" hidden><b>Enter</b> alebo ➤ odoslať · <b>Esc</b> zavrieť · koliesko posúva históriu</div></div>
+    <form hidden><input id="chatIn" maxlength="160" autocomplete="off" spellcheck="false" placeholder="Napíš správu…" aria-label="Správa do chatu"><button type="submit" aria-label="Odoslať" title="Odoslať"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 4l18 8-18 8 3-8zM6 12h15"/></svg></button></form>
+    <div class="tip" role="status" hidden>Enter · odoslať　 Esc · zavrieť</div></div>
   <div id="street" class="shadowtxt"></div>
   <div id="navinfo" class="shadowtxt"></div>
   <div id="zone" class="shadowtxt hidden">⚠ ZAKÁZANÁ ZÓNA ⚠</div>
@@ -474,6 +478,7 @@
         <tr><td>Koliesko / Tab</td><td>prepínať zbrane / podržať pre koleso predmetov</td></tr>
         <tr><td>F</td><td>nastúpiť / vystúpiť</td></tr>
         <tr><td>F pri cudzom aute</td><td>ukradnúť auto (vodiča vyhodí)</td></tr>
+        <tr><td>C</td><td>chat · Enter alebo ➤ odošle správu, Esc zavrie</td></tr>
         <tr><td>M</td><td>mapa – klik nastaví cieľ, trasa na minimape</td></tr>
         <tr><td>F9</td><td>obnoviť celú mapu</td></tr>
         <tr><td>3 / 5</td><td>nôž / prázdne ruky</td></tr>
@@ -503,7 +508,7 @@
         <tr><td>↑ / ↓</td><td>nos dole / hore, pri vzlete drž W + ↓</td></tr>
         <tr><td>← / →</td><td>obrat okolo pozdĺžnej osi (drž = aj 360°), po pustení náklon ostane · A/D mierna zákruta (35°) · max. 448 km/h</td></tr>
         <tr><td>Myš</td><td>zvonka oblet kamery 360°, v kokpite voliteľne knipel</td></tr>
-        <tr><td>Shift / Ctrl (C)</td><td>nastaviť vyšší / nižší ťah motora</td></tr>
+        <tr><td>Shift / Ctrl</td><td>nastaviť vyšší / nižší ťah motora</td></tr>
         <tr><td>Q / E</td><td>smerovka, na zemi predné koleso</td></tr>
         <tr><td>B</td><td>pomalé rolovanie z hangára, vypne sa plynom alebo brzdou</td></tr>
         <tr><td>R</td><td>brzdy kolies / aerodynamická brzda vo vzduchu</td></tr>
@@ -520,7 +525,7 @@
         <tr><td>A / D</td><td>riadenie na zemi, zákruta vo vzduchu</td></tr>
         <tr><td>↓ / ↑</td><td>stúpanie / klesanie (ako stíhačka: ↓ = hore), po pustení drží výšku</td></tr>
         <tr><td>← / →</td><td>náklon a let do strany – len kým držíš</td></tr>
-        <tr><td>Shift / Ctrl (C)</td><td>zvislý vzlet / pristátie bez náklonu</td></tr>
+        <tr><td>Shift / Ctrl</td><td>zvislý vzlet / pristátie bez náklonu</td></tr>
         <tr><td>R</td><td>brzda na zemi, spomalenie vo vzduchu</td></tr>
         <tr><td>Q / E</td><td>otáčanie</td></tr>
         <tr><td>T</td><td>Byvol · spustiť magnet / odpojiť auto / navinúť</td></tr>
@@ -7208,11 +7213,12 @@ class Game {
     };
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === this.canvas;
+      if (locked && this.overlay === 'chat') { document.exitPointerLock(); return; }
       if (locked && this.overlay === 'debug' && performance.now() < (this.noLockUntil || 0)) { document.exitPointerLock(); return; }
       if (locked) { $('pause').classList.add('hidden'); this.paused = false; if (this.overlay === 'help') this.showHelp(false, true); this.audio.setVolume(this.settings.volume); }
       else if (this.started && !this.overlay) { this.paused = true; $('pause').classList.remove('hidden'); this.audio.setVolume(0); }
     });
-    this.canvas.addEventListener('click', () => { if (this.started && !this.input.locked && !this.paused) this.input.lock(); });
+    this.canvas.addEventListener('click', () => { if (this.started && !this.input.locked && !this.paused && this.overlay !== 'chat') this.input.lock(); });
     // klávesy, keď je hra pozastavená (pointer lock uvoľnený)
     window.addEventListener('keydown', (e) => {
       if (!this.started || (this.input.locked && !this.paused)) return;
@@ -17711,11 +17717,24 @@ function cityConnect(g,status){
       socket.send(data);
       repeated=last===data;
       last=data;sent=now;
-    },chat(t){if(socket.readyState===1)socket.send(JSON.stringify({chat:t}));}};
+    },chat(t){
+      if(socket.readyState!==WebSocket.OPEN || socket.bufferedAmount>=16384)return false;
+      socket.send(JSON.stringify({chat:t}));
+      return true;
+    }};
     socket.onmessage=({data})=>{
       if(stopped)return;
       const msg=JSON.parse(data);
-      if(msg.chat){if(g.started)chatAdd(msg.chat.n,msg.chat.t,msg.chat.id===MP.me);return;}
+      if(msg.chat){
+        const mine=msg.chat.id===MP.me;
+        if(mine && CHAT.pending===msg.chat.t){
+          clearTimeout(CHAT.timer);
+          CHAT.pending=null;
+          CHAT.readyAt=performance.now()+700;
+        }
+        if(g.started)chatAdd(msg.chat.n,msg.chat.t,mine);
+        return;
+      }
       // Počas pauzy sa neposielajú polohy, ale spojenie stále žije.
       if(msg.ping && socket.readyState===WebSocket.OPEN)socket.send('pong');
       if(msg.id){MP.me=msg.id;if(msg.n)MP.nick=MP_SAFE(msg.n);MP.room=transport;delay=1500;status('online');return;}
@@ -17731,6 +17750,7 @@ function cityConnect(g,status){
     };
     socket.onclose=()=>{
       if(stopped)return;
+      chatUnconfirmed();
       MP.room=null; MP.me=null;
       g.mpPeers({peers:[],left:[...MP.peers.keys()].map(peer=>({peer}))});
       status('offline');
@@ -17751,7 +17771,8 @@ function cityConnect(g,status){
 //  prezývka bez ukladania, hráči na mape, avatary s menom, PvP streľba, zabitia
 // =====================================================================
 const MP = { room: null, status: 'offline', nick: '', me: null, peers: new Map(), seq: 0, hits: [], hitId: 0, processed: new Set(), kills: 0, deaths: 0, sendT: 0, shot: null, kb: null, seed: Math.floor(Math.random() * 1e9), deadPrev: false };
-const MP_SAFE = (s) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').slice(0, 16);
+const mpText = (s) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '');
+const MP_SAFE = (s) => mpText(s).slice(0, 16);
 function mpSeeded(seed, fn) { const r = Math.random, m = mulberry32(seed); Math.random = m; try { return fn(); } finally { Math.random = r; } }
 Game.prototype.initMultiplayer = function () {
   MP.nick=MP_SAFE(document.getElementById('nick').value).trim()||'Hráč'+randInt(1000,9999);
@@ -18158,7 +18179,7 @@ class RemoteAircraft {
 //  Esc zavrie. Hra beží ďalej, nič sa nepozastaví. Zavretý chat ukazuje len správy z posledných 10 s,
 //  otvorený celú históriu (posúvanie kolieskom).
 // =====================================================================
-const CHAT = { open: false, max: 120, fade: 10000 };
+const CHAT = { open: false, max: 120, fade: 10000, readyAt: 0, pending: null };
 function chatEls() {
   if (!CHAT.el) { CHAT.el = document.getElementById('chat'); CHAT.log = CHAT.el.querySelector('.log'); CHAT.form = CHAT.el.querySelector('form'); CHAT.input = document.getElementById('chatIn'); CHAT.tip = CHAT.el.querySelector('.tip'); }
   return CHAT;
@@ -18176,23 +18197,57 @@ function chatOpen(g) {
   const C = chatEls(); if (CHAT.open) return;
   CHAT.open = true; g.overlay = 'chat';
   C.el.classList.add('open'); C.form.hidden = C.tip.hidden = false;
-  g.input.keys.clear(); g.input.mouse = [false, false, false];
+  g.input.keys.clear(); g.input.mouse.fill(false); g.input.endFrame();
   if (g.input.locked) document.exitPointerLock(); // kurzor kvôli ikonke odoslania; hra beží ďalej
-  C.input.value = ''; C.input.focus(); C.log.scrollTop = C.log.scrollHeight;
+  chatHint(); C.input.focus(); C.log.scrollTop = C.log.scrollHeight;
 }
 function chatClose(g, relock) {
   const C = chatEls(); if (!CHAT.open) return;
   CHAT.open = false; if (g.overlay === 'chat') g.overlay = null;
-  C.el.classList.remove('open'); C.form.hidden = C.tip.hidden = true; C.input.blur();
+  C.input.value = ''; C.el.classList.remove('open'); C.form.hidden = C.tip.hidden = true; C.input.blur();
   chatFade(); C.log.scrollTop = C.log.scrollHeight;
   if (relock && navigator.userActivation?.isActive !== false) g.input.lock();
-  else setTimeout(() => { if (g.started && !g.input.locked && !g.paused && !g.overlay) g.hud.message('Klikni myšou a môžeš sa znova rozhliadať', 2.5); }, 250);
+  setTimeout(() => { if (g.started && !g.input.locked && !g.paused && !g.overlay) g.hud.message('Klikni myšou a môžeš sa znova rozhliadať', 2.5); }, 250);
+}
+function chatHint(warning) {
+  const C = chatEls();
+  C.tip.classList.toggle('warn', !!warning);
+  C.tip.textContent = warning || C.instructions;
+}
+function chatUnconfirmed() {
+  const C = CHAT;
+  if (!C.pending) return;
+  clearTimeout(C.timer);
+  // Po výpadku nič neposielaj automaticky. Server už mohol správu prijať.
+  if (!C.input.value) C.input.value = C.pending;
+  C.pending = null;
+  chatAdd(null, 'Server nepotvrdil odoslanie správy. Skontroluj históriu chatu.');
 }
 function chatSend(g) {
-  const C = chatEls(), t = MP_SAFE(C.input.value).trim().slice(0, 160); C.input.value = '';
-  if (!t) return;
-  if (MP.room && MP.room.chat && MP.me) MP.room.chat(t);
-  else { chatAdd(MP.nick || 'Ty', t, true); if (!CHAT.soloNote) { CHAT.soloNote = true; chatAdd(null, 'Nie si pripojený k ostatným hráčom – správu vidíš len ty.'); } }
+  const C = chatEls();
+  if (!C.open) return;
+  const t = mpText(C.input.value).trim().slice(0, C.input.maxLength).replace(/[\uD800-\uDBFF]$/, '');
+  if (!t) { C.input.focus(); return; }
+  if (CITY_HOST) {
+    // Limit servera rátaj od potvrdenia, aby ani pri kolísaní latencie
+    // druhá správa neprišla príliš skoro a nezmizla bez upozornenia.
+    if (C.pending || performance.now() < C.readyAt) {
+      chatHint('Počkaj chvíľu a znova stlač Enter.');
+      C.input.focus();
+      return;
+    }
+    if (!MP.me || !MP.room?.chat(t)) {
+      chatHint('Čakám na spojenie. Správa zostala rozpísaná, skús ju odoslať znova.');
+      C.input.focus();
+      return;
+    }
+    C.pending = t;
+    C.timer = setTimeout(chatUnconfirmed, 8000);
+  } else {
+    chatAdd(MP.nick || 'Ty', t, true);
+    if (!C.soloNote) { C.soloNote = true; chatAdd(null, 'Hráš bez chatového servera. Správy vidíš len ty.'); }
+  }
+  chatClose(g, true);
 }
 function chatFade() {
   const now = performance.now();
@@ -18200,19 +18255,30 @@ function chatFade() {
 }
 window.addEventListener('city-enter', () => {
   const g = game, C = chatEls();
-  C.form.addEventListener('submit', (e) => { e.preventDefault(); chatSend(g); chatClose(g, true); });
-  C.input.addEventListener('keydown', (e) => {
-    e.stopPropagation(); // písanie nesmie ovládať hru ani menu
-    if (e.code === 'Escape') { e.preventDefault(); chatClose(g, false); }
-  });
+  C.instructions = C.tip.textContent;
+  C.form.addEventListener('submit', (e) => { e.preventDefault(); chatSend(g); });
+  C.input.addEventListener('input', () => { if (C.tip.classList.contains('warn')) chatHint(); });
+  // Klik na históriu alebo plátno nemá odobrať klávesnicu rozpracovanej správe.
+  window.addEventListener('mousedown', (e) => {
+    if (C.open && e.target !== C.input) { e.preventDefault(); C.input.focus(); }
+  }, true);
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyC' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || CHAT.open) return;
+    if (C.open) {
+      e.stopImmediatePropagation();
+      if (e.isComposing) return;
+      if (e.code === 'Escape') { e.preventDefault(); chatClose(g, false); }
+      else if (e.code === 'Tab') {
+        e.preventDefault();
+        (e.target === C.input ? C.form.querySelector('button') : C.input).focus();
+      }
+      return;
+    }
+    if (e.code !== 'KeyC' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!g.started || g.paused || g.overlay || g.mapOpen) return;
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     e.preventDefault(); e.stopImmediatePropagation(); chatOpen(g);
   }, true);
   setInterval(() => { if (!CHAT.open) chatFade(); }, 1000);
-  chatAdd(null, 'Chat: stlač C a píš, Enter odošle, Esc zavrie.');
 }, { once: true });
 
 // Opravy slepých príjazdov V01 podľa pôdorysov. Zmení sa iba pracovná
@@ -28931,7 +28997,7 @@ function pauseMenuInit(g) {
   };
   const relock = (e) => {
     if (!g.started || g.input.locked || g.paused || g.overlay || g.player?.dead || !root.classList.contains('hidden')) return;
-    if (e.type === 'keydown' && e.code === 'Escape') return;
+    if (e.type === 'keydown' && (e.code === 'Escape' || e.code === 'KeyC')) return;
     if (e.type === 'mousedown' && e.target.closest && e.target.closest('#phone,#bigmap,#help,#pause,button,input,select')) return;
     g.input.lock();
   };

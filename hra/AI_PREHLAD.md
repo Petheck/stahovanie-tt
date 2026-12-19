@@ -76,6 +76,10 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
   sa kreslí poloha zo siete (`r.target`) každých 250 ms. Chat `#chat` vľavo nad minimapou: C otvorí (hra beží, `overlay='chat'`,
   myš sa uvoľní kvôli ikonke ➤), Enter/➤ odošle, Esc zavrie; zavretý ukazuje správy 10 s, otvorený celú históriu (120, koliesko).
   Server: `{chat:"text"}` → všetkým `{chat:{id,n,t}}`, 160 znakov, 1 správa / 0,7 s (Worker aj Node). C už nie je náhrada za Ctrl.
+  Prezývka má limit 16, správa 160. Formuláru nedávaj triedu `.bar`, tá má výšku 8 px pre zdravie.
+  Klient čaká na vlastnú správu zo servera ako potvrdenie a potom ďalších 700 ms. Pri výpadku nič automaticky neopakuje.
+  Z `hra/dev` spusti `VW=800 VH=450 GAME_URL=http://127.0.0.1:18789/ node test/chat.js` proti lokálnemu Workeru
+  alebo nastav adresu Node servera. Test používa Chromium a druhého hráča cez WebSocket, vrátane obnovy spojenia.
   Nesmrteľnosť `#godmode` je vpravo.
 - **Vrtuľníky – ovládanie ako stíhačka, držanie klávesov (december 2026).** `fillPlayerCtrl` (10_game.js): pre vrtuľníky `c.pitch = kp`
   (↓ = stúpanie ako potiahnutie v stíhačke). `08_heli.js`: hráčovi ↑/↓ už nenakláňajú nos (`cp` = iba W/S), `hold` platí vždy vo vzduchu –

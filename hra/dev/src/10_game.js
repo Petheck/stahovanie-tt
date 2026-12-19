@@ -810,11 +810,12 @@ class Game {
     };
     document.addEventListener('pointerlockchange', () => {
       const locked = document.pointerLockElement === this.canvas;
+      if (locked && this.overlay === 'chat') { document.exitPointerLock(); return; }
       if (locked && this.overlay === 'debug' && performance.now() < (this.noLockUntil || 0)) { document.exitPointerLock(); return; }
       if (locked) { $('pause').classList.add('hidden'); this.paused = false; if (this.overlay === 'help') this.showHelp(false, true); this.audio.setVolume(this.settings.volume); }
       else if (this.started && !this.overlay) { this.paused = true; $('pause').classList.remove('hidden'); this.audio.setVolume(0); }
     });
-    this.canvas.addEventListener('click', () => { if (this.started && !this.input.locked && !this.paused) this.input.lock(); });
+    this.canvas.addEventListener('click', () => { if (this.started && !this.input.locked && !this.paused && this.overlay !== 'chat') this.input.lock(); });
     // klávesy, keď je hra pozastavená (pointer lock uvoľnený)
     window.addEventListener('keydown', (e) => {
       if (!this.started || (this.input.locked && !this.paused)) return;

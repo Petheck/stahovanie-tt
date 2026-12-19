@@ -246,9 +246,9 @@ otáčanie vrtuľníka.
 - **Sokol**. **B** zapne pomalé rolovanie z hangára. Na dráhe vysuň klapky cez **Z**
   a drž **W**. Pri výzve na zdvihnutie nosa pridaj **↓**. Po vzlete zasuň podvozok
   cez **G** a klapky cez **Z**. Vo vzduchu po pustení W zostane nastavený ťah,
-  **S** uberie plyn a otvorí vzdušnú brzdu. **Shift/C** naďalej upravuje ťah.
+  **S** uberie plyn a otvorí vzdušnú brzdu. **Shift/Ctrl** naďalej upravuje ťah.
   Pri priblížení ukazujú dve biele a dve červené svetlá správny uhol zostupu.
-- **Byvol a Osa**. Na zvislý vzlet drž **Shift**, na pristátie **C**. Pri uvoľnení
+- **Byvol a Osa**. Na zvislý vzlet drž **Shift**, na pristátie **Ctrl**. Pri uvoľnení
   týchto klávesov aj šípok asistent stabilizuje výšku. Vo vzduchu **W/S** letí
   vpred a vzad, **↑/↓** zároveň mení sklon a výšku. **R** tlmí vodorovný pohyb.
 - **Magnet Byvola**. Nad prázdnym autom stlač **B** na pohľad pod trup a **T** na spustenie
@@ -266,8 +266,9 @@ Oba testy zachovávajú hranicu V01. Samostatné merania `jet.js` a `jet2.js` ju
 dlhých manévrov dočasne vypínajú a pred pristátím ju obnovia.
 
 ## Poznámky k ovládaniu
-- Namiesto **Ctrl** funguje všade aj **C** – Ctrl+W by v prehliadači zatvorilo kartu
-  (v režime celej obrazovky z menu pauzy hra Ctrl+W zachytí).
+- **C** otvorí chat. **Enter** alebo tlačidlo **➤** odošle správu do spoločnej miestnosti. **Esc** zavrie chat bez odoslania. Kolieskom prejdeš históriu. Hra pri písaní pokračuje.
+- Správa môže mať najviac 160 znakov. Ak píšeš príliš rýchlo alebo sa obnovuje spojenie, správa zostane v poli. Po chvíli ju odošli znova. Na samostatnej statickej stránke bez servera vidíš svoje správy iba ty.
+- **Ctrl+W** môže mimo režimu celej obrazovky zavrieť kartu prehliadača.
 - Pešo prepína koliesko pušku, pištoľ, nôž a prázdne ruky v oboch smeroch. Podržaním **Tab** otvoríš celé koleso predmetov.
 - V stíhačke myš zvonka otáča kameru o 360°. Kliknutie kolieskom vráti pohľad za lietadlo. V kokpite je riadenie myšou voliteľné, podržaním kolieska sa rozhliadaš.
 - **Vrtuľníky Byvol a Osa** sa ovládajú ako stíhačka: **W/S** let dopredu/dozadu, **↓/↑** stúpanie/klesanie (↓ = hore), **←/→** náklon do strany,

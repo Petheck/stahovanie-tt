@@ -16,11 +16,24 @@ function cityConnect(g,status){
       socket.send(data);
       repeated=last===data;
       last=data;sent=now;
-    },chat(t){if(socket.readyState===1)socket.send(JSON.stringify({chat:t}));}};
+    },chat(t){
+      if(socket.readyState!==WebSocket.OPEN || socket.bufferedAmount>=16384)return false;
+      socket.send(JSON.stringify({chat:t}));
+      return true;
+    }};
     socket.onmessage=({data})=>{
       if(stopped)return;
       const msg=JSON.parse(data);
-      if(msg.chat){if(g.started)chatAdd(msg.chat.n,msg.chat.t,msg.chat.id===MP.me);return;}
+      if(msg.chat){
+        const mine=msg.chat.id===MP.me;
+        if(mine && CHAT.pending===msg.chat.t){
+          clearTimeout(CHAT.timer);
+          CHAT.pending=null;
+          CHAT.readyAt=performance.now()+700;
+        }
+        if(g.started)chatAdd(msg.chat.n,msg.chat.t,mine);
+        return;
+      }
       // Počas pauzy sa neposielajú polohy, ale spojenie stále žije.
       if(msg.ping && socket.readyState===WebSocket.OPEN)socket.send('pong');
       if(msg.id){MP.me=msg.id;if(msg.n)MP.nick=MP_SAFE(msg.n);MP.room=transport;delay=1500;status('online');return;}
@@ -36,6 +49,7 @@ function cityConnect(g,status){
     };
     socket.onclose=()=>{
       if(stopped)return;
+      chatUnconfirmed();
       MP.room=null; MP.me=null;
       g.mpPeers({peers:[],left:[...MP.peers.keys()].map(peer=>({peer}))});
       status('offline');
@@ -56,7 +70,8 @@ function cityConnect(g,status){
 //  prezývka bez ukladania, hráči na mape, avatary s menom, PvP streľba, zabitia
 // =====================================================================
 const MP = { room: null, status: 'offline', nick: '', me: null, peers: new Map(), seq: 0, hits: [], hitId: 0, processed: new Set(), kills: 0, deaths: 0, sendT: 0, shot: null, kb: null, seed: Math.floor(Math.random() * 1e9), deadPrev: false };
-const MP_SAFE = (s) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').slice(0, 16);
+const mpText = (s) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '');
+const MP_SAFE = (s) => mpText(s).slice(0, 16);
 function mpSeeded(seed, fn) { const r = Math.random, m = mulberry32(seed); Math.random = m; try { return fn(); } finally { Math.random = r; } }
 Game.prototype.initMultiplayer = function () {
   MP.nick=MP_SAFE(document.getElementById('nick').value).trim()||'Hráč'+randInt(1000,9999);
@@ -463,7 +478,7 @@ class RemoteAircraft {
 //  Esc zavrie. Hra beží ďalej, nič sa nepozastaví. Zavretý chat ukazuje len správy z posledných 10 s,
 //  otvorený celú históriu (posúvanie kolieskom).
 // =====================================================================
-const CHAT = { open: false, max: 120, fade: 10000 };
+const CHAT = { open: false, max: 120, fade: 10000, readyAt: 0, pending: null };
 function chatEls() {
   if (!CHAT.el) { CHAT.el = document.getElementById('chat'); CHAT.log = CHAT.el.querySelector('.log'); CHAT.form = CHAT.el.querySelector('form'); CHAT.input = document.getElementById('chatIn'); CHAT.tip = CHAT.el.querySelector('.tip'); }
   return CHAT;
@@ -481,23 +496,57 @@ function chatOpen(g) {
   const C = chatEls(); if (CHAT.open) return;
   CHAT.open = true; g.overlay = 'chat';
   C.el.classList.add('open'); C.form.hidden = C.tip.hidden = false;
-  g.input.keys.clear(); g.input.mouse = [false, false, false];
+  g.input.keys.clear(); g.input.mouse.fill(false); g.input.endFrame();
   if (g.input.locked) document.exitPointerLock(); // kurzor kvôli ikonke odoslania; hra beží ďalej
-  C.input.value = ''; C.input.focus(); C.log.scrollTop = C.log.scrollHeight;
+  chatHint(); C.input.focus(); C.log.scrollTop = C.log.scrollHeight;
 }
 function chatClose(g, relock) {
   const C = chatEls(); if (!CHAT.open) return;
   CHAT.open = false; if (g.overlay === 'chat') g.overlay = null;
-  C.el.classList.remove('open'); C.form.hidden = C.tip.hidden = true; C.input.blur();
+  C.input.value = ''; C.el.classList.remove('open'); C.form.hidden = C.tip.hidden = true; C.input.blur();
   chatFade(); C.log.scrollTop = C.log.scrollHeight;
   if (relock && navigator.userActivation?.isActive !== false) g.input.lock();
-  else setTimeout(() => { if (g.started && !g.input.locked && !g.paused && !g.overlay) g.hud.message('Klikni myšou a môžeš sa znova rozhliadať', 2.5); }, 250);
+  setTimeout(() => { if (g.started && !g.input.locked && !g.paused && !g.overlay) g.hud.message('Klikni myšou a môžeš sa znova rozhliadať', 2.5); }, 250);
+}
+function chatHint(warning) {
+  const C = chatEls();
+  C.tip.classList.toggle('warn', !!warning);
+  C.tip.textContent = warning || C.instructions;
+}
+function chatUnconfirmed() {
+  const C = CHAT;
+  if (!C.pending) return;
+  clearTimeout(C.timer);
+  // Po výpadku nič neposielaj automaticky. Server už mohol správu prijať.
+  if (!C.input.value) C.input.value = C.pending;
+  C.pending = null;
+  chatAdd(null, 'Server nepotvrdil odoslanie správy. Skontroluj históriu chatu.');
 }
 function chatSend(g) {
-  const C = chatEls(), t = MP_SAFE(C.input.value).trim().slice(0, 160); C.input.value = '';
-  if (!t) return;
-  if (MP.room && MP.room.chat && MP.me) MP.room.chat(t);
-  else { chatAdd(MP.nick || 'Ty', t, true); if (!CHAT.soloNote) { CHAT.soloNote = true; chatAdd(null, 'Nie si pripojený k ostatným hráčom – správu vidíš len ty.'); } }
+  const C = chatEls();
+  if (!C.open) return;
+  const t = mpText(C.input.value).trim().slice(0, C.input.maxLength).replace(/[\uD800-\uDBFF]$/, '');
+  if (!t) { C.input.focus(); return; }
+  if (CITY_HOST) {
+    // Limit servera rátaj od potvrdenia, aby ani pri kolísaní latencie
+    // druhá správa neprišla príliš skoro a nezmizla bez upozornenia.
+    if (C.pending || performance.now() < C.readyAt) {
+      chatHint('Počkaj chvíľu a znova stlač Enter.');
+      C.input.focus();
+      return;
+    }
+    if (!MP.me || !MP.room?.chat(t)) {
+      chatHint('Čakám na spojenie. Správa zostala rozpísaná, skús ju odoslať znova.');
+      C.input.focus();
+      return;
+    }
+    C.pending = t;
+    C.timer = setTimeout(chatUnconfirmed, 8000);
+  } else {
+    chatAdd(MP.nick || 'Ty', t, true);
+    if (!C.soloNote) { C.soloNote = true; chatAdd(null, 'Hráš bez chatového servera. Správy vidíš len ty.'); }
+  }
+  chatClose(g, true);
 }
 function chatFade() {
   const now = performance.now();
@@ -505,17 +554,28 @@ function chatFade() {
 }
 window.addEventListener('city-enter', () => {
   const g = game, C = chatEls();
-  C.form.addEventListener('submit', (e) => { e.preventDefault(); chatSend(g); chatClose(g, true); });
-  C.input.addEventListener('keydown', (e) => {
-    e.stopPropagation(); // písanie nesmie ovládať hru ani menu
-    if (e.code === 'Escape') { e.preventDefault(); chatClose(g, false); }
-  });
+  C.instructions = C.tip.textContent;
+  C.form.addEventListener('submit', (e) => { e.preventDefault(); chatSend(g); });
+  C.input.addEventListener('input', () => { if (C.tip.classList.contains('warn')) chatHint(); });
+  // Klik na históriu alebo plátno nemá odobrať klávesnicu rozpracovanej správe.
+  window.addEventListener('mousedown', (e) => {
+    if (C.open && e.target !== C.input) { e.preventDefault(); C.input.focus(); }
+  }, true);
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyC' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || CHAT.open) return;
+    if (C.open) {
+      e.stopImmediatePropagation();
+      if (e.isComposing) return;
+      if (e.code === 'Escape') { e.preventDefault(); chatClose(g, false); }
+      else if (e.code === 'Tab') {
+        e.preventDefault();
+        (e.target === C.input ? C.form.querySelector('button') : C.input).focus();
+      }
+      return;
+    }
+    if (e.code !== 'KeyC' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!g.started || g.paused || g.overlay || g.mapOpen) return;
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     e.preventDefault(); e.stopImmediatePropagation(); chatOpen(g);
   }, true);
   setInterval(() => { if (!CHAT.open) chatFade(); }, 1000);
-  chatAdd(null, 'Chat: stlač C a píš, Enter odošle, Esc zavrie.');
 }, { once: true });
