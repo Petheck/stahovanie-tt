@@ -3978,6 +3978,10 @@ class Character {
   die(source) {
     if (this.dead) return;
     this.dead = true; this.deadTime = game.time;
+    if (this === game.player) {
+      const pos = this.body.position;
+      this.deathSpot = [game.world.absX(pos.x), game.world.absZ(pos.z)];
+    }
     this.setChute(false);
     this.body.collisionFilterGroup = 0; this.body.collisionFilterMask = CG.GROUND | CG.STATIC;
     if (this.onDeath) this.onDeath(source);
@@ -4082,12 +4086,13 @@ class Player extends Character {
     this.lastShotTime = -100;
   }
   get weapon() { return this.weapons[this.wi]; }
-  respawn(ax, az) {
+  respawn(ax, az, floorY = 0) {
+    this.deathSpot = null;
     this.dead = false; this.health = 100; this.armor = 50;
     this.weapons[0].ammo = 30; this.weapons[0].reserve = 210; this.weapons[1].ammo = this.weapons[1].mag; this.weapons[1].reserve = 72;
     this.weapons.forEach((w) => { w.reloading = 0; w.cooldown = 0; });
     this.body.collisionFilterGroup = CG.PLAYER; this.body.collisionFilterMask = CG.GROUND | CG.STATIC | CG.VEHICLE | CG.PROP | CG.NPC;
-    this.body.position.set(game.world.localX(ax), 0.95, game.world.localZ(az));
+    this.body.position.set(game.world.localX(ax), floorY + 0.95, game.world.localZ(az));
     this.body.velocity.set(0, 0, 0);
     this.prevPos.copy(this.body.position);
     this.setChute(false);
@@ -7618,9 +7623,11 @@ class Game {
     this.pendingSoldiers = [];
     this.spawnSoldiers();
     if (this.player.inVehicle) this.exitVehicle(true);
-    // náhodné miesto do 100 m od miesta smrti (na zemi, mimo budov, v hracej oblasti)
-    const fp = this.focusPos, sp = respawnSpot(this, this.world.absX(fp.x), this.world.absZ(fp.z));
-    if (sp) { this.player.respawn(sp[0], sp[1]); this.cameraRig.yaw = Math.random() * Math.PI * 2; }
+    // Telo sa môže počas čakania na návrat ešte posunúť.
+    const fp = this.focusPos;
+    const [x, z] = this.player.deathSpot || [this.world.absX(fp.x), this.world.absZ(fp.z)];
+    const sp = respawnSpot(this, x, z);
+    if (sp) { this.player.respawn(...sp); this.cameraRig.yaw = Math.random() * Math.PI * 2; }
     else { const SP = DISTRICT_SPAWN; this.player.respawn(SP[0] + rand(-2, 2), SP[1] + rand(-2, 2)); this.cameraRig.yaw = SP[2] + 1.28; }
     this.cameraRig.pitch = -0.1;
   }
@@ -17859,7 +17866,7 @@ Game.prototype.mpSend = function (dt) {
   if (!MP.room || !this.started || this.player.inVehicle?.passenger) return;
   MP.sendT -= dt; if (MP.sendT > 0) return; MP.sendT = 0.066;
   const p = this.player, v = p.inVehicle, src = v ? v.renderPos : p.renderPos, R = (x) => Math.round(x * 100) / 100;
-  const st = { n: MP.nick, look:selectedLook, punch:p.weapon.key==='fist'?this.vm2.side*this.vm2.swing:0, o: MP.seed, p: [R(this.world.absX(src.x)), R(src.y), R(this.world.absZ(src.z))], y: R(v ? Math.atan2(-v.forward(_v1).x, -v.forward(_v1).z) : this.cameraRig.yaw), pi: R(this.cameraRig.pitch),
+  const st = { n: MP.nick, look:selectedLook, punch:['fist','knife'].includes(p.weapon.key)?this.vm2.side*this.vm2.swing:0, o: MP.seed, p: [R(this.world.absX(src.x)), R(src.y), R(this.world.absZ(src.z))], y: R(v ? Math.atan2(-v.forward(_v1).x, -v.forward(_v1).z) : this.cameraRig.yaw), pi: R(this.cameraRig.pitch),
     s: R(v ? v.speed : Math.hypot(p.body.velocity.x, p.body.velocity.z)), w: p.weapon.key, hp: Math.round(p.health), dd: p.dead ? 1 : 0, k: MP.kills, d: MP.deaths, kb: MP.kb, hit: MP.hits.slice(-10), sh: MP.shot };
   if (v) { const q = v.renderQuat; st.v = { t: v.type, r: v.variant || '', m:v.spec?.id, c: v.paintIdx || 0, q: [R(q.x), R(q.y), R(q.z), R(q.w)] }; } else st.v = null;
   if(v?.seated){st.v.key=carKey(v);st.v.health=v.health;}
@@ -18062,7 +18069,7 @@ class RemotePlayer {
       if (!first) {
         const W = game.world, f = new THREE.Vector3(W.localX(+pr.sh.f[0]), +pr.sh.f[1], W.localZ(+pr.sh.f[2])), t = new THREE.Vector3(W.localX(+pr.sh.t[0]), +pr.sh.t[1], W.localZ(+pr.sh.t[2]));
         const dir = t.clone().sub(f).normalize();
-        game.effects.flash(f, dir, 0.5); game.audio.shot(f, pr.sh.w === 'rifle' ? 'rifle' : 'pistol');
+        game.effects.flash(mpShotFx(game, f, dir, pr.sh.w, this) || f, dir, 0.5); game.audio.shot(f, pr.sh.w === 'rifle' ? 'rifle' : 'pistol');
         if (pr.sh.w !== 'fist') game.projectiles.spawn('bullet', f.clone().addScaledVector(dir, 0.6), dir.multiplyScalar(850), { damage: 0, team: 'pvp', owner: null, tracer: true, thick: 0.04 });
       }
     }
@@ -18195,7 +18202,8 @@ function mpCombatMessage(g,msg){
   if(msg.gunfire){
     const shot=msg.gunfire,[x,y,z]=shot.origin;
     const origin=new THREE.Vector3(g.world.localX(x),y,g.world.localZ(z));
-    g.effects.flash(origin,new THREE.Vector3(...shot.dir),.5);
+    const dir=new THREE.Vector3(...shot.dir);
+    g.effects.flash(mpShotFx(g,origin,dir,shot.w)||origin,dir,.5);
     g.audio.shot(origin,shot.w);
   }else if(msg.confirmed){
     g.hud.hitMarker();
@@ -29427,7 +29435,7 @@ Game.prototype.setGod = function (on) {
   this.hud.message(this.god ? 'Nesmrteľnosť zapnutá' : 'Nesmrteľnosť vypnutá', 1.5);
   this.audio.ui(this.god ? 880 : 520, 0.08, 'sine', 0.06);
 };
-// voľné miesto na zemi do 100 m od (ax, az); null ak sa nič nenájde
+const RESPAWN_RADIUS = 25; // metre od miesta smrti
 const _rsA = new THREE.Vector3(), _rsB = new THREE.Vector3();
 function respawnSpot(g, ax, az) {
   const C = g.city, v = new THREE.Vector3();
@@ -29435,10 +29443,15 @@ function respawnSpot(g, ax, az) {
     !g.vehicles.some((c) => Math.hypot(g.world.absX(c.body.position.x) - x, g.world.absZ(c.body.position.z) - z) < 4) &&
     !physRay(_rsA.set(g.world.localX(x), 8, g.world.localZ(z)), _rsB.set(g.world.localX(x), 0.05, g.world.localZ(z)), CG.STATIC | CG.VEHICLE | CG.PROP); // nič nad hlavou ani pod nohami
   for (let i = 0; i < 80; i++) {
-    const a = Math.random() * Math.PI * 2, r = 100 * Math.sqrt(Math.random()), x = ax + Math.cos(a) * r, z = az + Math.sin(a) * r;
+    const a = Math.random() * Math.PI * 2, r = RESPAWN_RADIUS * Math.sqrt(Math.random()), x = ax + Math.cos(a) * r, z = az + Math.sin(a) * r;
     if (ok(x, z)) return [x, z];
   }
-  return ok(ax, az) ? [ax, az] : null;
+  if (ok(ax, az)) return [ax, az];
+  // Ak je celý okruh zastavaný, zostaň nad povrchom v mieste smrti.
+  if (!inDistrict(ax, az)) return null;
+  const x = g.world.localX(ax), z = g.world.localZ(az);
+  const surface = physRay(_rsA.set(x, 300, z), _rsB.set(x, -10, z), MASK_SHOT);
+  return [ax, az, surface ? surface.point.y : TERR.h(ax, az)];
 }
 
 // Multiplayer: druhý hráč drží zbraň či predmet, ktorý má práve v ruke.
@@ -29480,18 +29493,13 @@ function respawnSpot(g, ax, az) {
     _m.set(side * F0.x, F0.y, F0.z);
     bones[fore].quaternion.setFromUnitVectors(_m, _p.subVectors(hand, _e).normalize().applyQuaternion(_qi));
   }
-  const POLE_R = new V3(0.75, -0.65, 0.1), POLE_L = new V3(-0.75, -0.65, 0.1);
+  const POLE_R = new V3(0.75, -0.65, 0.1), POLE_L = new V3(-0.75, -0.65, 0.1), POLE_STAB = new V3(0.8, -0.5, 0.3);
+  const STAB = { rest: new V3(0.26, 0.95, -0.05), wind: new V3(0.3, 1.2, 0.12), hit: new V3(0.28, 1.3, -0.6) };
   const AIM = {
     // pravá dlaň (pažba pri ramene), ľavá dlaň na predpažbí
     rifle: { r: new V3(0.1, 1.31, -0.22), l: new V3(0.09, 1.36, -0.5) },
     // obojručný úchop pištole s natiahnutými rukami
     pistol: { r: new V3(0.05, 1.37, -0.48), l: new V3(0.025, 1.35, -0.46) }
-  };
-  const _apply = RemotePlayer.prototype.apply;
-  RemotePlayer.prototype.apply = function (pr) {
-    const before = this.lastShot;
-    _apply.call(this, pr);
-    if (this.lastShot !== before && before >= 0 && pr.sh && pr.sh.w !== 'fist') this.kick = 1;
   };
   const _update = RemotePlayer.prototype.update;
   RemotePlayer.prototype.update = function (dt) {
@@ -29499,6 +29507,16 @@ function respawnSpot(g, ax, az) {
     const m = this.model, skin = m.skin;
     // chôdza nastavuje predlaktiu len os X – po mierení vráť ostatné osi, inak by ruka ostala vykrútená
     if (skin && !AIM[this.weapon]) { const b = skin.skeleton.bones; for (const i of [4, 8]) { b[i].rotation.y = 0; b[i].rotation.z = 0; } }
+    // bodnutie nožom: nápräh, výpad dopredu a späť (rovnaké časovanie ako úder päsťou)
+    let stab = 0;
+    if (skin && this.weapon === 'knife' && !this.dead && !this.veh && this.strike > 0) {
+      const b = skin.skeleton.bones, { wind, hit, twist } = HANDS.beat(1 - this.strike);
+      _t.copy(STAB.rest).lerp(STAB.wind, wind).addScaledVector(_d.subVectors(STAB.hit, STAB.rest), hit);
+      reach(b, 7, 8, 1, _t, POLE_STAB);
+      b[10].rotation.y = 0.3 * twist; b[0].rotation.y = 0.12 * twist;
+      stab = hit;
+      this.strike = Math.max(0, this.strike - dt / 0.56);
+    }
     const key = this.weapon, show = !!skin && m.root.visible && !this.dead && !this.veh && ['pistol', 'rifle', 'knife', 'torch', 'vodka'].includes(key);
     if (this.heldKey !== (show ? key : null)) {
       if (this.held) { m.root.remove(this.held); this.held = null; }
@@ -29521,11 +29539,40 @@ function respawnSpot(g, ax, az) {
       _t.set(F0.x * FORE, F0.y * FORE, F0.z * FORE).applyMatrix4(b[8].matrixWorld);
       m.root.worldToLocal(_t);
       this.held.position.copy(_t);
-      this.held.rotation.set(key === 'vodka' ? 0 : -0.25, 0, 0);
+      this.held.rotation.set(key === 'vodka' ? 0 : -0.25 * (1 - stab), 0, 0);
     }
   };
   const _dispose = RemotePlayer.prototype.dispose;
   RemotePlayer.prototype.dispose = function () { if (this.held) { this.model.root.remove(this.held); this.held = null; } _dispose.call(this); };
+}
+
+// Výstrel iného hráča: nájdi strelca, daj zbrani ráz, záblesk presuň k ústiu hlavne a na okamih rozsvieť okolie.
+const MP_MUZZLE = { rifle: new THREE.Vector3(0, 0.069, -0.72), pistol: new THREE.Vector3(0, 0.074, -0.16) };
+const _mpAt = new THREE.Vector3();
+function mpShotFx(g, origin, dir, w, shooter) {
+  if (w !== 'rifle' && w !== 'pistol') return null;
+  const W = g.world;
+  if (!shooter) {
+    const ax = W.absX(origin.x), az = W.absZ(origin.z);
+    let best = 3.5;
+    for (const r of MP.peers.values()) {
+      if (r.dead || r.veh || r.weapon !== w) continue;
+      const d = Math.hypot(r.pos.x - ax, r.pos.y - origin.y + 0.6, r.pos.z - az);
+      if (d < best) { best = d; shooter = r; }
+    }
+  }
+  let at = null;
+  if (shooter) {
+    shooter.kick = 1;
+    if (shooter.held && shooter.heldKey === w) {
+      shooter.model.root.updateMatrixWorld(true);
+      at = _mpAt.copy(MP_MUZZLE[w]).applyMatrix4(shooter.held.matrixWorld);
+    }
+  }
+  const L = at || origin;
+  // svetlo hlavne (existuje stále – nič sa neprekompiluje); dosah ~14 m okolo strelca
+  if (g.muzzleL && L.distanceTo(g.camera.position) < 160) { g.muzzleL.position.copy(L).addScaledVector(dir, 0.3); g.muzzleL.intensity = w === 'rifle' ? 45 : 35; g.muzzleT = 0.06; }
+  return at;
 }
 
 // =====================================================================
@@ -31350,7 +31397,7 @@ try {
   }
   await __g.warmup((p,label)=>__prog(p<=91?65:p<=93?68:p,label));
   window.__game = __g;
-  window.__dbg = { physRay, CG, PDATA, THREE, Missile, Car, TrafficDriver, VEG_UNI, VEGT, TERR, ROAD_CLS, RaycastResult: CANNON.RaycastResult, inDistrict, PLAY_BORDER, INF, facStyle, FAC_U, MP, humanMesh, RemotePlayer };
+  window.__dbg = { physRay, CG, PDATA, THREE, Missile, Car, TrafficDriver, VEG_UNI, VEGT, TERR, ROAD_CLS, RaycastResult: CANNON.RaycastResult, inDistrict, PLAY_BORDER, INF, facStyle, FAC_U, MP, humanMesh, RemotePlayer, mpShotFx };
   __el('start').classList.add('loaded');
   __g.loadedUI=true;
   window.dispatchEvent(new Event('city-ready'));

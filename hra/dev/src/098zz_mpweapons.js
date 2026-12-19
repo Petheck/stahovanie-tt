@@ -37,18 +37,13 @@
     _m.set(side * F0.x, F0.y, F0.z);
     bones[fore].quaternion.setFromUnitVectors(_m, _p.subVectors(hand, _e).normalize().applyQuaternion(_qi));
   }
-  const POLE_R = new V3(0.75, -0.65, 0.1), POLE_L = new V3(-0.75, -0.65, 0.1);
+  const POLE_R = new V3(0.75, -0.65, 0.1), POLE_L = new V3(-0.75, -0.65, 0.1), POLE_STAB = new V3(0.8, -0.5, 0.3);
+  const STAB = { rest: new V3(0.26, 0.95, -0.05), wind: new V3(0.3, 1.2, 0.12), hit: new V3(0.28, 1.3, -0.6) };
   const AIM = {
     // pravá dlaň (pažba pri ramene), ľavá dlaň na predpažbí
     rifle: { r: new V3(0.1, 1.31, -0.22), l: new V3(0.09, 1.36, -0.5) },
     // obojručný úchop pištole s natiahnutými rukami
     pistol: { r: new V3(0.05, 1.37, -0.48), l: new V3(0.025, 1.35, -0.46) }
-  };
-  const _apply = RemotePlayer.prototype.apply;
-  RemotePlayer.prototype.apply = function (pr) {
-    const before = this.lastShot;
-    _apply.call(this, pr);
-    if (this.lastShot !== before && before >= 0 && pr.sh && pr.sh.w !== 'fist') this.kick = 1;
   };
   const _update = RemotePlayer.prototype.update;
   RemotePlayer.prototype.update = function (dt) {
@@ -56,6 +51,16 @@
     const m = this.model, skin = m.skin;
     // chôdza nastavuje predlaktiu len os X – po mierení vráť ostatné osi, inak by ruka ostala vykrútená
     if (skin && !AIM[this.weapon]) { const b = skin.skeleton.bones; for (const i of [4, 8]) { b[i].rotation.y = 0; b[i].rotation.z = 0; } }
+    // bodnutie nožom: nápräh, výpad dopredu a späť (rovnaké časovanie ako úder päsťou)
+    let stab = 0;
+    if (skin && this.weapon === 'knife' && !this.dead && !this.veh && this.strike > 0) {
+      const b = skin.skeleton.bones, { wind, hit, twist } = HANDS.beat(1 - this.strike);
+      _t.copy(STAB.rest).lerp(STAB.wind, wind).addScaledVector(_d.subVectors(STAB.hit, STAB.rest), hit);
+      reach(b, 7, 8, 1, _t, POLE_STAB);
+      b[10].rotation.y = 0.3 * twist; b[0].rotation.y = 0.12 * twist;
+      stab = hit;
+      this.strike = Math.max(0, this.strike - dt / 0.56);
+    }
     const key = this.weapon, show = !!skin && m.root.visible && !this.dead && !this.veh && ['pistol', 'rifle', 'knife', 'torch', 'vodka'].includes(key);
     if (this.heldKey !== (show ? key : null)) {
       if (this.held) { m.root.remove(this.held); this.held = null; }
@@ -78,9 +83,38 @@
       _t.set(F0.x * FORE, F0.y * FORE, F0.z * FORE).applyMatrix4(b[8].matrixWorld);
       m.root.worldToLocal(_t);
       this.held.position.copy(_t);
-      this.held.rotation.set(key === 'vodka' ? 0 : -0.25, 0, 0);
+      this.held.rotation.set(key === 'vodka' ? 0 : -0.25 * (1 - stab), 0, 0);
     }
   };
   const _dispose = RemotePlayer.prototype.dispose;
   RemotePlayer.prototype.dispose = function () { if (this.held) { this.model.root.remove(this.held); this.held = null; } _dispose.call(this); };
+}
+
+// Výstrel iného hráča: nájdi strelca, daj zbrani ráz, záblesk presuň k ústiu hlavne a na okamih rozsvieť okolie.
+const MP_MUZZLE = { rifle: new THREE.Vector3(0, 0.069, -0.72), pistol: new THREE.Vector3(0, 0.074, -0.16) };
+const _mpAt = new THREE.Vector3();
+function mpShotFx(g, origin, dir, w, shooter) {
+  if (w !== 'rifle' && w !== 'pistol') return null;
+  const W = g.world;
+  if (!shooter) {
+    const ax = W.absX(origin.x), az = W.absZ(origin.z);
+    let best = 3.5;
+    for (const r of MP.peers.values()) {
+      if (r.dead || r.veh || r.weapon !== w) continue;
+      const d = Math.hypot(r.pos.x - ax, r.pos.y - origin.y + 0.6, r.pos.z - az);
+      if (d < best) { best = d; shooter = r; }
+    }
+  }
+  let at = null;
+  if (shooter) {
+    shooter.kick = 1;
+    if (shooter.held && shooter.heldKey === w) {
+      shooter.model.root.updateMatrixWorld(true);
+      at = _mpAt.copy(MP_MUZZLE[w]).applyMatrix4(shooter.held.matrixWorld);
+    }
+  }
+  const L = at || origin;
+  // svetlo hlavne (existuje stále – nič sa neprekompiluje); dosah ~14 m okolo strelca
+  if (g.muzzleL && L.distanceTo(g.camera.position) < 160) { g.muzzleL.position.copy(L).addScaledVector(dir, 0.3); g.muzzleL.intensity = w === 'rifle' ? 45 : 35; g.muzzleT = 0.06; }
+  return at;
 }

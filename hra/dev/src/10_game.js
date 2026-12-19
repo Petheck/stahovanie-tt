@@ -1205,9 +1205,11 @@ class Game {
     this.pendingSoldiers = [];
     this.spawnSoldiers();
     if (this.player.inVehicle) this.exitVehicle(true);
-    // náhodné miesto do 100 m od miesta smrti (na zemi, mimo budov, v hracej oblasti)
-    const fp = this.focusPos, sp = respawnSpot(this, this.world.absX(fp.x), this.world.absZ(fp.z));
-    if (sp) { this.player.respawn(sp[0], sp[1]); this.cameraRig.yaw = Math.random() * Math.PI * 2; }
+    // Telo sa môže počas čakania na návrat ešte posunúť.
+    const fp = this.focusPos;
+    const [x, z] = this.player.deathSpot || [this.world.absX(fp.x), this.world.absZ(fp.z)];
+    const sp = respawnSpot(this, x, z);
+    if (sp) { this.player.respawn(...sp); this.cameraRig.yaw = Math.random() * Math.PI * 2; }
     else { const SP = DISTRICT_SPAWN; this.player.respawn(SP[0] + rand(-2, 2), SP[1] + rand(-2, 2)); this.cameraRig.yaw = SP[2] + 1.28; }
     this.cameraRig.pitch = -0.1;
   }

@@ -123,7 +123,7 @@ Game.prototype.mpSend = function (dt) {
   if (!MP.room || !this.started || this.player.inVehicle?.passenger) return;
   MP.sendT -= dt; if (MP.sendT > 0) return; MP.sendT = 0.066;
   const p = this.player, v = p.inVehicle, src = v ? v.renderPos : p.renderPos, R = (x) => Math.round(x * 100) / 100;
-  const st = { n: MP.nick, look:selectedLook, punch:p.weapon.key==='fist'?this.vm2.side*this.vm2.swing:0, o: MP.seed, p: [R(this.world.absX(src.x)), R(src.y), R(this.world.absZ(src.z))], y: R(v ? Math.atan2(-v.forward(_v1).x, -v.forward(_v1).z) : this.cameraRig.yaw), pi: R(this.cameraRig.pitch),
+  const st = { n: MP.nick, look:selectedLook, punch:['fist','knife'].includes(p.weapon.key)?this.vm2.side*this.vm2.swing:0, o: MP.seed, p: [R(this.world.absX(src.x)), R(src.y), R(this.world.absZ(src.z))], y: R(v ? Math.atan2(-v.forward(_v1).x, -v.forward(_v1).z) : this.cameraRig.yaw), pi: R(this.cameraRig.pitch),
     s: R(v ? v.speed : Math.hypot(p.body.velocity.x, p.body.velocity.z)), w: p.weapon.key, hp: Math.round(p.health), dd: p.dead ? 1 : 0, k: MP.kills, d: MP.deaths, kb: MP.kb, hit: MP.hits.slice(-10), sh: MP.shot };
   if (v) { const q = v.renderQuat; st.v = { t: v.type, r: v.variant || '', m:v.spec?.id, c: v.paintIdx || 0, q: [R(q.x), R(q.y), R(q.z), R(q.w)] }; } else st.v = null;
   if(v?.seated){st.v.key=carKey(v);st.v.health=v.health;}
@@ -326,7 +326,7 @@ class RemotePlayer {
       if (!first) {
         const W = game.world, f = new THREE.Vector3(W.localX(+pr.sh.f[0]), +pr.sh.f[1], W.localZ(+pr.sh.f[2])), t = new THREE.Vector3(W.localX(+pr.sh.t[0]), +pr.sh.t[1], W.localZ(+pr.sh.t[2]));
         const dir = t.clone().sub(f).normalize();
-        game.effects.flash(f, dir, 0.5); game.audio.shot(f, pr.sh.w === 'rifle' ? 'rifle' : 'pistol');
+        game.effects.flash(mpShotFx(game, f, dir, pr.sh.w, this) || f, dir, 0.5); game.audio.shot(f, pr.sh.w === 'rifle' ? 'rifle' : 'pistol');
         if (pr.sh.w !== 'fist') game.projectiles.spawn('bullet', f.clone().addScaledVector(dir, 0.6), dir.multiplyScalar(850), { damage: 0, team: 'pvp', owner: null, tracer: true, thick: 0.04 });
       }
     }
@@ -459,7 +459,8 @@ function mpCombatMessage(g,msg){
   if(msg.gunfire){
     const shot=msg.gunfire,[x,y,z]=shot.origin;
     const origin=new THREE.Vector3(g.world.localX(x),y,g.world.localZ(z));
-    g.effects.flash(origin,new THREE.Vector3(...shot.dir),.5);
+    const dir=new THREE.Vector3(...shot.dir);
+    g.effects.flash(mpShotFx(g,origin,dir,shot.w)||origin,dir,.5);
     g.audio.shot(origin,shot.w);
   }else if(msg.confirmed){
     g.hud.hitMarker();
