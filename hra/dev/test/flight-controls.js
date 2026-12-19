@@ -47,15 +47,17 @@ async function exerciseControls() {
       place(true); step(23,'KeyW','KeyD'); stats.gentle=attitude();
       place(true); step(23,'KeyW','KeyD','ArrowRight',jet?'ArrowDown':'ArrowUp'); stats.sharp=attitude();
       check(v.ctrl.throttle===1 && v.ctrl.steer===1 && v.ctrl.roll===1 && Math.abs(v.ctrl.pitch)===1,'súčasné vstupy');
-      check(stats.gentle.roll>0 && stats.gentle.roll<20 && stats.gentle.yaw>0,'jemné zatáčanie');
-      check(stats.sharp.pitch>1 && stats.sharp.roll>stats.gentle.roll+5,'ostrý náklon a stúpanie');
+      check(stats.gentle.roll>0 && stats.gentle.roll<(jet?80:30) && stats.gentle.yaw>0,'zatáčanie A/D'); // A/D nakláňa svižne (stíhačka až 70°)
+      check(jet ? stats.sharp.yaw>stats.gentle.yaw : stats.sharp.pitch>stats.gentle.pitch+10 && stats.sharp.roll>stats.gentle.roll+5,'ostrý náklon a stúpanie');
       place(true); step(23,'KeyS','KeyA','ArrowLeft',jet?'ArrowUp':'ArrowDown'); stats.down=attitude();
       check(stats.down.pitch < -1 && stats.down.roll < -5,'klesanie doľava');
       if (jet) {
         check(b.velocity.x>0 && b.velocity.x<120,'vzdušná brzda');
-        place(true); step(75,'KeyW','ArrowRight'); stats.bank=attitude().roll;
-        check(stats.bank>40 && stats.bank<75 && b.velocity.z>1,'dlhá pravá zákruta');
-        step(60); check(Math.abs(attitude().roll)<6,'vyrovnanie krídel');
+        // šípka = plynulý obrat okolo pozdĺžnej osi (aj 360°), po pustení sa obrat zastaví a náklon ostane
+        place(true); let rot=0; const axis=()=>{const q=b.quaternion,f=q.vmult(new b.position.constructor(0,0,-1));return Math.abs(b.angularVelocity.dot(f));};
+        for(let k=0;k<75;k++){step(1,'KeyW','ArrowRight');rot+=axis()/30;} stats.rollDeg=rot*180/Math.PI;
+        check(stats.rollDeg>360,'obrat o 360° šípkou');
+        step(30); check(axis()<.3,'zastavenie obratu');
       } else {
         place(false); step(90,'ArrowUp'); stats.lift=v.radarAlt;
         check(stats.lift>3,'vzlet šípkou');

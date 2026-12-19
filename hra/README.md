@@ -232,8 +232,10 @@ vedie cez kontrolné stanovište pred hangáre. Nastupuješ cez **F**, kameru pr
 
 Vpravo dole vidíš rýchlosť v km/h. Na zemi **W** zrýchľuje, **S** brzdí a po zastavení
 cúva, **A/D** riadi smer. **R** brzdí tank, stíhačku a vrtuľníky. V aute ostáva ručná brzda na **Space**. V lietadle a vrtuľníku môžeš
-držať WASD spolu so šípkami. **A/D** vo vzduchu zatáča jemne, **←/→** nakláňa stroj
-do ostrej zákruty. V stíhačke **↓** zdvihne nos a **↑** ho sklopí. **Q/E** ovláda smerovku alebo
+držať WASD spolu so šípkami. **A/D** vo vzduchu zatáča (stíhačka sa nakloní až o 70° a drží výšku), **←/→** nakláňa stroj
+do ostrej zákruty. V stíhačke **←/→** točí lietadlo plynulo okolo pozdĺžnej osi (~240°/s, aj celý obrat o 360°), po pustení
+náklon ostane – napr. ← na 90° a potom **↓** = ostrá zákruta. Obmedzovač uhla nábehu drží stíhačku pod pádom (stall),
+k pádu dôjde až pri takmer nulovej rýchlosti. V stíhačke **↓** zdvihne nos a **↑** ho sklopí. **Q/E** ovláda smerovku alebo
 otáčanie vrtuľníka.
 
 - **Sokol**. **B** zapne pomalé rolovanie z hangára. Na dráhe vysuň klapky cez **Z**
@@ -270,7 +272,7 @@ dlhých manévrov dočasne vypínajú a pred pristátím ju obnovia.
 - **Tank Medveď** strieľa **Space** aj **ľavým tlačidlom myši** (oba rovnako, vybranú zbraň). Podržaním **pravého tlačidla** sa pozeráš periskopom:
   priblíženie 5× s plynulým prechodom, jemný kríž so stupnicou, diaľkomer a stav nabitia. Myš mieri citlivejšie podľa priblíženia.
   Veža dopočíta balistiku, takže granát dopadne do stredu kríža. Po pustení pravého tlačidla sa vráti bežná kamera.
-- Tank jazdí ako ťažký pásový stroj: rozjazd ~5 s na 30 km/h, max. ~54 km/h, v zákrute sa nešmýka do strany (pri rýchlosti zatáča v širšom oblúku),
+- Tank jazdí ako pásový stroj: rozjazd ~2,5 s na 30 km/h, max. ~65 km/h, v zákrute sa nešmýka do strany (pri rýchlosti zatáča v širšom oblúku),
   na mieste sa otáča ~28°/s, po pustení plynu zastaví z plnej rýchlosti za ~3 s a na svahu stojí.
 - `node test/armament.js` v priečinku `dev` overí výber zbraní, kameru a streľbu. `node test/tank-handling.js` zmeria sklz, dobeh, svah a streľbu tanku.
 

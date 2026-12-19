@@ -487,7 +487,7 @@
         <tr><td>W / S</td><td>plyn / brzda, na dráhe po zastavení cúvanie</td></tr>
         <tr><td>A / D</td><td>riadenie na dráhe, jemná zákruta vo vzduchu</td></tr>
         <tr><td>↑ / ↓</td><td>nos dole / hore, pri vzlete drž W + ↓</td></tr>
-        <tr><td>← / →</td><td>ostrý náklon vľavo / vpravo, funguje spolu s WASD</td></tr>
+        <tr><td>← / →</td><td>obrat okolo pozdĺžnej osi (drž = aj 360°), po pustení náklon ostane · A/D zatáča s držaním výšky</td></tr>
         <tr><td>Myš</td><td>zvonka oblet kamery 360°, v kokpite voliteľne knipel</td></tr>
         <tr><td>Shift / Ctrl (C)</td><td>nastaviť vyšší / nižší ťah motora</td></tr>
         <tr><td>Q / E</td><td>smerovka, na zemi predné koleso</td></tr>
@@ -4755,10 +4755,10 @@ class Tank extends Vehicle {
     const thr = powered ? clamp(c.throttle, -1, 1) : 0;
     const st = powered ? clamp(c.steer, -1, 1) * (thr < 0 ? -1 : 1) : 0;
     // Rozdiel otáčok pásov vznikne hneď, aj pri rozjazde na plný plyn.
-    // Ťažký tank: rozjazd ~1,6 m/s², bez plynu brzdí prevodovka ~5,5 m/s², brzda (R) 7 m/s².
+    // Tank: rozjazd ~3,4 m/s² (na 30 km/h ~2,5 s), max. ~65 km/h, bez plynu brzdí prevodovka ~5,5 m/s², brzda (R) 7 m/s².
     const mean = (this.trackL + this.trackR) * .5;
-    const target = thr * (thr >= 0 ? 15 : 5.5);
-    const rate = !powered ? 7 : !thr ? 5.5 : mean * thr < 0 ? 6 : 1.6;
+    const target = thr * (thr >= 0 ? 18 : 6);
+    const rate = !powered ? 7 : !thr ? 5.5 : mean * thr < 0 ? 6 : 3.4;
     const drive = approach(mean, target, dt * rate);
     // Rozdiel pásov obmedzený tak, aby bočné zrýchlenie v oblúku neprekročilo ~4 m/s² (pásy ho udržia bez šmyku).
     const turn = st * Math.min(0.8, 5.8 / Math.max(0.1, Math.abs(drive))); // na mieste ~32°/s
@@ -4934,9 +4934,9 @@ const _tkU = new CANNON.Vec3(), _tkFw = new CANNON.Vec3(), _tkRt = new CANNON.Ve
 //  STÍHAČKA „SOKOL“ – vlastný aerodynamický model
 // =====================================================================
 const AIR = {
-  mass: 12000, S: 38, CL0: 0.12, CLa: 4.6, alphaStall: 16 * DEG, CD0: 0.024, K: 0.12,
+  mass: 12000, S: 46, CL0: 0.12, CLa: 4.6, alphaStall: 30 * DEG, CD0: 0.024, K: 0.12,
   CDgear: 0.022, CDflaps: 0.035, CLflaps: 0.32, CYb: 1.6,
-  thrustDry: 64000, thrustAB: 108000, qRef: 0.5 * 1.225 * 150 * 150,
+  thrustDry: 80000, thrustAB: 150000, qRef: 0.5 * 1.225 * 150 * 150,
 };
 const _jq = new THREE.Quaternion(), _jqi = new THREE.Quaternion();
 const _jv = new THREE.Vector3(), _jF = new THREE.Vector3(), _jw = new THREE.Vector3();
@@ -5083,7 +5083,7 @@ class Jet extends Aircraft {
     const aStall = AIR.alphaStall - this.flaps * 2 * DEG;
     const clFl = AIR.CLflaps * this.flaps;
     let CL;
-    const aNegStall = -12 * DEG;
+    const aNegStall = -20 * DEG;
     if (alpha > aStall) {
       const CLs = AIR.CL0 + clFl + AIR.CLa * aStall;
       const over = alpha - aStall;
@@ -5127,40 +5127,47 @@ class Jet extends Aircraft {
     const qn = qd / AIR.qRef;
     const eff = Math.min(qn, 2.6);
     const sq = Math.sqrt(eff);
+    // Arkádová ovládateľnosť: kormidlá majú aj pri nízkej rýchlosti aspoň ~45 % účinku (inak pri 80 m/s len ~28 %).
+    const effC = this.airborne ? clamp(qn, .45, 2.6) : eff, sqC = Math.sqrt(effC);
     const wB = _v4.set(b.angularVelocity.x, b.angularVelocity.y, b.angularVelocity.z).applyQuaternion(_jqi);
     // Klávesy držia cieľový náklon, myš naďalej ovláda krídelká priamo.
     const turn = pilot && !onGround ? c.steer : 0;
-    if (onGround || !pilot || (!c.bank && Math.abs(c.roll) > .025)) this.bankAssist = false;
-    else if (turn || c.bank) this.bankAssist = true;
+    // Šípky ←/→ = plynulý obrat okolo pozdĺžnej osi (aj 360°), A/D = koordinovaná zákruta s držaním výšky.
+    if (onGround || !pilot || c.bank || Math.abs(c.roll) > .025) this.bankAssist = false;
+    else if (turn) this.bankAssist = true;
     const pitchIn = dead ? 0.3 : clamp(c.pitch, -1, 1);
     let rollIn = dead ? .4 : onGround ? 0 : c.roll;
     let load = 1;
     if (this.bankAssist) {
       const bank = Math.atan2(-2 * (_jq.x*_jq.y + _jq.w*_jq.z), upW.y);
-      const target = clamp(16 * turn + 58 * c.bank, -62, 62) * DEG;
-      rollIn = clamp((target - bank) * 1.25 + .22 * wB.z, -1, 1);
+      const target = clamp(70 * turn, -75, 75) * DEG;
+      rollIn = clamp((target - bank) * 1.6 + .25 * wB.z, -1, 1);
       // V zatáčke časť vztlaku mení smer letu. Zvyšok má udržať výšku.
-      load = 1 / Math.max(.47, Math.cos(bank));
+      load = 1 / Math.max(.3, Math.cos(bank)) + clamp(-b.velocity.y / 20, -.3, .8); // drží výšku v zákrute
     }
     this.aileron = rollIn;
-    const yawIn = dead ? 0 : clamp(c.yaw + .24 * turn, -1, 1);
+    const yawIn = dead ? 0 : clamp(c.yaw + .35 * turn, -1, 1);
     // automatické vyváženie na 1G a obmedzovač preťaženia (FCS)
     const W = AIR.mass * GRAVITY;
     this.airborne = !onGround && alt > 3;
     let trimT = 0;
-    if (qd > 200 && this.airborne) trimT = clamp((load * W / (qd * AIR.S) - AIR.CL0 - clFl) / AIR.CLa, -2 * DEG, 9 * DEG);
-    this.alphaTrim = approach(this.alphaTrim, trimT, dt * 4 * DEG);
-    const aG = qd > 50 ? clamp((9 * W / (qd * AIR.S) - AIR.CL0 - clFl) / AIR.CLa, 4 * DEG, 25 * DEG) : 25 * DEG;
+    if (qd > 200 && this.airborne) trimT = clamp((load * W / (qd * AIR.S) - AIR.CL0 - clFl) / AIR.CLa, -2 * DEG, 16 * DEG);
+    this.alphaTrim = approach(this.alphaTrim, trimT, dt * 10 * DEG);
+    const aG = qd > 50 ? clamp((9 * W / (qd * AIR.S) - AIR.CL0 - clFl) / AIR.CLa, 6 * DEG, 27 * DEG) : 27 * DEG;
     const aGn = qd > 50 ? clamp(-(3 * W / (qd * AIR.S) + AIR.CL0) / AIR.CLa, -12 * DEG, -2 * DEG) : -12 * DEG;
-    const aCmd = pitchIn >= 0 ? this.alphaTrim + pitchIn * (aG - this.alphaTrim) : this.alphaTrim + (-pitchIn) * (aGn - this.alphaTrim);
+    // Obmedzovač uhla nábehu: plné potiahnutie drží lietadlo tesne pod pádom, k pádu dôjde len pri naozaj malej rýchlosti.
+    const aMax = AIR.alphaStall - this.flaps * 2 * DEG - 3 * DEG;
+    const aCmd = Math.min(aMax, pitchIn >= 0 ? this.alphaTrim + pitchIn * (Math.min(aG, aMax) - this.alphaTrim) : this.alphaTrim + (-pitchIn) * (aGn - this.alphaTrim));
     // pri zemi: výškovka mení postoj priamo (rotácia pri vzlete)
-    let wxDot = eff * 12 * (aCmd - alpha) - sq * 4.6 * wB.x;
-    if (onGround) wxDot = eff * 5.5 * pitchIn - 2.5 * wB.x * sq;
+    this.aInt = this.airborne && !dead ? clamp((this.aInt || 0) + (aCmd - alpha) * dt * 3, -.15, .15) : 0; // bez trvalej odchýlky v zákrute
+    let wxDot = effC * 30 * (aCmd - alpha + this.aInt) - sqC * 6.5 * wB.x;
+    if (onGround) wxDot = Math.max(eff, .3) * 7 * pitchIn - 2.5 * wB.x * Math.max(sq, .55);
     // krídelká
-    let wzDot = -eff * 13 * rollIn - sq * 4.2 * wB.z;
-    if (this.stalled && this.airborne) wzDot += (Math.random() - 0.5) * 6 * Math.min(1, V / 40);
+    // krídelká ako riadenie uhlovej rýchlosti: plná výchylka ~240°/s
+    let wzDot = this.airborne ? Math.min(1, effC * 1.6) * 10 * (-rollIn * 4.2 - wB.z) : -eff * 13 * rollIn - sq * 4.2 * wB.z;
+    if (this.stalled && this.airborne) wzDot += (Math.random() - 0.5) * 2 * Math.min(1, V / 40);
     // smerovka + stabilita v smere (weathervane)
-    let wyDot = -eff * 3.2 * yawIn - eff * 7 * beta - sq * 2.4 * wB.y;
+    let wyDot = -effC * 5 * yawIn - eff * 7 * beta - sqC * 2.4 * wB.y;
     if (onGround) wyDot = -eff * 3.2 * yawIn - (sq * 1.5 + (yawIn ? .2 : 2.8)) * wB.y;
     wB.x += wxDot * dt; wB.y += wyDot * dt; wB.z += wzDot * dt;
     // na zemi nech prevládne podvozok (bez náklonu)
@@ -5352,8 +5359,8 @@ class Jet extends Aircraft {
 //  VRTUĽNÍKY – transportný tandem „BYVOL“ (navijak) a útočný „OSA“
 // =====================================================================
 const HELI_CFG = {
-  heli: { mass: 15000, twr: 1.75, rotorR: 7.6, groundH: 2.05, maxPitch: 22 * DEG, maxRoll: 24 * DEG, yawRate: 0.75, drag: [26, 55, 16], hp: 700, rockets: 38 },
-  attack: { mass: 6200, twr: 1.85, rotorR: 6.6, groundH: 1.55, maxPitch: 24 * DEG, maxRoll: 30 * DEG, yawRate: 1.1, drag: [12, 30, 6.5], hp: 480, rockets: 24 },
+  heli: { mass: 15000, twr: 1.75, rotorR: 7.6, groundH: 2.05, maxPitch: 32 * DEG, maxRoll: 42 * DEG, yawRate: 1.25, drag: [26, 55, 11], hp: 700, rockets: 38 },
+  attack: { mass: 6200, twr: 1.85, rotorR: 6.6, groundH: 1.55, maxPitch: 36 * DEG, maxRoll: 55 * DEG, yawRate: 1.8, drag: [12, 30, 4.5], hp: 480, rockets: 24 },
 };
 const WINCH = { max: 22, minLoaded: 4, limit: 2800, speed: 4 };
 const _hq = new THREE.Quaternion(), _hqi = new THREE.Quaternion();
@@ -5542,21 +5549,21 @@ class Helicopter extends Aircraft {
     const pitch = Math.asin(clamp(f.y, -1, 1)), roll = Math.asin(clamp(-r.y, -1, 1));
     // Pri odlepení od zeme pridávame náklon postupne, aby chvost nezachytil dráhu.
     const clearance = pilot ? clamp((this.radarAlt - .2) / 1.8, 0, 1) : 1;
-    const drive = pilot && !c.brake ? c.throttle * (c.pitch ? .24 : .55) : 0;
-    const steer = pilot && !c.brake ? c.steer * .28 : 0;
+    const drive = pilot && !c.brake ? c.throttle * (c.pitch ? .3 : .7) : 0;
+    const steer = pilot && !c.brake ? c.steer * .4 : 0;
     const cp = this.engineOn ? clearance * clamp(c.pitch + drive, -1, 1) : 0;
     const cr = this.engineOn ? clearance * clamp(c.roll + steer, -1, 1) : 0;
-    const turn = taxi ? c.steer * clamp(-vB.z / 6, -1, 1) * .68 : .32 * c.steer + .7 * c.roll * clearance;
+    const turn = taxi ? c.steer * clamp(-vB.z / 6, -1, 1) * .68 : .55 * c.steer + .7 * c.roll * clearance;
     const cy = this.engineOn ? clamp(c.yaw + (pilot && !c.brake ? turn : 0), -1, 1) : 0;
     // Pri presnom vznášaní cyklika brzdí bočný drift miernym protináklonom.
     const hold = pilot && !taxi && (lifting || c.brake);
     const pT = hold && !cp ? clamp(-.089*vB.z,-.24,.24) : -cp * cfg.maxPitch;
     const rT = hold && !cr ? clamp(-.089*vB.x,-.24,.24) : cr * cfg.maxRoll;
-    const kp = Math.abs(cp) > 0.05 ? 2.6 : 1.5, kr = Math.abs(cr) > 0.05 ? 2.8 : 1.6;
+    const kp = Math.abs(cp) > 0.05 ? 4.4 : 2.4, kr = Math.abs(cr) > 0.05 ? 4.8 : 2.6; // svižnejšia cyklika
     const pitchRateT = kp * (pT - pitch), rollRateT = kr * (rT - roll), yawRateT = -cy * cfg.yawRate;
     const wB = _v5.set(b.angularVelocity.x, b.angularVelocity.y, b.angularVelocity.z).applyQuaternion(_hqi);
     const auth = taxi ? 1 : rpm2 * (this.radarAlt < 0.3 && this.collective < 0.4 ? 0.15 : 1);
-    const K = 4.5;
+    const K = 7.5;
     wB.x += auth * K * (pitchRateT - wB.x) * dt;
     wB.z += auth * K * (-rollRateT - wB.z) * dt;
     // stabilita v smere letu pri rýchlosti
