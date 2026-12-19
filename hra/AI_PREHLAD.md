@@ -65,6 +65,10 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
 
 ## Aktuálne rozšírenia
 
+- **Stíhačka – silnejší ťah a vybratie nízko nad zemou (december 2026).** Vo vzduchu `thrustDry` 105 kN, `thrustAB` 210 kN
+  (na zemi pôvodných 80 kN a pomalší nábeh, rolovanie a cúvanie sa nemenia), rýchlejší nábeh motora; pri potiahnutí (↓) pomáha
+  navyše až `AIR.pullG` = 3,2 g kolmo na smer letu bez odporu a výškovka reaguje rýchlejšie. Test `test/jet-pullup.js`
+  (strata výšky pri vybratí: 20° strmhlav 27 → 18 m, 30° pri 448 km/h 50 → 35 m). Návrat za hranicou mapy po 60 s (`AIR_TIME`).
 - **Stíhačka 448 km/h, svižná výškovka, mierne A/D; brzdy o 40 % kratšie (december 2026).** `AIR.vMax` = 448 km/h: ťah sa 14 m/s pred limitom
   stiahne, nad limitom brzdí odpor `m·min(30, 3·ΔV)` (vodorovne 443 km/h, strmhlavo 445 km/h). Výškovka `effC·46`, tlmenie 10, šípky ↑/↓ nabiehajú 7/s;
   obmedzovač uhla nábehu `alphaStall − 5°` (pád pri potiahnutí až pri ~8 km/h). A/D: náklon 35°, krídelká max. 45 %, smerovka 0,2.
@@ -118,7 +122,7 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
   OD Prior. Lesk lámp na oknách (`FAC_U`, 16 lámp) a svetelná hmla (`FacHalos`, 128 lámp) plynulo slabnú pred hranicou výberu.
   Test: `VW=320 VH=180 LEN=210 node test/light-drive.js` porovná záber pred prepočtom svetiel a po ňom v rovnakej polohe kamery.
 - **Lietadlá za hranicou** – `dev/src/098l_border.js`: stíhačka, vrtuľníky a bitevník (`PlayBorder.AIR`) smú preletieť za hranicu. Správa odpočíta
-  15 s (`AIR_TIME`), potom `returnAircraft` presunie stroj 80 m (`AIR_MARGIN`) kolmo od úseku steny, cez ktorý vyletel, otočí ho nosom do mapy
+  60 s (`AIR_TIME`), potom `returnAircraft` presunie stroj 80 m (`AIR_MARGIN`) kolmo od úseku steny, cez ktorý vyletel, otočí ho nosom do mapy
   so zachovaním rýchlosti, výšky nad zemou (vo vzduchu aspoň 40 m), klesania aj náklonu. Návrat do mapy pred uplynutím času odpočet zruší.
   Pešo a v autách hranica blokuje ako doteraz. Test: `node test/air-border.js`.
 - **Dohľady detailu**: `098j_profiles.js` – detailný model auta ~80 m pri Full HD (`vehicle: 62`), detailné stromy 80 m, hustá tráva 18 m

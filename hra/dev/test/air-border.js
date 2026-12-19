@@ -1,4 +1,4 @@
-// Lietadlo za hranicou mapy: let pokračuje, 15 s odpočet v správe, potom návrat
+// Lietadlo za hranicou mapy: let pokračuje, 60 s odpočet v správe, potom návrat
 // kolmo od úseku steny dovnútra mapy s nosom do mapy a zachovanou rýchlosťou.
 const {open}=require('./run');
 const assert=require('node:assert/strict');
@@ -23,7 +23,7 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
         const y=window.__dbg.TERR.hObj(ex.x,ex.z)+120;
         set(ex.x-ex.nx*20,ex.z-ex.nz*20,y,type==='jet'?90:30);
         const msgs=new Set();let outside=0,maxOut=0,firstOutT=null,ret=null;
-        for(let i=0;i<60*20;i++){
+        for(let i=0;i<60*65;i++){
           const b=v.body;
           // drž let vodorovne von (bez riadenia pilotom)
           if(!ret){b.velocity.x=ex.nx*(type==='jet'?90:30);b.velocity.z=ex.nz*(type==='jet'?90:30);b.velocity.y=0;b.position.y=y;}
@@ -43,9 +43,9 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
       },type);
       console.log(JSON.stringify(r));
       assert(r.maxOut>400,'lietadlo malo preletieť ďaleko za hranicu');
-      assert(r.ret&&r.ret.t>14.5&&r.ret.t<15.6,'návrat po 15 s');
+      assert(r.ret&&r.ret.t>59.5&&r.ret.t<60.6,'návrat po 60 s');
       assert(r.ret.noseIn>.99&&r.ret.dist>70,'kolmo dovnútra, nos do mapy');
-      assert(r.msgs.some(m=>/o 15 sekúnd/.test(m)));
+      assert(r.msgs.some(m=>/o 60 sekúnd/.test(m)));
     }
     assert(!errors.some(x=>/pageerror|shader error/i.test(x)),errors.join('\n'));
     console.log('OK');
