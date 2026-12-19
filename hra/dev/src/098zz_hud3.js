@@ -192,16 +192,11 @@ function pauseMenuInit(g) {
     const p = g.player, ph = g.phone, h = (g.settings.timeH ?? 13), hh = Math.floor(h) % 24, mm = Math.floor((h % 1) * 60);
     const st = document.getElementById('street')?.textContent || '—';
     const rows = [
-      ['Peniaze', ph ? ph.wallet + ' €' : '—'],
-      ['Dokončené zákazky', ph ? String(ph.done) : '—'],
-      ['Aktívna zákazka', ph?.job ? ph.job.name : 'žiadna'],
       ['Zdravie', Math.round(p.health) + ' %'],
-      ['Čas', pad(hh) + ':' + pad(mm)],
       ['Počasie', W[g.settings.weather] || 'Jasno'],
       ['Poloha', st]
     ];
     const tb = $('pmStats'); if (tb) tb.innerHTML = rows.map((r) => '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('');
-    const top = $('pmTop'); if (top) top.textContent = pad(hh) + ':' + pad(mm) + '  ·  ' + (ph ? ph.wallet + ' €' : '');
     const wp = g.waypoint, wt = $('pmWp'); if (wt) wt.textContent = wp ? (wp.label || 'Vlastný cieľ') + ' · ' + ($('mmdist')?.textContent || '') : 'Žiadny cieľ nie je nastavený.';
   }
   let shownAt = 0;
@@ -246,11 +241,9 @@ window.addEventListener('city-ready', () => { try { if (window.__game) pauseMenu
   CityPhone.prototype.render = function (section = 'home', notice = '') {
     _render.call(this, section, notice);
     const el = this.el, head = el.querySelector('header');
-    const wallet = this.wallet + ' €' + (this.temporary ? ' · bez uloženia' : '');
     if (head) head.remove();
     const inner = el.innerHTML;
     const bars = '<i class="sig"><s></s><s></s><s></s><s></s></i><i class="bat"><s></s></i>';
-    el.innerHTML = '<div class="island"></div><div class="scr"><div class="sb"><span>23:30</span><span>' + bars + '</span></div>' +
-      '<div class="wal"><span>Peňaženka</span><b>' + wallet + '</b></div>' + inner + '<div class="homebar"></div></div>';
+    el.innerHTML = '<div class="island"></div><div class="scr"><div class="sb"><span></span><span>' + bars + '</span></div>' + inner + '<div class="homebar"></div></div>';
   };
 }

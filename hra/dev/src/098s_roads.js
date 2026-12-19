@@ -111,6 +111,16 @@ City.prototype.buildRoadsGen = function* (group) {
     l.flags|=1;
     l.walkSide=-1;
   }
+  // A. Hlinku pri AS má medzi ramenami šrafovaný asfalt. Vonkajšie
+  // chodníky zostanú, vnútri nevznikne vyvýšený ostrov ani jeho kolízia.
+  const asFrame=stnFrame(STN_DEF.B);
+  for(const l of this.lines){
+    const p=l.pts;
+    if(l.cls!==5 || Math.abs(p[0]-asFrame.o[0])>45 || Math.abs(p[1]-asFrame.o[1])>105)continue;
+    const [s,d]=asFrame.L(p[0],p[1]),[t,e]=asFrame.L(p[p.length-2],p[p.length-1]);
+    if(Math.hypot(s-8.7,d-53.3)<1 && Math.hypot(t-16.5,e-88)<1)l.walkSide=1;
+    if(Math.hypot(s-27.5,d-81.1)<1 && Math.hypot(t-11.8,e-53.8)<1)l.walkSide=1;
+  }
   this.mats.centre = streetFinish(new THREE.MeshStandardMaterial({roughness:.8}), 'centre');
   for (const L of this.lines) if (centreStreet(L)) L.apron = centreApron(L);
   this.bays = [];

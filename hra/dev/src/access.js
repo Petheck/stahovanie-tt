@@ -18,7 +18,7 @@
       nick.value=host.user;
       el('accountName').textContent=host.user;
       el('accountInfo').textContent=host.created?'Účet vytvorený. Zapamätaj si heslo.':
-        host.save?'Peňaženka · '+host.save.wallet+' €   /   Hotové zákazky · '+host.save.done:'Vyber si postavu na prvú jazdu.';
+        host.save?'Vitaj späť v meste.':'Vyber si postavu na prvú jazdu.';
     }
   }
   window.addEventListener('city-ready',refresh);

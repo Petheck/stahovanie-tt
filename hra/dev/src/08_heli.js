@@ -3,8 +3,8 @@
 //  VRTUĽNÍKY – transportný tandem „BYVOL“ (navijak) a útočný „OSA“
 // =====================================================================
 const HELI_CFG = {
-  heli: { mass: 15000, twr: 1.75, rotorR: 7.6, groundH: 2.05, maxPitch: 22 * DEG, maxRoll: 24 * DEG, yawRate: 0.75, drag: [26, 55, 16], hp: 700, rockets: 38 },
-  attack: { mass: 6200, twr: 1.85, rotorR: 6.6, groundH: 1.55, maxPitch: 24 * DEG, maxRoll: 30 * DEG, yawRate: 1.1, drag: [12, 30, 6.5], hp: 480, rockets: 24 },
+  heli: { mass: 15000, twr: 1.75, rotorR: 7.6, groundH: 2.05, maxPitch: 32 * DEG, maxRoll: 42 * DEG, yawRate: 1.25, drag: [26, 55, 11], hp: 700, rockets: 38 },
+  attack: { mass: 6200, twr: 1.85, rotorR: 6.6, groundH: 1.55, maxPitch: 36 * DEG, maxRoll: 55 * DEG, yawRate: 1.8, drag: [12, 30, 4.5], hp: 480, rockets: 24 },
 };
 const WINCH = { max: 22, minLoaded: 4, limit: 2800, speed: 4 };
 const _hq = new THREE.Quaternion(), _hqi = new THREE.Quaternion();
@@ -193,21 +193,21 @@ class Helicopter extends Aircraft {
     const pitch = Math.asin(clamp(f.y, -1, 1)), roll = Math.asin(clamp(-r.y, -1, 1));
     // Pri odlepení od zeme pridávame náklon postupne, aby chvost nezachytil dráhu.
     const clearance = pilot ? clamp((this.radarAlt - .2) / 1.8, 0, 1) : 1;
-    const drive = pilot && !c.brake ? c.throttle * (c.pitch ? .24 : .55) : 0;
-    const steer = pilot && !c.brake ? c.steer * .28 : 0;
+    const drive = pilot && !c.brake ? c.throttle * (c.pitch ? .3 : .7) : 0;
+    const steer = pilot && !c.brake ? c.steer * .4 : 0;
     const cp = this.engineOn ? clearance * clamp(c.pitch + drive, -1, 1) : 0;
     const cr = this.engineOn ? clearance * clamp(c.roll + steer, -1, 1) : 0;
-    const turn = taxi ? c.steer * clamp(-vB.z / 6, -1, 1) * .68 : .32 * c.steer + .7 * c.roll * clearance;
+    const turn = taxi ? c.steer * clamp(-vB.z / 6, -1, 1) * .68 : .55 * c.steer + .7 * c.roll * clearance;
     const cy = this.engineOn ? clamp(c.yaw + (pilot && !c.brake ? turn : 0), -1, 1) : 0;
     // Pri presnom vznášaní cyklika brzdí bočný drift miernym protináklonom.
     const hold = pilot && !taxi && (lifting || c.brake);
     const pT = hold && !cp ? clamp(-.089*vB.z,-.24,.24) : -cp * cfg.maxPitch;
     const rT = hold && !cr ? clamp(-.089*vB.x,-.24,.24) : cr * cfg.maxRoll;
-    const kp = Math.abs(cp) > 0.05 ? 2.6 : 1.5, kr = Math.abs(cr) > 0.05 ? 2.8 : 1.6;
+    const kp = Math.abs(cp) > 0.05 ? 4.4 : 2.4, kr = Math.abs(cr) > 0.05 ? 4.8 : 2.6; // svižnejšia cyklika
     const pitchRateT = kp * (pT - pitch), rollRateT = kr * (rT - roll), yawRateT = -cy * cfg.yawRate;
     const wB = _v5.set(b.angularVelocity.x, b.angularVelocity.y, b.angularVelocity.z).applyQuaternion(_hqi);
     const auth = taxi ? 1 : rpm2 * (this.radarAlt < 0.3 && this.collective < 0.4 ? 0.15 : 1);
-    const K = 4.5;
+    const K = 7.5;
     wB.x += auth * K * (pitchRateT - wB.x) * dt;
     wB.z += auth * K * (-rollRateT - wB.z) * dt;
     // stabilita v smere letu pri rýchlosti

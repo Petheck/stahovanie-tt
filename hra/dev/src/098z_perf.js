@@ -208,6 +208,20 @@ Game.prototype.perfCull = function () {
       c.restore();
     }
     if (Math.abs(ax - PRIOR.ox) < S + 120 && Math.abs(az - PRIOR.oz) < S + 120) priorGrassMask(c, X, Z, k);
+    // Maska sa aj pri plynulej jazde kreslí priamo do ctx2. Dokresli
+    // vydláždené plochy tu, aby ich ďalší krok neprepísal starým plátnom.
+    c.fillStyle='#000';
+    const R=city.gapFill;
+    if(R)for(let i=0;i<R.length;i+=4){
+      if(R[i+2]<x0||R[i]>x0+S||R[i+3]<z0||R[i+1]>z0+S)continue;
+      c.fillRect(X(R[i]),Z(R[i+1]),(R[i+2]-R[i])*k,(R[i+3]-R[i+1])*k);
+    }
+    const zones=game.station?.noGrass;
+    if(zones)for(const poly of zones){
+      c.beginPath();
+      for(const [x,z] of poly)c.lineTo(X(x),Z(z));
+      c.closePath();c.fill();
+    }
     this.maskAirport(c,X,Z,k);
     yield;
     this.maskTex.needsUpdate = true; this.U.uMaskC.value.set(ax, az);
