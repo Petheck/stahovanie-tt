@@ -1,4 +1,4 @@
-// Trasa od gymnázia cez mesto k bráne letiska a späť. Riadený presun po GPS,
+// DISTRICT=1 pre trasu Stanica – Letisko, pôvodne od gymnázia. Riadený presun po GPS,
 // nie test autonómneho šoférovania. Vlastnosti vozidiel preveruje fleet.js.
 const {open}=require('./run');
 const assert=require('node:assert/strict');
@@ -11,12 +11,13 @@ process.env.INIT+=';let seed=12345;Math.random=()=>((seed=Math.imul(seed,1664525
     const cdp=await page.context().newCDPSession(page);
     await page.evaluate(()=>{window.__game.testMode=true;});
     await page.click('#startbtn');
-    const setup=await page.evaluate(()=>{
-      const g=window.__game, [x,z]=window.__dbg.PDATA.spawn;
+    const district=process.env.DISTRICT==='1';
+    const setup=await page.evaluate(district=>{
+      const g=window.__game, [x,z]=district?[-3486,-107]:window.__dbg.PDATA.spawn;
       g.god=true;
       const car=g.vehicles.find(v=>v.parked&&v.spec);
       g.enterVehicle(car);
-      const points=g.nav.route(x,z,-803,330);
+      const points=g.nav.route(x,z,district?-800:-803,330);
       if(!points?.length)throw Error('Chýba trasa');
       const path=[];
       let length=0;
@@ -30,14 +31,19 @@ process.env.INIT+=';let seed=12345;Math.random=()=>((seed=Math.imul(seed,1664525
       window.routeTest={car,path,length};
       g.renderer.info.autoReset=false;
       return {x,z,end:points.slice(-2),length,car:car.name};
-    });
+    },district);
     console.log(setup);
     assert(setup.length>2500&&Math.hypot(setup.end[0]+803,setup.end[1]-330)<150);
     for(let leg=0;leg<Number(process.env.LEGS||4);leg++){
       const result=await page.evaluate(reverse=>{
         const {car,path,length}=window.routeTest,g=window.__game,b=car.body;
         const speed=45,N=Math.ceil(length*60/speed);
-        const draws=[];
+        const draws=[],blockers=new Set();
+        const onContact=({body})=>{
+          const kind=body.userData?.kind;
+          if(kind==='tree'||kind==='kerb')blockers.add([kind,Math.round(g.world.absX(b.position.x)),Math.round(g.world.absZ(b.position.z))].join(' '));
+        };
+        b.addEventListener('collide',onContact);
         let index=reverse?path.length-1:0,peakTrees=0,peakBodies=0,peakContacts=0;
         for(let i=0;i<N;i++){
           const dist=reverse?length-i*speed/60:i*speed/60;
@@ -62,7 +68,8 @@ process.env.INIT+=';let seed=12345;Math.random=()=>((seed=Math.imul(seed,1664525
             draws.push({calls,triangles});
           }
         }
-        return {steps:N,draws,peakTrees,peakBodies,peakContacts,
+        b.removeEventListener('collide',onContact);
+        return {blockers:[...blockers],steps:N,draws,peakTrees,peakBodies,peakContacts,
           active:g.physics.bodies.filter(b=>b.type!==2&&b.sleepState!==2).length,
           preStep:g.physics._listeners?.preStep?.length,programs:g.renderer.info.programs.length,
           driving:g.player.inVehicle===car,
@@ -73,6 +80,7 @@ process.env.INIT+=';let seed=12345;Math.random=()=>((seed=Math.imul(seed,1664525
       const heap=await cdp.send('Runtime.getHeapUsage');
       const dom=await cdp.send('Memory.getDOMCounters');
       console.log(leg,{...result,dom},Math.round(heap.usedSize/1e6),'MB JS');
+      if(district)assert.deepEqual(result.blockers,[]);
       assert(result.driving&&!result.ai&&!result.gl&&result.peakTrees>0);
     }
     assert(!errors.some(x=>/pageerror|shader error/i.test(x)),errors.join('\n'));

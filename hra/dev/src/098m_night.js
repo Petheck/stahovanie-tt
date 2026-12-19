@@ -84,8 +84,8 @@ Game.prototype.lifeTick = function (dt) {
         const zone=Math.sin(Math.floor(x/81)*73.15+Math.floor(z/88)*21.6);
         const ground=TERR.hObj(x,z), tall=t.y>10;
         lamp=cache[slot]={x,z,height:t.y,ground,tall,distance:0,
-          power:.87+.2*Math.sin(x*.62+z*1.3),
-          color:zone>.5?0xd8eaff:zone<.05?0xffa04e:0xffd2a0,
+          power:tall?.24:.87+.2*Math.sin(x*.62+z*1.3),
+          color:tall?0xffedd6:zone>.5?0xd8eaff:zone<.05?0xffa04e:0xffd2a0,
           halo:[x,t.y-.25+ground,z,zone>.5?0xbcd6ff:zone<.05?0xff9a3e:0xffc98a,tall?7:4.2]};
       }
       lamp.distance=d2;

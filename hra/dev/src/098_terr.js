@@ -13,6 +13,19 @@ const TERR = {
     };
     const mk = async (a) => { const d = await dec(a[5]), f = new Float32Array(d.length); for (let i = 0; i < d.length; i++) f[i] = d[i] / 10; return { x0: a[0], z0: a[1], nx: a[2], nz: a[3], s: a[4], h: f }; };
     this.F = await mk(TDATA.fine); this.C = await mk(TDATA.coarse);
+    // Letisková plošina. Výšku zjednoť pred vytvorením siete, GPU textúry
+    // aj fyziky. Pôvodný DEM pri severnom hangári stúpal cez podlahu o 3 m.
+    // Celá základňa leží v jemnom rastri. Vonku plynule obnov pôvodný sklon.
+    const {x0,z0,nx,nz,s,h}=this.F;
+    for(let j=0;j<nz;j++){
+      const dz=Math.abs(z0+(j+.5)*s)-BASE.maxZ;
+      if(dz>s+48)continue;
+      for(let i=0;i<nx;i++){
+        const dx=Math.abs(x0+(i+.5)*s)-BASE.maxX;
+        const t=Math.max(0,(Math.max(dx,dz)-s)/48);
+        if(t<1)h[j*nx+i]*=t*t*(3-2*t);
+      }
+    }
     this.W = TDATA.water;
     this.ready = true;
   },

@@ -20,10 +20,14 @@ const assert=require('node:assert/strict');
       ['naklad',464,5,-130,495,6,-93],
       ['rampa',565,19,-152,488,6,-55],
       ['draha',-334,66,-332,-80,2,-140],
-      ['areal',-465,493,-662,4,0,45],
+      ['veza',71,8,-78,109,17,-20],
+      ['areal',-510,565,-733,4,0,45],
+      ['transport',471,4,-138,489,6,-109],
+      ['brana',-817,2,331,-799,4,331],
+      ['pristatie',-739,32,-252,-234,0,-203],
       ['zazemie',-535,108,432,-287,4,196]
     ]){
-      const error=await page.evaluate(([name,x,y,z,tx,ty,tz])=>{
+      const error=await page.evaluate(([name,x,y,z,tx,ty,tz,day])=>{
         const w=g.world,b=g.player.body;
         b.position.set(w.localX(x),1.2,w.localZ(z));b.velocity.setZero();b.aabbNeedsUpdate=true;g.player.syncPrev();
         for(let i=0;i<36;i++){g.frame(1/60);g.input.endFrame();}
@@ -31,9 +35,12 @@ const assert=require('node:assert/strict');
         document.querySelector('#hud').style.display='none';
         g.vm2.root.visible=false;g.player.setVisible(false);
         g.camera.position.set(w.localX(x),y,w.localZ(z));g.camera.lookAt(w.localX(tx),ty,w.localZ(tz));
-        g.lifeT=0;g.render();
+        // Vysoká kamera potrebuje rovnakú dohľadnosť ako za letu.
+        w.update(b.position,g.camera.position,0);
+        if(day)g.setTimeRaw(13);
+        g.lifeT=0;g.lifeTick(.3);g.render();
         return g.renderer.getContext().getError();
-      },view);
+      },[...view,process.env.DAY==='1']);
       console.log(view[0],error);assert.equal(error,0);
       if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+view[0]+'.jpg',quality:94});
     }

@@ -1329,6 +1329,7 @@ class Base {
     this.props = [];
     this.lightPoints = [];
     this.mapShapes = []; // pre minimapu: {type, x, z, sx, sz, rot, color}
+    this.apronShadows=[];
     this._mtx = new THREE.Matrix4();
     // odvodené materiály
     MAT.hangarRoof = MAT.corrugated.clone(); MAT.hangarRoof.side = THREE.DoubleSide;
@@ -1342,6 +1343,10 @@ class Base {
     MAT.tankWhite = new THREE.MeshStandardMaterial({ color: 0xdedcd4, roughness: 0.45, metalness: 0.4, flatShading: true });
     for (const m of [MAT.contRed, MAT.contBlue, MAT.contGreen, MAT.contSand]) { m.normalMap = TEX.nCorr; m.normalScale.set(0.9, 0.9); }
     this.build();
+    // Mapa M musí kresliť podklad pred cestami a objektmi aj pri
+    // neskoršom doplnení betónových plôch. Zoraď iba raz pri zostavení.
+    const layer={apron:0,yard:0,road:1,taxi:1,runway:2};
+    this.mapShapes.sort((a,b)=>(layer[a.type]??3)-(layer[b.type]??3));
     this.finalize();
   }
   // --- pomocníci ---
@@ -1380,6 +1385,7 @@ class Base {
 
   // --- stavba ---
   build() {
+    this.airLabels=airportLabels();
     this.buildGroundSurfaces();
     this.buildRunwayMarkings();
     this.buildFence();
@@ -1397,6 +1403,7 @@ class Base {
     this.buildLights();
     this.buildAirfield();
     this.buildFlightCampus();
+    this.buildAirportDetail();
     this.buildFlags();
     this.buildExtras();
     this.buildProps();
@@ -1852,6 +1859,7 @@ class Base {
     p(1, [[GATE_W.x + 60, GATE_W.z - 10], [INNER_X + 12, GATE_W.z - 20], [INNER_X + 12, 92], [-300, 76], [INNER_X + 12, 92]]);
   }
   finalize() {
+    const lightMap = airportIrradiance(this);
     const shadowMats = new Set([MAT.canvas, MAT.roofTile, MAT.roofGrey, MAT.camoGreen, MAT.camoHeli, MAT.white, MAT.signPost, MAT.gun, ...MAT.house, MAT.hangarDoor, MAT.hangarRoof, MAT.concrete, MAT.corrugated, MAT.wall, MAT.windows, MAT.metal, MAT.metalDark, MAT.sandbag, MAT.wood, MAT.oliveDark, MAT.contRed, MAT.contBlue, MAT.contGreen, MAT.contSand, MAT.tankWhite, MAT.red, MAT.yellow]);
     const flatMats = new Set([MAT.paintLine, MAT.paintYellowLine, MAT.asphalt]);
     for (const [mat, list] of this.batches) {
@@ -1863,7 +1871,7 @@ class Base {
         const merged = mergeGeometries(arr, false);
         if (!merged) continue;
         merged.computeBoundingSphere();
-        const m = new THREE.Mesh(merged, mat);
+        const m = new THREE.Mesh(merged, airportFinish(mat, lightMap));
         m.receiveShadow = true;
         m.castShadow = !isFlat && shadowMats.has(mat) && !flatMats.has(mat);
         m.matrixAutoUpdate = true;
@@ -2218,7 +2226,7 @@ Base.prototype.buildAirfield = function () {
     }
     detail(k%2===0?M.lightWhite:M.lightRed,towerX+Math.sin(a)*7.79,27.7,towerZ+Math.cos(a)*7.79,1.44,.15,.15,a);
   }
-  plate(10,110,17,-24.56,8,1.72);
+  plate(10,110,12.76,-24.81,7.78,1.42);
   for(const s of [-1,1]){
     detail(M.metalDark,110+s*3.79,11,-24.68,.22,22,.34);
     detail(M.metal,110+s*5.25,31,-20,.12,6,.12);
@@ -2320,7 +2328,7 @@ Base.prototype.buildHangar=function(x,z,heavy=false){
     if(heavy){
       trim(m.lightWhite,s*15,top-3,0,.48,.12,depth*.83);
       trim(m.lightWhite,s*17,clear+.12,F-.89,17,.14,.12);
-      this.lampSpots.push([x+s*17,face-6],[x+s*17,z+6]);
+      this.lampSpots.push([x+s*17,face],[x+s*17,z+6]);
     }
   }
   // Priehradové nosníky a pásové presvetlenie zadnej steny.
@@ -2341,6 +2349,7 @@ Base.prototype.buildHangar=function(x,z,heavy=false){
 
 // Pohyblivé schodíky odstavené na okraji stojiska. Jeden statický kolízny objem.
 Base.prototype.apronSteps=function(x,z){
+  this.apronShadows.push([x,z]);
   const m=MAT;
   const part=(mat,u,y,v,w,h,d)=>this.box(mat,x+u,y,z+v,w,h,d,0,false);
   part(m.metalDark,0,.43,0,2.28,.25,6);
@@ -2362,6 +2371,7 @@ Base.prototype.apronSteps=function(x,z){
 };
 
 Base.prototype.apronCart=function(x,z){
+  this.apronShadows.push([x,z]);
   const m=MAT;
   this.box(m.metalDark,x,.54,z,2.55,.26,4.5,0,false);
   for(const s of [-1,1]){
@@ -2377,42 +2387,101 @@ Base.prototype.apronCart=function(x,z){
 // štyri gondoly, podvozok a chvost. Bez ďalšej simulácie alebo aktívneho vozidla.
 Base.prototype.freighter=function(x,z){
   const m=MAT;
-  const section=(a,b,r,R,y,Y)=>{
-    const dy=Y-y,dz=b-a;
-    this.add(new THREE.CylinderGeometry(R,r,Math.hypot(dy,dz),24),m.metal,x,(y+Y)/2,z+(a+b)/2,Math.atan2(dz,dy));
-  };
-  section(-20,-18,.32,1.98,3.8,4.05);
-  section(-18,-14,1.98,2.52,4.05,4.47);
-  section(-14,9,2.52,2.52,4.47,4.47);
-  section(9,18,2.52,1,4.47,6.42);
-  section(18,21,1,.28,6.42,6.84);
+  // Spojené eliptické rezy so spoločnými normálami. Kabína, brucho a
+  // zdvihnutý chvost majú rozdielne osi, na spojoch nevznikajú medzery.
+  const skin=new THREE.MeshStandardMaterial({color:0x9b9d8c,roughness:.71,metalness:.18});
+  const rings=[
+    [-20.25,3.83,.08,.08],[-20,3.84,.85,.67],[-19.45,3.89,1.49,1.09],
+    [-18.7,3.97,1.91,1.42],[-17.9,4.1,2.13,1.63],[-16.34,4.49,2.44,2.32],
+    [-15,4.53,2.52,2.5],[-13.3,4.53,2.53,2.52],[7.3,4.53,2.53,2.52],
+    [10.5,4.86,2.38,2.19],[15.4,5.98,1.63,1.31],[18.6,6.51,.85,.68],[21,6.77,.12,.19]
+  ];
+  const body=new THREE.BufferGeometry(),pts=[],idx=[],segments=40;
+  rings.forEach(([v,cy,rx,ry],j)=>{
+    for(let i=0;i<segments;i++){
+      const a=i*2*Math.PI/segments;
+      pts.push(rx*Math.cos(a),cy+ry*Math.sin(a),v);
+      if(j){
+        const k=(j-1)*segments+i,l=(j-1)*segments+(i+1)%segments;
+        idx.push(k,l,k+segments,l,l+segments,k+segments);
+      }
+    }
+  });
+  body.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));body.setIndex(idx);body.computeVertexNormals();
+  this.add(body,skin,x,0,z);
   const piece=(mat,u,y,v,w,h,d)=>this.box(mat,x+u,y,z+v,w,h,d,0,false);
+  // Sklo sleduje ten istý prierez ako plášť. Medzery medzi panelmi
+  // tvoria rám okna vrátane čelného stĺpika.
+  const windshield=new THREE.MeshStandardMaterial({color:0x122431,metalness:.22,roughness:.18,side:THREE.DoubleSide});
+  function pane(side,from,to){
+    const g=new THREE.BufferGeometry(),v=[],tri=[];
+    for(let i=0;i<=6;i++){
+      const a=from+(to-from)*i/6;
+      for(let edge=0;edge<2;edge++){
+        const along=-18.38+edge*1.19+a*a*(edge?.87:1.07);
+        const j=rings.findIndex(r=>r[0]>=along),r=rings[j-1],R=rings[j];
+        const at=k=>r[k]+(R[k]-r[k])*(along-r[0])/(R[0]-r[0]);
+        const y=at(1)+at(3)*Math.cos(a*.64);
+        const u=(at(2)+.053)*Math.sin(a*.64);
+        v.push(side*u,y+.044,along);
+      }
+      const k=i*2;
+      if(i)tri.push(k-2,k-1,k,k,k-1,k+1);
+    }
+    g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));
+    g.setIndex(tri);g.computeVertexNormals();return g;
+  }
+  for(const s of [-1,1]){
+    for(const [a,b] of [[.06,.78],[.82,1.32],[1.35,1.85]])this.add(pane(s,a,b),windshield,x,0,z);
+    piece(m.metalDark,s*2.52,4.61,-11.85,.14,2.27,1.81);
+    piece(m.rubber,s*2.6,4.59,-11.85,.04,2.06,1.59);
+    this.add(new THREE.SphereGeometry(1,18,10),skin,x+s*2.11,2.94,z+3.1,0,0,0,1.08,1.08,6.9);
+    for(let j=0;j<4;j++){
+      const at=-8.9+j*4.86;
+      this.add(new THREE.CylinderGeometry(.225,.225,.13,16),m.glassDark,x+s*2.5,4.99,z+at,0,0,Math.PI/2);
+    }
+    this.airPanel(7,x+s*2.55,4.71,z-6.64,2.8,1.21,s*Math.PI/2);
+    piece(m.yellow,s*2.62,3.55,-11.85,.13,.09,1.81);
+    this.airPanel(11,x+s*.284,12.27,z+17.52,2.83,1.88,s*Math.PI/2);
+    piece(m.red,s*.281,13.43,17.92,.024,.24,3.79);
+  }
+  for(const at of [-9.9,-4,7]){
+    this.add(new THREE.TorusGeometry(2.526,.018,5,40),m.metal,x,4.53,z+at);
+  }
+  piece(m.lightRed,0,7.18,-8,.29,.26,.25);
+  piece(m.metalDark,0,7.23,4,.12,.67,1.07);
   const fin=new THREE.Shape();
   fin.moveTo(8,6.3);fin.lineTo(17,14.4);fin.lineTo(20,14.4);fin.lineTo(19,6.2);fin.closePath();
   const tail=new THREE.ExtrudeGeometry(fin,{depth:.54,bevelEnabled:false});
   tail.rotateY(-Math.PI/2);
-  this.add(tail,m.metal,x+.27,0,z);
+  this.add(tail,skin,x+.27,0,z);
   piece(m.metalDark,0,14.32,18.48,.61,.26,3.08);
   piece(m.lightRed,0,14.53,18,.2,.17,.2);
-  piece(m.glassDark,0,5.08,-18.68,2.1,.54,.24);
+
   for(const s of [-1,1]){
     const wing=(span,depth,sweep,y,v)=>{
       const p=new THREE.Shape();
       p.moveTo(0,0);p.lineTo(s*span,sweep);p.lineTo(s*span,sweep+depth*.32);p.lineTo(0,depth);p.closePath();
       const mesh=new THREE.ExtrudeGeometry(p,{depth:.52,bevelEnabled:true,bevelSize:.12,bevelThickness:.14,bevelSegments:2});
       mesh.rotateX(Math.PI/2);
-      this.add(mesh,m.metal,x,y,z+v);
+      this.add(mesh,skin,x,y,z+v);
       piece(s>0?m.lightGreen:m.lightRed,s*span,y-.2,v+sweep+.23,.19,.19,.38);
     };
     wing(22.5,8,7.8,6.78,-5);wing(8,4,3.1,13.89,15);
-    this.add(boxGeo(.18,.66,2.83),m.glassDark,x+s*1.65,5.2,z-17.45,0,s*.42);
-    for(let i=0;i<12;i++)piece(m.glassDark,s*2.48,4.84,-13+i*1.75,.12,.38,.42);
     for(const u of [7,14]){
       const v=-6.1+u*.36;
       piece(m.metalDark,s*u,5.6,v+1.6,.47,1.9,3.14);
-      this.add(new THREE.CylinderGeometry(.87,1.14,4.56,20),m.tankWhite,x+s*u,4.59,z+v,Math.PI/2);
+      this.add(new THREE.CylinderGeometry(.87,1.14,4.56,20),skin,x+s*u,4.59,z+v,Math.PI/2);
       this.add(new THREE.CylinderGeometry(1.02,1.02,.16,20),m.rubber,x+s*u,4.59,z+v-2.28,Math.PI/2);
       this.add(new THREE.ConeGeometry(.38,.57,12),m.metal,x+s*u,4.59,z+v-2.45,-Math.PI/2);
+      // Šesťlistá vrtuľa, nábežný prstenec a výfuk motora.
+      this.add(new THREE.TorusGeometry(1.02,.083,6,24),m.metal,x+s*u,4.59,z+v-2.33);
+      this.add(new THREE.CylinderGeometry(.58,.68,.74,16),m.rubber,x+s*u,4.59,z+v+2.35,Math.PI/2);
+      for(let j=0;j<6;j++){
+        const a=j*Math.PI/3+u*.44,dx=Math.sin(a),dy=Math.cos(a);
+        this.add(boxGeo(.31,1.98,.11),m.rubber,x+s*u+1.24*dx,4.59+1.24*dy,z+v-2.52,0,.13,-a);
+        this.add(boxGeo(.29,.19,.12),m.yellow,x+s*u+2.23*dx,4.59+2.23*dy,z+v-2.52,0,.13,-a);
+      }
       this.collider(x+s*u,4.68,z+v,2.13,2.36,4.55);
     }
     for(const v of [-13,2,3.4,4.8]){
@@ -2478,7 +2547,8 @@ Base.prototype.buildFlightCampus=function(){
   }
   for(const x of [-580,-500,-376,-9,66,182])paint(x,-107,.29,54);
   this.freighter(490,-102);
-  for(const [x,z] of [[484,-118],[-238,-79],[-124,-102],[579,-85],[14,-63]])this.apronSteps(x,z);
+  this.mapRect('aircraft',490,-102,5.2,41);this.mapRect('aircraft',490,-101,45,4);
+  for(const [x,z] of [[486.34,-116.24],[-238,-79],[-124,-102],[579,-85],[14,-63]])this.apronSteps(x,z);
   for(const x of [-284,-156,-76,518,574])for(const z of [-92,-99])this.apronCart(x,z);
   this.truck(522,-76,0);this.truck(-360,-83,0);this.truck(638,-65,Math.PI/2);
   // Dielne na južnej strane, servisné vráta, nadsvetlíky a technika na streche.
@@ -2510,15 +2580,15 @@ Base.prototype.buildFlightCampus=function(){
     for(let i=-2;i<=2;i++)for(const y of [13.65,14.38]){
       trim(m.lightWhite,x+i*.9,y,z-.24,.73,.47,.06);
     }
-    this.lampSpots.push([x,z-5]);
+    this.lampSpots.push([x,z]);
   }
   // Zásobovací okruh a spojky do kasární, dielní, tábora a k nádržiam.
-  for(const z of [103,267,403]){
-    slab(8,z,1324,10,.0315,m.asphalt);
+  for(const z of [90,259,407]){
+    slab(8,z,1324,10,.0435,m.asphalt);
     for(let x=-642;x<663;x+=16)paint(x,z,7,.16,m.paintLine);
   }
-  for(const x of [-648,-315,76,433,668]){
-    slab(x,259,10,399,.0325,m.asphalt);
+  for(const x of [-648,-315,88,433,668]){
+    slab(x,259,10,399,.0445,m.asphalt);
     for(let z=72;z<454;z+=16)paint(x,z,.16,7,m.paintLine);
   }
   for(const [x,z,w,d] of [[-549,139,145,61],[570,351,168,96],[-92,422,104,41],[369,316,110,59]]){
@@ -2536,6 +2606,486 @@ Base.prototype.buildFlightCampus=function(){
       trim(m.lightWhite,x+i*11,6.45,z-14.53,2.8,.12,.21);
       paint(x+i*11,z-25,.18,21);
     }
+  }
+};
+
+// Jedna mapa osvetlenia v absolútnych metroch. Iba statické plochy základne.
+// Červený kanál je teplé svetlo, modrý studené, zelený zatienenie na zemi.
+function airportIrradiance(base){
+  const tex=canvasTex(2048,(c,w,h)=>{
+    c.fillStyle='black';c.fillRect(0,0,w,h);
+    c.setTransform(w/1664,0,0,h/1056,w/2,h/2);
+    c.globalCompositeOperation='lighter';
+    function pool(x,z,a,b,color,power){
+      c.save();c.translate(x,z);c.scale(a,b);
+      const grad=c.createRadialGradient(0,0,0,0,0,1);
+      grad.addColorStop(0,color);grad.addColorStop(.52,color+'60');grad.addColorStop(1,color+'00');
+      c.globalAlpha=power;c.fillStyle=grad;c.fillRect(-1,-1,2,2);c.restore();
+    }
+    const warm='#ff0000',cold='#0000ff',ao='#00ff00';
+    for(const [x,z] of base.lampSpots)pool(x,z,36,36,z>40?warm:cold,.34);
+    for(const {type,x,z,sx,sz} of base.mapShapes){
+      if(type==='hangar'){
+        const f=z-sz/2;
+        pool(x,f-1,sx*.93,62,warm,.6);
+        for(const s of [-1,1]){
+          pool(x+s*sx*.39,f-3,18,31,cold,.67);
+          pool(x+s*sx*.5,z,4,sz*.78,ao,.93);
+        }
+      }else if(type==='building'){
+        pool(x,z,sx*.83,sz*1.2,warm,.31);
+        pool(x,z,sx*.68,sz*.73,ao,.92);
+      }
+    }
+    for(let x=-650;x<=650;x+=48)pool(x,-160,51,21,cold,.67);
+    for(const z of [90,259,407])for(let x=-642;x<=667;x+=82)pool(x,z,54,24,warm,.59);
+    for(const x of [-648,-315,88,433,668])for(let z=70;z<=440;z+=78)pool(x,z,22,48,cold,.53);
+    for(let x=-690;x<=670;x+=84)pool(x,-102,72,81,cold,.19);
+    for(let x=-640;x<=650;x+=80)pool(x,60,55,18,warm,.48);
+    for(let z=70;z<=330;z+=60)pool(INNER_X,z,21,48,warm,.5);
+    for(let x=-700;x<=700;x+=50)for(const d of [-1,1])pool(x,-250+d*22,28,12,cold,.35);
+    pool(-802,330,38,19,cold,.9);pool(-794,330,23,14,warm,.85);
+    pool(110,-20,53,60,cold,.79);
+    pool(490,-117,52,40,warm,.52);
+    pool(490,-103,6,26,ao,.94);pool(490,-102,27,5,ao,.59);
+    for(const [x,z] of [[490,-115],[487.5,-99],[492.5,-99]])pool(x,z,2,4,ao,.95);
+    for(const [x,z] of base.apronShadows)pool(x,z,2.4,4.8,ao,.86);
+  },{h:1024,data:true,repeat:false});
+  tex.anisotropy=1;
+  return tex;
+}
+
+// Nezasahuje do zdieľaných materiálov mesta. Plošné PBR materiály sa
+// aktualizujú po načítaní textúr, preto ponechávame ich pôvodnú inštanciu.
+function airportFinish(mat,tex){
+  const paving=mat===MAT.concreteS||mat===MAT.asphaltS;
+  if(!mat.isMeshStandardMaterial || mat.transparent || mat.emissiveMap)return mat;
+  const m=paving?mat:mat.clone();
+  const previous=m.onBeforeCompile,key=m.customProgramCacheKey();
+  m.customProgramCacheKey=()=>key+'-airlight';
+  m.onBeforeCompile=(sh,r)=>{
+    previous.call(m,sh,r);
+    sh.uniforms.airLight={value:tex};
+    sh.uniforms.airNight=CITY_UNI.uNight;
+    sh.vertexShader='varying vec3 vAir;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n vAir=position;');
+    sh.fragmentShader='varying vec3 vAir; uniform sampler2D airLight; uniform float airNight;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`
+      if(abs(vAir.x)<831. && abs(vAir.z)<527.){
+        vec3 a=texture2D(airLight,vec2(.5)+vAir.xz/vec2(1664.,-1056.)).rgb;
+        vec3 fill=vec3(.12,.16,.23)+a.r*vec3(1.,.61,.3)+a.b*vec3(.55,.75,1.);
+        float slope=.46+.54*max(0.,dot(normal,normalize(mat3(viewMatrix)*vec3(-.4,.7,-.65))));
+        float ao=1.-.94*a.g*(1.-smoothstep(.09,.85,vAir.y));
+        outgoingLight=(outgoingLight+airNight*fill*slope*diffuseColor.rgb*${mat===MAT.asphaltS?'3.5':'1.'})*ao;
+      }
+      #include <opaque_fragment>`);
+  };
+  return m;
+}
+
+// Jediný atlas pre číslovanie brán, technické štítky a osvetlené tabule skla.
+function airportLabels(){
+  const titles=['A1','A2','A3','A4','B1','B2','TWR','034','STOP','01','19','VZ','LOAD','ATC'];
+  const map=canvasTex(1024,(c)=>{
+    for(let i=0;i<16;i++){
+      c.save();c.translate(i%4*256,Math.floor(i/4)*256);
+      if(i<14){
+        const dark=i===7||i===11;
+        c.fillStyle=i===8?'#912e1d':dark?'#a7a899':'#2f3939';c.fillRect(0,0,256,256);
+        c.fillStyle=dark?'#343b37':'#f3edda';
+        c.font='900 156px Arial';c.textAlign='center';c.fillText(titles[i],128,185,223);
+        if(!dark){
+          c.fillStyle='#ffae28';c.fillRect(11,14,234,11);
+          for(let k=0;k<8;k++)c.fillRect(11+k*30,221,24,16);
+        }
+      }else{
+        c.fillStyle='#151f29';c.fillRect(0,0,256,256);
+        for(let j=0;j<2;j++)for(let k=0;k<4;k++){
+          c.save();c.translate(k*64+2,j*128+3);
+          const light=c.createLinearGradient(0,0,9,124);
+          light.addColorStop(0,i===15?'#f8eaca':'#adcedd');light.addColorStop(1,i===15?'#814326':'#29445a');
+          c.fillStyle=(j*4+k)%5===0?'#243541':light;c.fillRect(0,0,60,122);
+          c.fillStyle='#19283266';c.fillRect(0,88,60,4);c.fillRect(0,110-k*4,24,28);
+          c.restore();
+        }
+      }
+      c.restore();
+    }
+  },{repeat:false});
+  return new THREE.MeshStandardMaterial({map,emissiveMap:map,emissive:0x999999,roughness:.48});
+}
+Base.prototype.airPanel=function(id,x,y,z,w,h,ry=Math.PI,rx=0){
+  const g=new THREE.PlaneGeometry(w,h),uv=g.attributes.uv;
+  for(let i=0;i<4;i++)uv.setXY(i,(id%4+.012+.976*uv.getX(i))/4,
+    1-(Math.floor(id/4)+.012+.976*(1-uv.getY(i)))/4);
+  this.add(g,this.airLabels,x,y,z,rx,ry);
+};
+
+Base.prototype.detailBay=function(x,z,id){
+  const m=MAT,heavy=id>=4,r=heavy?46:28,d=heavy?43:30,h=heavy?21:17,f=z-d;
+  const box=(mat,u,y,v,w,t,l)=>this.box(mat,x+u,y,z+v,w,t,l,0,false);
+  const led=heavy?m.lightWhite:m.lightGreen;
+  // Stupňovité strešné svetlíky na pozdĺžnom hrebeni.
+  const span=heavy?32:17;
+  box(m.metalDark,0,h+1,0,span,1.35,d*1.86);
+  box(m.hangarRoof,0,h+2.25,0,span+1,.32,d*1.89);
+  for(const s of [-1,1]){
+    for(let i=-2;i<=2;i++){
+      const v=i*d*.36;
+      this.airPanel((i+id)%3===0?15:14,x+s*span*.5,h+1.4,z+v,d*.34,1.25,s*Math.PI/2);
+      box(m.metal,s*(span*.5+.03),h+1.48,v-d*.18,.12,1.5,.15);
+    }
+    const door=s*(heavy?41:33);
+    // Priečne pruhy a samostatný vstup na bočnom krídle brány.
+    box(m.oliveDark,door,2,-d-1.42,11.59,3.8,.15);
+    box(m.yellow,door,3.98,-d-1.45,11.6,.24,.14);
+    box(m.metalDark,door,1.64,-d-1.54,2.1,3.27,.14);
+    box(m.hangarDoor,door,1.6,-d-1.63,1.73,3.12,.08);
+    box(m.glassDark,door,2.26,-d-1.7,1.37,.74,.08);
+    box(m.metal,door+.51,1.35,-d-1.71,.36,.065,.09);
+    box(m.lightWhite,door,3.41,-d-1.83,1.4,.09,.43);
+    this.airPanel(id,x+door,h-7.5,f-1.44,4.2,heavy?4.7:3.85);
+    for(let k=0;k<4;k++)box(m.metalDark,door+s*3.98,k*.27+1,-d-1.56,2,.14,.08);
+    for(let k=0;k<3;k++){
+      const a=s*(10.1+k*(heavy?8.7:6.2));
+      this.airPanel(14,x+a,h-2.6,f-.04,heavy?8.29:5.86,2.4);
+      box(m.metal,a,h-1.16,-d-.31,heavy?8.74:6.25,.17,.81);
+    }
+    // Chodníky na bočných stenách a nosné konzoly.
+    box(m.metalDark,s*(r-2),h-6,0,2.48,.26,2*d-2);
+    for(const y of [h-5.39,h-4.91])box(m.yellow,s*(r-3.18),y,0,.074,.075,2*d-2);
+    for(let k=0;k<=10;k++){
+      const v=(d-1)*(k/5-1);
+      box(m.yellow,s*(r-3.18),h-5.45,v,.07,1.13,.07);
+      if(k%2===0)this.add(boxGeo(3.19,.17,.17),m.metal,x+s*(r-2),h-6.95,z+v,0,0,-s*.64);
+    }
+    for(let k=-2;k<=2;k++)this.airPanel(k===0?15:14,x+s*(r+.18),h-3,z+k*d/3,d/3-.72,2.35,s*Math.PI/2);
+    // Vnútorné koľajnice mostového žeriava.
+    box(m.metalDark,s*(r-3.8),h-3.45,0,.55,.72,2*d-1);
+    for(const offset of [2.4,4.2]){
+      box(m.metal,s*(r-4.3),offset,d-.95,.19,.15,.55);
+    }
+  }
+  const crane=id%2?d*.44:-d*.24;
+  for(const delta of [-1.25,1.25]){
+    box(m.yellow,0,h-2.87,crane+delta,2*r-5,1.03,.47);
+    box(m.oliveDark,0,h-3.43,crane+delta,2*r-5,.12,.58);
+  }
+  box(m.metalDark,r-10,h-3.66,crane,3.15,.42,3.65);
+  for(const j of [-.47,.47])box(m.rubber,r-10+j,h-4.99,crane,.07,2.42,.07);
+  box(m.yellow,r-10,h-6.2,crane,1.24,.86,.54);
+  this.add(new THREE.TorusGeometry(.36,.086,6,16,4.6),m.metal,x+r-10,h-6.92,z+crane);
+  if(heavy){
+    // Druhé podlažie s presklenou dielňou vo veľkých halách.
+    this.box(m.wall,x,4.35,z+d-5,2*r-2,8.7,8);
+    box(m.metalDark,0,8.87,d-5,2*r-1,.37,8.6);
+    for(let i=-4;i<=4;i++){
+      this.airPanel(i%2?15:14,x+i*9,6.42,z+d-9.08,8.4,2.66);
+      box(m.metalDark,9*i,2,d-9.08,6,4,.2);
+      box(m.lightWhite,9*i,4.39,d-9.27,3.5,.1,.21);
+    }
+  }
+};
+
+Base.prototype.buildAirportDetail=function(){
+  this.towerApron();this.gateDetail();this.serviceYards();this.runwayService();this.airfieldBeacons();
+  [...FLIGHT_LINE,[490,-17],[607,-17]].forEach(([x,z],i)=>this.detailBay(x,z,i));
+};
+
+Base.prototype.towerApron=function(){
+  const m=MAT;
+  const B=(mat,x,y,z,w,h,d,ry=0)=>this.box(mat,x,y,z,w,h,d,ry,false);
+  // Betónové predpolie riadiacej veže s vyznačeným parkovaním.
+  this.surface(m.concrete,93,-10,61,75,.041);
+  this.mapRect('apron',93,-10,61,75);
+  this.surface(m.asphalt,88,36,11,45,.044);
+  this.mapRect('road',88,36,11,45);
+  this.surface(m.concrete,143,-72,30,89,.042);
+  this.mapRect('apron',143,-72,30,89);
+  for(let i=0;i<8;i++){
+    B(m.paintLine,99+i*3.1,.07,-39,.14,.012,6.1);
+    if(i<7)B(m.concrete,100.55+i*3.1,.14,-36.8,2,.2,.26);
+  }
+  B(m.paintLine,109.85,.07,-42,21.9,.012,.14);
+  for(let i=0;i<3;i++)B(m.paintLine,109+i*1.1,.071,-29,.5,.012,5);
+  for(const s of [-1,1]){
+    B(m.concrete,110+s*4.43,10.5,-20,.87,21,10.1);
+    B(m.oliveDark,110+s*4.46,10.5,-25.1,.9,21,.28);
+    B(m.lightWhite,110+s*4.47,12,-25.27,.09,15,.07);
+    for(let i=0;i<6;i++)this.airPanel(i%3===0?15:14,110+s*4.89,2+i*3.29,-20,3.8,1.31,s*Math.PI/2);
+    B(m.metalDark,110,10.9,-20+s*4.54,7.99,21.8,.11);
+    for(let i=0;i<5;i++){
+      if(i!==3)this.airPanel(i%3?14:15,110,5.9+i*3.52,-20+s*4.65,7.9,1.8,s<0?Math.PI:0);
+    }
+    for(const y of [19.25,20.49,21.73])B(m.red,110,y,-20,10.2,.69,10.36);
+  }
+  for(const [y,r,R,h,mat] of [[21.1,8.35,5.9,2.4,m.concrete],[22.4,8.85,8.85,.54,m.metalDark],
+    [23.06,7,7,.81,m.oliveDark],[27.23,8.2,7.34,.57,m.metalDark],[28.17,7.61,8.17,.43,m.concrete]]){
+    this.add(new THREE.CylinderGeometry(r,R,h,8),mat,110,y,-20,0,Math.PI/8);
+  }
+  // Naklonené presklenie, oceľové stĺpiky a osvetlená rímsa.
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4,dx=Math.sin(a),dz=Math.cos(a);
+    const glass=new THREE.PlaneGeometry(5.31,3.52);
+    glass.rotateX(-.16);
+    const uv=glass.attributes.uv;
+    for(let k=0;k<4;k++)uv.setXY(k,(2.01+.98*uv.getX(k))/4,(.02+.96*uv.getY(k))/4);
+    this.add(glass,this.airLabels,110+dx*6.66,25.24,-20+dz*6.66,0,a);
+    B(m.lightWhite,110+dx*7.58,27.62,-20+dz*7.58,5.88,.085,.12,a);
+    B(m.oliveDark,110+dx*6.88+dz*2.7,25.24,-20+dz*6.88-dx*2.7,.26,4.2,.5,a);
+  }
+  this.airPanel(6,110,16.67,-24.86,5.19,2.52);
+  B(m.glassDark,110,1.7,-24.88,3.5,3.4,.28);
+  B(m.metalDark,110,3.78,-26,6,.29,3.28);
+  B(m.lightWhite,110,3.61,-26.91,3.95,.08,.23);
+  for(const s of [-1,1])this.box(m.metal,110+2.7*s,1.83,-27.21,.17,3.66,.17);
+  // Dispečing so strešnou technikou a nadväzujúcim spojovacím krčkom.
+  this.box(m.wall,116,2.4,-20,3,4.8,5);
+  for(let i=0;i<4;i++){
+    const x=119.44+i*4.35;
+    for(const y of [1.73,4.45])this.airPanel(i===2?14:15,x,y,-24.11,4.11,1.6);
+    B(m.metal,x,7.26,-18,3.15,1.59,3.9);
+    for(let k=0;k<5;k++)B(m.oliveDark,x,6.85+k*.2,-20,2.8,.11,.15);
+  }
+  B(m.metalDark,126,3.02,-24.26,18,.27,.68);
+  this.lampSpots.push([101,-32],[137,-28]);
+};
+
+Base.prototype.gateDetail=function(){
+  const m=MAT;
+  const B=(mat,x,y,z,w,h,d)=>this.box(mat,x,y,z,w,h,d,0,false);
+  this.surface(m.concrete,-807,330,31,25,.037);
+  this.surface(m.asphalt,-810,330,28,11.86,.042);
+  this.mapRect('apron',-807,330,31,25);
+  for(const s of [-1,1]){
+    const z=330+s*6.63;
+    for(let i=0;i<5;i++){
+      const x=-820.6+i*3.5;
+      this.box(m.concrete,x,.39,z,3.4,.78,.88);
+      B(m.oliveDark,x,.81,z,3.4,.13,.69);
+      for(const u of [-1.12,1.12])B(m.yellow,x+u,.55,z,.38,.72,.92);
+      B(m.lightRed,x,.91,z,.16,.12,.19);
+    }
+    B(m.paintLine,-813,.067,330+s*5.61,19,.012,.16);
+    for(let k=0;k<6;k++)B(m.metalDark,-801.09,.34+k*.81,330+s*11,.24,.34,2.18);
+    B(m.yellow,-801.27,2.5,330+s*11,.14,4.86,.24);
+    B(m.metalDark,-802.3,3.55,330+s*11,3.19,.25,.25);
+    B(m.wall,-803.75,3.31,330+s*11,.79,.34,.39);
+    B(m.glassDark,-804.15,3.31,330+s*11,.13,.27,.29);
+    B(m.metal,-804.33,6.16,330+s*11,.29,1.31,.27);
+    B(m.lightRed,-804.33,6.95,330+s*11,.25,.29,.26);
+    for(let k=0;k<5;k++)B(m.metal,-804.31,5.75+k*.18,330+s*8.46,.11,.065,3.23);
+    B(m.metal,-803.8,5.48,330+s*5,.4,.36,.48);
+    B(m.lightWhite,-804.05,5.49,330+s*5,.15,.25,.31);
+    // Stĺpiky medzi betónovým ostrovčekom a vrátnicou.
+    for(let i=0;i<3;i++){
+      const x=-806.3+i;
+      B(m.yellow,x,.58,330+s*6.09,.18,1.16,.19);
+      B(m.oliveDark,x,.88,330+s*6.09,.19,.28,.2);
+    }
+  }
+  for(let k=0;k<5;k++)B(m.paintLine,-821+k*3,.067,330,1.7,.012,.18);
+  B(m.paintLine,-811,.068,332.81,.42,.012,5.34);
+  const stop=new THREE.PlaneGeometry(3.9,1.07);
+  stop.rotateX(-Math.PI/2);stop.rotateY(-Math.PI/2);
+  const uv=stop.attributes.uv;
+  for(let i=0;i<4;i++)uv.setXY(i,.005+uv.getX(i)*.24,.255+uv.getY(i)*.24);
+  this.add(stop,this.airLabels,-811.87,.078,332.85);
+  this.airPanel(15,-801.94,1.84,338,2.97,1.43,-Math.PI/2);
+  this.airPanel(14,-799.61,1.84,336.38,4.22,1.4);
+  // Kontrolná búdka pre druhý smer s krytým chodníkom.
+  this.box(m.oliveDark,-800,1.55,322,5.6,3.1,3.29);
+  this.mapRect('building',-800,322,5.6,3.29);
+  B(m.concrete,-800,3.28,322,6.3,.36,3.98);
+  this.airPanel(14,-802.84,1.87,322,3.1,1.47,-Math.PI/2);
+  this.airPanel(15,-800,1.87,323.69,5.33,1.47,0);
+  for(const z of [321,339])this.lampSpots.push([-808,z]);
+};
+
+// Letiskové návestidlá zostávajú čitateľné aj keď sa žiarovka premietne
+// pod jeden pixel. Hĺbkový test zakryje svetlo za terénom a za budovami.
+Base.prototype.airfieldBeacons=function(){
+  const p=[],col=[];
+  const point=(x,y,z,c)=>{p.push(x,y,z);col.push(...c);};
+  const white=[1,.94,.76],blue=[.09,.39,1],red=[1,.035,.01],green=[.03,1,.41],amber=[1,.47,.12];
+  const m=MAT;
+  for(const s of [-1,1]){
+    for(let x=-700;x<=700;x+=50)point(x,.34,-250+s*23.5,white);
+    for(let x=-650;x<=650;x+=32){
+      if(![-650,-260,-180,-100,250,650].some(cx=>Math.abs(cx-x)<14))
+        point(x,.24,-160+s*12,blue);
+      if(s>0)point(x,.17,-160,green);
+    }
+    for(let i=0;i<5;i++)for(const d of [-3,0,3])point(s*(712+i*13),.24,-250+d,white);
+    for(let d=-20.5;d<=20.5;d+=4){
+      point(s*703,.32,-250+d,green);point(s*706,.32,-250+d,red);
+    }
+    for(let x=-600;x<=600;x+=30)point(x,.16,-250+s*.82,Math.abs(x)>490?red:white);
+    for(const x of [-650,-260,-180,-100,250,650]){
+      for(let j=0;j<5;j++)point(x+s*11.6,.34,-178-11*j,blue);
+      // Rozšírený nájazd medzi kolmicou, rolovačkou a dráhou.
+      for(const q of [-1,1]){
+        const curve=new THREE.Shape();
+        curve.moveTo(0,0);curve.lineTo(13,0);curve.quadraticCurveTo(0,0,0,13);curve.closePath();
+        const g=new THREE.ShapeGeometry(curve,10);
+        g.rotateX(-Math.PI/2);g.rotateY(Math.atan2(-q,s)-Math.PI/4);
+        this.add(g,m.asphaltS,x+11*s,.036,-199.25-28.25*q);
+      }
+    }
+    // Značenia odstavnej plochy za prahom a krajníc.
+    for(let k=0;k<3;k++)for(const d of [-1,1])
+      this.add(planeGeo(.85,17,1),m.paintYellowLine,s*(709+k*8),.079,-250+d*7.7,0,-s*d*.41);
+    for(const y of [10.14,10.66])this.add(planeGeo(1300,.16,1),m.paintYellowLine,0,.074,-160+s*y);
+
+  }
+  for(const [x,z] of this.guardTowers)point(x,13.55,z,red);
+  for(const [x,z] of this.lampSpots)point(x,13.58,z,z>40?amber:white);
+  for(const [x,z] of FLIGHT_LINE)for(const d of [-1,1])point(x+27.4*d,17.92,z-30,red);
+  for(const s of [-1,1])point(110+s*5.25,34,-20,red);
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  const mat=new THREE.ShaderMaterial({
+    transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,vertexColors:true,
+    uniforms:{night:CITY_UNI.uNight},
+    vertexShader:`
+      varying vec3 tint;
+      void main(){
+        vec4 mv=modelViewMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*mv;
+        float d=max(1.,-mv.z);
+        gl_PointSize=clamp(6.5+470./d,6.5,16.);
+        tint=color*(1.-smoothstep(1000.,2200.,d));
+      }`,
+    fragmentShader:`
+      varying vec3 tint;
+      uniform float night;
+      void main(){
+        vec2 st=gl_PointCoord-.5;
+        float r=dot(st,st);
+        gl_FragColor=vec4(tint,night*(.54*exp(-20.*r)+.98*exp(-104.*r)));
+      }`
+  });
+  this.group.add(new THREE.Points(geo,mat));
+};
+
+// Servisná strana letiska. Sklady, bočné nákladné dvory a zásobovanie.
+Base.prototype.serviceYards=function(){
+  const m=MAT;
+  const B=(mat,x,y,z,w,h,d)=>this.box(mat,x,y,z,w,h,d,0,false);
+  for(const [x,z,w,d] of [[-480,174,314,162],[-111,173,317,156],[277,169,278,154],
+    [-748,350,73,55],[484,361,49,82],[362,329,138,84],[-462,-26,285,39]]){
+    this.surface(m.concrete,x,z,w,d,.028);
+    this.mapRect('apron',x,z,w,d);
+  }
+  for(const x of [-586,-496,-406,-248,-104,10]){
+    const z=x<-320?215:171;
+    for(const s of [-1,1]){
+      B(m.oliveDark,x+s*30.6,1.46,z,.43,2.77,28);
+      B(m.corrugated,x+s*13,10.2,z-3,6,2.11,9);
+      for(let j=0;j<4;j++)B(m.metalDark,x+s*13,9.7+j*.37,z-7.58,5.64,.15,.25);
+    }
+    B(m.metalDark,x,6.98,z-16.3,61,.38,5.3);
+    for(let j=-2;j<=2;j++){
+      this.airPanel(j%2?14:15,x+j*11,7.99,z-14.08,9.5,1.12);
+      for(let k=0;k<4;k++)B(m.metal,x+j*11,1.32+k*1.16,z-14.33,8,.09,.11);
+    }
+  }
+  for(let i=0;i<2;i++){
+    const x=-444+i*197;
+    this.surface(m.concrete,x,338,148,128,.032);
+    this.mapRect('apron',x,338,148,128);
+    for(const s of [-1,1]){
+      const z=338+s*35;
+      this.box(m.wall,x,3.8,z,110,7.6,18);
+      this.mapRect('building',x,z,110,18);
+      B(m.hangarRoof,x,7.88,z,112,.58,19);
+      B(m.oliveDark,x,1.21,z,110.18,2.24,18.3);
+      for(let k=-4;k<=4;k++){
+        const u=x+k*11.8;
+        this.airPanel(k%3?14:15,u,5.66,z-s*9.15,10.68,1.78,s===1?Math.PI:0);
+        B(m.metalDark,u,2.32,z-s*9.17,8,4.64,.32);
+        B(m.hangarDoor,u,2.25,z-s*9.37,7.6,4.5,.18);
+        B(m.lightWhite,u,4.8,z-s*9.55,3,.12,.19);
+        B(m.paintYellowLine,u-5,.077,z-s*16,.14,.012,13);
+      }
+    }
+  }
+  // Rozmiestnenie pevných reflektorov, bez nových dynamických svetiel.
+  for(const [x,z] of [[-808,321],[-808,339],[101,-32],[137,-28],[-506,337],[-185,337],
+      [-535,174],[-348,179],[-231,118],[32,122],[350,109],[588,242],[494,345],
+      [12,405],[-724,344],[148,30],[-473,40],[351,41],[631,44]]){
+    this.box(m.metal,x,6.7,z,.24,13.4,.24);
+    B(m.concrete,x,.49,z,.75,.98,.75);
+    B(m.metalDark,x,13.5,z,3.9,.8,.42);
+    for(const v of [-1.34,0,1.34])B(m.lightWhite,x+v,13.47,z,1.18,.54,.51);
+    if(!this.lampSpots.some(p=>p[0]===x&&p[1]===z))this.lampSpots.push([x,z]);
+  }
+};
+
+// Pozemná obsluha. Vozíky sú statickou súčasťou stojiska.
+Base.prototype.apronTug=function(x,z){
+  const m=MAT;
+  const B=(mat,u,y,v,w,h,d)=>this.box(mat,x+u,y,z+v,w,h,d,0,false);
+  this.apronShadows.push([x,z]);
+  this.collider(x,1.04,z,2.52,2.08,4.87);
+  B(m.oliveDark,0,.61,0,2.48,.46,4.91);
+  B(m.yellow,0,1.02,0,2.31,.53,4.63);
+  B(m.oliveDark,0,1.34,.4,2.25,.18,2.1);
+  B(m.glassDark,0,1.85,.4,2.19,1,1.76);
+  B(m.white,0,2.42,.4,2.4,.15,1.97);
+  B(m.yellow,0,2.58,.4,.92,.19,.28);
+  for(const s of [-1,1]){
+    for(const v of [-1.52,1.52]){
+      this.add(new THREE.CylinderGeometry(.54,.54,.39,16),m.rubber,x+1.15*s,.57,z+v,0,0,Math.PI/2);
+      this.add(new THREE.CylinderGeometry(.32,.32,.43,16),m.metal,x+1.15*s,.57,z+v,0,0,Math.PI/2);
+    }
+    for(const v of [-.47,1.27])B(m.yellow,s*1.1,1.85,v,.095,1.12,.1);
+    B(m.lightRed,.93*s,1.07,2.34,.29,.15,.08);
+    B(m.lightWhite,.93*s,1.07,-2.34,.29,.17,.08);
+    B(m.oliveDark,.58*s,1.33,-1.47,.73,.11,1.03);
+  }
+  for(let i=-3;i<=3;i++)B(m.oliveDark,i*.2,1.07,-2.34,.12,.27,.11);
+};
+Base.prototype.runwayService=function(){
+  const m=MAT;
+  const B=(mat,x,y,z,w,h,d)=>this.box(mat,x,y,z,w,h,d,0,false);
+  for(const [x,z] of [[497,-127],[555,-115],[-237,-99],[-129,-55],[-552,-65],[157,-89]])this.apronTug(x,z);
+  for(const [x,z] of [[480,-113],[500,-114],[485,-126],[495,-126],[456,-88],[456,-81],
+      [-147,-85],[-147,-90],[-147,-95],[-268,-62],[-269,-62],[588,-104],[588,-110]]){
+    B(m.rubber,x,.09,z,.51,.1,.51);
+    this.add(new THREE.CylinderGeometry(.049,.2,.71,10),m.red,x,.49,z);
+    this.add(new THREE.CylinderGeometry(.094,.13,.15,10),m.white,x,.58,z);
+  }
+  // Kontrolná komunikácia na odľahlej strane pásu.
+  this.surface(m.asphalt,0,-332,1504,6,.034);
+  this.mapRect('road',0,-332,1504,6);
+  for(let x=-728;x<=728;x+=21)B(m.paintLine,x,.074,-332,6,.012,.16);
+  for(const x of [-452,452]){
+    this.surface(m.asphalt,x,-395,6,121,.034);
+    this.mapRect('road',x,-395,6,121);
+    this.surface(m.concrete,x,-394,69,55,.036);
+    this.mapRect('apron',x,-394,69,55);
+    // Prevádzková búdka s karovaným náterom a osvetleným veterným stožiarom.
+    const u=x+18;
+    this.box(m.white,u,2.03,-387,12,4,8);
+    this.mapRect('building',u,-387,12,8);
+    B(m.metalDark,u,4.21,-387,12.6,.38,8.61);
+    for(let i=0;i<6;i++)for(let j=0;j<2;j++)if((i+j)%2===0){
+      B(m.red,u-5+2*i,1.03+2*j,-387,2,2,8.12);
+    }
+    for(const s of [-1,1]){
+      B(m.lightWhite,u+s*4,4.2,-382.61,1.33,.16,.17);
+      B(m.metalDark,u+s*3,2,-382.87,1.8,2.28,.14);
+    }
+    this.box(m.metal,u+9,4.5,-387,.23,9,.23);
+    B(m.lightRed,u+9,9.12,-387,.28,.24,.28);
+    B(m.redWhite,u+9,8.42,-387,3.54,.15,.2);
+  }
+  // Orientačné tabule pred čakacou čiarou.
+  for(const x of [-650,-260,-180,-100,250,650]){
+    const u=x+16;
+    this.box(m.metalDark,u,.66,-204,2.42,1.32,.56);
+    this.airPanel(x<0?9:10,u,.71,-203.69,2.21,1.08,0);
   }
 };
 
@@ -3630,7 +4180,10 @@ class Vehicle {
   _onCollide(e) {
     if (this.destroyed) return;
     const v = Math.abs(e.contact.getImpactVelocityAlongNormal());
-    if (this.type === 'car' && game.crash?.hit(e.body?.userData?.ci, this, v)) return;
+    if (this.type === 'car') {
+      if (v > 1 && Math.abs(e.contact.ni?.y ?? 0) < .75) this.vehicle.settleTime = .35;
+      if (game.crash?.hit(e.body?.userData?.ci, this, v)) return;
+    }
     if (this.collideCooldown > 0) return;
     if (v > this.crashThreshold) {
       this.collideCooldown = 0.25;
@@ -3718,7 +4271,7 @@ class Vehicle {
       if (!this.destroyed) {
         if (this.type !== 'car') this.damage(Math.pow(v - this.crashThreshold, 1.5) * this.crashFactor, src, 'neutral');
         game.audio.impact(this.renderPos, true);
-        if (v > this.crashThreshold * 2) game.effects.shakeAt(this.renderPos, 0.3);
+        if (this.type !== 'car' && v > this.crashThreshold * 2) game.effects.shakeAt(this.renderPos, 0.3);
       }
     }
     const p = this.renderPos;
@@ -3770,7 +4323,6 @@ class Vehicle {
     const n = hit.normal;
     const vn = v.x * n.x + v.y * n.y + v.z * n.z;
     if (vn < 0 && hit.dist < sp * dt * 1.3 + extent * 0.6) {
-      if (this.type === 'car' && game.crash?.hit(hit.body?.userData?.ci,this,-vn)) return;
       v.x -= n.x * vn * 1.2; v.y -= n.y * vn * 1.2; v.z -= n.z * vn * 1.2;
       if (-vn > this.crashThreshold) { this.impactSpeed = -vn; this.impactSource = null; }
     }
@@ -3808,6 +4360,54 @@ function cylWheel(r, w, mat) {
 // =====================================================================
 //  DŽÍP „RYS“ – RaycastVehicle, prevodovka, guľomet na streche
 // =====================================================================
+// Cannon vyrieši kontakty pred preStep a až potom integruje polohu.
+// Pri údere do boku alebo nárazníka potlač iba odskok a preklápanie.
+// Otáčanie okolo zvislej osi a pohyb v rovine ostávajú na fyzike.
+const bumperFrom = new CANNON.Vec3(), bumperTo = new CANNON.Vec3();
+const bumperHit = new CANNON.RaycastResult();
+const bumperFilter = {collisionFilterMask: CG.STATIC, skipBackfaces: true};
+class RoadVehicle extends CANNON.RaycastVehicle {
+  // Pri rýchlosti 45 m/s prejde auto za krok 75 cm. Ak už predok prenikol
+  // hlbšie než je výška prekážky, Cannon ho môže vytlačiť nahor namiesto späť.
+  // Obmedz iba posun kolmo do steny na vzdialenosť po skutočný kontakt.
+  sweepBumper(dt, forwardSpeed) {
+    if (Math.abs(forwardSpeed) < 8) return;
+    const b = this.chassisBody, v = b.velocity, half = b.shapes[0].halfExtents;
+    const nose = forwardSpeed > 0 ? -half.z : half.z;
+    const y = b.shapeOffsets[0].y - half.y + .12;
+    let fraction = 1, nx = 0, nz = 0, obstacle = null;
+    for (let i=-1; i<=1; i++) {
+      bumperFrom.set(i*(half.x-.03), y, nose);
+      b.pointToWorldFrame(bumperFrom, bumperFrom);
+      bumperTo.set(bumperFrom.x+v.x*dt, bumperFrom.y+v.y*dt, bumperFrom.z+v.z*dt);
+      if (!this.world.raycastClosest(bumperFrom,bumperTo,bumperFilter,bumperHit)) continue;
+      const n = bumperHit.hitNormalWorld;
+      if (Math.abs(n.y) > .35 || bumperHit.body.userData?.kind === 'kerb') continue;
+      const t = bumperHit.distance / (v.length()*dt);
+      if (t < fraction) { fraction=t; nx=n.x; nz=n.z; obstacle=bumperHit.body; }
+    }
+    const closing = -(nx*v.x+nz*v.z);
+    const excess = closing*(1-fraction) - .025/dt;
+    if (excess <= 0) return;
+    if (game.crash?.hit(obstacle.userData?.ci,b.userData.entity,closing)) return;
+    const correction = excess / (nx*nx+nz*nz);
+    v.x += nx*correction;
+    v.z += nz*correction;
+    this.settleTime = .35;
+  }
+  settleTime = 0;
+  updateVehicle(dt) {
+    super.updateVehicle(dt);
+    if (this.settleTime <= 0) return;
+    this.settleTime -= dt;
+    const b = this.chassisBody, q = b.quaternion, w = b.angularVelocity;
+    if (q.x*q.x + q.z*q.z > .1 || b.userData.entity.destroyed || b.userData.entity.carriedBy) return;
+    b.velocity.y = Math.min(b.velocity.y, .35);
+    w.x = clamp(w.x, -.38, .38);
+    w.z = clamp(w.z, -.38, .38);
+  }
+}
+
 class Car extends Vehicle {
   constructor(ax, az, rot, respawnable = true, variant = 'jeep', paintIdx = 0, model = -1) {
     super('car', ax, az, rot, respawnable);
@@ -3855,7 +4455,10 @@ class Car extends Vehicle {
     body.angularDamping = 0.05; body.linearDamping = 0.01;
     this.defaultAngDamp = 0.05;
     this.initBody(body);
-    const veh = new CANNON.RaycastVehicle({ chassisBody: body, indexRightAxis: 0, indexUpAxis: 1, indexForwardAxis: 2 });
+    // Filter tvarov sa týka iba kontaktov karosérie. Lúče kolies
+    // naďalej vidia hornú plochu chodníkov aj nástupíšť.
+    for (const shape of body.shapes) shape.collisionFilterGroup = CG.VEHICLE;
+    const veh = new RoadVehicle({ chassisBody: body, indexRightAxis: 0, indexUpAxis: 1, indexForwardAxis: 2 });
     veh.updateWheelTransform=wheelTransform;
     body.getVelocityAtWorldPoint=velocityAtPoint;
     const wo = { radius: this.wheelR, directionLocal: new CANNON.Vec3(0, -1, 0), suspensionStiffness: 34, suspensionRestLength: 0.42,
@@ -3922,6 +4525,12 @@ class Car extends Vehicle {
     veh.applyEngineForce(F * fr / 2, 0); veh.applyEngineForce(F * fr / 2, 1);
     veh.applyEngineForce(F * (1 - fr) / 2, 2); veh.applyEngineForce(F * (1 - fr) / 2, 3);
     const hb = c.handbrake && this.driver;
+    // Brzdenie motorom po pustení plynu v oboch smeroch. Cannon očakáva
+    // maximálny impulz na koleso a aplikuje ho iba pri kontakte s vozovkou.
+    if (this.driver && !this.isBus && !hb && Math.abs(thr) <= .05) {
+      const decel = .49 + .015 * Math.min(absV, 35);
+      brake = b.mass * Math.min(absV, decel * dt) / 4;
+    }
     for (let i = 0; i < 4; i++) veh.setBrake(brake, i);
     if (!this.driver) for (let i = 0; i < 4; i++) veh.setBrake(18, i);
     if (hb) { veh.setBrake(14, 2); veh.setBrake(14, 3); veh.applyEngineForce(0, 2); veh.applyEngineForce(0, 3); }
@@ -3938,7 +4547,7 @@ class Car extends Vehicle {
     if (hb && absV > 6) { _c3.set(0, 1, 0); q.vmult(_c3, _c3); const k = -c.steer * this.hbYaw * b.mass * Math.min(1, absV / 15); b.torque.x += _c3.x * k; b.torque.y += _c3.y * k; b.torque.z += _c3.z * k; }
     // prevrátenie
     if (this.isFlipped() && sp < 4) this.flipTimer += dt; else this.flipTimer = 0;
-    this.antiTunnel(dt, 2.4);
+    veh.sweepBumper(dt, vf);
   }
   update(dt, alpha) {
     // Po uspatí dokonči poslednú polohu. Pri presune počiatku alebo
@@ -8073,6 +8682,19 @@ const TERR = {
     };
     const mk = async (a) => { const d = await dec(a[5]), f = new Float32Array(d.length); for (let i = 0; i < d.length; i++) f[i] = d[i] / 10; return { x0: a[0], z0: a[1], nx: a[2], nz: a[3], s: a[4], h: f }; };
     this.F = await mk(TDATA.fine); this.C = await mk(TDATA.coarse);
+    // Letisková plošina. Výšku zjednoť pred vytvorením siete, GPU textúry
+    // aj fyziky. Pôvodný DEM pri severnom hangári stúpal cez podlahu o 3 m.
+    // Celá základňa leží v jemnom rastri. Vonku plynule obnov pôvodný sklon.
+    const {x0,z0,nx,nz,s,h}=this.F;
+    for(let j=0;j<nz;j++){
+      const dz=Math.abs(z0+(j+.5)*s)-BASE.maxZ;
+      if(dz>s+48)continue;
+      for(let i=0;i<nx;i++){
+        const dx=Math.abs(x0+(i+.5)*s)-BASE.maxX;
+        const t=Math.max(0,(Math.max(dx,dz)-s)/48);
+        if(t<1)h[j*nx+i]*=t*t*(3-2*t);
+      }
+    }
     this.W = TDATA.water;
     this.ready = true;
   },
@@ -11036,6 +11658,41 @@ Game.prototype.lifeTick = function (dt) {
 const F_WIRE = 0, F_WOOD = 1, F_BARS = 2, F_WALL = 3, F_HEDGE = 4, F_GATE_BARS = 5, F_GATE_WOOD = 6;
 const F_H = [1.6, 1.35, 1.5, 1.7, 1.5, 1.5, 1.4];
 const F_NAMES = ['pletivo', 'drevený plot', 'kovový plot', 'múr', 'živý plot', 'kovová brána', 'drevená brána'];
+// Niektoré mapové body kmeňov sú priamo na osi Žilinskej. Pri načítaní
+// presuň celý strom (model aj kolíziu) na voľný okraj tej istej ulice.
+// Zdrojové body mapy a poradie inštancií sa nemenia.
+function clearDistrictRoads(city, items) {
+  const moved = [];
+  for (let i=0; i<city.vegItems.length; i+=4) {
+    const x=items[i], z=items[i+1];
+    if (!inDistrict(x,z)) continue;
+    const r=city.nearestRoad(x,z,5,1,12);
+    if (!r) continue;
+    const road=city.lines[r.li], half=ROAD_CLS[road.cls].w/2;
+    if (r.d >= half+.35) continue;
+    const j=r.seg*2, p=road.pts;
+    const dx=p[j+2]-p[j], dz=p[j+3]-p[j+1], len=Math.hypot(dx,dz);
+    if (len < .01) continue;
+    const ux=dx/len, uz=dz/len;
+    const side=(z-r.z)*ux-(x-r.x)*uz < 0 ? -1 : 1;
+    const edge=half+((road.flags & 1) ? 3.6 : 1.6);
+    // Pri križovatke môže prvá krajnica ležať na súbežnom chodníku.
+    search: for (const extra of [0,2.5,5,7.5]) for (const sign of [side,-side]) for (const offset of [0,3,-3,6,-6,9,-9,12,-12,15,-15]) {
+      const verge=edge+extra;
+      const px=r.x-uz*sign*verge+ux*offset, pz=r.z+ux*sign*verge+uz*offset;
+      if (!inDistrict(px,pz) || city.occupied(px,pz,1.3)) continue;
+      const near=city.nearestRoad(px,pz,7,1,14);
+      if (near && near.d < ROAD_CLS[city.lines[near.li].cls].w/2+.75) continue;
+      if (city.nearestRoad(px,pz,9,8,2.1)) continue;
+      if (moved.some(k=>(items[k]-px)**2+(items[k+1]-pz)**2<6.25)) continue;
+      items[i]=px; items[i+1]=pz;
+      moved.push(i);
+      break search;
+    }
+  }
+  return moved.length;
+}
+
 function fenceTextures() {
   if (CITY_TEX.wire) return CITY_TEX;
   CITY_TEX.wire = canvasTex(128, (g, s, h) => {
@@ -11321,6 +11978,7 @@ class Plots {
     }
     priorPlanting(allTrees,this.bushes,this.beds);
     for(const [x,z] of city.centre.saplings)allTrees.push(x,z,'maple',.64);
+    this.roadTreesMoved = clearDistrictRoads(city, allTrees);
     this.veg = new VegTrees(this.group, allTrees); this.treeTiles = this.veg.tiles;
     { const w = game.world, v = this.veg;
       if (w.conifers) { w.conifers.geometry = v.loGeo.spruce; w.conifers.material = v.loMatFar; w.conifers.customDepthMaterial = v.loDepthFar; }
@@ -13669,8 +14327,8 @@ Game.prototype.lifeTick = function (dt) {
         const zone=Math.sin(Math.floor(x/81)*73.15+Math.floor(z/88)*21.6);
         const ground=TERR.hObj(x,z), tall=t.y>10;
         lamp=cache[slot]={x,z,height:t.y,ground,tall,distance:0,
-          power:.87+.2*Math.sin(x*.62+z*1.3),
-          color:zone>.5?0xd8eaff:zone<.05?0xffa04e:0xffd2a0,
+          power:tall?.24:.87+.2*Math.sin(x*.62+z*1.3),
+          color:tall?0xffedd6:zone>.5?0xd8eaff:zone<.05?0xffa04e:0xffd2a0,
           halo:[x,t.y-.25+ground,z,zone>.5?0xbcd6ff:zone<.05?0xff9a3e:0xffc98a,tall?7:4.2]};
       }
       lamp.distance=d2;
@@ -17553,6 +18211,7 @@ class KerbPhysics {
     for (let k = 0; k < 340; k++) {
       const b = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, material: game.pmat.ground, collisionFilterGroup: CG.STATIC, collisionFilterMask: MASK_ALL });
       b.addShape(new CANNON.Box(new CANNON.Vec3(1, 0.2, 1))); b.position.set(0, -600, 0); b.userData = { kind: 'kerb', on: false };
+      b.shapes[0].collisionFilterMask &= ~CG.VEHICLE;
       this.pool.push(b);
     }
     this.last = [1e9, 1e9]; this.count = 0;
@@ -24131,9 +24790,9 @@ class SBuild {
   world(x, y, z) { _sv.set(x, y, z).applyMatrix4(this.M); const [wx, wz] = this.F.W(_sv.x, _sv.z); return [wx, _sv.y, wz]; }
   yaw() { const e = this.M.elements; return this.F.ang + Math.atan2(e[8], e[0]); }
   // kolízny kváder (v aktuálnom rámci), tilt = sklon okolo lokálnej osi x (rampy)
-  coll(x0, y0, z0, x1, y1, z1, tilt = 0) {
+  coll(x0, y0, z0, x1, y1, z1, tilt = 0, island = null) {
     const [wx, wy, wz] = this.world((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-    this.st.colls.push([wx, wz, this.yaw(), Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, Math.abs(z1 - z0) / 2, wy, tilt]);
+    this.st.colls.push([wx, wz, this.yaw(), Math.abs(x1 - x0) / 2, Math.abs(y1 - y0) / 2, Math.abs(z1 - z0) / 2, wy, tilt, island]);
   }
   lamp(x, y, z, kind = 0) { const [wx, wy, wz] = this.world(x, y, z); this.st.lamps.push([wx, wz, wy, kind]); }
   finish(parent, name) {
@@ -24885,7 +25544,10 @@ Object.assign(StationArea.prototype, {
       b.quad(M.concrete, [ax, h + 0.002, az], [bx, h + 0.002, bz], [bx - nx * 0.25, h + 0.002, bz - nz * 0.25], [ax - nx * 0.25, h + 0.002, az - nz * 0.25], red ? 0xc0392b : 0xc9c7c1, 1, 1);
     }
     const xs = pts.map((p) => p[0]), zs = pts.map((p) => p[1]);
-    b.coll(Math.min(...xs), 0, Math.min(...zs), Math.max(...xs), h, Math.max(...zs));
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+    // Šikmá hrana pri pergole nesmie mať neviditeľný obdĺžnik vo vozovke.
+    const corners = pts.map(([x,z]) => [x-(x0+x1)/2,z-(z0+z1)/2]);
+    b.coll(x0, 0, z0, x1, h, z1, 0, corners);
   },
   // široký prístrešok AS: stĺpy v strede (dc), strecha s čiernou atikou, nápis na čelách
   busCanopy(b, s0, s1, d0, d1, dc, y, yI) {
@@ -25078,13 +25740,25 @@ Object.assign(StationArea.prototype, {
     // kolízie (statické kvádre, rampy naklonené)
     this.bodies = [];
     const qy = new CANNON.Quaternion(), qt = new CANNON.Quaternion();
-    for (const [x, z, yaw, hx, hy, hz, y, tilt] of this.colls) {
+    for (const [x, z, yaw, hx, hy, hz, y, tilt, island] of this.colls) {
       if (hx < 0.01 || hy < 0.01 || hz < 0.01) continue;
       const bd = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, material: g.pmat.static, collisionFilterGroup: CG.STATIC, collisionFilterMask: MASK_ALL });
-      bd.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)));
+      let shape;
+      if (island && island.some(([u,v]) => Math.abs(Math.abs(u)-hx) > .001 || Math.abs(Math.abs(v)-hz) > .001)) {
+        const vertices = [];
+        for (const dy of [-hy,hy]) for (const [u,v] of island) vertices.push(new CANNON.Vec3(u,dy,v));
+        const faces = [[0,1,2,3],[7,6,5,4]];
+        for (let i=0;i<4;i++) {
+          const j=(i+1)%4;
+          faces.push([i,i+4,j+4,j]);
+        }
+        shape = new CANNON.ConvexPolyhedron({vertices,faces});
+      } else shape = new CANNON.Box(new CANNON.Vec3(hx,hy,hz));
+      if (island) shape.collisionFilterMask &= ~CG.VEHICLE;
+      bd.addShape(shape);
       bd.position.set(g.world.localX(x), y, g.world.localZ(z));
       qy.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), yaw); if (tilt) { qt.setFromAxisAngle(new CANNON.Vec3(0, 0, 1), tilt); bd.quaternion.copy(qy.mult(qt)); } else bd.quaternion.copy(qy);
-      bd.userData = { kind: 'station', static: true };
+      bd.userData = { kind: island ? 'kerb' : 'station', static: true };
       g.physics.addBody(bd); this.bodies.push(bd);
     }
   },

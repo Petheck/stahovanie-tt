@@ -306,7 +306,7 @@ Base.prototype.buildAirfield = function () {
     }
     detail(k%2===0?M.lightWhite:M.lightRed,towerX+Math.sin(a)*7.79,27.7,towerZ+Math.cos(a)*7.79,1.44,.15,.15,a);
   }
-  plate(10,110,17,-24.56,8,1.72);
+  plate(10,110,12.76,-24.81,7.78,1.42);
   for(const s of [-1,1]){
     detail(M.metalDark,110+s*3.79,11,-24.68,.22,22,.34);
     detail(M.metal,110+s*5.25,31,-20,.12,6,.12);
