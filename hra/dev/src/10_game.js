@@ -241,16 +241,15 @@ class HUD {
         lockState=this.drawLock(ctx,v);
       }
       if(v.weapons){
-        const wait=v.reloadLeft;
-        const status=wait>0?'NABÍJAM '+(Math.ceil(wait*10)/10).toFixed(1)+' s':
-          v.guided&&!v.hasGuidance?'PRIAMY VÝSTREL':'PRIPRAVENÉ';
-        ctx.save();ctx.translate(W/2,48);
-        ctx.fillStyle='rgba(8,15,20,.84)';ctx.fillRect(-163,-18,326,36);
-        ctx.font='bold 14px Arial';ctx.textAlign='left';ctx.fillStyle='#fff';
-        ctx.fillText(v.weaponLabel+' ∞',-151,5);
-        ctx.textAlign='right';ctx.fillStyle=wait>0?'#ffcd70':'#83f8bd';
-        ctx.fillText(status,151,5);
-        ctx.fillRect(-163,16,326*(1-wait/(v.type==='tank'?3:2)),2);ctx.restore();
+        // po prepnutí na 1 s obyčajný text pri zameriavači, pri nabíjaní čas pod ním
+        const shown=game.time-(v.weaponShownAt??-9), wait=v.reloadLeft;
+        ctx.save();ctx.textAlign='center';ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowOffsetX=1;ctx.shadowOffsetY=1;ctx.shadowBlur=0;
+        if(shown>=0&&shown<1){
+          ctx.globalAlpha=Math.min(1,(1-shown)*4);ctx.font='16px Segoe UI, Arial, sans-serif';ctx.fillStyle='#fff';
+          ctx.fillText(v.weaponLabel,W/2,H/2+46);ctx.globalAlpha=1;
+        }
+        if(wait>0){ctx.font='13px Segoe UI, Arial, sans-serif';ctx.fillStyle='rgba(255,255,255,.75)';ctx.fillText('nabíjam '+(Math.ceil(wait*10)/10).toFixed(1)+' s',W/2,H/2+66);}
+        ctx.restore();
       }
     }
     if (incoming) {

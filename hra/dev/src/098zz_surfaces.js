@@ -229,11 +229,11 @@ function streetEdges(m,kind){
   const curb=kind==='curb';
   m.customProgramCacheKey=()=> 'street-'+kind;
   m.onBeforeCompile=sh=>{
-    sh.uniforms.uAge=streetUniforms.uAge;
+    sh.uniforms.uAge=streetUniforms.uAge; sh.uniforms.uWet=CITY_UNI.uWet;
     sh.vertexShader='varying vec4 vEdge;\n'+(curb?'attribute vec2 kerb;\n':'')+
       sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vEdge=vec4(position.xz,${curb?'kerb':'vec2(0.)'});`);
-    sh.fragmentShader='varying vec4 vEdge; uniform sampler2D uAge;\n'+
+    sh.fragmentShader='varying vec4 vEdge; uniform sampler2D uAge; uniform float uWet;\n'+
       sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
         vec3 fleck=texture2D(uAge,vEdge.xy/3.3).rgb;
         float age=texture2D(uAge,vEdge.xy/12.3).r;
@@ -242,7 +242,8 @@ function streetEdges(m,kind){
           if(paint<.35) discard;
           diffuseColor.rgb*=mix(.12,.83,smoothstep(.33,.63,paint));
         `:`
-          diffuseColor.rgb*=(.15+.68*age)*(.46+fleck.g)*(1.-.77*fleck.b);
+          // obrubník a jeho čelo: svetlý betón s patinou (pôvodne až 7 % farby → za dažďa v noci čierny pás)
+          diffuseColor.rgb*=(.58+.3*age)*(.8+.4*fleck.g)*(1.-.28*fleck.b)*(1.-.18*uWet);
         `}
         ${curb?`
           float joint=abs(fract(vEdge.z/1.04+.5)-.5);

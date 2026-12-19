@@ -630,6 +630,11 @@ City.prototype.buildRoadsGen = function* (group) {
     addTiled(geo, b.m === 'asphalt' ? this.mats.road : this.mats[b.m], b.m === 'asphalt' || b.m === 'rail' ? 'far' : 'mid', (m) => { m.receiveShadow = true; });
   }
   if (curbs.pos.length) {
+    // všetky trojuholníky obrubníka natočiť hore: pri DoubleSide by rubová strana dostala normálu nadol (neosvetlený čierny pás)
+    { const P = curbs.pos, K = curbUV; for (let i = 0; i < P.length; i += 9) {
+      const ny = (P[i + 5] - P[i + 2]) * (P[i + 6] - P[i]) - (P[i + 3] - P[i]) * (P[i + 8] - P[i + 2]); if (ny >= 0) continue;
+      for (let c = 0; c < 3; c++) { const t = P[i + 3 + c]; P[i + 3 + c] = P[i + 6 + c]; P[i + 6 + c] = t; }
+      const u = (i / 9) * 6; for (let c = 0; c < 2; c++) { const t = K[u + 2 + c]; K[u + 2 + c] = K[u + 4 + c]; K[u + 4 + c] = t; } } }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(curbs.pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(curbs.pos.length).map((v, i) => (i % 3 === 1 ? 1 : 0)), 3));

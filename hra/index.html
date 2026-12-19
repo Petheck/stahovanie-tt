@@ -494,7 +494,7 @@
         <tr><td>R</td><td>brzdy kolies / aerodynamická brzda vo vzduchu</td></tr>
         <tr><td>G</td><td>podvozok</td></tr>
         <tr><td>Z</td><td>klapky</td></tr>
-        <tr><td>Koliesko</td><td>guľomet / navádzaná raketa / neriadená raketa</td></tr>
+        <tr><td>Koliesko</td><td>guľomet / riadené strely / neriadené strely · názov sa na 1 s ukáže pri zameriavači</td></tr>
         <tr><td>Space</td><td>streľba · drž pre dávku alebo ďalšiu raketu po 2 s</td></tr>
         <tr><td>Navádzanie</td><td>bez zámku letí raketa podľa zameriavača, po ZAMERANÉ sleduje cieľ</td></tr>
         <tr><td>X</td><td>tepelné rušičky</td></tr>
@@ -511,7 +511,7 @@
         <tr><td>T</td><td>Byvol · spustiť magnet / odpojiť auto / navinúť</td></tr>
         <tr><td>J / K</td><td>predĺžiť / skrátiť lano, aj s nákladom</td></tr>
         <tr><td>B</td><td>pohľad pod trup na magnet</td></tr>
-        <tr><td>Koliesko</td><td>guľomet / navádzaná raketa / neriadená raketa</td></tr>
+        <tr><td>Koliesko</td><td>guľomet / riadené strely / neriadené strely · názov sa na 1 s ukáže pri zameriavači</td></tr>
         <tr><td>Space</td><td>streľba · drž pre dávku alebo ďalšiu raketu po 2 s</td></tr>
         <tr><td>Navádzanie</td><td>bez zámku letí raketa podľa zameriavača, po ZAMERANÉ sleduje cieľ</td></tr>
         <tr><td>X</td><td>tepelné rušičky</td></tr>
@@ -4007,7 +4007,7 @@ function makeCtrl() {
     pitch: 0, roll: 0, bank: 0, yaw: 0, thrUp: false, thrDown: false, collective: null, freelook: false };
 }
 
-const AIR_WEAPONS=['Guľomet','Navádzaná raketa','Neriadená raketa'];
+const AIR_WEAPONS=['Guľomet','Riadené strely','Neriadené strely'];
 const TANK_WEAPONS=['Guľomet','Kanón'];
 
 class Vehicle {
@@ -4015,6 +4015,7 @@ class Vehicle {
     const n=this.weapons.length;
     this.weaponIndex=((this.weaponIndex+steps)%n+n)%n;
     if(this.resetLock)this.resetLock();
+    this.weaponShownAt=game.time; // názov zbrane sa na 1 s ukáže pri zameriavači
     game.audio.click();
   }
   get weaponLabel(){return this.weapons[this.weaponIndex];}
@@ -6366,16 +6367,15 @@ class HUD {
         lockState=this.drawLock(ctx,v);
       }
       if(v.weapons){
-        const wait=v.reloadLeft;
-        const status=wait>0?'NABÍJAM '+(Math.ceil(wait*10)/10).toFixed(1)+' s':
-          v.guided&&!v.hasGuidance?'PRIAMY VÝSTREL':'PRIPRAVENÉ';
-        ctx.save();ctx.translate(W/2,48);
-        ctx.fillStyle='rgba(8,15,20,.84)';ctx.fillRect(-163,-18,326,36);
-        ctx.font='bold 14px Arial';ctx.textAlign='left';ctx.fillStyle='#fff';
-        ctx.fillText(v.weaponLabel+' ∞',-151,5);
-        ctx.textAlign='right';ctx.fillStyle=wait>0?'#ffcd70':'#83f8bd';
-        ctx.fillText(status,151,5);
-        ctx.fillRect(-163,16,326*(1-wait/(v.type==='tank'?3:2)),2);ctx.restore();
+        // po prepnutí na 1 s obyčajný text pri zameriavači, pri nabíjaní čas pod ním
+        const shown=game.time-(v.weaponShownAt??-9), wait=v.reloadLeft;
+        ctx.save();ctx.textAlign='center';ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowOffsetX=1;ctx.shadowOffsetY=1;ctx.shadowBlur=0;
+        if(shown>=0&&shown<1){
+          ctx.globalAlpha=Math.min(1,(1-shown)*4);ctx.font='16px Segoe UI, Arial, sans-serif';ctx.fillStyle='#fff';
+          ctx.fillText(v.weaponLabel,W/2,H/2+46);ctx.globalAlpha=1;
+        }
+        if(wait>0){ctx.font='13px Segoe UI, Arial, sans-serif';ctx.fillStyle='rgba(255,255,255,.75)';ctx.fillText('nabíjam '+(Math.ceil(wait*10)/10).toFixed(1)+' s',W/2,H/2+66);}
+        ctx.restore();
       }
     }
     if (incoming) {
@@ -18174,6 +18174,11 @@ City.prototype.buildRoadsGen = function* (group) {
     addTiled(geo, b.m === 'asphalt' ? this.mats.road : this.mats[b.m], b.m === 'asphalt' || b.m === 'rail' ? 'far' : 'mid', (m) => { m.receiveShadow = true; });
   }
   if (curbs.pos.length) {
+    // všetky trojuholníky obrubníka natočiť hore: pri DoubleSide by rubová strana dostala normálu nadol (neosvetlený čierny pás)
+    { const P = curbs.pos, K = curbUV; for (let i = 0; i < P.length; i += 9) {
+      const ny = (P[i + 5] - P[i + 2]) * (P[i + 6] - P[i]) - (P[i + 3] - P[i]) * (P[i + 8] - P[i + 2]); if (ny >= 0) continue;
+      for (let c = 0; c < 3; c++) { const t = P[i + 3 + c]; P[i + 3 + c] = P[i + 6 + c]; P[i + 6 + c] = t; }
+      const u = (i / 9) * 6; for (let c = 0; c < 2; c++) { const t = K[u + 2 + c]; K[u + 2 + c] = K[u + 4 + c]; K[u + 4 + c] = t; } } }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(curbs.pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(curbs.pos.length).map((v, i) => (i % 3 === 1 ? 1 : 0)), 3));
@@ -21033,11 +21038,11 @@ function streetEdges(m,kind){
   const curb=kind==='curb';
   m.customProgramCacheKey=()=> 'street-'+kind;
   m.onBeforeCompile=sh=>{
-    sh.uniforms.uAge=streetUniforms.uAge;
+    sh.uniforms.uAge=streetUniforms.uAge; sh.uniforms.uWet=CITY_UNI.uWet;
     sh.vertexShader='varying vec4 vEdge;\n'+(curb?'attribute vec2 kerb;\n':'')+
       sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vEdge=vec4(position.xz,${curb?'kerb':'vec2(0.)'});`);
-    sh.fragmentShader='varying vec4 vEdge; uniform sampler2D uAge;\n'+
+    sh.fragmentShader='varying vec4 vEdge; uniform sampler2D uAge; uniform float uWet;\n'+
       sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
         vec3 fleck=texture2D(uAge,vEdge.xy/3.3).rgb;
         float age=texture2D(uAge,vEdge.xy/12.3).r;
@@ -21046,7 +21051,8 @@ function streetEdges(m,kind){
           if(paint<.35) discard;
           diffuseColor.rgb*=mix(.12,.83,smoothstep(.33,.63,paint));
         `:`
-          diffuseColor.rgb*=(.15+.68*age)*(.46+fleck.g)*(1.-.77*fleck.b);
+          // obrubník a jeho čelo: svetlý betón s patinou (pôvodne až 7 % farby → za dažďa v noci čierny pás)
+          diffuseColor.rgb*=(.58+.3*age)*(.8+.4*fleck.g)*(1.-.28*fleck.b)*(1.-.18*uWet);
         `}
         ${curb?`
           float joint=abs(fract(vEdge.z/1.04+.5)-.5);
@@ -28433,6 +28439,7 @@ function roadUnder(city, x, z) {
 // dopravné značky nesmú stáť na vozovke: presun na okraj / chodník, inak odstrániť
 function fixRoadSigns(S, city) {
   const zero = new THREE.Matrix4().makeScale(0, 0, 0); let moved = 0, hidden = 0;
+  const hide = (s) => { s.st = 2; s.hidden = true; s.pole[0].setMatrixAt(s.pole[1], zero); s.pole[0].instanceMatrix.needsUpdate = true; for (const [im, c] of s.pm) { im.setMatrixAt(c, zero); im.instanceMatrix.needsUpdate = true; } };
   const onRoad = (x, z, pad) => { const r = roadUnder(city, x, z); return r && r.d < r.hw + pad ? r : null; };
   for (const s of S.list) {
     const r = onRoad(s.x, s.z, 0.45); if (!r) continue;
@@ -28445,13 +28452,18 @@ function fixRoadSigns(S, city) {
       if (!onRoad(x, z, 0.4) && !city.occupied(x, z, 0.3)) { s.x = x; s.z = z; ok = true; break; }
     }
     if (ok) { S.setMat(s, null); moved++; continue; }
-    s.st = 2; s.hidden = true; s.pole[0].setMatrixAt(s.pole[1], zero); s.pole[0].instanceMatrix.needsUpdate = true;
-    for (const [im, c] of s.pm) { im.setMatrixAt(c, zero); im.instanceMatrix.needsUpdate = true; } hidden++;
+    hide(s); hidden++;
   }
+  // tá istá značka dvakrát tesne vedľa seba (dva blízke priechody, posunutá značka) → jedna
+  let dup = 0; const ang = (a) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+  for (let i = 0; i < S.list.length; i++) { const a = S.list[i]; if (a.hidden) continue; const ta = a.plates[0][0], two = a.plates.length > 1;
+    for (let j = i + 1; j < S.list.length; j++) { const b = S.list[j]; if (b.hidden || b.plates[0][0] !== ta || (a.x - b.x) ** 2 + (a.z - b.z) ** 2 > 16) continue;
+      const dr = ang(a.rot - b.rot); if (!(two ? dr < 0.6 || dr > Math.PI - 0.6 : dr < 0.6)) continue;
+      hide(b); dup++; } }
   S.list = S.list.filter((s) => !s.hidden);
   S.grid = new Map(); for (const s of S.list) { const gk = Math.floor(s.x / S.G) * 100003 + Math.floor(s.z / S.G); let a = S.grid.get(gk); if (!a) S.grid.set(gk, a = []); a.push(s); }
   for (const im of S.tiles) im.computeBoundingSphere();
-  return { moved, hidden, total: S.list.length };
+  return { moved, hidden, dup, total: S.list.length };
 }
 {
   // ---------------------------------------------------------------- budovy mimo oblasti: len hlavný tvar
@@ -28526,11 +28538,11 @@ function fixRoadSigns(S, city) {
     const city = this.base.city, st = (this.districtStats = {});
     // body infraštruktúry (lavičky, zastávky, koše, značky, fontány…) a podniky – ponechať len elektrické vedenie
     const ip = PDATA.ip, keep = [];
-    const ONROAD_DROP = new Set([INF.BENCH, INF.BIN, INF.RECYCLE, INF.POST, INF.INFO, INF.VENDING, INF.BIKE, INF.CHARGE, INF.HYDRANT, INF.ART]); // mobiliár nikdy nie na vozovke
+    const ONROAD_DROP = new Set([INF.BENCH, INF.BIN, INF.RECYCLE, INF.POST, INF.INFO, INF.VENDING, INF.BIKE, INF.CHARGE, INF.HYDRANT, INF.ART, INF.BOLLARD]); // mobiliár ani stĺpiky nikdy nie na vozovke (ani v parkovacom pruhu)
     for (let i = 0; i < ip.length; i += 4) {
       const t = ip[i], x = ip[i + 1] / 2, z = ip[i + 2] / 2;
       if (!DISTRICT_KEEP_INF.has(t) && DISTRICT_OUT(x, z)) continue;
-      if (ONROAD_DROP.has(t)) { const r = roadUnder(city, x, z); if (r && r.d < r.hw + 0.1) continue; }
+      if (ONROAD_DROP.has(t)) { const r = roadUnder(city, x, z); if (r && r.d < r.hw + (t === INF.BOLLARD ? 0.35 : 0.1)) continue; }
       keep.push(ip[i], ip[i + 1], ip[i + 2], ip[i + 3]);
     }
     st.ip = [ip.length / 4, keep.length / 4]; PDATA.ip = ip instanceof Int16Array ? new Int16Array(keep) : keep;

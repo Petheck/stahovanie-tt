@@ -9,7 +9,7 @@ function makeCtrl() {
     pitch: 0, roll: 0, bank: 0, yaw: 0, thrUp: false, thrDown: false, collective: null, freelook: false };
 }
 
-const AIR_WEAPONS=['Guľomet','Navádzaná raketa','Neriadená raketa'];
+const AIR_WEAPONS=['Guľomet','Riadené strely','Neriadené strely'];
 const TANK_WEAPONS=['Guľomet','Kanón'];
 
 class Vehicle {
@@ -17,6 +17,7 @@ class Vehicle {
     const n=this.weapons.length;
     this.weaponIndex=((this.weaponIndex+steps)%n+n)%n;
     if(this.resetLock)this.resetLock();
+    this.weaponShownAt=game.time; // názov zbrane sa na 1 s ukáže pri zameriavači
     game.audio.click();
   }
   get weaponLabel(){return this.weapons[this.weaponIndex];}
