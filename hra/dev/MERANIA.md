@@ -1,5 +1,41 @@
 # Meranie jazdy v Pieščanoch
 
+## Verzia 01 · Karoséria, obrubníky a dojazd
+
+Kontrolný beh na de0085e a opakovanie s novým správaním áut v Chromiu. Test road-contact.js používa všetkých deväť modelov v samostatnom fyzikálnom svete s rovnakými kontaktmi, gravitáciou a krokom 1/60 s. Výšky prekážok sú zvolené pre test. Bežný chodník v hre je 8 cm nad vizuálnym asfaltom, vozovka je o niekoľko centimetrov vyššie než fyzikálna rovina. Ostrovčeky stanice majú 15 cm.
+
+| Skúška | Pred | Po |
+|---|---:|---:|
+| Prejazd cez 12,5 cm hranu, 43,2 km/h s plynom | 0/9 | 9/9 |
+| Prejazd cez 15 cm hranu, 79,2 km/h s plynom | 2/9 | 9/9 |
+| Najvyššie nadvihnutie stredu auta pri náraze do 55 cm prekážky pri 100,8 km/h | 1,804 m | 0,015 m |
+| Maximálny náklon pri rovnakom náraze | 37,1° | 1,1° |
+| Rýchlosť po 5 s bez plynu z 50 km/h | 44,04–44,39 km/h | 32,64–32,90 km/h |
+| Po 10 s | 38,58–39,17 km/h | 17,76–18,08 km/h |
+| Po 20 s | 28,92–29,78 km/h | 0 km/h |
+
+Pri náraze do stojaceho auta v rýchlosti 115,2 km/h sa stred vozidiel nadvihol najviac o 1 mm. Pri teste 55 cm prekážky v rýchlosti 162 km/h zostalo všetkých deväť áut pred prekážkou. Pri skúške áut sa sleduje aj kontakt kolies s povrchom. Pri stanici dva zvislé lúče overujú šikmý ostrovček pri pergole. Prvý zasiahne dlažbu a druhý nad voľnou vozovkou minie jej pôdorys. Test crash.js kontroluje pád a zhasnutie lampy, zvalenie značky, zachovanie laku, geometrie a zdravia auta a neprítomnosť otrasu kamery pri náraze.
+
+### Trasa Stanica – Letisko
+
+[Google Maps](https://www.google.com/maps/dir/?api=1&origin=48.595705,17.816994&destination=48.618212,17.831487&travelmode=driving) pri kontrole ukázali 3,7 km cez Žilinskú/61. Herná GPS medzi štartom a bránou počíta 3 791 m. Koncové body a vedenie trás sa môžu líšiť. Street View pri kontrole nesprístupnil panorámy. Na orientačné porovnanie slúžili [zábery stanice](../referencie/stanica/) a [fotografia civilného terminálu](https://commons.wikimedia.org/wiki/File:Terminal_Pie%C5%A1%C5%A5any.jpg). Z fotografií sa neurčovala výška obrubníkov.
+
+Pri zapnutom DISTRICT sa auto posúva po bodoch GPS pri 45 m/s a test zaznamenáva kontakty karosérie so stromami a obrubníkmi. Ide o kontrolu priechodnosti stredu trasy. Nenahrádza jazdu v každom jazdnom pruhu.
+
+```sh
+# V hra/dev s nastavenými CHROMIUM a GAME_URL
+node test/road-contact.js
+FIXED_PARKING=1 node test/crash.js
+FIXED_PARKING=1 DISTRICT=1 LEGS=2 node test/city-route.js
+```
+
+Na zostave 650745e s aktualizovaným letiskom kontrola oboma smermi prešla bez kontaktu karosérie s kmeňom alebo obrubníkom za 2 × 5 055 krokov. V oblasti verzie 01 sa pri zostavení scény presunulo 174 stromov z vozovky alebo jej okraja na voľné miesta pozdĺž ulíc. Polohy sú odvodené z geometrie ciest, nejde o geodeticky overené polohy stromov. Zdrojové mapové dáta zostali zachované.
+
+| Pred úpravou | Po úprave |
+|---|---|
+| ![Kmene na vozovke](merania/zilinska-pred.jpg) | ![Uvoľnená cesta](merania/zilinska-po.jpg) |
+
+
 ## Optimalizácia enginu z e4c29bd na 663a351
 
 [Technické zmeny, rozhodnutia v 15 oblastiach a príkazy na zopakovanie](OPTIMALIZACIA.md)
