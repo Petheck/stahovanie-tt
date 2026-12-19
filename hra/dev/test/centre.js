@@ -72,7 +72,7 @@ process.env.INIT=`localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
         counts:g.infra.counts,landmarks:plan.walls.filter(w=>w.landmark).map(w=>w.landmark),stats,signs:g.infra.signCount,assigned:plan.assigned.size,gl:g.renderer.getContext().getError()};
     });
     console.log(stats);
-    assert.deepEqual(stats.destinations,['Letecká základňa · brána','Hangáre · Sokol','Heliport · Byvol']);
+    assert.deepEqual(stats.destinations,['VOJENSKÁ ZÁKLADŇA PIEŠČANY · brána','Hangáre · Sokol','Heliport · Byvol']);
     for(const k of [0,8,13,24,26,28,30,32,33,34])assert.ok(stats.mall.includes(k));
     assert.equal(stats.profile,profile);
     assert.ok(stats.arcade.length>159 && stats.arcade.pillars>=32 && stats.arcade.shops.length>=3);

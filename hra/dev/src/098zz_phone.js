@@ -12,7 +12,7 @@ class CityPhone {
       {label:'Autobusová stanica',x:-3372,z:-145},
       {label:'Jánošíkova',x:-2105,z:379},
       {label:'Kláštorská',x:-2476,z:612},
-      {label:'Letecká základňa · brána',x:GATE_W.x-36,z:GATE_W.z-11},
+      {label:AIRFIELD_NAME+' · brána',x:GATE_W.x-36,z:GATE_W.z-11},
       {label:'Hangáre · Sokol',x:-180,z:-64},{label:'Heliport · Byvol',x:250,z:-65}
     ];
     this.jobs=[

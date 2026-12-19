@@ -1,6 +1,6 @@
 // Prvá oblasť Pieščan. +x je sever pozdĺž dráhy, +z východ.
 // Obrys podľa náčrtu cez Staničnú, koľajisko, Jánošíkovu a Žilinskú.
-// Sever mimo záberu uzatvára prístupová cesta a areál Kobalt.
+// Sever mimo záberu uzatvára prístupová cesta a areál Pieščany.
 const PLAY_BORDER = [
   [-3530,-373],[-3410,-333],[-3170,-253],[-2990,-204],[-2840,-173],
   [-2640,-155],[-2300,-155],[-1890,-170],[-1710,-154],[-1530,-115],

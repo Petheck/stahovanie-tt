@@ -460,7 +460,7 @@ Game.prototype.enforceBorder = function (dt) {
     this.streetT = 0.5;
     const ax = this.world.absX(this.focusPos.x), az = this.world.absZ(this.focusPos.z);
     const inBase = ax > BASE.minX && ax < BASE.maxX && az > BASE.minZ && az < BASE.maxZ;
-    const name = inBase ? 'Letecká základňa Kobalt' : this.city.streetAt(ax, az);
+    const name = inBase ? AIRFIELD_NAME : this.city.streetAt(ax, az);
     const el = document.getElementById('street');
     if (el && el.textContent !== name) el.textContent = name;
   }
@@ -791,7 +791,7 @@ class BigMap {
       this.cx += x0 - x1; this.cz += z0 - z1; this.draw();
     }, { passive: false });
     document.getElementById('mapClose').onclick = () => game.toggleMap(false);
-    document.getElementById('mapBase').onclick = () => { game.setWaypoint(-180, -64, 'Kobalt · hangáre'); this.draw(); };
+    document.getElementById('mapBase').onclick = () => { game.setWaypoint(-180, -64, AIRFIELD_NAME+' · hangáre'); this.draw(); };
     document.getElementById('mapStation').onclick = () => {game.setWaypoint(-3481,-170,'Železničná stanica');this.draw();};
     document.getElementById('mapOverview').onclick = () => this.overview();
     document.getElementById('mapClear').onclick = () => { game.clearWaypoint(); this.draw(); };
@@ -871,7 +871,7 @@ class BigMap {
       g.beginPath();g.arc(px,py,3,0,Math.PI*2);g.stroke();g.fill();
       g.strokeText(name,px+side*9,py+4);g.fillText(name,px+side*9,py+4);
     };
-    label(460,45,'KOBALT');
+    label(460,45,AIRFIELD_NAME);
     label(-3406,-220,'STANICA',-1);
     if(s>.4){
       label(-800,330,'Vrátnica');label(310,-85,'Heliport');

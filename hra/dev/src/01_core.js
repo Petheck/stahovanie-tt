@@ -30,6 +30,7 @@ const RUNWAY = { z: -250, x0: -700, x1: 700, w: 45 };
 const FLIGHT_LINE = [[-260, -10], [-180, -10], [-100, -10], [-650, -78]];
 const BASE_CEILING = 120; // ochranné pásmo nízkych preletov, m nad rovnou plochou letiska
 // brána na západnom plote – tam, kde do letiska Piešťany v skutočnosti ústi prístupová cesta od Žilinskej cesty
+const AIRFIELD_NAME = 'VOJENSKÁ ZÁKLADŇA PIEŠČANY';
 const GATE_W = { x: BASE.minX, z: 330 };
 const GATE_RY = -Math.PI / 2; // otočenie zostavy brány (pôvodne navrhnutej pre južný plot)
 // a = posun pozdĺž plotu, o = smerom von zo základne → absolútne [x, z]

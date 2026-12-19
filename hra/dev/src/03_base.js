@@ -39,7 +39,7 @@ class Base {
     this._mtx = new THREE.Matrix4();
     // odvodené materiály
     MAT.hangarRoof = MAT.corrugated.clone(); MAT.hangarRoof.side = THREE.DoubleSide;
-    MAT.hangarDoor = MAT.corrugated.clone(); MAT.hangarDoor.color = new THREE.Color(0x7d8a80);
+    MAT.hangarDoor = MAT.corrugated.clone(); MAT.hangarDoor.color = new THREE.Color(0xc9bd9e);
     MAT.concreteS = MAT.concrete.clone(); MAT.concreteS.polygonOffset = true; MAT.concreteS.polygonOffsetFactor = -1; MAT.concreteS.polygonOffsetUnits = -1;
     MAT.asphaltS = MAT.asphalt.clone(); MAT.asphaltS.polygonOffset = true; MAT.asphaltS.polygonOffsetFactor = -1; MAT.asphaltS.polygonOffsetUnits = -1;
     MAT.contRed = new THREE.MeshStandardMaterial({ map: TEX.corrugated, color: 0xb4503a, roughness: 0.7, metalness: 0.3, flatShading: true });
@@ -103,6 +103,7 @@ class Base {
     this.buildDefenses();
     this.buildLights();
     this.buildAirfield();
+    this.buildFlightCampus();
     this.buildFlags();
     this.buildExtras();
     this.buildProps();
@@ -308,54 +309,6 @@ class Base {
     this.barrierCenter=P(0,-5.25);
     this.group.add(this.barrier);
     this.barrierAngle=0;
-  }
-  buildHangar(cx, cz) {
-    const W = 56, D = 60, wallH = 3, R = W / 2, ky = 0.55;
-    const z0 = cz - D / 2, z1 = cz + D / 2;
-    // oblúková strecha: pol-valec pozdĺž osi Z
-    const roof = new THREE.CylinderGeometry(R, R, D, 20, 1, true, -Math.PI / 2, Math.PI);
-    roof.rotateX(-Math.PI / 2); roof.scale(1, ky, 1);
-    {
-      const uv = roof.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.PI * R / 8 * 0.8, uv.getY(i) * D / 8);
-    }
-    this.add(roof, MAT.hangarRoof, cx, wallH, cz, 0, 0, 0);
-    // bočné steny
-    for (const s of [-1, 1]) this.add(boxGeo(0.6, wallH, D), MAT.corrugated, cx + s * (R - 0.3), wallH / 2, cz);
-    // čelá – tvar s otvorom (vyťahovaný)
-    const facade = (hole) => {
-      const sh = new THREE.Shape();
-      sh.moveTo(-R, 0); sh.lineTo(R, 0); sh.lineTo(R, wallH);
-      for (let i = 1; i <= 24; i++) { const a = i / 24 * Math.PI; sh.lineTo(Math.cos(a) * R, wallH + Math.sin(a) * R * ky); }
-      sh.lineTo(-R, 0);
-      if (hole) { const hp = new THREE.Path(); hp.moveTo(-23, 0.01); hp.lineTo(-23, 12); hp.lineTo(23, 12); hp.lineTo(23, 0.01); hp.lineTo(-23, 0.01); sh.holes.push(hp); }
-      const g = new THREE.ExtrudeGeometry(sh, { depth: 0.6, bevelEnabled: false, curveSegments: 4 });
-      const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 8, uv.getY(i) / 8);
-      return g;
-    };
-    this.add(facade(false), MAT.corrugated, cx, 0, z1 - 0.6);
-    this.add(facade(true), MAT.corrugated, cx, 0, z0);
-    {
-      // otvorené vráta odsunuté do strán
-      for (const s of [-1, 1]) for (let i = 0; i < 2; i++) this.add(boxGeo(11.4, 11.9, 0.4), MAT.hangarDoor, cx + s * (R + 5 - i * 0.1), 6, z0 - 0.5 - i * 0.5);
-      for (const s of [-1, 1]) this.collider(cx + s * (R + 5), 6, z0 - 0.75, 11.5, 12, 1.2);
-      // náradie
-      this.add(boxGeo(3, 1.5, 1.2), MAT.red, cx - 22, 0.75, cz + 20);
-      this.add(boxGeo(2, 1.0, 4), MAT.yellow, cx + 21, 0.5, cz + 18);
-      this.collider(cx - 22, 0.75, cz + 20, 3, 1.5, 1.2); this.collider(cx + 21, 0.5, cz + 18, 2, 1, 4);
-    }
-    // kolízie: bočné steny, zadná stena, oblúk z dosiek, nadpražie
-    for (const s of [-1, 1]) this.collider(cx + s * (R - 0.3), wallH / 2, cz, 1, wallH, D);
-    this.collider(cx, 9, z1 - 0.3, W, 18, 1);
-    const N = 12;
-    for (let i = 0; i < N; i++) {
-      const a0 = i / N * Math.PI, a1 = (i + 1) / N * Math.PI;
-      const x0 = Math.cos(a0) * R, y0 = wallH + Math.sin(a0) * R * ky, x1 = Math.cos(a1) * R, y1 = wallH + Math.sin(a1) * R * ky;
-      const len = Math.hypot(x1 - x0, y1 - y0);
-      this.collider(cx + (x0 + x1) / 2, (y0 + y1) / 2, cz, len + 0.4, 0.8, D, 0, 0, Math.atan2(y1 - y0, x1 - x0));
-    }
-    this.collider(cx, 15.5, z0 + 0.3, 46, 7, 1);
-    for (const s of [-1, 1]) this.collider(cx + s * 25.5, 6, z0 + 0.3, 5, 12, 1);
-    this.mapRect('hangar', cx, cz, W, D);
   }
   buildHangars() {
     for (const [x,z] of FLIGHT_LINE) this.buildHangar(x,z);

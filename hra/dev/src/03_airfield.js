@@ -1,4 +1,4 @@
-// Kobalt. Služobný okruh vedie pred hangármi, cez spojky a po hlavnej ceste.
+// VERZIA 01. Služobný okruh vedie pred hangármi, cez spojky a po hlavnej ceste.
 // Trasu používajú GPS aj policajné hliadky. Body sú vždy v absolútnych metroch.
 function airfieldRoute(x,z,tx,tz) {
   function leg(a,b) {
@@ -27,12 +27,12 @@ function airfieldRoute(x,z,tx,tz) {
 
 // Jeden atlas pre smerové tabule, označenia stojísk a šrafovanie dverí.
 function airfieldAtlas() {
-  const signs = ['LETECKÁ ZÁKLADŇA   /   KOBALT','VOJENSKÝ PRIESTOR   •   VSTUP ZAKÁZANÝ',
+  const signs = [AIRFIELD_NAME,'VOJENSKÝ PRIESTOR   •   VSTUP ZAKÁZANÝ',
     'A1   /   SOKOL','A2   /   SOKOL','A3   /   SOKOL','A4   /   POHOTOVOSŤ',
     'H1   /   BYVOL','H2   /   OSA','H3   /   BYVOL','01 – 19','TWR   •   118.70',
     'TECHNICKÁ SLUŽBA','VELITEĽSTVO','PALIVO   /   JET A–1','VÝDAJ NÁKLADU','HANGÁRE   ↑',
     '←   LETOVÁ PLOCHA','←   H1 – H3','KONTROLA   •   30','B1   /   B2','B3   /   B4',
-    'VÝJAZD   →','POZOR   •   ROTORY','SEKTOR   07','NO STEP','', '01   →', '←   19','PIEŠČANY    /    KOBALT','VSTUP   01','VÝJAZD','VRÁTNICA'];
+    'VÝJAZD   →','POZOR   •   ROTORY','SEKTOR   07','NO STEP','', '01   →', '←   19',AIRFIELD_NAME,'VSTUP   01','VÝJAZD','VRÁTNICA'];
   const map = canvasTex(2048,(g,w,h)=>{
     let seed = 716;
     const rnd = () => (seed = Math.imul(1664525,seed)+1013904223 >>> 0) / 4294967296;
@@ -67,7 +67,7 @@ function airfieldAtlas() {
 // Pôvodný fotomateriál ostáva v mierke. Škáry, škvrny a stopy pneumatík sú viazané
 // na polohu v areáli, takže sa s posunom počiatku sveta neposúvajú po povrchu.
 function airfieldPavement(mat,slabs) {
-  mat.customProgramCacheKey = () => 'kobalt-pavement-' + slabs;
+  mat.customProgramCacheKey = () => 'v01-pavement-' + slabs;
   mat.onBeforeCompile = shader => {
     shader.vertexShader = 'varying vec2 vApron;\n' + shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n vApron=position.xz;');
@@ -169,10 +169,10 @@ Base.prototype.buildAirfield = function () {
   board(16,-524,69,-PI/2); board(17,158,69,-PI/2); board(21,-696,319,0);
   for (let i=0;i<8;i++) mark(-765+i,330,.42,11,M.paintLine);
 
-  // Nosné oblúky, koľajnice, pracovné zóny, údržbové stojany a vetranie.
+  // Nosníky, koľajnice, pracovné zóny, údržbové stojany a vetranie.
   FLIGHT_LINE.forEach(([x,z],i)=>{
     const front=z-30;
-    plate(2+i,x,14.46,front-.09,17,2.95);
+    plate(2+i,x,14.46,front-.42,17,2.95);
     detail(M.metalDark,x,12.15,front-.35,53,.28,.66);
     detail(M.metalDark,x,16.28,front-.33,18,.18,.75);
     detail(M.lightWhite,x,16.13,front-.56,16,.07,.17);
@@ -213,15 +213,6 @@ Base.prototype.buildAirfield = function () {
       detail(M.metalDark,x+side*33,6,front-1.26,11.42,.85,.16);
       for(let j=0;j<6;j++) detail(M.glassDark,x+side*(28.35+j*1.85),6,front-1.36,1.64,.68,.12);
     }
-    for(let j=0;j<8;j++){
-      const dz=z-28+j*8;
-      for(let k=0;k<20;k++){
-        const a=PI*(k+.5)/20;
-        const dx=27.55*Math.cos(a), dy=14.96*Math.sin(a);
-        const len=2*Math.sin(PI/40)*Math.hypot(27.55*Math.sin(a),14.96*Math.cos(a));
-        this.add(boxGeo(len+.06,.35,.32),M.metalDark,x+dx,3+dy,dz,0,0,Math.atan2(14.96*Math.cos(a),-27.55*Math.sin(a)));
-      }
-    }
     detail(M.metalDark,x,3,z+29.3,7,6,.33);
     for(let n=0;n<11;n++) detail(M.hangarDoor,x,.31+n*.52,z+29.08,6.74,.47,.12);
     detail(M.lightGreen,x,6.27,z+29,.8,.19,.16);
@@ -229,6 +220,10 @@ Base.prototype.buildAirfield = function () {
       detail(M.lightBlue,x+s*11,.095,front-5-k*(front+146)/6,.22,.11,.21);
   });
 
+  for(const [x,code] of [[490,11],[607,14]]){
+    plate(code,x,18.55,-60.45,25,2.25);
+    for(const side of [-1,1])plate(25,x+side*36,1.3,-60.55,5,.9);
+  }
   // Rolovanie, prahy a dotyková zóna. Všetky tabule sú mimo pásu krídel.
   for(const x of [-650,-260,-180,-100,250,650]) {
     board(9,x-16,-211,0,4,.93,.8);
