@@ -34,6 +34,7 @@ bash build.sh
 
 Po načítaní klikni na **VSTÚPIŤ DO HRY**. Klávesom **P** otvoríš mobil. Hra sa pozastaví a môžeš klikať myšou. Ďalšie stlačenie **P** alebo Esc ho zavrie.
 
+- **Teleportácia** ťa presunie pred Prior, hlavnú železničnú stanicu alebo bránu vojenskej základne. Ak sedíš vo vozidle, presunie sa iba postava.
 - **Zákazky** ponúkajú dve kuriérske trasy a jazdu taxíkom. V cieli zastav na 1,2 sekundy do 19 m od bodu. Taxi vyžaduje auto pri oboch zastaveniach. Nástup cestujúcej znázorňuje text.
 - **Navigácia** ponúka päť miest a otvorenie veľkej mapy. Aktuálnu trasu zákazky obnovíš cez položku Pokračovať.
 - **Obchod a servis** umožňujú doplniť zdravie a odolnosť alebo zmeniť lak odstaveného Orionu. Servis obnoví odolnosť po zásahoch.

@@ -14,6 +14,13 @@ class CityPhone {
       {label:AIRFIELD_NAME+' · brána',x:GATE_ABS.x,z:GATE_ABS.z},
       FIELD_GOALS.jet,FIELD_GOALS.heli,FIELD_GOALS.tanks,FIELD_GOALS.cargo
     ];
+    // Absolútne súradnice pred vstupmi, nezávislé od posunu počiatku sveta.
+    const station=stnFrame(STN_DEF.A);
+    this.destinations=[
+      {label:'Prior',pos:PRIOR.world(-5,17.5),yaw:Math.PI/2+PRIOR.ang},
+      {label:'Hlavná stanica',pos:station.W(27,24),yaw:station.ang},
+      {label:'Vojenská základňa',pos:gateXY(9,16),yaw:-Math.PI/2}
+    ];
     this.station=0;
     try {
       const data=JSON.parse(localStorage.getItem(CITY_SAVE));
@@ -57,8 +64,11 @@ class CityPhone {
     const button=(key,title,detail='',disabled=false)=>'<button data-action="'+key+'" '+(disabled?'disabled':'')+'>'+title+'<b>'+detail+'</b></button>';
     let body='';
     if(section==='home'){
-      body='<h2>Pieščany</h2><p>Navigácia, rádio a mapa.</p>';
-      body+=button('places','Navigácia','Miesta')+button('radio','Autorádio',['Vypnuté','Váh FM','Pulz 92'][this.station])+button('map','Mapa mesta','›');
+      body='<h2>Pieščany</h2><p>Kam chceš ísť?</p>';
+      body+=button('teleport','Teleportácia','›')+button('places','Navigácia','Miesta')+button('radio','Autorádio',['Vypnuté','Váh FM','Pulz 92'][this.station])+button('map','Mapa mesta','›');
+    }else if(section==='teleport'){
+      body='<h2>Teleportácia</h2><p>'+(this.g.player.inVehicle?'Presunieš sa bez vozidla.':'Vyber miesto príchodu.')+'</p>';
+      this.destinations.forEach((d,i)=>{body+=button('travel'+i,d.label,'›');});
     }else if(section==='places'){
       body='<h2>Navigácia</h2><p>Vyber cieľ pre minimapu.</p>';
       this.places.forEach((place,i)=>{if(place)body+=button('place'+i,place.label,'›');});
@@ -69,12 +79,30 @@ class CityPhone {
   }
   choose(key){
     const g=this.g;
-    if(['home','places'].includes(key))return this.render(key);
+    if(['home','places','teleport'].includes(key))return this.render(key);
     if(key==='radio'){this.station=(this.station+1)%3;return this.render();}
     if(key==='map'||key==='close')return this.close(key==='map');
+    if(key.startsWith('travel'))return this.teleport(this.destinations[Number(key.slice(6))]);
     if(key.startsWith('place')){
       const p=this.places[Number(key.slice(5))];g.setWaypoint(p.x,p.z,p.label);return this.close();
     }
+  }
+  teleport(destination){
+    const g=this.g,p=g.player,b=p.body;
+    if(!destination || p.dead || g.overlay!=='phone')return;
+    const {pos:[x,z],yaw,label}=destination;
+    if(p.inVehicle)g.exitVehicle(false);
+    p.setChute(false);
+    p.lastVy=0;p.grounded=false;p.groundBody=null;
+    b.position.set(g.world.localX(x),1.05,g.world.localZ(z));
+    b.velocity.setZero();b.angularVelocity.setZero();
+    b.aabbNeedsUpdate=true;b.wakeUp();
+    p.prevPos.copy(b.position);p.renderPos.copy(b.position);
+    g.focusPos.copy(p.renderPos);
+    p.camYaw=p.yaw=g.cameraRig.yaw=yaw;
+    g.cameraRig.pitch=0;
+    this.close();
+    g.hud.message(label,2);
   }
   radio(dt){
     if(!this.station || this.g.player.inVehicle?.type!=='car')return;
