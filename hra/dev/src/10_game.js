@@ -898,6 +898,7 @@ class Game {
     return best;
   }
   enterVehicle(v) {
+    v.mpRide=MP.ride=(MP.ride|0)+1;
     const p = this.player;
     if (v.traffic) v.traffic.detach();
     if (v===this.phone?.personal && this.waypoint?.label==='Moje auto'){

@@ -1,0 +1,138 @@
+// Spoločná simulácia miestnosti pre Node aj Cloudflare. Pozície sú absolútne.
+import { mpHull } from '../dev/src/098r_bounds.mjs';
+
+const dot = (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const sub = (a,b) => [a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const mul = (a,k) => [a[0]*k,a[1]*k,a[2]*k];
+const cross = (a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const zero = [0,0,0];
+const valid = a => Array.isArray(a) && a.length===3 && a.every(Number.isFinite);
+function axes(q){
+  const len=Math.hypot(...q)||1;
+  const [x,y,z,w]=q.map(n=>n/len);
+  return [[1-2*(y*y+z*z),2*(x*y+w*z),2*(x*z-w*y)],
+    [2*(x*y-w*z),1-2*(x*x+z*z),2*(y*z+w*x)],
+    [2*(x*z+w*y),2*(y*z-w*x),1-2*(x*x+y*y)]];
+}
+function radius(box,axis){
+  let r=0;
+  for(let i=0;i<3;i++)r+=Math.abs(dot(box.axes[i],axis))*box.size[i];
+  return r;
+}
+// Spojitý SAT medzi dvoma snímkami. Zachytí aj prejazd cez celé vozidlo.
+function contact(a,b,travel,ground){
+  const delta=sub(b.center,a.center), directions=[...a.axes,...b.axes];
+  for(const x of a.axes)for(const y of b.axes)directions.push(cross(x,y));
+  let enter=-Infinity,exit=1,normal,depth=Infinity,closest;
+  for(const axis of directions){
+    const len=Math.hypot(...axis);
+    if(len<1e-6)continue;
+    const n=mul(axis,1/len),r=radius(a,n)+radius(b,n);
+    const end=dot(delta,n), speed=dot(travel,n), start=end-speed;
+    if(Math.abs(speed)<1e-6){
+      if(Math.abs(start)>r)return;
+    }else{
+      const t=-start/speed, span=r/Math.abs(speed);
+      if(t-span>enter){enter=t-span;normal=mul(n,-Math.sign(speed));}
+      exit=Math.min(exit,t+span);
+      if(exit<Math.max(enter,0))return;
+    }
+    if((!ground||Math.abs(n[1])<.6)&&r-Math.abs(end)<depth){
+      depth=r-Math.abs(end);closest=mul(n,Math.sign(end)||1);
+    }
+  }
+  if(enter<0){if(depth<=0)return;normal=closest;}
+  if(!normal)return;
+  if(ground){
+    const l=Math.hypot(normal[0],normal[2]);
+    if(l<.5)return;
+    normal=[normal[0]/l,0,normal[2]/l];
+  }
+  return {normal,time:Math.max(0,enter),depth:Math.max(0,radius(a,normal)+radius(b,normal)-dot(delta,normal))};
+}
+function send(ws,msg){
+  try{if(ws.readyState===1)ws.send(JSON.stringify(msg));}catch{}
+}
+
+export function recordMotion(peer,data){
+  const v=peer.current?.v;
+  if(!v){peer.previous=null;return;}
+  v.ride=data.v.ride|0;
+  const u=data.v.vel;
+  peer.velocity=valid(u)&&Math.hypot(...u)<=(v.t==='car'?130:500)?u:zero;
+}
+
+function sample(ws,peer,now){
+  const {p,v}=peer.current,prev=peer.previous,hull=mpHull(v);
+  const basis=axes(v.q);
+  const boxes=hull.boxes.map(size=>({axes:basis,size,center:p.map((x,i)=>x+basis[1][i]*size[3]+basis[2][i]*size[4])}));
+  peer.previous={p,ride:v.ride,type:v.t};
+  let travel=prev&&prev.ride===v.ride&&prev.type===v.t?sub(p,prev.p):zero;
+  if(Math.hypot(...travel)>(v.t==='car'?25:90))travel=zero;
+  const vel=now-peer.last<300?peer.velocity||zero:zero;
+  return {ws,peer,p,v,boxes,travel,vel,mass:hull.mass,ground:v.t==='car'||v.t==='tank'};
+}
+
+export function collisions(entries,now=Date.now()){
+  const cars=[];
+  for(const [ws,peer] of entries){
+    if(peer.current?.v&&!peer.current.dd&&ws.readyState===1)cars.push(sample(ws,peer,now));
+    else peer.previous=null;
+  }
+  for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){
+    const a=cars[i],b=cars[j];
+    if(a.peer.crashUntil>now||b.peer.crashUntil>now)continue;
+    const range=a.ground&&b.ground?10:18;
+    if(a.p.some((x,k)=>Math.abs(x-b.p[k])>range+Math.abs(a.travel[k]-b.travel[k])))continue;
+    const travel=sub(b.travel,a.travel);
+    let hit;
+    for(const x of a.boxes)for(const y of b.boxes){
+      const h=contact(x,y,travel,a.ground&&b.ground);
+      if(h&&(!hit||h.time<hit.time||h.time===hit.time&&h.depth>hit.depth))hit=h;
+    }
+    if(!hit)continue;
+    const n=hit.normal,closing=dot(sub(a.vel,b.vel),n);
+    if(closing<0||closing<.2&&hit.depth<.03)continue;
+    // Výbuch vyžaduje aj skutočný pohyb k sebe, nestačí nahlásená rýchlosť.
+    const blast=closing>=32 && -dot(travel,n)>.5;
+    for(const [self,other,sign] of [[a,b,-1],[b,a,1]]){
+      const share=other.mass/(a.mass+b.mass);
+      self.peer.crashUntil=now+(blast?1500:150);
+      send(self.ws,{impact:{ride:self.v.ride,blast,n:mul(n,sign),
+        speed:sign*dot(self.vel,n)+1.08*closing*share,
+        shift:Math.min(3,(hit.depth+.04)*share)}});
+    }
+    if(blast)for(const [ws,p] of entries){
+      if(ws!==a.ws&&ws!==b.ws&&p.current&&Math.hypot(...sub(p.current.p,a.p))<500)
+        send(ws,{blast:[a.p,b.p]});
+    }
+  }
+}
+
+const weapons=new Map([['rifle',[28,75,400]],['pistol',[34,125,400]],['knife',[34,450,2.6]],['fist',[14,330,2.6]]]);
+// Hlásenie neobsahuje poškodenie. Server overí cieľ, dosah a kadenciu.
+// Geometria mesta a animované modely sú dostupné iba na klientovi.
+export function combat(ws,peer,data,entries,now=Date.now()){
+  if(!data?.strike)return false;
+  const h=data.strike, shooter=peer.current;
+  if(!shooter||shooter.dd||shooter.v||!valid(h.at)||typeof h.to!=='string'||now<peer.nextHit)return true;
+  const weapon=weapons.get(shooter.w);
+  if(!weapon||h.w!==shooter.w)return true;
+  const [damage,cooldown,range]=weapon;
+  if(Math.hypot(...sub(h.at,shooter.p))>range+1)return true;
+  for(const [target,other] of entries){
+    if(other.id!==h.to||target===ws)continue;
+    const victim=other.current;
+    if(!victim||victim.dd||!!victim.v!==!!h.veh||victim.v&&victim.v.ride!==h.ride)return true;
+    const offset=sub(h.at,victim.p);
+    const margin=Math.min(victim.v?12:2,victim.s*.24);
+    const size=!victim.v?1.15:victim.v.t==='car'?3:9;
+    if(Math.hypot(...offset)>size+margin)return true;
+    const head=!victim.v&&offset[1]>.55&&offset[1]<1.1&&range>3;
+    peer.nextHit=now+cooldown;
+    send(target,{wound:{from:peer.id,damage:Math.round(damage*(head?2.5:1)),ride:victim.v?.ride,veh:!!victim.v}});
+    send(ws,{confirmed:true,head});
+    return true;
+  }
+  return true;
+}

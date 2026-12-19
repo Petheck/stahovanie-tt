@@ -377,6 +377,7 @@ class Player extends Character {
     const ch = segCharacterHit(from, to, 'player', this);
     let target = hit ? hit.point.clone() : to.clone();
     if (ch && (!hit || ch.point.distanceTo(from) < hit.dist)) target = ch.point.clone();
+    target = mpTrace(from,target,400) || target;
     const muzzle = this.model.muzzle.getWorldPosition(new THREE.Vector3());
     // ak je bod za postavou (veľmi blízko), mier rovno od kamery
     const dir = target.sub(muzzle);

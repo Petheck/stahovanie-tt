@@ -1,3 +1,4 @@
+import { collisions, combat, recordMotion } from '../server/combat.js';
 // =====================================================================
 //  PIEŠČANY na Cloudflare Workers (bezplatný plán)
 //
@@ -77,7 +78,7 @@ function state(s) {
   let vehicle = null;
   if (vector(v?.q, 4)) {
     if (v.t === 'car') vehicle = car(v);
-    else if (['jet', 'heli', 'attack'].includes(v.t)) {
+    else if (['jet', 'heli', 'attack', 'tank'].includes(v.t)) {
       vehicle = { t: v.t, q: v.q, power: unit(v.power), gear: unit(v.gear) };
       if (v.t === 'heli' && vector(v.hook, 3) && Math.hypot(...v.hook) <= 26) {
         vehicle.hook = v.hook;
@@ -139,6 +140,7 @@ export class Mesto extends DurableObject {
     p.seen = now;
     if (msg === "pong") return;
     let data; try { data = JSON.parse(msg); } catch { ws.close(1007, 'chybné údaje'); return; }
+    if (combat(ws,p,data,this.live,now)) return;
     // chat: rozošle sa hneď všetkým (aj odosielateľovi), najviac jedna správa za 0,7 s
     if (data && typeof data.chat === 'string') {
       const t = cleanText(data.chat, 160); if (!t || now - (p.lastChat || 0) < 700) return; p.lastChat = now;
@@ -148,6 +150,7 @@ export class Mesto extends DurableObject {
     }
     if (now - p.last < 45) return; p.last = now;
     p.current = state(data);
+    recordMotion(p,data);
     if (p.current) p.current.n = p.name;
     p.json = p.current ? JSON.stringify({ peer: p.id, kind: 'viewer', presence: p.current }) : '';
     this.startTimer();
@@ -167,6 +170,7 @@ export class Mesto extends DurableObject {
         try { ws.close(4000, 'timeout'); } catch {}
       } else if (p.current) all.push(p);
     }
+    collisions(this.live,now);
     for (const [ws, me] of this.live) {
       let list = all;
       // len hráči v okolí (pri malom počte vidí každý každého)

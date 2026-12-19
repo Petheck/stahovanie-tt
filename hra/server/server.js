@@ -1,3 +1,4 @@
+import { collisions, combat, recordMotion } from '../server/combat.js';
 import {createServer} from 'node:http';
 import {readFileSync,createReadStream,existsSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
@@ -125,7 +126,7 @@ function state(s){
   let vehicle=null;
   if(vector(v?.q,4)){
     if(v.t==='car')vehicle=car(v);
-    else if(['jet','heli','attack'].includes(v.t)){
+    else if(['jet','heli','attack','tank'].includes(v.t)){
       vehicle={t:v.t,q:v.q,power:unit(v.power),gear:unit(v.gear)};
       if(v.t==='heli'&&vector(v.hook,3)&&Math.hypot(...v.hook)<=26){
         vehicle.hook=v.hook;
@@ -140,6 +141,7 @@ function state(s){
     dd:s.dd?1:0,hp:Math.max(0,Math.min(100,s.hp|0)),
     v:vehicle};
 }
+function members(){return Array.from(room.clients,ws=>[ws,ws]);}
 room.on('connection',ws=>{
   ws.id=randomUUID();ws.alive=true;ws.on('pong',()=>ws.alive=true);
   ws.on('error',()=>ws.terminate());
@@ -147,6 +149,7 @@ room.on('connection',ws=>{
   ws.on('message',(msg,binary)=>{
     if(binary||msg.length>4096)return;
     let data;try{data=JSON.parse(msg);}catch{ws.close(1007);return;}
+    if(data?.strike)return combat(ws,ws,data,members());
     // chat: rozošle sa hneď všetkým, najviac jedna správa za 0,7 s
     if(data&&typeof data.chat==='string'){
       const t=data.chat.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g,'').trim().slice(0,160);
@@ -158,10 +161,11 @@ room.on('connection',ws=>{
     }
     if(Date.now()-(ws.last||0)<45)return;
     ws.last=Date.now();
-    ws.current=state(data);if(ws.current&&ws.name)ws.current.n=ws.name;
+    ws.current=state(data);recordMotion(ws,data);if(ws.current&&ws.name)ws.current.n=ws.name;
   });
 });
 setInterval(()=>{
+  collisions(members());
   const players=[];
   for(const ws of room.clients)if(ws.readyState===1&&ws.current)players.push({peer:ws.id,kind:'viewer',presence:ws.current});
   const payload=JSON.stringify({players});

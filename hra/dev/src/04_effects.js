@@ -419,6 +419,7 @@ class Projectiles {
     p.owner = opts.owner || null;
     p.ownerBody = opts.ownerBody || null;
     p.ownerChar = opts.ownerChar || null;
+    p.mpWeapon = kind==='bullet' && p.ownerChar===game.player ? game.player.weapon.key : null;
     p.tracer = opts.tracer !== undefined ? opts.tracer : true;
     p.grav = opts.grav !== undefined ? opts.grav : (kind === 'bullet' ? 0.3 : 1);
     p.radius = opts.radius || 0; p.impulse = opts.impulse || 0; p.size = opts.size || 1;
@@ -457,7 +458,10 @@ class Projectiles {
       const hit = physRay(p.prev, p.pos, MASK_SHOT, p.ownerBody);
       const ch = segCharacterHit(p.prev, p.pos, p.team === 'neutral' ? null : p.team, p.ownerChar);
       let done = false;
-      if (ch && (!hit || ch.point.distanceTo(p.prev) < hit.dist)) {
+      // Použi skutočný úsek dráhy po rozptyle a gravitácii. Kryt zastaví strelu.
+      if (p.mpWeapon && mpTrace(p.prev,p.pos,Math.min(hit?.dist??Infinity,ch?ch.point.distanceTo(p.prev):Infinity),p.mpWeapon)) {
+        done = true;
+      } else if (ch && (!hit || ch.point.distanceTo(p.prev) < hit.dist)) {
         this._hitChar(p, ch); done = true;
       } else if (hit) {
         this._hitBody(p, hit); done = true;
