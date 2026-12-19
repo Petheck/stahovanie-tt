@@ -165,7 +165,21 @@ function fixRoadSigns(S, city) {
   const _ap = Game.prototype.applyPBR;
   Game.prototype.applyPBR = function (T) {
     const r = _ap.call(this, T); const M = this.city && this.city.mats, a = M && M.road, b = M && M.under;
-    if (a && b) { for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'envMap']) b[k] = a[k]; b.color.copy(a.color); if (a.normalScale) b.normalScale.copy(a.normalScale); b.roughness = a.roughness; b.needsUpdate = true; }
+    for (const [a, b] of [[M && M.road, M && M.under], [M && M.walk, M && M.walkFill]]) if (a && b) { for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'envMap']) b[k] = a[k]; b.color.copy(a.color); if (a.normalScale) b.normalScale.copy(a.normalScale); b.roughness = a.roughness; b.needsUpdate = true; }
     return r;
+  };
+}
+// maska trávy: vydláždené kliny (098s_roads.js, city.gapFill) bez trávy
+{
+  const _dm = CityGrass.prototype.drawMask;
+  CityGrass.prototype.drawMask = function (ax, az) {
+    _dm.call(this, ax, az);
+    const R = this.city && this.city.gapFill; if (!R || !R.length) return;
+    const c = this.ctx, W = 384, S = this.maskS || 192, k = W / S, x0 = ax - S / 2, z0 = az - S / 2; let any = false;
+    c.fillStyle = '#000';
+    for (let i = 0; i < R.length; i += 4) { if (R[i + 2] < x0 || R[i] > x0 + S || R[i + 3] < z0 || R[i + 1] > z0 + S) continue; c.fillRect((R[i] - x0) * k, (R[i + 1] - z0) * k, (R[i + 2] - R[i]) * k, (R[i + 3] - R[i + 1]) * k); any = true; }
+    if (!any) return;
+    const c2 = this.ctx2; c2.clearRect(0, 0, W, W); c2.filter = 'blur(1.3px)'; c2.drawImage(this.raw, 0, 0); c2.filter = 'none';
+    this.maskTex.needsUpdate = true;
   };
 }
