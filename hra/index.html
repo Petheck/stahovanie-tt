@@ -337,7 +337,7 @@
 <div id="hud" class="hidden">
   <div id="crosshair" style="display:none"></div>
   <div id="stars" class="shadowtxt"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
-  <div id="hint" class="shadowtxt">P · Mobil　 M · Mapa　 H · Ovládanie　 C · Chat　 Z · Mikrofón</div>
+  <div id="hint" class="shadowtxt">P · Mobil　 M · Mapa　 H · Ovládanie　 C · Chat　 Z · Mikrofón　 U/O · Pozvánka</div>
   <div id="dispatch"></div>
   <div id="godmode"><b>Smrteľný</b><span>N · nesmrteľnosť</span></div>
   <div id="chat"><div class="log" role="log" aria-live="polite"></div>
@@ -22376,8 +22376,8 @@ function vcRefresh() {
   E.toast.hidden = !inv;
   if (inv) {
     const left = Math.max(1, Math.ceil((inv.until - now) / 1000)), locked = game?.input?.locked;
-    E.toast.innerHTML = '<span class="ic">🎙</span><div><b>' + escHtml(inv.n) + '</b> ťa pozýva do hlasového hovoru<small>' + vcLeft(inv.until, left) + ' s · ' + (locked ? 'otvor mobil (P) alebo klikni po uvoľnení myši' : 'mikrofón sa zapne až po tvojom povolení') + '</small></div>'
-      + '<button data-vc="acc" data-id="' + escHtml(inv.id) + '">Prijať</button><button data-vc="dec" data-id="' + escHtml(inv.id) + '">Odmietnuť</button>';
+    E.toast.innerHTML = '<span class="ic">🎙</span><div><b>' + escHtml(inv.n) + '</b> ťa pozýva do hlasového hovoru<small>' + vcLeft(inv.until, left) + ' s · <b>U</b> prijať · <b>O</b> odmietnuť' + (locked ? '' : ' · mikrofón sa zapne až po tvojom povolení') + '</small></div>'
+      + '<button data-vc="acc" data-id="' + escHtml(inv.id) + '">Prijať · U</button><button data-vc="dec" data-id="' + escHtml(inv.id) + '">Odmietnuť · O</button>';
   }
   if ((VC.invites.size || VC.pending.size) && !VC.tick) VC.tick = setInterval(vcCountdown, 1000);
   // mobil: prekreslí sa len pri zmene stavu, posúvanie obrazovky ostane
@@ -22408,7 +22408,7 @@ function vcPhoneHtml() {
   h += '<p>' + (VC.call ? 'V hovore · ' + VC.members.length + ' / ' + VC_MAX : 'Nie si v hovore. Pozvi hráča a hovor sa vytvorí, keď prijme.') + '</p>';
   for (const inv of VC.invites.values()) {
     h += '<div class="vcInv"><span>🎙 <b>' + escHtml(inv.n) + '</b> ťa pozýva · ' + vcLeft(inv.until, Math.max(1, Math.ceil((inv.until - now) / 1000))) + ' s</span>'
-      + '<div>' + row('vc:acc:' + inv.id, 'Prijať', '', false, 'vcYes') + row('vc:dec:' + inv.id, 'Odmietnuť', '', false, 'vcNo') + '</div></div>';
+      + '<div>' + row('vc:acc:' + inv.id, 'Prijať · U', '', false, 'vcYes') + row('vc:dec:' + inv.id, 'Odmietnuť · O', '', false, 'vcNo') + '</div></div>';
   }
   if (VC.call) {
     const mic = VC.micOn && VC.stream;
@@ -22471,6 +22471,15 @@ function vcPhoneHtml() {
   // s čakajúcou pozvánkou sa mobil otvorí rovno v aplikácii Voice chat
   P.open = function () { _open.call(this); if (VC.invites.size) this.render('voice'); };
 }
+// U / O: prijatie / odmietnutie najnovšej pozvánky klávesom (aj s myšou zamknutou v hre alebo v mobile)
+window.addEventListener('keydown', (e) => {
+  if ((e.code !== 'KeyU' && e.code !== 'KeyO') || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !VC.invites.size || !game?.started) return;
+  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (game.overlay && game.overlay !== 'phone') return;
+  const inv = [...VC.invites.values()].pop();
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (e.code === 'KeyU') vcAccept(inv.id); else { vcDecline(inv.id); vcMsg('Pozvánka od ' + escHtml(inv.n) + ' odmietnutá', 2); }
+}, true);
 // Z: rýchle stlmenie mikrofónu (v stíhačke ostáva Z na klapky)
 window.addEventListener('keydown', (e) => {
   if (e.code !== 'KeyZ' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !VC.call || !game?.started) return;

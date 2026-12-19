@@ -47,7 +47,8 @@ Hosť má lokálny postup v prehliadači pod kľúčom `piescany.city/career/v1`
 
 ## Hlasový chat
 
-Mobil (**P**) → **Voice chat**: pozvi hráča online, pozvanému sa ukáže notifikácia **Prijať / Odmietnuť** (platí 30 s).
+Mobil (**P**) → **Voice chat**: pozvi hráča online, pozvanému sa ukáže notifikácia **Prijať / Odmietnuť** (platí 30 s) –
+prijať ju môže aj klávesom **U**, odmietnuť klávesom **O** (aj s myšou zamknutou v hre alebo v otvorenom mobile).
 Po prijatí vznikne súkromný skupinový hovor (najviac 8 hráčov), ďalších môže pozvať ktorýkoľvek člen. Hovor funguje
 bez ohľadu na vzdialenosť, vozidlo, teleport aj smrť. **Z** zapína a vypína mikrofón (v stíhačke ostáva Z na klapky).
 V mobile je pri každom členovi indikátor reči, stlmenie len pre seba a hlasitosť. Hlas ide priamo medzi hráčmi

@@ -95,7 +95,7 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
   len medzi členmi, odpojenie = odchod, posledný člen hovor ukončí. Klient `098zz_voice.js`: úplné prepojenie WebRTC (ponuku robí
   menšie id), Opus mono `usedtx=1;maxaveragebitrate=24000`, mikrofón s AEC/NS/AGC až po povolení, prehrávanie cez `<audio>`,
   indikátor reči analyzátorom 8×/s mimo herného cyklu. Mobil: aplikácia „Voice chat“ (`CityPhone.render('voice')`), notifikácia
-  `#vcToast`, ikonka `#vcHud`, Z = mikrofón (nie v stíhačke). ICE: STUN zadarmo, TURN len cez `TURN_URLS/TURN_USERNAME/TURN_CREDENTIAL`.
+  `#vcToast`, ikonka `#vcHud`, Z = mikrofón (nie v stíhačke), U/O = prijať/odmietnuť najnovšiu pozvánku (test `test/voice-keys.js`). ICE: STUN zadarmo, TURN len cez `TURN_URLS/TURN_USERNAME/TURN_CREDENTIAL`.
   Test `test/voice.js` (3 klienti, getStats), `server/voice.test.js`, blok v `worker/test.js`.
 - **Multiplayer HUD, mapa a chat (december 2026, `098r_multiplayer.js`).** Vľavo hore pod vysvetlivkami `#mplist`: ty + 9 najbližších
   (`MP_LIST_MAX`), zvyšok „+N ďalších · M mapa“; `#prompt`/`#dispatch` sa posúvajú o `--mpH`. Na veľkej mape (M) vpravo `#mapPlayers`:
