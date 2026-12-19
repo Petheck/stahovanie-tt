@@ -141,6 +141,10 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
   (`City.buildSimple`, bez okien, detailov, veží, AO a fasádnej stavebnice); vypnuté sú tam stromy, výsadba, záhrady a ploty, lampy,
   body infraštruktúry okrem elektrického vedenia, značky, tabule obchodov, doplnky centra (Aupark, Teplická, Winterova) a parkovanie áut.
   Cesty, koľaje, mosty, voda a zeleň ostávajú. Spawn je na autobusovej stanici (mení sa obsah `DISTRICT_SPAWN`, `098_border.js` ostáva).
+- **Cloudflare (december 2026)** – `hra/worker/index.js` + `wrangler.jsonc`: Worker vkladá do stránky údaje hráča (meta `city-room`,
+  len do prvého kúsku 13 MB stránky kvôli limitu CPU) a Durable Object `Mesto` drží účty (vlastná SQLite) a miestnosť `/room`
+  (100 spojení, každý dostáva najviac 60 najbližších hráčov do 900 m). Protokol je zhodný s `hra/server/server.js`, hra sa nemení.
+  Testy: `cd hra/worker && npm test`, celá hra `hra/dev/test/cloudflare-play.js`. Postup nasadenia a limity: `hra/NASADENIE.md`.
 - **Žilinská cesta podľa Street View (december 2026)** – `098zz_v01zilinska.js`: tabuľka `ZIL.fix` (farby, krytiny, opravené výšky a druhy
   budov, ktoré zábery vyvracajú, napr. 8425 a 3679), tabule podnikov v atlase `ZIL_SIGNS` (svietia), prístrešky Billa a Emaila, pylóny Lidl,
   Billa a Aquacentrum, múr a brána cintorína, pamätník s krížom. Ploty z mapových dát dostávajú typ podľa záberov cez `v01FenceType`

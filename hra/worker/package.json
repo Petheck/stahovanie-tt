@@ -1,0 +1,1 @@
+{"name":"piescany-worker","private":true,"type":"module","scripts":{"dev":"wrangler dev --config ../../wrangler.jsonc","test":"node --test test.js"},"devDependencies":{"wrangler":"^4.50.0","ws":"^8.23.3"}}

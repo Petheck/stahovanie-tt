@@ -45,6 +45,10 @@ Po načítaní klikni na **VSTÚPIŤ DO HRY**. Klávesom **P** otvoríš mobil. 
 
 Hosť má lokálny postup v prehliadači pod kľúčom `piescany.city/career/v1`. Ukladá sa zostatok, počet splnených zákaziek, rozpracovaná trasa a garáž. Poloha hráča a stav premávky sa pri načítaní obnovia na východiskové hodnoty.
 
+## Verejná hra na Cloudflare
+
+Najjednoduchšie je nasadiť hru aj so spoločným multiplayerom na Cloudflare Workers (bezplatný plán): pozri [NASADENIE.md](NASADENIE.md).
+
 ## Voliteľný server pre účty a spoločnú jazdu
 
 V priečinku `hra/server` použi Node.js 24 alebo novší.

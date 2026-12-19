@@ -1,7 +1,17 @@
-// Cloudflare Workers (projekt „piescany“): na web ide len hra z priečinka hra/
-// (index.html + tex/; čo sa nenahráva, určuje hra/.assetsignore). Web sťahovacej firmy vo vetve main sa nemení.
+// Cloudflare Workers (projekt „piescany“): hra z priečinka hra/ + spoločný multiplayer.
+// Worker (hra/worker/index.js) vkladá do stránky údaje hráča a obsluhuje účty a miestnosť /room,
+// Durable Object „Mesto“ drží účty (vlastná SQLite) a spojenia hráčov. Funguje na bezplatnom pláne.
+// Čo sa z hra/ nenahráva, určuje hra/.assetsignore. Web sťahovacej firmy vo vetve main sa nemení.
 {
   "name": "piescany",
+  "main": "hra/worker/index.js",
   "compatibility_date": "2025-12-01",
-  "assets": { "directory": "./hra" }
+  "assets": {
+    "directory": "./hra",
+    "binding": "ASSETS",
+    "run_worker_first": ["/", "/index.html", "/room", "/ucet", "/enter", "/login", "/register", "/logout", "/save"]
+  },
+  "durable_objects": { "bindings": [{ "name": "MESTO", "class_name": "Mesto" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Mesto"] }],
+  "observability": { "enabled": true }
 }
