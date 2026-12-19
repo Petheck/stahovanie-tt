@@ -18348,13 +18348,18 @@ City.prototype.buildRoadsGen = function* (group) {
   }
   // A. Hlinku pri AS má medzi ramenami šrafovaný asfalt. Vonkajšie
   // chodníky zostanú, vnútri nevznikne vyvýšený ostrov ani jeho kolízia.
-  const asFrame=stnFrame(STN_DEF.B);
+  const asFrame=stnFrame(STN_DEF.B), forkArms=new Set();
+  let stationRoad;
   for(const l of this.lines){
     const p=l.pts;
     if(l.cls!==5 || Math.abs(p[0]-asFrame.o[0])>45 || Math.abs(p[1]-asFrame.o[1])>105)continue;
     const [s,d]=asFrame.L(p[0],p[1]),[t,e]=asFrame.L(p[p.length-2],p[p.length-1]);
-    if(Math.hypot(s-8.7,d-53.3)<1 && Math.hypot(t-16.5,e-88)<1)l.walkSide=1;
-    if(Math.hypot(s-27.5,d-81.1)<1 && Math.hypot(t-11.8,e-53.8)<1)l.walkSide=1;
+    if((Math.hypot(s-8.7,d-53.3)<1 && Math.hypot(t-16.5,e-88)<1)||
+       (Math.hypot(s-27.5,d-81.1)<1 && Math.hypot(t-11.8,e-53.8)<1)){
+      l.walkSide=1;
+      forkArms.add(l);
+    }
+    if(Math.hypot(s-11.8,d-53.8)<1 && Math.hypot(t-34.1,e-54.1)<1)stationRoad=l;
   }
   this.mats.centre = streetFinish(new THREE.MeshStandardMaterial({roughness:.8}), 'centre');
   for (const L of this.lines) if (centreStreet(L)) L.apron = centreApron(L);
@@ -18726,6 +18731,8 @@ City.prototype.buildRoadsGen = function* (group) {
     void N0;
     // vodorovné značenie na KAŽDEJ ceste (nie v plochách križovatiek, nie na inej vozovke)
     if (!(L.flags & 4) && P.length >= 2 && (c.m === 'asphalt' || L.cls === 8 || L.cls === 9)) {
+      const customFork=stationRoad && forkArms.size===2;
+      const customEdge=customFork && forkArms.has(L);
       const li0 = LI; marks.y = c.y + 0.004;
       const tot = P[P.length - 1][2], s0 = P[0][2];
       // plná stredová čiara pred križovatkou (posledných 12 m)
@@ -18735,6 +18742,7 @@ City.prototype.buildRoadsGen = function* (group) {
       const runs = new Map();
       const flush = (key) => { const r = runs.get(key); if (r) { flatStrip(marks, r[0], r[1], r[2], r[3], r[4]); runs.delete(key); } };
       const piece = (x1, z1, ux, uz, t, t2, off, w) => {
+        if((customFork && L===stationRoad) || (customEdge && off<0))return;
         const ox = -uz * off, oz = ux * off, tm = (t + t2) / 2, key = off.toFixed(2);
         if (c.m === 'asphalt' && (onOther(x1+ux*tm+ox,z1+uz*tm+oz,li0,-1,-.15) ||
             onOther(x1+ux*t+ox,z1+uz*t+oz,li0,-1,-.05) ||
@@ -18851,6 +18859,45 @@ City.prototype.buildRoadsGen = function* (group) {
       vquad(i0[0], i0[1], i1[0], i1[1], C.y - 0.02, wy, -o0[2], -o0[3]);
       vquad(o0[0], o0[1], o1[0], o1[1], 0, wy, o0[2], o0[3]);
       walkSegs.push(i0[0], i0[1], i1[0], i1[1], o1[0], o1[1], o0[0], o0[1], wy);
+    }
+  }
+  // A. Hlinku pri AS. Použi spoločný asfalt, značenie a výšky terénu ciest.
+  if(stationRoad && forkArms.size===2){
+    const W=asFrame.W, c=ROAD_CLS[stationRoad.cls], hw=c.w/2;
+    const p=stationRoad.pts,[s0,d0]=asFrame.L(p[0],p[1]),[s1,d1]=asFrame.L(p[2],p[3]);
+    const len=Math.hypot(s1-s0,d1-d0), u=(s1-s0)/len,v=(d1-d0)/len;
+    const point=(t,o)=>W(s0+t*u-o*v,d0+t*v+o*u);
+    const cross=(25.72-s0)/u, half=1.6;
+    marks.y=c.y+.006;
+    // Kolmo na os vozovky, medzi chodníkom stanice a vydláždeným ostrovčekom.
+    for(let i=-3;i<=3;i++)flatStrip(marks,...point(cross-half,i),...point(cross+half,i),.25);
+    for(const o of [-hw+.3,0,hw-.3]){
+      for(const [a,b] of [[stationRoad.trim[0],cross-half-.4],[cross+half+.4,len]])
+        flatStrip(marks,...point(a,o),...point(b,o),o===0?.065:.05);
+    }
+    // Okraje sledujú vnútorné vodiace čiary oboch ramien. Koniec leží
+    // pri priečnom chodníku, ktorý je šikmý voči osi stanice.
+    const left=d=>8.66+.225*(d-53.3)+3.28;
+    const right=d=>Math.min(13.45+1.18*(d-59.31),19.08+.686*(d-66.13),19.62+.302*(d-66.13));
+    const road=B('asphalt',.036);
+    const edge=(f,d,margin=0)=>[...W(f(d)+margin,d),0,d,99];
+    const joins=[59.15,61.25,67.54,81.1,83.8];
+    for(let j=1;j<joins.length;j++){
+      const a=joins[j-1],b=joins[j];
+      const l=edge(left,a,-.7),r=edge(right,a,.7),L=edge(left,b,-.7),R=edge(right,b,.7);
+      tri(road,l,r,L,road.y);tri(road,r,R,L,road.y);
+      for(const f of [left,right])flatStrip(marks,...W(f(a),a),...W(f(b),b),.05);
+    }
+    flatStrip(marks,...W(left(83.8),83.8),...W(right(83.8),83.8),.05);
+    // Obe polovice každého V zdieľajú hrot. Konce pruhov ležia na hranách klinu.
+    for(let d=60.4;d<82.5;d+=1.46){
+      const tip=h=>W((left(d)+right(d))/2+.24+.26*h,d+.91+h);
+      for(const f of [left,right]){
+        const a=W(f(d),d),b=W(f(d+.43),d+.43),t=tip(0),T=tip(.43);
+        // Pri zrkadlení otoč poradie vrcholov, aby obe polovice mali normálu nahor.
+        const vertices=f===left?[a,b,t,t,b,T]:[b,a,t,b,t,T];
+        for(const q of vertices)marks.pos.push(q[0],marks.y,q[1]);
+      }
     }
   }
   const apron=B('asphalt',.032);
@@ -26903,8 +26950,8 @@ Object.assign(StationArea.prototype, {
       for(let k=0;k<6;k++)b.boxc(M.metal,x,2.09+k*.06,38.38,1.71,.031,.034,0x535955);
     }
     // Vodiaci pás prechádza od priechodu na sever k nástupištiam.
-    for(const [x,z,X,Z] of [[-21,44.1,19.65,44.45],[19.3,31.8,19.65,44.1],[-2.15,31.8,-1.8,44.1],[19.3,44.45,19.65,49.8]]){
-      floor(x,z,X,Z,Z>47?.176:y+.009,0xb36151,M.dots);
+    for(const [x,z,X,Z] of [[-21,44.1,19.65,44.45],[19.3,31.8,19.65,44.1],[-2.15,31.8,-1.8,44.1],[19.3,44.45,19.65,48.6],[19.65,48.25,25.9,48.6],[25.55,48.6,25.9,50.35]]){
+      floor(x,z,X,Z,Z>47?.13:y+.009,0xb36151,M.dots);
     }
     const post=(s,d,h)=>{
       b.boxc(M.paint,s,h/2,d,.135,h,.135,W);
@@ -27017,21 +27064,6 @@ Object.assign(StationArea.prototype, {
     }
     b.cyl(M.metal,30.23,.1,46.2,.044,2.88,0xbfc4c5);
     this.signQuad(b,'parking',30.23,2.63,46.26,.74,.74,0);
-    // Vodorovné značenie na rozvetvení A. Hlinku.
-    for(let i=0;i<9;i++){
-      const d=55.4+i*.64,s=17.6+i*.43;
-      b.flat(M.paint,[[s,d],[s+3.3,d-1.42],[s+3.52,d-1.11],[s+.22,d+.31]],.066,0xe6e1d3);
-    }
-    b.flat(M.concrete,[[12.1,57.3],[15,57.3],[24.8,81.4],[19.1,87.6]],.052,0x47474a,5);
-    const left=d=>12.34+.225*(d-53.3);
-    const right=d=>Math.min(14.03+.69*(d-59.3),19.09+.30*(d-66.1));
-    for(let i=0;i<17;i++){
-      const d=59.6+i*1.18,x=(left(d)+right(d))/2+.22;
-      for(const edge of [left,right]){
-        b.flat(M.paint,[[x,d+.76],[edge(d),d],[edge(d+.45),d+.45],[x+.13,d+1.21]],.063,0xd4d3c9);
-        b.flat(M.paint,[[edge(d)-.05,d],[edge(d)+.05,d],[edge(d+1.18)+.05,d+1.18],[edge(d+1.18)-.05,d+1.18]],.064,0xd4d3c9);
-      }
-    }
     // Spevnené odstavné plochy medzi vnútornou cestou a nástupišťami.
     floor(-2.6,13.85,48.5,25.85,.059,0x656462,M.concrete);
     for(const s of [1,15,18,33,47])floor(s,14,s+.11,25,.069,0xdbd6b7,M.paint);
