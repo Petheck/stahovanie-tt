@@ -82,7 +82,7 @@ function inspectCars(){
   return {worker:g.fleetWorker,rows};
 }
 (async()=>{
-  const {browser,page,errors}=await open({w:720,h:405});
+  const {browser,page,errors}=await open({w:+process.env.VW||720,h:+process.env.VH||405});
   try {
     page.setDefaultTimeout(180000);
     await page.evaluate(()=>{window.__game.testMode=true;});

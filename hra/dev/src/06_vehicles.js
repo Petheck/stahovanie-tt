@@ -65,7 +65,11 @@ class Vehicle {
     if (this.destroyed) return;
     const v = Math.abs(e.contact.getImpactVelocityAlongNormal());
     if (this.type === 'car') {
-      if (v > 1 && Math.abs(e.contact.ni?.y ?? 0) < .75) this.vehicle.settleTime = .35;
+      if (v > 1 && e.contact.ni && Math.abs(e.contact.ni.y) < .75) {
+        // Stabilizácia nárazníka nesmie zastaviť prevrátenie po tvrdom bočnom náraze.
+        this.body.vectorToLocalFrame(e.contact.ni, _c1);
+        if (v < 20 || Math.abs(_c1.z) >= Math.abs(_c1.x)) this.vehicle.settleTime = .35;
+      }
       if (game.crash?.hit(e.body?.userData?.ci, this, v)) return;
     }
     if (this.collideCooldown > 0) return;
@@ -251,6 +255,20 @@ const bumperFrom = new CANNON.Vec3(), bumperTo = new CANNON.Vec3();
 const bumperHit = new CANNON.RaycastResult();
 const bumperFilter = {collisionFilterMask: CG.STATIC, skipBackfaces: true};
 class RoadVehicle extends CANNON.RaycastVehicle {
+  castRay(wheel) {
+    const depth = super.castRay(wheel), hit = wheel.raycastResult;
+    if (!hit.body || hit.hitNormalWorld.y >= .5) return depth;
+    // Naklonený lúč môže zasiahnuť zvislý bok obrubníka. Na takej ploche
+    // by Cannon použil až 10× silu pružiny a preniesol bočné trenie nahor.
+    // Rovnaký stav ako pri lúči bez opory. Kontakt karosérie ostáva aktívny.
+    wheel.isInContact = false;
+    hit.reset();
+    wheel.suspensionLength = wheel.suspensionRestLength;
+    wheel.suspensionRelativeVelocity = 0;
+    wheel.clippedInvContactDotSuspension = 1;
+    wheel.directionWorld.scale(-1, hit.hitNormalWorld);
+    return -1;
+  }
   // Pri rýchlosti 45 m/s prejde auto za krok 75 cm. Ak už predok prenikol
   // hlbšie než je výška prekážky, Cannon ho môže vytlačiť nahor namiesto späť.
   // Obmedz iba posun kolmo do steny na vzdialenosť po skutočný kontakt.
@@ -310,7 +328,7 @@ class Car extends Vehicle {
     if (sedan) { this.gears = [3.2, 2.1, 1.45, 1.08, 0.82]; this.hookY = 0.9; this.aimOffsetY = 0.2; this.smokeY = 0.5; }
     if (bus) { this.gears = [3.4, 2.0, 1.35, 1.0, 0.75]; this.finalDrive = 12.4; this.wheelR = 0.5; this.hookY = 3.2; this.aimOffsetY = 1.2; this.smokeY = 1.6; this.crashThreshold = 12;
       this.exitOffsets = [new THREE.Vector3(2.3, 0, -4.9), new THREE.Vector3(-2.3, 0, -4.9), new THREE.Vector3(0, 0, 7.4), new THREE.Vector3(0, 3.6, 0)]; }
-    this.gripF = 1.6; this.gripR = 1.5; this.gripHB = 0.95; this.rollBase = 0.25; this.rollSlope = 0.5; this.steerK = 10; this.hbYaw = 0.28;
+    this.gripF = 1.6; this.gripR = 1.5; this.drifting = false; this.rollBase = 0.25; this.steerK = 10;
     // realistické jazdné vlastnosti: osobné auto ~10 s na 100 km/h, max ~180 km/h; džíp pomalší
     this.torqueK = bus ? 0.52 : sedan ? 0.4 : 0.42; this.cdA = bus ? 4.6 : sedan ? 0.72 : 1.15; this.brakeHold = 0; this.rearGrip = this.gripR;
     this.gunYaw = 0; this.gunPitch = 0; this.gunCooldown = 0;
@@ -350,8 +368,10 @@ class Car extends Vehicle {
     const veh = new RoadVehicle({ chassisBody: body, indexRightAxis: 0, indexUpAxis: 1, indexForwardAxis: 2 });
     veh.updateWheelTransform=wheelTransform;
     body.getVelocityAtWorldPoint=velocityAtPoint;
+    // Rameno bočnej sily závisí od výšky auta. Rýchlosť už vstupuje
+    // do sily pneumatík, ďalšie zväčšenie ramena odľahčovalo vnútorné kolesá.
     const wo = { radius: this.wheelR, directionLocal: new CANNON.Vec3(0, -1, 0), suspensionStiffness: 34, suspensionRestLength: 0.42,
-      frictionSlip: 2.6, dampingRelaxation: 2.4, dampingCompression: 4.4, maxSuspensionForce: 200000, rollInfluence: 0.45,
+      frictionSlip: 2.6, dampingRelaxation: 2.4, dampingCompression: 4.4, maxSuspensionForce: 200000, rollInfluence: this.rollBase,
       axleLocal: new CANNON.Vec3(-1, 0, 0), chassisConnectionPointLocal: new CANNON.Vec3(), maxSuspensionTravel: 0.32,
       customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true };
     for (const [x, z, radius] of (spec ? spec.wheels : bus ? [[-1.0, -2.7], [1.0, -2.7], [-1.0, 2.75], [1.0, 2.75]] : [[-0.86, -1.32], [0.86, -1.32], [-0.86, 1.32], [0.86, 1.32]])) {
@@ -401,9 +421,22 @@ class Car extends Vehicle {
     // aerodynamický odpor a valivý odpor
     const v = b.velocity, sp = v.length();
     if (sp > 0.5) { const k = 0.5 * 1.2 * this.cdA * sp + 0.015 * b.mass * GRAVITY / sp; b.applyForce(_c2.set(-v.x * k, -v.y * k * 0.2, -v.z * k)); }
-    // riadenie – uhol klesá s rýchlosťou
-    const maxSteer = 0.58 / (1 + absV / this.steerK);
-    this.steerVal = approach(this.steerVal, -c.steer * maxSteer, dt * (Math.abs(c.steer) > 0.01 ? 2.2 : 3.5));
+    // Po ručnej sleduj uhol medzi smerom jazdy a pozdĺžnou osou auta.
+    // Pri kontre potrebuje vodič väčší rejd aj vo vysokej rýchlosti.
+    const hb = !!(c.handbrake && this.driver);
+    let slip = 0;
+    if ((hb || this.drifting) && this.driver && !this.isBus && vf > 4) {
+      b.vectorToLocalFrame(v, _c2);
+      slip = Math.atan2(_c2.x, vf);
+    }
+    this.drifting = !this.isBus && vf > 4 && (hb || Math.abs(slip) > .035);
+    const slide = clamp((Math.abs(slip) - .04) / .28, 0, 1);
+    const counter = !hb && slip * c.steer > .045;
+    // Predstih 120 ms pri rotácii, pri vyrovnávaní rejd plynule klesá.
+    const maxSteer = counter ? clamp(Math.abs(slip) + c.steer*b.angularVelocity.y*.12, .04, .58)
+                             : .58 / (1 + absV / this.steerK);
+    const steerRate = counter ? 4 : Math.abs(c.steer) > .01 ? 2.2 : 3.5;
+    this.steerVal = approach(this.steerVal, -c.steer * maxSteer, dt * steerRate);
     veh.setSteeringValue(this.steerVal, 0); veh.setSteeringValue(this.steerVal, 1);
     // pohon 4×4 (35/65)
     // cannon: kladná sila tlačí vozidlo v smere -Z pri našej orientácii osí → znamienko
@@ -413,7 +446,6 @@ class Car extends Vehicle {
     const fr = spec ? spec.front : this.isBus ? 0 : 0.35;
     veh.applyEngineForce(F * fr / 2, 0); veh.applyEngineForce(F * fr / 2, 1);
     veh.applyEngineForce(F * (1 - fr) / 2, 2); veh.applyEngineForce(F * (1 - fr) / 2, 3);
-    const hb = c.handbrake && this.driver;
     // Brzdenie motorom po pustení plynu v oboch smeroch. Cannon očakáva
     // maximálny impulz na koleso a aplikuje ho iba pri kontakte s vozovkou.
     if (this.driver && !this.isBus && !hb && Math.abs(thr) <= .05) {
@@ -423,17 +455,16 @@ class Car extends Vehicle {
     for (let i = 0; i < 4; i++) veh.setBrake(brake, i);
     if (!this.driver) for (let i = 0; i < 4; i++) veh.setBrake(18, i);
     if (hb) { veh.setBrake(14, 2); veh.setBrake(14, 3); veh.applyEngineForce(0, 2); veh.applyEngineForce(0, 3); }
-    veh.wheelInfos[0].frictionSlip = veh.wheelInfos[1].frictionSlip = this.gripF;
-    // ručná brzda uvoľní zadok (šmyk), plyn v zákrute udrží drift; priľnavosť sa vracia postupne
-    const powerSlide = thr > 0.8 && Math.abs(c.steer) > 0.5 && absV > 9 && this.driver;
-    const rgT = hb ? this.gripHB : powerSlide ? this.gripR * 0.78 : this.gripR;
-    this.rearGrip = approach(this.rearGrip, rgT, dt * (rgT < this.rearGrip ? 6 : 1.6));
+    // Pri veľkom uhle šmyku predok postupne stráca bočné vedenie.
+    // Plyn s kontrou vráti záber zadnej náprave. Rotáciu vytvárajú len
+    // pneumatiky v kontakte s vozovkou, bez prídavného momentu na karosérii.
+    veh.wheelInfos[0].frictionSlip = veh.wheelInfos[1].frictionSlip = this.gripF * (1 - .46*slide);
+    const powerSlide = !counter && thr > .8 && Math.abs(c.steer) > .5 && absV > 9 && this.driver;
+    const handGrip = this.drifting ? .8 + .5*slide : .95;
+    const targetGrip = hb ? handGrip : powerSlide ? this.gripR * .78 : this.gripR;
+    const recovery = 1.6 + (counter ? 2.4*Math.max(thr, 0) : 0);
+    this.rearGrip = approach(this.rearGrip, targetGrip, dt * (targetGrip < this.rearGrip ? 6 : recovery));
     veh.wheelInfos[2].frictionSlip = veh.wheelInfos[3].frictionSlip = this.rearGrip;
-    // stabilita klesá s rýchlosťou – pri prudkej zákrute vo vysokej rýchlosti sa džíp môže prevrátiť
-    const ri = this.rollBase + this.rollSlope * clamp((absV - 16) / 14, 0, 1);
-    for (const w of veh.wheelInfos) w.rollInfluence = ri;
-    // pomoc pri šmyku s ručnou brzdou
-    if (hb && absV > 6) { _c3.set(0, 1, 0); q.vmult(_c3, _c3); const k = -c.steer * this.hbYaw * b.mass * Math.min(1, absV / 15); b.torque.x += _c3.x * k; b.torque.y += _c3.y * k; b.torque.z += _c3.z * k; }
     // prevrátenie
     if (this.isFlipped() && sp < 4) this.flipTimer += dt; else this.flipTimer = 0;
     veh.sweepBumper(dt, vf);
