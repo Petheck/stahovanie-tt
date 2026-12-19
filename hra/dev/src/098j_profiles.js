@@ -1,8 +1,8 @@
 // Jediný profil Pieščany City – Balanced. Dosahy v metroch.
 const BALANCED = Object.freeze({
-  // grassFar: vzdialený prstenec redších trsov trávy (do 80 m), vehicle: detailný model auta
+  // grass: redšie trsy od hráča po okraj dohľadu, vehicle: detailný model auta
   // (~80 m pri Full HD, prepočet podľa veľkosti auta na obrazovke v 098z_perf.js)
-  view: .56, detail: 365, facade: 45, trees: 80, grass: 18, grassCell: .52, grassFar: 80,
+  view: .56, detail: 365, facade: 45, trees: 80, grass: 80, grassCell: 1.1, plants: 26.1,
   vehicle: 62, pointLights: 3, spotLights: 1
 });
 

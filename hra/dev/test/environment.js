@@ -31,7 +31,7 @@ process.env.INIT+=';let seed=12345;Math.random=()=>((seed=Math.imul(seed,1664525
       g.render();
       const veg=g.plots.veg;
       return {batches:g._perf.batches?.length,walked:Math.hypot(pos.x-x,pos.z-z),profile:g.settings.profile,pbr:g.pbrState,
-        pits:g.city.erosion.length,mirror:!!g.waterView,env:!!g.city.mats.road.envMap,worker:g.fleetWorker,ktx:g.ktxMaps,grass:g.cityGrass.blades.visible,
+        pits:g.city.erosion.length,mirror:!!g.waterView,env:!!g.city.mats.road.envMap,worker:g.fleetWorker,ktx:g.ktxMaps,grass:g.cityGrass.mesh.visible && g.cityGrass.U.uCell.value === 1.1,
         trees:[...veg.hi.values()].reduce((s,t)=>s+t.bark.count,0),stones:veg.floor.stone.count,
         litter:veg.floor.litter.count,gl:g.renderer.getContext().getError()};
     });
@@ -47,7 +47,7 @@ process.env.INIT+=';let seed=12345;Math.random=()=>((seed=Math.imul(seed,1664525
         g.composer.renderTarget1.samples,g.fxaa.uniforms.resolution.value.x*g.canvas.width,
         g.plots.veg.R,g.cityGrass.U.uR.value,!!document.querySelector('#setProfile,#setRes,#setMsaa,#setPost,#setAutoQ')];
     });
-    assert.deepEqual(config,[.32,1.75,'balanced',true,0,1,60,15,false]);
+    assert.deepEqual(config,[.32,1.75,'balanced',true,0,1,80,80,false]);
     assert.equal(result.grass,true);
     assert.equal(result.mirror,false);
     assert(result.env);

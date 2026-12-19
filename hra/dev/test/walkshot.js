@@ -26,7 +26,7 @@ const OUT = require('path').join(__dirname, '../out') + '/';
       const g = window.__game, c = g.camera; c.position.set(g.world.localX(px), py, g.world.localZ(pz)); c.lookAt(g.world.localX(tx), ty, g.world.localZ(tz)); c.updateMatrixWorld();
       for (let i = 0; i < 3; i++) { g.world.update(c.position, c.position, 0.016); g.focusPos.copy(c.position); g.city.visT = 0; g.city.update(0); g.plots.visT = 0; g.plots.update(0); g.infra.visT = 0; g.infra.update(0); if (g.cityGrass) g.cityGrass.update(); g.plots.veg.update(); g.lifeT = 0; g.lifeTick(0.3); }
       if (day) { g.world.hemi.intensity = 3.0; g.world.hemi.color.set(0xffffff); g.world.hemi.groundColor.set(0x888888); }
-      if (window.__HIDE === 'grass' && g.cityGrass) { g.cityGrass.mesh.visible = g.cityGrass.pmesh.visible = g.cityGrass.fmesh.visible = false; }
+      if (window.__HIDE === 'grass' && g.cityGrass) { g.cityGrass.mesh.visible = g.cityGrass.pmesh.visible = false; }
       if (window.__HIDE === 'ground') g.world.ground.visible = false;
       if (window.__HIDE === 'terr' && g.terrain) for (const t of g.terrain.tiles) t.visible = false;
       if (window.__HIDE === 'green') g.base.group.traverse((o) => { if (o.material === g.city.mats.green) o.visible = false; });

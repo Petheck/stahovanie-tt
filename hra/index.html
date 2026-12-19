@@ -13487,9 +13487,9 @@ Game.prototype.weatherTick = function (dt) {
 
 // Jediný profil Pieščany City – Balanced. Dosahy v metroch.
 const BALANCED = Object.freeze({
-  // grassFar: vzdialený prstenec redších trsov trávy (do 80 m), vehicle: detailný model auta
+  // grass: redšie trsy od hráča po okraj dohľadu, vehicle: detailný model auta
   // (~80 m pri Full HD, prepočet podľa veľkosti auta na obrazovke v 098z_perf.js)
-  view: .56, detail: 365, facade: 45, trees: 80, grass: 18, grassCell: .52, grassFar: 80,
+  view: .56, detail: 365, facade: 45, trees: 80, grass: 80, grassCell: 1.1, plants: 26.1,
   vehicle: 62, pointLights: 3, spotLights: 1
 });
 
@@ -13623,52 +13623,6 @@ function groveTree(o,index,seed){
     }
   }
   return {bark:geo,leaves:crown.geo()};
-}
-
-// Steblá v popredí majú korene, ohyb aj zúženú špičku. Ďalej ostávajú lacnejšie trsy.
-function nearGrass(grass){
-  const model=groveModels(), batch=new VGB(), rand=mulberry32(821);
-  for(const blades of model.grass) for(let j=0;j<blades.length;j+=6){
-    const x=(rand()-.5)*.49,z=(rand()-.5)*.49, id=batch.vc, h=.8+.68*rand();
-    // Dva vrcholy na koreni aj v ohybe, spoločná špička.
-    for(let i=0;i<5;i++){
-      const p=blades[j+i], f=Math.floor(i/2)*.5;
-      batch.vert(x+p.x*.72,p.y*h,z+p.z*.72,p.x*6,.83,p.z*6,rand(),f,[1,1,1]);
-    }
-    batch.idx.push(id,id+1,id+2, id+1,id+3,id+2, id+2,id+3,id+4);
-  }
-  const mat=new THREE.MeshLambertMaterial({side:THREE.DoubleSide});
-  mat.onBeforeCompile=sh=>{
-    grass.common(sh); TERR.uniforms(sh);
-    sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
-      attribute vec2 aG; varying vec3 vBlade;
-      ${VEG_GLSL} ${TERR.GLSL}`)
-    .replace('#include <begin_vertex>',`
-      vec2 cell=floor((uCam.xz+uOrigin)*2.)+aG-7.;
-      float phase=gh1(cell)*6.283185;
-      vec2 p=cell*.5;
-      mat2 rot=mat2(cos(phase),sin(phase),-sin(phase),cos(phase));
-      vec2 origin=p+rot*position.xz;
-      vec4 mask=vegMask(p);
-      float green=smoothstep(.57,.94,mask.r);
-      float cutoff=1.-smoothstep(2.1,3.5,distance(p-uOrigin,uCam.xz));
-      float humus=gn(p*.63);
-      float tall=(.69+humus*.94)*(1.+mask.b*.82-.23*mask.g);
-      float growth=tall*green*cutoff;
-      vec3 transformed=vec3(origin.x-uOrigin.x,terrH(p)+.009+position.y*growth,origin.y-uOrigin.y);
-      transformed.xz+=vec2(.022,.016)*growth*uWind*uv.y*uv.y*sin(p.x*1.1+p.y*.47+uTime*2.28);
-      if(growth<.01) transformed.y-=2.;
-      float straw=smoothstep(.55,.88,gn(p*.27)+uv.x*.1);
-      vBlade=mix(vec3(.087,.139,.043),vec3(.205,.153,.065),straw)*(.32+.94*uv.y)*(.74+uv.x*.46);
-    `);
-    softenFoliage(sh);
-    sh.fragmentShader='varying vec3 vBlade;\n'+sh.fragmentShader.replace('#include <color_fragment>',
-      '#include <color_fragment>\n diffuseColor.rgb*=vBlade;').replace('#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\n totalEmissiveRadiance+=vBlade*.045;');
-  };
-  const mesh=new THREE.Mesh(grass.inst(batch.geo(),15,7),mat);
-  mesh.frustumCulled=false; mesh.receiveShadow=true; game.scene.add(mesh);
-  return mesh;
 }
 
 // Pri kmeňoch sa zbiera lístie, miestami vystupujú zo zeme kamene.
@@ -14322,26 +14276,22 @@ class CityGrass {
     this.geoBase = b.geo();
     const pb = new VGB(); for (let k = 0; k < 2; k++) { const a = k * Math.PI / 2 + 0.4; pb.card(new _vV(0, 0.5, 0), new _vV(Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5), new _vV(0, 0.5, 0), [0, 0, 1, 1], up, c); }
     this.pGeoBase = pb.geo();
-    this.UF = { uC0: { value: new THREE.Vector2() }, uCell: { value: 1.1 }, uR: { value: 90 }, uRin: { value: 42 } };
-    this.mat = this.grassMat(false); this.fmat = this.grassMat(true); this.pmat = this.plantMat();
+    this.mat = this.grassMat(); this.pmat = this.plantMat();
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.mat); this.pmesh = new THREE.Mesh(new THREE.BufferGeometry(), this.pmat);
-    this.fmesh = new THREE.Mesh(new THREE.BufferGeometry(), this.fmat);
-    for (const m of [this.mesh, this.pmesh, this.fmesh]) { m.frustumCulled = false; m.receiveShadow = true; game.scene.add(m); }
-    this.blades = nearGrass(this);
+    for (const m of [this.mesh, this.pmesh]) { m.frustumCulled = false; m.receiveShadow = true; game.scene.add(m); }
     this.setQuality(BALANCED.grass, BALANCED.grassCell);
   }
   common(sh) {
     Object.assign(sh.uniforms, this.U); sh.uniforms.uTime = CITY_UNI.uTime; sh.uniforms.uWind = CITY_UNI.uWind; sh.uniforms.uCam = VEG_UNI.uCam;
   }
-  grassMat(far) {
+  grassMat() {
     const mat = new THREE.MeshLambertMaterial({ map: VEGT.grass, alphaTest: 0.42, side: THREE.DoubleSide });
     mat.alphaToCoverage = !!game.settings.msaa;
     mat.onBeforeCompile = (sh) => {
       this.common(sh);
       softenFoliage(sh);
-      if (far) { sh.uniforms.uC0 = this.UF.uC0; sh.uniforms.uCell = this.UF.uCell; sh.uniforms.uR = this.UF.uR; sh.uniforms.uRin = this.UF.uRin; }
       TERR.uniforms(sh);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aG; uniform vec2 uC0; uniform float uCell; uniform float uR; varying vec3 vGT;\n' + (far ? 'uniform float uRin;\n' : '') + VEG_GLSL + TERR.GLSL)
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aG; uniform vec2 uC0; uniform float uCell; uniform float uR; varying vec3 vGT;\n' + VEG_GLSL + TERR.GLSL)
         .replace('#include <uv_vertex>', `#include <uv_vertex>
           vec2 cAbs = uC0 + aG;
           vec2 hh = vec2(gh1(cAbs), gh1(cAbs + 17.3));
@@ -14354,13 +14304,11 @@ class CityGrass {
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
         .replace('#include <begin_vertex>', `
           float gg = smoothstep(0.2, 0.8, mk.r);
-          float fade = 1.0 - smoothstep(uR * 0.5, uR, gd);       // ďaleko riedka a nízka -> plynulý prechod do plochej trávy
-          float keep = step(gh1(cAbs + 5.1), mix(0.3, 1.0, fade) * gg) * step(gd, uR);
-          ${far ? `fade = smoothstep(uRin * 0.75, uRin * 1.05, gd) * (1.0 - smoothstep(uR * 0.72, uR, gd));
-          keep = step(gh1(cAbs + 5.1), fade * gg * 0.95) * step(gd, uR);` : ''}
+          // Jedna mriežka po celej ploche. Trsy rednú až pri vonkajšom okraji.
+          float fade = 1.0 - smoothstep(uR * 0.72, uR, gd);
+          float keep = step(gh1(cAbs + 5.1), fade * gg * 0.95) * step(gd, uR);
           float park = mk.g, meadow = mk.b;
-          float sc = keep * (0.75 + 0.5 * hh.x) * mix(0.3, 1.0, fade) * mix(0.45, 1.0, gg);
-          ${far ? 'sc = keep * (1.5 + 0.8 * hh.x) * mix(0.55, 1.0, fade) * mix(0.5, 1.0, gg);' : ''}
+          float sc = keep * (1.5 + 0.8 * hh.x) * mix(0.55, 1.0, fade) * mix(0.5, 1.0, gg);
           float rr = hh.y * 6.2832; float cs = cos(rr), sn = sin(rr);
           vec3 transformed = position;
           transformed.xz = mat2(cs, -sn, sn, cs) * transformed.xz;
@@ -14379,7 +14327,7 @@ class CityGrass {
           diffuseColor.rgb = mix(diffuseColor.rgb * 1.9, ${VEG_GRASS_COL} * ((0.07 + gL) / 0.155), 0.7) * vGT * .85;`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.03;');
     };
-    mat.customProgramCacheKey = () => far ? 'vegGrassFar' : 'vegGrass2';
+    mat.customProgramCacheKey = () => 'vegGrassSingle';
     return mat;
   }
   plantMat() {
@@ -14422,29 +14370,24 @@ class CityGrass {
     mat.customProgramCacheKey = () => 'vegPlants';
     return mat;
   }
-  inst(base, N, radius = Infinity, inner = 0) {
+  inst(base, N, radius = Infinity) {
     const g = new THREE.InstancedBufferGeometry();
     g.index = base.index; for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, base.attributes[k]);
     const a = new Float32Array(N * N * 2); let o = 0;
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
       // Shader tieto bunky úplne skryje aj po posune kamery a náhodnom rozptyle.
       const d2 = (i - (N >> 1)) ** 2 + (j - (N >> 1)) ** 2;
-      if (d2 > (radius + 2) ** 2 || d2 < Math.max(0, inner - 2) ** 2) continue;
+      if (d2 > (radius + 2) ** 2) continue;
       a[o++] = i; a[o++] = j;
     }
     g.setAttribute('aG', new THREE.InstancedBufferAttribute(a.subarray(0, o), 2)); g.instanceCount = o / 2; return g;
   }
   setQuality(R, cell) {
-    this.U.uR.value = R; this.U.uPR.value = R * 1.45;
-    const N = Math.ceil(2 * R / cell) + 1, NP = Math.ceil(2 * R * 1.45 / this.U.uPCell.value) + 1;
+    this.U.uR.value = R; this.U.uPR.value = BALANCED.plants;
+    const N = Math.ceil(2 * R / cell) + 1, NP = Math.ceil(2 * BALANCED.plants / this.U.uPCell.value) + 1;
     if (this.N !== N || this.U.uCell.value !== cell) { this.N = N; this.U.uCell.value = cell; const old = this.mesh.geometry; this.mesh.geometry = this.inst(this.geoBase, N, R / cell); old.dispose(); }
-    if (this.NP !== NP) { this.NP = NP; const old = this.pmesh.geometry; this.pmesh.geometry = this.inst(this.pGeoBase, NP, R * 1.45 / this.U.uPCell.value); old.dispose(); }
-    // vzdialený prstenec (redšie väčšie trsy) – tráva siaha ďaleko, bez holej plochy
-    const RF = R >= 25 ? Math.min(112, R * 2.2) : R >= 12 && BALANCED.grassFar ? BALANCED.grassFar : 0, cf = this.UF.uCell.value;
-    this.UF.uR.value = RF; this.UF.uRin.value = R;
-    const NF = RF ? Math.ceil(2 * RF / cf) + 1 : 0;
-    if (this.NF !== NF) { this.NF = NF; const old = this.fmesh.geometry; this.fmesh.geometry = NF ? this.inst(this.geoBase, NF, RF / cf, R * .75 / cf) : new THREE.BufferGeometry(); old.dispose(); }
-    this.maskS = Math.max(192, Math.ceil((RF || R * 1.45) * 2 + 20)); this.U.uMaskS.value = this.maskS;
+    if (this.NP !== NP) { this.NP = NP; const old = this.pmesh.geometry; this.pmesh.geometry = this.inst(this.pGeoBase, NP, BALANCED.plants / this.U.uPCell.value); old.dispose(); }
+    this.maskS = Math.max(192, Math.ceil(R * 2 + 20)); this.U.uMaskS.value = this.maskS;
     this.last.set(1e9, 1e9);
   }
   maskAirport(c,X,Z,k){
@@ -14494,14 +14437,12 @@ class CityGrass {
   }
   update() {
     const cp = game.camera.position; VEG_UNI.uCam.value.copy(cp);
-    this.blades.visible=this.enabled!==false && cp.y<18;
-    if (this.enabled === false || cp.y > 60) { this.mesh.visible = this.pmesh.visible = this.fmesh.visible = false; return; }
-    this.mesh.visible = this.pmesh.visible = true; this.fmesh.visible = this.NF > 0;
+    if (this.enabled === false || cp.y > 60) { this.mesh.visible = this.pmesh.visible = false; return; }
+    this.mesh.visible = this.pmesh.visible = true;
     const o = game.world.origin; this.U.uOrigin.value.set(o.x, o.y);
     const ax = game.world.absX(cp.x), az = game.world.absZ(cp.z), cell = this.U.uCell.value, pc = this.U.uPCell.value;
     this.U.uC0.value.set(Math.floor(ax / cell) - (this.N >> 1), Math.floor(az / cell) - (this.N >> 1));
     this.U.uPC0.value.set(Math.floor(ax / pc) - (this.NP >> 1), Math.floor(az / pc) - (this.NP >> 1));
-    if (this.NF) { const cf = this.UF.uCell.value; this.UF.uC0.value.set(Math.floor(ax / cf) - (this.NF >> 1), Math.floor(az / cf) - (this.NF >> 1)); }
     if (Math.hypot(ax - this.last.x, az - this.last.y) > 30) { this.last.set(ax, az); this.drawMask(ax, az); }
   }
   onShift() { const o = game.world.origin; this.U.uOrigin.value.set(o.x, o.y); }
@@ -21773,8 +21714,7 @@ Game.prototype.perfCull = function () {
   const CGr = CityGrass.prototype, _upd = CGr.update, _sq = CGr.setQuality;
   CGr.setQuality = function (...a) {
     const r = _sq.apply(this, a);
-    const RF = this.UF ? this.UF.uR.value : 0, R = this.UF ? this.UF.uRin.value : this.U.uR.value;
-    this.maskS = Math.max(192, Math.ceil((RF || R * 1.45) * 2 + 64)); this.U.uMaskS.value = this.maskS; this.last.set(1e9, 1e9); this.job = null;
+    this.maskS = Math.max(192, Math.ceil(this.U.uR.value * 2 + 64)); this.U.uMaskS.value = this.maskS; this.last.set(1e9, 1e9); this.job = null;
     return r;
   };
   CGr.maskJob = function* (ax, az) {

@@ -166,8 +166,7 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
   60 s (`AIR_TIME`), potom `returnAircraft` presunie stroj 80 m (`AIR_MARGIN`) kolmo od úseku steny, cez ktorý vyletel, otočí ho nosom do mapy
   so zachovaním rýchlosti, výšky nad zemou (vo vzduchu aspoň 40 m), klesania aj náklonu. Návrat do mapy pred uplynutím času odpočet zruší.
   Pešo a v autách hranica blokuje ako doteraz. Test: `node test/air-border.js`.
-- **Dohľady detailu**: `098j_profiles.js` – detailný model auta ~80 m pri Full HD (`vehicle: 62`), detailné stromy 80 m, hustá tráva 18 m
-  a redšie trsy do 80 m (`grassFar`, plynulé prechody v shaderi). Textúry sa načítavajú všetky pri štarte, nestreamujú sa.
+- **Dohľady detailu**: `098j_profiles.js` – detailný model auta ~80 m pri Full HD (`vehicle: 62`), detailné stromy 80 m, jedna vrstva väčších trsov od hráča do 80 m (mriežka 1,1 m, rednutie od 57,6 m), drobné rastliny do 26,1 m. Textúry sa načítavajú všetky pri štarte, nestreamujú sa.
 
 - Povrchy po daždi sú v `098zz_surfaces.js`. Geometriu generuje `098s_roads.js`. Mláky, autá a voda používajú spoločnú nočnú panorámu `cityReflection()`. Vrstva 28 sa už osobitne nekreslí.
 - `098k_grove.js` dopĺňa rastliny z `098k_veg.js`. Kompaktná geometria z používateľových príloh je v `098k_meshdata.js`. Na bežné zostavenie stačí build.sh. Pri zmene modelov použi `tools/vegetation.py` s pôvodnými FBX podľa komentára v skripte.
@@ -289,7 +288,7 @@ a `node --check`.
 | `098d_plots.js` | pozemky, ploty a brány (fyzika plotov), tick systémov (`plotsTick`) |
 | `098e_police.js` | semafory, polícia, hliadky |
 | `098f_fps.js`, `098o_gameplay.js` | 1. osoba, predmety, koleso (Tab), vodka/opitosť, HUD rýchlomera |
-| `098g_pbr.js`, `098k_*` | PBR textúry, vegetácia: stromy (karty listov, impostory), **3D tráva** (blízka + vzdialený prstenec), rastliny |
+| `098g_pbr.js`, `098k_*` | PBR textúry, vegetácia: stromy (karty listov, impostory), **3D tráva** (jedna vrstva), rastliny |
 | `098h_infra.js` | mobiliár zo skutočných polôh (lavičky, zastávky, koše, stĺpy VN, …), tabule podnikov |
 | `098i_weather.js`, `098j_profiles.js` | počasie, jednotný profil Balanced |
 | `098m_night.js` | vždy noc, svetlá lámp, svetlá áut |
