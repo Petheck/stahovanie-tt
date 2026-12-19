@@ -16,7 +16,7 @@ class CityPhone {
     ];
     this.station=0;
     try {
-      const data=CITY_HOST?.user ? CITY_HOST.save : JSON.parse(localStorage.getItem(CITY_SAVE));
+      const data=JSON.parse(localStorage.getItem(CITY_SAVE));
     } catch { this.temporary=true; }
     this.el.addEventListener('click',e=>{
       const b=e.target.closest('button');
@@ -32,43 +32,10 @@ class CityPhone {
       }
     },true);
   }
-  resume(){
-    if(!CITY_HOST?.user)return;
-    const g=this.g, p=g.player, place=CITY_HOST.save?.place;
-    if(place){
-      const [x,z,yaw]=place;
-      if(inDistrict(x,z)&&g.city.outside(x,z,new THREE.Vector3())<=0&&!g.city.occupied(x,z,.5)&&Math.abs(TERR.h(x,z))<.25){
-        const X=g.world.localX(x),Z=g.world.localZ(z);
-        if(!g.vehicles.some(v=>Math.hypot(v.body.position.x-X,v.body.position.z-Z)<3)){
-          p.body.position.set(X,1.05,Z);
-          p.body.velocity.setZero();p.body.aabbNeedsUpdate=true;p.body.wakeUp();
-          p.syncPrev();p.renderPos.copy(p.prevPos);g.cameraRig.yaw=yaw;
-          g.focusPos.copy(p.renderPos);this.place=place;
-        }
-      }
-    }
-    this.save();
-    const checkpoint=()=>{if(g.started)this.save();};
-    window.addEventListener('pagehide',checkpoint);
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint();});
-    setInterval(checkpoint,15000);
-  }
+  // Bez účtov sa postup na server neukladá: vzhľad zostane v tomto prehliadači.
+  resume(){}
   save(){
-    const g=this.g,p=g.player;
-    if(CITY_HOST?.user && !p.dead && !p.inVehicle && p.grounded){
-      const x=g.world.absX(p.body.position.x),z=g.world.absZ(p.body.position.z);
-      if(Math.abs(p.body.position.y-.9)<.35 && Math.abs(TERR.h(x,z))<.25 && !g.city.occupied(x,z,.5))
-        this.place=[x,z,g.cameraRig.yaw];
-    }
-    const body=JSON.stringify({owner:CITY_HOST?.user,look:selectedLook,place:this.place,wallet:0,done:0,step:0});
-    if(CITY_HOST?.user){
-      this.pending=(this.pending||Promise.resolve()).then(async()=>{
-        const r=await fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true});
-        this.temporary=!r.ok;
-        if(!r.ok)this.g.hud.message('Uloženie zlyhalo. Skontroluj prihlásenie.',4);
-      }).catch(()=>{this.temporary=true;});
-      return;
-    }
+    const body=JSON.stringify({look:selectedLook,place:this.place,wallet:0,done:0,step:0});
     try{localStorage.setItem(CITY_SAVE,body);}
     catch {this.temporary=true;}
   }

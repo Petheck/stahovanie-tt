@@ -141,9 +141,10 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
   (`City.buildSimple`, bez okien, detailov, veží, AO a fasádnej stavebnice); vypnuté sú tam stromy, výsadba, záhrady a ploty, lampy,
   body infraštruktúry okrem elektrického vedenia, značky, tabule obchodov, doplnky centra (Aupark, Teplická, Winterova) a parkovanie áut.
   Cesty, koľaje, mosty, voda a zeleň ostávajú. Spawn je na autobusovej stanici (mení sa obsah `DISTRICT_SPAWN`, `098_border.js` ostáva).
-- **Cloudflare (december 2026)** – `hra/worker/index.js` + `wrangler.jsonc`: Worker vkladá do stránky údaje hráča (meta `city-room`,
-  len do prvého kúsku 13 MB stránky kvôli limitu CPU) a Durable Object `Mesto` drží účty (vlastná SQLite) a miestnosť `/room`
-  (100 spojení, každý dostáva najviac 60 najbližších hráčov do 900 m). Protokol je zhodný s `hra/server/server.js`, hra sa nemení.
+- **Cloudflare (december 2026)** – `hra/worker/index.js` + `wrangler.jsonc`: Worker vkladá do stránky značku miestnosti (meta `city-room`,
+  len do prvého kúsku 13 MB stránky kvôli limitu CPU) a Durable Object `Mesto` drží miestnosť `/room?n=prezývka`
+  (bez účtov a hesiel, obsadená prezývka dostane číslo)
+  (100 spojení, každý dostáva najviac 60 najbližších hráčov do 900 m). Kontroly stavu hráča sú zhodné s `hra/server/server.js`.
   Testy: `cd hra/worker && npm test`, celá hra `hra/dev/test/cloudflare-play.js`. Postup nasadenia a limity: `hra/NASADENIE.md`.
 - **Žilinská cesta podľa Street View (december 2026)** – `098zz_v01zilinska.js`: tabuľka `ZIL.fix` (farby, krytiny, opravené výšky a druhy
   budov, ktoré zábery vyvracajú, napr. 8425 a 3679), tabule podnikov v atlase `ZIL_SIGNS` (svietia), prístrešky Billa a Emaila, pylóny Lidl,
@@ -262,7 +263,7 @@ a `node --check`.
 | `098zz_district.js` | **verzia 01**: mimo hrateľnej oblasti len jednoduché budovy a infraštruktúra, spawn na autobusovej stanici |
 | `098zz_station.js` | **stanica Pieščany podľa fotiek**: výpravná budova (krídla, štít, priechod s WC a rampou, vstupný prístrešok, schody, sokel, okná s mrežami), predstaničný priestor (dlažba, stĺpiky, stojany, bicykle, lampy, značky), nástupištia (dlažba, zámková dlažba, hmatové pásy, žlté čiary), prístrešky (betónový, oceľový s polykarbonátom), koľajisko (štrk, pražce, koľajnice), trakčné vedenie, vlak a cisterny, výťah a vstupy do podchodu, AS (prístrešky s nápisom, ostrovčeky s červenými obrubníkmi, stanovištia, lavičky, automat, biele zábradlia), pergola „AS PIEŠČANY“, kiosk s krytým stojanom bicyklov, park s lotosovou fontánou, červená veža |
 | `99_start.js` | štart, postup podľa skutočných fáz, prvý obraz a PBR na pozadí |
-| `intro.html`, `intro.css`, `access.js` | vstupná obrazovka, účet cez /enter, výber postavy a lokálny režim |
+| `intro.html`, `intro.css`, `access.js` | vstupná obrazovka: jednorazová prezývka, výber postavy; počas písania/výberu čaká načítavanie (`lobbyCalm`) |
 
 ## 4. Kľúčové technické princípy
 - **Súradnice**: herné metre, os x/z, mapa otočená o 13,9° (dráha letiska = os). Prevod GPS ↔ hra v `tools/data/proj.py`

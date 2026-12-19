@@ -297,22 +297,11 @@
     <main>
       <div class="district"><i></i> MESTO LEGIEND &nbsp; / &nbsp; SK</div>
       <h1>PIEŠČANY<span>.</span></h1>
-      <form id="access" method="post" action="/enter">
+      <form id="access" autocomplete="off">
         <label for="nick">Prezývka</label>
-        <input id="nick" name="name" autocomplete="username" maxlength="16" spellcheck="false" placeholder="Tvoje meno v meste">
-        <div id="credentials" hidden>
-          <label for="pass">Heslo</label>
-          <input id="pass" type="password" autocomplete="current-password" maxlength="128" placeholder="Aspoň 10 znakov">
-          <p>Nová prezývka? Účet vznikne automaticky. Heslo si zapamätaj, budeš ho potrebovať pri ďalšom prihlásení.</p>
-          <button id="enter">Prihlásiť sa alebo vytvoriť účet</button>
-        </div>
+        <input id="nick" name="nick" maxlength="16" spellcheck="false" autocomplete="off" enterkeyhint="done" placeholder="Tvoje meno v meste">
+        <p>Bez registrácie a hesla. Prezývka platí len na túto hru – ak ju má práve niekto iný, pridá sa k nej číslo.</p>
       </form>
-      <div id="identity" hidden>
-        <div class="district">Prihlásený účet</div>
-        <strong id="accountName"></strong>
-        <button id="leave">Odhlásiť sa</button>
-        <p id="accountInfo"></p>
-      </div>
       <div id="accessError" role="alert"></div>
       <button id="startbtn" disabled>Načítavam mesto…</button>
       <div id="mpstat"></div>
@@ -327,57 +316,36 @@
     <div class="track"><i id="loadbar"></i></div><div id="loadEstimate">Odhad načítania · 1 až 2 minúty podľa zariadenia</div><div id="loadtxt" role="alert"></div></div>
 </div>
 <script>
-// Formulár funguje už pri sťahovaní herného modulu.
+// Úvod: prezývka a výber postavy. Funguje už počas sťahovania a načítavania mesta.
+// Kým hráč píše alebo vyberá postavu, načítavanie počká na najbližšom predele (lobbyCalm),
+// aby úvod nesekal. Ťažké kroky pokračujú, keď je hráč chvíľu nečinný.
 (()=>{
   const el=id=>document.getElementById(id);
-  const host=window.cityAccount=JSON.parse(decodeURIComponent(document.querySelector('meta[name="city-room"]')?.content||'null'));
-  const form=el('access'), nick=el('nick'), pass=el('pass'), start=el('startbtn'), error=el('accessError');
+  window.cityAccount=JSON.parse(decodeURIComponent(document.querySelector('meta[name="city-room"]')?.content||'null'));
+  const form=el('access'), nick=el('nick'), start=el('startbtn'), lobby=document.querySelector('#start .lobby');
   try{
+    nick.value=localStorage.getItem('piescany-nick')||'';
     const seconds=Number(localStorage.getItem('city-load-v2'));
     if(seconds>0 && seconds<600)el('loadEstimate').textContent='Odhad podľa posledného štartu · približne '+(5*Math.ceil(seconds/5))+' s';
   }catch{}
+  // aktivita v úvode: písanie, klik, ťuknutie
+  let busyUntil=0;
+  const touch=()=>{busyUntil=performance.now()+1400;};
+  for(const ev of ['keydown','input','pointerdown','wheel'])lobby.addEventListener(ev,touch,{passive:true,capture:true});
+  window.lobbyCalm=async()=>{
+    while(!window.__game?.started && performance.now()<busyUntil)await new Promise(r=>setTimeout(r,120));
+  };
+  nick.addEventListener('input',()=>{try{localStorage.setItem('piescany-nick',nick.value.trim());}catch{}});
   function refresh(){
-    form.hidden=!!host?.user;
-    el('credentials').hidden=!host||!!host.user;
-    el('identity').hidden=!host?.user;
-    start.hidden=!!host&&!host.user;
-    start.disabled=start.hidden||!window.__game?.loadedUI;
+    start.disabled=!window.__game?.loadedUI;
     start.textContent=start.disabled?'Načítavam mesto…':'Vstúpiť do mesta  →';
-    if(host?.user){
-      nick.value=host.user;
-      el('accountName').textContent=host.user;
-      el('accountInfo').textContent=host.created?'Účet vytvorený. Zapamätaj si heslo.':
-        host.save?'Vitaj späť v meste.':'Vyber si postavu na prvú jazdu.';
-    }
   }
   window.addEventListener('city-ready',refresh);
   refresh();
-  form.onsubmit=async e=>{
+  form.onsubmit=e=>{
     e.preventDefault();
-    if(!host){start.click();return;}
-    if(host.user||el('enter').disabled)return;
-    const name=nick.value.trim();
-    if(!/^[a-zA-Z0-9_-]{3,16}$/.test(name)){
-      error.textContent='Použi 3 až 16 znakov bez diakritiky. Môžeš pridať čísla, pomlčku alebo podčiarkovník.';nick.focus();return;
-    }
-    if(pass.value.length<10){error.textContent='Heslo musí mať aspoň 10 znakov.';pass.focus();return;}
-    el('enter').disabled=true;error.textContent='Overujem účet…';
-    try{
-      const r=await fetch('/enter',{method:'POST',body:new URLSearchParams({name,pass:pass.value})});
-      if(!r.ok){error.textContent=(await r.text())||'Prihlásenie sa nepodarilo.';return;}
-      Object.assign(host,await r.json());
-      pass.value='';error.textContent='';
-      refresh();
-      window.dispatchEvent(new Event('city-login'));
-    }catch{error.textContent='Server neodpovedá. Skús to znova.';}
-    finally{el('enter').disabled=false;}
-  };
-  el('leave').onclick=async()=>{
-    try{
-      const r=await fetch('/logout',{method:'POST',headers:{Accept:'application/json'}});
-      if(!r.ok)throw Error();
-      location.reload();
-    }catch{error.textContent='Odhlásenie zlyhalo. Skús to znova.';}
+    nick.blur();busyUntil=0;
+    if(!start.disabled)start.click();
   };
 })();
 
@@ -7153,7 +7121,7 @@ class Game {
     const start = $('start');
     start.addEventListener('click', (e) => {
       // do hry sa vstupuje až po načítaní, tlačidlom „VSTÚPIŤ DO HRY“ (alebo Enter v prezývke)
-      if (this.started || !this.ready || !this.loadedUI || (CITY_HOST && !CITY_HOST.user) || !(e.target && e.target.closest && e.target.closest('#startbtn'))) return;
+      if (this.started || !this.ready || !this.loadedUI || !(e.target && e.target.closest && e.target.closest('#startbtn'))) return;
       this.initMultiplayer();
       this.phone = new CityPhone(this);
       this.phone.resume();
@@ -17677,7 +17645,7 @@ const CITY_HOST = window.cityAccount;
 function cityConnect(g,status){
   let delay=1500;
   function connect(){
-    const socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/room');
+    const socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/room?n='+encodeURIComponent(MP.nick));
     // Server drží posledný stav. Po zmene ho ešte raz zopakuj pre
     // prípad, že prvá správa prišla v 45 ms ochrannom intervale.
     let last='', repeated=false, sent=0;
@@ -17693,7 +17661,7 @@ function cityConnect(g,status){
     }};
     socket.onmessage=({data})=>{
       const msg=JSON.parse(data);
-      if(msg.id){MP.me=msg.id;MP.room=transport;delay=1500;status('online');return;}
+      if(msg.id){MP.me=msg.id;if(msg.n)MP.nick=MP_SAFE(msg.n);MP.room=transport;delay=1500;status('online');return;}
       if(!g.started)return;
       const peers=[],left=[];
       ids.clear();
@@ -17721,7 +17689,7 @@ const MP = { room: null, status: 'offline', nick: '', me: null, peers: new Map()
 const MP_SAFE = (s) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').slice(0, 16);
 function mpSeeded(seed, fn) { const r = Math.random, m = mulberry32(seed); Math.random = m; try { return fn(); } finally { Math.random = r; } }
 Game.prototype.initMultiplayer = function () {
-  MP.nick=CITY_HOST?.user||MP_SAFE(document.getElementById('nick').value).trim()||'Hráč'+randInt(1000,9999);
+  MP.nick=MP_SAFE(document.getElementById('nick').value).trim()||'Hráč'+randInt(1000,9999);
   // zoznam hráčov online
   const list = document.createElement('div'); list.id = 'mplist'; list.className = 'shadowtxt'; document.getElementById('hud').appendChild(list); this.mpList = list;
   this.mpProxies = new Map();
@@ -21358,7 +21326,7 @@ class CityPhone {
     ];
     this.station=0;
     try {
-      const data=CITY_HOST?.user ? CITY_HOST.save : JSON.parse(localStorage.getItem(CITY_SAVE));
+      const data=JSON.parse(localStorage.getItem(CITY_SAVE));
     } catch { this.temporary=true; }
     this.el.addEventListener('click',e=>{
       const b=e.target.closest('button');
@@ -21374,43 +21342,10 @@ class CityPhone {
       }
     },true);
   }
-  resume(){
-    if(!CITY_HOST?.user)return;
-    const g=this.g, p=g.player, place=CITY_HOST.save?.place;
-    if(place){
-      const [x,z,yaw]=place;
-      if(inDistrict(x,z)&&g.city.outside(x,z,new THREE.Vector3())<=0&&!g.city.occupied(x,z,.5)&&Math.abs(TERR.h(x,z))<.25){
-        const X=g.world.localX(x),Z=g.world.localZ(z);
-        if(!g.vehicles.some(v=>Math.hypot(v.body.position.x-X,v.body.position.z-Z)<3)){
-          p.body.position.set(X,1.05,Z);
-          p.body.velocity.setZero();p.body.aabbNeedsUpdate=true;p.body.wakeUp();
-          p.syncPrev();p.renderPos.copy(p.prevPos);g.cameraRig.yaw=yaw;
-          g.focusPos.copy(p.renderPos);this.place=place;
-        }
-      }
-    }
-    this.save();
-    const checkpoint=()=>{if(g.started)this.save();};
-    window.addEventListener('pagehide',checkpoint);
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint();});
-    setInterval(checkpoint,15000);
-  }
+  // Bez účtov sa postup na server neukladá: vzhľad zostane v tomto prehliadači.
+  resume(){}
   save(){
-    const g=this.g,p=g.player;
-    if(CITY_HOST?.user && !p.dead && !p.inVehicle && p.grounded){
-      const x=g.world.absX(p.body.position.x),z=g.world.absZ(p.body.position.z);
-      if(Math.abs(p.body.position.y-.9)<.35 && Math.abs(TERR.h(x,z))<.25 && !g.city.occupied(x,z,.5))
-        this.place=[x,z,g.cameraRig.yaw];
-    }
-    const body=JSON.stringify({owner:CITY_HOST?.user,look:selectedLook,place:this.place,wallet:0,done:0,step:0});
-    if(CITY_HOST?.user){
-      this.pending=(this.pending||Promise.resolve()).then(async()=>{
-        const r=await fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},body,keepalive:true});
-        this.temporary=!r.ok;
-        if(!r.ok)this.g.hud.message('Uloženie zlyhalo. Skontroluj prihlásenie.',4);
-      }).catch(()=>{this.temporary=true;});
-      return;
-    }
+    const body=JSON.stringify({look:selectedLook,place:this.place,wallet:0,done:0,step:0});
     try{localStorage.setItem(CITY_SAVE,body);}
     catch {this.temporary=true;}
   }
@@ -21884,7 +21819,7 @@ async function loadPeople(){
     }));
     people[id]={name,geo,mats};
   }));
-  if(!CITY_HOST)try {selectedLook=validLook(Number(localStorage.getItem('piescany-look')));} catch{}
+  try {selectedLook=validLook(Number(localStorage.getItem('piescany-look')));} catch{}
 }
 function validLook(id){return Number.isInteger(id)&&id>=0&&id<people.length?id:0;}
 function humanMesh(id,legs=false){
@@ -21983,21 +21918,15 @@ function mountPeople(){
   function show(step){
     if(model){scene.remove(model);model.skeleton.dispose();}
     selectedLook=(selectedLook+step+people.length)%people.length;
-    if(!CITY_HOST)try{localStorage.setItem('piescany-look',String(selectedLook));}catch{}
+    try{localStorage.setItem('piescany-look',String(selectedLook));}catch{}
     model=humanMesh(selectedLook);scene.add(model);
     panel.querySelector('span').textContent=String(selectedLook+1).padStart(2,'0')+' / '+people.length;
     panel.querySelector('strong').textContent=streetNames[selectedLook];
     renderer.render(scene,cam);
   }
   panel.querySelectorAll('button').forEach((btn,i)=>{btn.disabled=false;btn.onclick=()=>show(i?1:-1);});
-  function restore(){
-    if(CITY_HOST?.save?.look!=null)selectedLook=validLook(CITY_HOST.save.look);
-    show(0);
-  }
-  window.addEventListener('city-login',restore);
-  restore();
+  show(0);
   window.addEventListener('city-enter',()=>{
-    window.removeEventListener('city-login',restore);
     model.skeleton.dispose();renderer.dispose();panel.remove();
   },{once:true});
 }
@@ -30313,7 +30242,7 @@ const __prog=async (p,label)=>{
   __el('loadbar').style.width=progress+'%';
   __el('loadpct').textContent=progress+' %';
   __el('loadlbl').textContent=label;
-  const elapsed=performance.now()/1000;
+  const elapsed=(performance.now()-(window.__lobbyPaused||0))/1000;
   if(progress>=9 && progress<100){
     const estimate=elapsed*(100-progress)/progress;
     const left=previousLoad>0 && previousLoad<600 && previousLoad>elapsed
@@ -30321,6 +30250,8 @@ const __prog=async (p,label)=>{
     __el('loadEstimate').textContent='Odhad do štartu · približne '+Math.max(1,Math.round(left))+' s';
   }
   await new Promise(resolve=>setTimeout(resolve,0));
+  // kým hráč píše prezývku alebo vyberá postavu, ďalší ťažký krok počká
+  if(window.lobbyCalm){const t=performance.now();await window.lobbyCalm();window.__lobbyPaused=(window.__lobbyPaused||0)+performance.now()-t;}
 };
 try {
   await __prog(1,'Pripravujem vozidlá, postavy a mapu');
@@ -30350,7 +30281,7 @@ try {
   __g.loadedUI=true;
   window.dispatchEvent(new Event('city-ready'));
   __el('loadEstimate').hidden=true;
-  try{localStorage.setItem('city-load-v2',String(Math.round(performance.now()/1000)));}catch{}
+  try{localStorage.setItem('city-load-v2',String(Math.round((performance.now()-(window.__lobbyPaused||0))/1000)));}catch{}
 } catch (e) {
   console.error(e);
   const lt = document.getElementById('loadtxt');

@@ -3,7 +3,7 @@ const CITY_HOST = window.cityAccount;
 function cityConnect(g,status){
   let delay=1500;
   function connect(){
-    const socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/room');
+    const socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/room?n='+encodeURIComponent(MP.nick));
     // Server drží posledný stav. Po zmene ho ešte raz zopakuj pre
     // prípad, že prvá správa prišla v 45 ms ochrannom intervale.
     let last='', repeated=false, sent=0;
@@ -19,7 +19,7 @@ function cityConnect(g,status){
     }};
     socket.onmessage=({data})=>{
       const msg=JSON.parse(data);
-      if(msg.id){MP.me=msg.id;MP.room=transport;delay=1500;status('online');return;}
+      if(msg.id){MP.me=msg.id;if(msg.n)MP.nick=MP_SAFE(msg.n);MP.room=transport;delay=1500;status('online');return;}
       if(!g.started)return;
       const peers=[],left=[];
       ids.clear();
@@ -47,7 +47,7 @@ const MP = { room: null, status: 'offline', nick: '', me: null, peers: new Map()
 const MP_SAFE = (s) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').slice(0, 16);
 function mpSeeded(seed, fn) { const r = Math.random, m = mulberry32(seed); Math.random = m; try { return fn(); } finally { Math.random = r; } }
 Game.prototype.initMultiplayer = function () {
-  MP.nick=CITY_HOST?.user||MP_SAFE(document.getElementById('nick').value).trim()||'Hráč'+randInt(1000,9999);
+  MP.nick=MP_SAFE(document.getElementById('nick').value).trim()||'Hráč'+randInt(1000,9999);
   // zoznam hráčov online
   const list = document.createElement('div'); list.id = 'mplist'; list.className = 'shadowtxt'; document.getElementById('hud').appendChild(list); this.mpList = list;
   this.mpProxies = new Map();

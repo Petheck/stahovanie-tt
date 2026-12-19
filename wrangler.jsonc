@@ -9,7 +9,7 @@
   "assets": {
     "directory": "./hra",
     "binding": "ASSETS",
-    "run_worker_first": ["/", "/index.html", "/room", "/ucet", "/enter", "/login", "/register", "/logout", "/save"]
+    "run_worker_first": ["/", "/index.html", "/room"]
   },
   "durable_objects": { "bindings": [{ "name": "MESTO", "class_name": "Mesto" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Mesto"] }],

@@ -10,7 +10,7 @@ const __prog=async (p,label)=>{
   __el('loadbar').style.width=progress+'%';
   __el('loadpct').textContent=progress+' %';
   __el('loadlbl').textContent=label;
-  const elapsed=performance.now()/1000;
+  const elapsed=(performance.now()-(window.__lobbyPaused||0))/1000;
   if(progress>=9 && progress<100){
     const estimate=elapsed*(100-progress)/progress;
     const left=previousLoad>0 && previousLoad<600 && previousLoad>elapsed
@@ -18,6 +18,8 @@ const __prog=async (p,label)=>{
     __el('loadEstimate').textContent='Odhad do štartu · približne '+Math.max(1,Math.round(left))+' s';
   }
   await new Promise(resolve=>setTimeout(resolve,0));
+  // kým hráč píše prezývku alebo vyberá postavu, ďalší ťažký krok počká
+  if(window.lobbyCalm){const t=performance.now();await window.lobbyCalm();window.__lobbyPaused=(window.__lobbyPaused||0)+performance.now()-t;}
 };
 try {
   await __prog(1,'Pripravujem vozidlá, postavy a mapu');
@@ -47,7 +49,7 @@ try {
   __g.loadedUI=true;
   window.dispatchEvent(new Event('city-ready'));
   __el('loadEstimate').hidden=true;
-  try{localStorage.setItem('city-load-v2',String(Math.round(performance.now()/1000)));}catch{}
+  try{localStorage.setItem('city-load-v2',String(Math.round((performance.now()-(window.__lobbyPaused||0))/1000)));}catch{}
 } catch (e) {
   console.error(e);
   const lt = document.getElementById('loadtxt');

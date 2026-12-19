@@ -8,15 +8,13 @@ PBR textúrami (CC0, ambientCG a Poly Haven). Knižnice `three@0.160.0` a `canno
 z `cdn.jsdelivr.net`, takže pri prvom spustení treba internet.
 
 ## Spustenie
-- Pre účty a multiplayer spusti Node server podľa návodu nižšie. Samostatnú hru s lokálnym postupom spustíš cez `python -m http.server 8080` → http://localhost:8080
+- Pre multiplayer spusti Node server podľa návodu nižšie. Samostatnú hru s lokálnym postupom spustíš cez `python -m http.server 8080` → http://localhost:8080
 - Pri otvorení `index.html` priamo zo súboru hra funguje, ale prehliadač nedovolí načítať fotografické
   textúry z disku – použijú sa procedurálne náhradné textúry.
 
 ## Výber postavy
 
-Na hernom serveri zadaj prezývku (3 až 16 písmen bez diakritiky, číslic, pomlčiek alebo podčiarkovníkov) a heslo s aspoň 10 znakmi. Pri prvom použití prezývky vznikne účet. Heslo si zapamätaj. Po prihlásení sa obnoví posledný vzhľad. Šípkami môžeš prepnúť medzi 14 postavami aj počas prípravy mesta. Výber sa uloží po vstupe. Prezývku účtu vidia aj ostatní hráči.
-
-Ukladá sa peňaženka, garáž, zákazka, vzhľad a počas chôdze každých 15 sekúnd aj posledná vhodná poloha na zemi. V interiéri, vo vozidle a v nebezpečnej alebo obsadenej pozícii sa používa posledné vhodné miesto alebo štandardný štart. Statická verzia používa lokálny profil prehliadača.
+Bez registrácie a hesla: zadaj jednorazovú prezývku (najviac 16 znakov, prázdna = náhodné „Hráč1234“) a šípkami vyber jednu zo 14 postáv. Oboje funguje už počas načítavania mesta – kým píšeš alebo prepínaš postavy, načítavanie na chvíľu počká, aby úvod nesekal. Prezývku vidia ostatní hráči; ak ju má práve niekto iný, server k nej pridá číslo. Prezývku a vzhľad si pamätá prehliadač (localStorage), na server sa nič neukladá. Enter v prezývke po načítaní vstúpi do mesta.
 Na server nahraj spolu nový `index.html` aj `server/server.js` a reštartuj Node.
 Pri prázdnych rukách (5) sa pohybujú ruky aj nohy. Pri pohľade nadol uvidíš oblečenie zvolenej postavy.
 Chôdzu zrýchliš podržaním Shift pri pohybe dopredu.
@@ -49,7 +47,7 @@ Hosť má lokálny postup v prehliadači pod kľúčom `piescany.city/career/v1`
 
 Najjednoduchšie je nasadiť hru aj so spoločným multiplayerom na Cloudflare Workers (bezplatný plán): pozri [NASADENIE.md](NASADENIE.md).
 
-## Voliteľný server pre účty a spoločnú jazdu
+## Voliteľný Node server pre spoločnú jazdu
 
 V priečinku `hra/server` použi Node.js 24 alebo novší.
 
@@ -59,7 +57,7 @@ npm test
 npm start
 ```
 
-Otvor [lokálnu hru](http://127.0.0.1:8118/). Na vstup cez tento server sa používa účet. Účet má vlastný postup v SQLite. Prihlásenie platí sedem dní. Súbor `city.sqlite` drž mimo verejne obsluhovaných priečinkov, pri nasadení použi trvalý adresár cez `DB_FILE`. Pre serverový režim nepoužívaj súčasne verejný statický server nad priečinkom hry.
+Otvor [lokálnu hru](http://127.0.0.1:8118/). Hra sa k nemu pripája bez účtu, s jednorazovou prezývkou (staršie účty servera hra už nepoužíva). Súbor `city.sqlite` drž mimo verejne obsluhovaných priečinkov, pri nasadení použi trvalý adresár cez `DB_FILE`. Pre serverový režim nepoužívaj súčasne verejný statický server nad priečinkom hry.
 
 Server počúva na 127.0.0.1. Port nastavuje `PORT`, povolenú adresu `ORIGIN`. Pri nasadení na doménu použiješ HTTPS reverzný proxy s podporou WebSocket na ceste `/room` a rovnakú verejnú adresu v `ORIGIN`. Po zostavení hry reštartuj proces, pretože HTML číta pri spustení.
 

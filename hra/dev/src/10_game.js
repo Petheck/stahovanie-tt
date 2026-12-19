@@ -778,7 +778,7 @@ class Game {
     const start = $('start');
     start.addEventListener('click', (e) => {
       // do hry sa vstupuje až po načítaní, tlačidlom „VSTÚPIŤ DO HRY“ (alebo Enter v prezývke)
-      if (this.started || !this.ready || !this.loadedUI || (CITY_HOST && !CITY_HOST.user) || !(e.target && e.target.closest && e.target.closest('#startbtn'))) return;
+      if (this.started || !this.ready || !this.loadedUI || !(e.target && e.target.closest && e.target.closest('#startbtn'))) return;
       this.initMultiplayer();
       this.phone = new CityPhone(this);
       this.phone.resume();
