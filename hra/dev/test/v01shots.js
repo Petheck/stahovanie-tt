@@ -63,6 +63,7 @@ const SPOTS = [ // meno, x, z, cieľ x, z
     }, s);
     await page.screenshot({ path: path.join(OUT, 'v01_' + L + '_' + s[0] + '.png') });
   }
+  fs.writeFileSync(path.join(OUT, 'v01_last_spots.json'), JSON.stringify(all));
   console.log('ok', L, all.map((s) => s[0] + (s[1] != null ? '@' + Math.round(s[1]) + ',' + Math.round(s[2]) : '')).join(' '));
   console.log('ERR', errors.filter((e) => !/GPU stall|KHR|willReadFrequently|readback/.test(e)).slice(0, 5).join('\n'));
   await browser.close();

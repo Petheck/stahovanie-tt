@@ -6,6 +6,7 @@ const fs = require('fs'), path = require('path');
   const { browser, page, errors } = await open({ dpr: 1 });
   if (process.env.TIMECAT) await page.evaluate(() => { window.__TC = 1; });
   if (process.env.DENSE) await page.evaluate((d) => { window.__DENSE = +d; }, process.env.DENSE);
+  if (process.env.CX) await page.evaluate(([x, z]) => { window.__CX = +x; window.__CZ = +z; }, [process.env.CX, process.env.CZ]);
   if (process.env.VEGSPLIT) await page.evaluate(() => { window.__VEGSPLIT = 1; });
   if (process.env.LOWRES) await page.evaluate(() => { window.__LOWRES = 1; });
   await page.click((await page.$('#startbtn')) ? '#startbtn' : '#start');
@@ -33,7 +34,7 @@ const fs = require('fs'), path = require('path');
     const triOf = (o) => { const ge = o.geometry; if (!ge) return 0; const n = ge.index ? ge.index.count : (ge.attributes.position ? ge.attributes.position.count : 0); const c = Math.min(n, ge.drawRange.count) / 3; return Math.round(c * (o.isInstancedMesh ? o.count : 1)); };
     // body: náhodné body bez budovy do 7 m v okruhu 700 m od centra
     let s = 99; const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
-    const cx0 = -3648, cz0 = 1186, pts = [], RR = window.__DENSE ? 450 : 700;
+    const cx0 = window.__CX || -3648, cz0 = window.__CZ || 1186, pts = [], RR = window.__DENSE ? 450 : 700;
     for (let t = 0; t < 4000 && pts.length < 8; t++) {
       const x = cx0 + (rnd() * 2 - 1) * RR, z = cz0 + (rnd() * 2 - 1) * RR;
       let ok = true, nb = 0; C.near(x, z, 60, (i) => { const d = C.dist2D(i, x, z); if (d < 6) ok = false; if (d < 60) nb++; });

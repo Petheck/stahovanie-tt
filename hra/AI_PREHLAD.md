@@ -210,6 +210,15 @@ a `node --check`.
   - **Alokácie**: v horúcich funkciách (lúče, kolízie, culling) nevytváraj closure, objektové literály ani
     `new Vector3` – použi zdieľané objekty a skalárny stav v `Float64Array` (`City._rs`, `OccCuller.s`).
     Meranie `test/allocprof.js` (kB na snímku pri chôdzi a jazde, počet nových shaderov; `TRACE=meno`).
+- **Verzia 01 – detaily oblasti (`098zz_v01.js`, december 2026)**, len vnútri `PLAY_BORDER` a mimo letiska (`x < -825`):
+  - Tabule s názvami ulíc na križovatkách pomenovaných ulíc (názvy z mapových dát, modrá tabuľa je odhad), 2 volania kreslenia.
+  - Pri vrátach a bránkach pozemkov (098d) vjazd z dlažby k ceste, smetné nádoby a poštová schránka (dlaždice 200 m v `game.infra.tiles`).
+  - Bankomaty zo skutočných polôh (`INF.ATM`) zabudované do najbližšej steny.
+  - `098a_city.js`: garáže (cls 4 s pôdorysom ~3×6 m) majú výklopnú bránu na kratšej voľnej stene k ceste (`City.garOf`,
+    `bdoor.y = -1`), kôlne drevené dvere (`-2`), dielne a sklady nad 60 m² plechové dvere (`-3`); plechové lemovanie strechy.
+    Nočné presvetlenie fasád budov je o niečo silnejšie (`1 - uNight * 0.72`).
+  - Testy: `test/v01shots.js` (zábery z rovnakých miest, `LABEL`, `ONLY`, `EXTRA`, `JUNC`, `GATE`, `SHED`, `HTML` = iná zostava),
+    `test/areadump.js` (inventár oblasti), `test/occprobe.js` s `CX/CZ` (počty kreslení v oblasti).
 - **Výkon**: statická geometria je zlúčená/instancovaná po dlaždiciach s vypínaním podľa vzdialenosti;
   pamäť geometrie sa po nahratí do GPU uvoľní (`freeAfterUpload`). **Nikdy neukladaj closure z `buildRoads`**
   (podrží celý rozsah s poliami geometrie – stovky MB).
