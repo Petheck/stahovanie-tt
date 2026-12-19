@@ -48,6 +48,7 @@ class Infra {
     this.busStops = []; this.osmSigns = [];
     for (let i = 0; i < d.length; i += 4) {
       const t = d[i], x = d[i + 1] / 2, z = d[i + 2] / 2, nm = names[d[i + 3]] || '';
+      if(inBaseAbs(x,z))continue;
       if(t===INF.ART && x===-3568.5 && z===1312){push('cinemaBowl',x,z,0);continue;}
       const street = city.nearestRoad(x,z,8,1,12);
       const centre = street && city.lines[street.li].apron;

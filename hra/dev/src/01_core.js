@@ -23,20 +23,29 @@ const MASK_ALL = CG.GROUND | CG.STATIC | CG.PLAYER | CG.VEHICLE | CG.PROP | CG.N
 const MASK_SHOT = CG.GROUND | CG.STATIC | CG.VEHICLE | CG.PROP;
 const MASK_WORLD = CG.GROUND | CG.STATIC;
 
-// rozmery základne (absolútne súradnice, stred sveta = stred základne)
-const BASE = { minX: -800, maxX: 800, minZ: -500, maxZ: 500 };
-const RUNWAY = { z: -250, x0: -700, x1: 700, w: 45 };
-// Lokálne osi letiska: +x sever, -z západ. Rovnaké body používajú modely aj navigácia.
-const FLIGHT_LINE = [[-260, -10], [-180, -10], [-100, -10], [-650, -78]];
+// V01. Príjazd vedie na sever (+x). Ľavé stojiská ležia na strane −z.
+const BASE = {minX:-1420,maxX:-180,minZ:-90,maxZ:450};
+const RUNWAY = {z:180,x0:-1310,x1:-290,w:45};
+const FLIGHT_LINE=[[-1356,274],[-1276,274],[-1196,274],[-1116,274]];
+const SERVICE_LINE=[[-976,338],[-854,338]];
+const PADS=[[-1356,34],[-1296,34],[-1236,34]];
+const ARMOUR=[[-1356,115],[-1356,101],[-1356,87]];
+const FREIGHT=[-976,244];
+const FIELD_GOALS={
+  tanks:{x:ARMOUR[0][0]-12,z:ARMOUR[0][1],label:'Tanky'},
+  heli:{x:PADS[0][0]-14,z:PADS[0][1],label:'Vrtuľníky'},
+  jet:{x:FLIGHT_LINE[0][0],z:FLIGHT_LINE[0][1]-36,label:'Stíhačky'},
+  cargo:{x:FREIGHT[0]-29,z:FREIGHT[1],label:'Nákladná plocha'}
+};
 const BASE_CEILING = 120; // ochranné pásmo nízkych preletov, m nad rovnou plochou letiska
-// brána na západnom plote – tam, kde do letiska Piešťany v skutočnosti ústi prístupová cesta od Žilinskej cesty
+// Brána na južnej strane herného areálu, oproti rozvetveniu Letiskovej.
 const AIRFIELD_NAME = 'VOJENSKÁ ZÁKLADŇA PIEŠČANY';
-const GATE_W = { x: BASE.minX, z: 330 };
+const GATE_W = { x: BASE.minX, z: RUNWAY.z };
 const GATE_RY = -Math.PI / 2; // otočenie zostavy brány (pôvodne navrhnutej pre južný plot)
 // a = posun pozdĺž plotu, o = smerom von zo základne → absolútne [x, z]
 const gateXY = (a, o) => [GATE_W.x - o, GATE_W.z + a];
 const GATE_ABS = { x: GATE_W.x - 60, z: GATE_W.z }; // miesto zrodenia hráča pred bránou
-const INNER_X = -680; // vnútorná cesta od brány k hlavnej ceste
+const INNER_X = BASE.minX+38; // vnútorná cesta od brány k hlavnej ceste
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;

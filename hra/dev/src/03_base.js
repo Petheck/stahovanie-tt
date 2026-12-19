@@ -49,6 +49,7 @@ class Base {
     MAT.contSand = new THREE.MeshStandardMaterial({ map: TEX.corrugated, color: 0xc4ab7a, roughness: 0.7, metalness: 0.3, flatShading: true });
     MAT.tankWhite = new THREE.MeshStandardMaterial({ color: 0xdedcd4, roughness: 0.45, metalness: 0.4, flatShading: true });
     for (const m of [MAT.contRed, MAT.contBlue, MAT.contGreen, MAT.contSand]) { m.normalMap = TEX.nCorr; m.normalScale.set(0.9, 0.9); }
+    this.dx=0; this.dz=0;
     this.build();
     // Mapa M musí kresliť podklad pred cestami a objektmi aj pri
     // neskoršom doplnení betónových plôch. Zoraď iba raz pri zostavení.
@@ -59,7 +60,7 @@ class Base {
   // --- pomocníci ---
   add(geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
     _e1.set(rx, ry, rz);
-    this._mtx.compose(_v1.set(x, y, z), _q1.setFromEuler(_e1), _v2.set(sx, sy, sz));
+    this._mtx.compose(_v1.set(x+this.dx, y, z+this.dz), _q1.setFromEuler(_e1), _v2.set(sx, sy, sz));
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     g.applyMatrix4(this._mtx);
     if (!g.attributes.uv) {
@@ -72,7 +73,7 @@ class Base {
   collider(x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0, kind = 'building') {
     const b = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, material: game.pmat.static, collisionFilterGroup: CG.STATIC, collisionFilterMask: MASK_ALL });
     b.addShape(new CANNON.Box(new CANNON.Vec3(sx / 2, sy / 2, sz / 2)));
-    b.position.set(x, y, z);
+    b.position.set(x+this.dx, y, z+this.dz);
     _q1.setFromEuler(_e1.set(rx, ry, rz));
     b.quaternion.set(_q1.x, _q1.y, _q1.z, _q1.w);
     b.userData = { kind };
@@ -88,72 +89,46 @@ class Base {
     const m = mat === MAT.concrete ? MAT.concreteS : mat === MAT.asphalt ? MAT.asphaltS : mat;
     this.add(planeGeo(sx, sz, tile), m, x, y, z, 0, ry, 0);
   }
-  mapRect(type, x, z, sx, sz, rot = 0) { this.mapShapes.push({ type, x, z, sx, sz, rot }); }
+  mapRect(type, x, z, sx, sz, rot = 0) { this.mapShapes.push({ type, x:x+this.dx, z:z+this.dz, sx, sz, rot }); }
 
-  // --- stavba ---
-  build() {
+  // Presun detailných zostáv zo starého výkresu bez zmeny mierky.
+  // Umiestnenie sa aplikuje pri stavbe aj na fyziku, lampy a oba plány.
+  section(dx,dz,build){
+    const first=this.lampSpots.length;
+    this.dx=dx; this.dz=dz;
+    try{build();}finally{this.dx=0;this.dz=0;}
+    for(let i=first;i<this.lampSpots.length;i++){
+      this.lampSpots[i][0]+=dx;this.lampSpots[i][1]+=dz;
+    }
+  }
+  build(){
     this.airLabels=airportLabels();
-    this.buildGroundSurfaces();
+    this.buildLights();
+    this.buildFlightCampus();
     this.buildRunwayMarkings();
     this.buildFence();
     this.buildGate();
-    this.buildHangars();
-    this.buildTower();
-    this.buildHeliports();
-    this.buildBarracks();
-    this.buildAdmin();
-    this.buildGarages();
-    this.buildDepot();
+    this.section(GATE_W.x+800,GATE_W.z-330,()=>this.gateDetail());
+    this.section(-1210,44,()=>{this.buildTower();this.towerApron();});
+    this.section(-1100,-154,()=>this.buildBarracks());
+    this.section(-775,-418,()=>this.buildAdmin());
+    this.section(-1060,-321,()=>this.buildDepot());
     this.buildContainers();
     this.buildGuardTowers();
-    this.buildDefenses();
-    this.buildLights();
+    this.buildHeliports();
     this.buildAirfield();
-    this.buildFlightCampus();
-    this.buildAirportDetail();
+    this.airfieldBeacons();
     this.buildFlags();
     this.buildExtras();
     this.buildProps();
     this.defineSpawns();
   }
-  buildGroundSurfaces() {
-    // vnútro základne – mierne suchšia tráva nechávame z terénu; asfalt, betón
-    this.surface(MAT.concrete, 0, RUNWAY.z, RUNWAY.x1 - RUNWAY.x0 + 60, RUNWAY.w, 0.05, 15);
-    this.mapRect('runway', 0, RUNWAY.z, RUNWAY.x1 - RUNWAY.x0 + 60, RUNWAY.w);
-    // rolovacia dráha
-    this.surface(MAT.asphalt, 0, -160, 1320, 22, 0.035, 8);
-    this.mapRect('taxi', 0, -160, 1320, 22);
-    for (const x of [-650, -260, -180, -100, 250, 650]) { this.surface(MAT.asphalt, x, -199, 22, 56.5, 0.036, 8); this.mapRect('taxi', x, -199, 22, 56.5); }
-    // plocha pred hangármi
-    this.surface(MAT.concrete, -100, -94.5, 460, 109, 0.04, 10);
-    this.mapRect('apron', -100, -94.5, 460, 109);
-    // betón pod hangármi
-    this.surface(MAT.concrete, -180, -9, 260, 62, 0.04, 10);
-    // heliporty – betónová plocha
-    this.surface(MAT.concrete, 310, -85, 200, 60, 0.04, 10);
-    this.mapRect('apron', 310, -85, 200, 60);
-    // cesty
-    this.surface(MAT.asphalt, 0, 60, 1300, 12, 0.03, 8); this.mapRect('road', 0, 60, 1300, 12);
-    this.surface(MAT.asphalt, (INNER_X - 6 - 650) / 2, 60, -650 - (INNER_X - 6), 12, 0.031, 8); this.mapRect('road', (INNER_X - 6 - 650) / 2, 60, -650 - (INNER_X - 6), 12);
-    this.surface(MAT.asphalt, INNER_X, (54 + GATE_W.z + 6) / 2, 12, GATE_W.z + 6 - 54, 0.031, 8); this.mapRect('road', INNER_X, (54 + GATE_W.z + 6) / 2, 12, GATE_W.z + 6 - 54);
-    this.surface(MAT.asphalt, (GATE_W.x + INNER_X + 6) / 2, GATE_W.z, INNER_X + 6 - GATE_W.x + 2, 12, 0.0305, 8); this.mapRect('road', (GATE_W.x + INNER_X + 6) / 2, GATE_W.z, INNER_X + 6 - GATE_W.x + 2, 12);
-    this.surface(MAT.asphalt, 0, 7, 12, 94, 0.032, 8); this.mapRect('road', 0, 7, 12, 94);
-    this.surface(MAT.asphalt, -572, 83, 12, 34, 0.031, 8); this.mapRect('road', -572, 83, 12, 34);
-    this.surface(MAT.asphalt, 560, 165, 12, 198, 0.031, 8); this.mapRect('road', 560, 165, 12, 198);
-    this.surface(MAT.concrete, -572, 120, 90, 40, 0.035, 10);
-    this.surface(MAT.asphalt, 250, 175, 200, 150, 0.025, 8); this.mapRect('yard', 250, 175, 200, 150);
-    this.surface(MAT.asphalt, -90, 440, 140, 80, 0.026, 8); this.mapRect('yard', -90, 440, 140, 80);
-    // stredové čiary ciest
-    for (let x = -640; x < 640; x += 12) this.add(planeGeo(6, 0.25, 1), MAT.paintYellowLine, x + 3, 0.06, 60);
-    for (let z = 70; z < GATE_W.z - 12; z += 12) this.add(planeGeo(0.25, 6, 1), MAT.paintYellowLine, INNER_X, 0.06, z + 3);
-    for (let x = GATE_W.x + 4; x < INNER_X - 12; x += 12) this.add(planeGeo(6, 0.25, 1), MAT.paintYellowLine, x + 3, 0.06, GATE_W.z);
-  }
   buildRunwayMarkings() {
     const z0 = RUNWAY.z, hw = RUNWAY.w / 2;
     const L = MAT.paintLine, y = 0.075;
     // okrajové čiary
-    this.add(planeGeo(RUNWAY.x1 - RUNWAY.x0, 0.9, 1), L, 0, y, z0 - hw + 1.2);
-    this.add(planeGeo(RUNWAY.x1 - RUNWAY.x0, 0.9, 1), L, 0, y, z0 + hw - 1.2);
+    this.add(planeGeo(RUNWAY.x1 - RUNWAY.x0, 0.9, 1), L, (RUNWAY.x0+RUNWAY.x1)/2, y, z0 - hw + 1.2);
+    this.add(planeGeo(RUNWAY.x1 - RUNWAY.x0, 0.9, 1), L, (RUNWAY.x0+RUNWAY.x1)/2, y, z0 + hw - 1.2);
     // stredová prerušovaná čiara
     for (let x = RUNWAY.x0 + 90; x < RUNWAY.x1 - 90; x += 50) this.add(planeGeo(30, 0.9, 1), L, x + 15, y, z0);
     // prahové pásy (piano)
@@ -177,33 +152,8 @@ class Base {
     };
     mk('01', RUNWAY.x0 + 62, -Math.PI / 2);
     mk('19', RUNWAY.x1 - 62, Math.PI / 2);
-    // žlté čiary rolovacej dráhy
-    const Y = MAT.paintYellowLine;
-    this.add(planeGeo(1300, 0.35, 1), Y, 0, 0.06, -160);
-    for (const x of [-650, -260, -180, -100, 250, 650]) {
-      this.add(planeGeo(0.35, 72, 1), Y, x, 0.064, -196);
-      for (const o of [0, 1.2]) this.add(planeGeo(20, 0.3, 1), Y, x, 0.065, -220 - o); // čakacia čiara
-    }
-    // svetlá dráhy (instanced)
-    const lightGeo = new THREE.CylinderGeometry(0.16, 0.24, 0.16, 8);
-    const posW = [], posG = [], posR = [];
-    for (let x = RUNWAY.x0; x <= RUNWAY.x1; x += 50) for (const s of [-1, 1]) posW.push([x, 0.2, z0 + s * (hw + 1)]);
-    for (let s = -hw + 2; s <= hw - 2; s += 4) { posG.push([RUNWAY.x0 - 3, 0.2, z0 + s]); posR.push([RUNWAY.x1 + 3, 0.2, z0 + s]); posG.push([RUNWAY.x1 + 6, 0.2, z0 + s]); posR.push([RUNWAY.x0 - 6, 0.2, z0 + s]); }
-    const posB = [];
-    for (let x = -650; x <= 650; x += 32) for (const s of [-1, 1]) {
-      if (![-650,-260,-180,-100,250,650].some(cx => Math.abs(cx-x)<14)) posB.push([x, 0.12, -160 + s * 12]);
-      if (s === 1) posG.push([x,0.07,-160]);
-    }
-    const inst = (positions, mat) => {
-      const im = new THREE.InstancedMesh(lightGeo, mat, positions.length);
-      positions.forEach((p, i) => { this._mtx.makeTranslation(p[0], p[1], p[2]); im.setMatrixAt(i, this._mtx); });
-      this.group.add(im);
-    };
-    inst(posW, MAT.lightWhite); inst(posG, MAT.lightGreen); inst(posR, MAT.lightRed);
-    inst(posB, MAT.lightBlue);
-    // veterný rukáv
-    this.add(new THREE.CylinderGeometry(0.12, 0.15, 7, 6), MAT.metal, -560, 3.5, -290);
-    this.add(new THREE.ConeGeometry(0.9, 5, 8, 1, true), MAT.redWhite, -557.5, 6.6, -290, 0, 0, Math.PI / 2 + 0.25);
+    this.add(new THREE.CylinderGeometry(.12,.15,7,6),MAT.metal,-1220,3.5,102);
+    this.add(new THREE.ConeGeometry(.9,5,8,1,true),MAT.redWhite,-1217.5,6.6,102,0,0,Math.PI/2+.25);
   }
   buildFence() {
     const H = 3.0;
@@ -263,7 +213,7 @@ class Base {
     this.group.add(pim); this.group.add(aim);
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
     this.group.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x55585a })));
-    this.mapShapes.push({ type: 'fence', x: 0, z: 0, sx: BASE.maxX - BASE.minX, sz: BASE.maxZ - BASE.minZ, rot: 0 });
+    this.mapShapes.push({ type: 'fence', x:(BASE.minX+BASE.maxX)/2, z:(BASE.minZ+BASE.maxZ)/2, sx: BASE.maxX - BASE.minX, sz: BASE.maxZ - BASE.minZ, rot: 0 });
   }
   buildGate() {
     // zostava brány v lokálnom rámci (a = pozdĺž plotu, o = von), otočená na západný plot
@@ -317,9 +267,6 @@ class Base {
     this.group.add(this.barrier);
     this.barrierAngle=0;
   }
-  buildHangars() {
-    for (const [x,z] of FLIGHT_LINE) this.buildHangar(x,z);
-  }
   buildTower() {
     const x = 110, z = -20;
     this.box(MAT.windows, x, 11, z, 9, 22, 9, 0, true, 16, 8);
@@ -334,7 +281,7 @@ class Base {
     const dish = new THREE.Mesh(new THREE.BoxGeometry(6, 1.6, 0.4), MAT.metal); dish.position.z = 0.3; dish.castShadow = true;
     const fr = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 1.2), MAT.metalDark); fr.position.z = -0.3;
     this.radar.add(dish, fr);
-    this.radar.position.set(x, 32.4, z);
+    this.radar.position.set(x+this.dx, 32.4, z+this.dz);
     this.group.add(this.radar);
     // budova pri veži
     this.box(MAT.windows, x + 16, 3, z + 2, 18, 6, 12, 0, true, 16, 8);
@@ -343,13 +290,10 @@ class Base {
   }
   buildHeliports() {
     this.helipads = [];
-    for (const x of [250, 310, 370]) {
-      const m = new THREE.Mesh(planeGeo(26, 26, 26), MAT.hpad);
-      m.geometry.attributes.uv.needsUpdate = true;
-      m.position.set(x, 0.07, -85); m.receiveShadow = true;
-      this.group.add(m);
-      this.helipads.push({ x, z: -85 });
-      this.mapShapes.push({ type: 'helipad', x, z: -85, sx: 26, sz: 26, rot: 0 });
+    for (const [x,z] of PADS){
+      const pad=new THREE.Mesh(planeGeo(26,26,26),MAT.hpad);
+      pad.position.set(x,.07,z);this.group.add(pad);
+      this.helipads.push({x,z});this.mapRect('helipad',x,z,26,26);
     }
   }
   buildBarracks() {
@@ -373,15 +317,6 @@ class Base {
     for (const s of [-1, 1]) this.box(MAT.concrete, x + s * 4.6, 2, z + 12.4, 0.5, 4, 0.5);
     this.mapRect('building', x, z, 50, 16);
   }
-  buildGarages() {
-    const cx = -572, cz = 149, bays = 4, bw = 14, D = 18, H = 7.5;
-    const W = bays * bw;
-    this.box(MAT.wall, cx, H / 2, cz + D / 2 - 0.4, W, H, 0.8);
-    for (let i = 0; i <= bays; i++) this.box(MAT.wall, cx - W / 2 + i * bw, H / 2, cz, 0.8, H, D);
-    this.box(MAT.concrete, cx, H + 0.3, cz, W + 1, 0.6, D + 1);
-    for (let i = 0; i < bays; i++) this.add(boxGeo(bw - 1, 1.2, 1.2), MAT.metalDark, cx - W / 2 + bw / 2 + i * bw, H - 0.7, cz - D / 2 + 0.6);
-    this.mapRect('building', cx, cz, W, D);
-  }
   buildDepot() {
     const tanks = [[530, 300], [565, 300], [530, 338], [565, 338]];
     for (const [x, z] of tanks) {
@@ -389,9 +324,9 @@ class Base {
       this.add(new THREE.ConeGeometry(7.2, 1.6, 16), MAT.tankWhite, x, 10.8, z);
       this.add(boxGeo(0.6, 10, 0.3), MAT.metalDark, x + 7.1, 5.5, z);
       const b = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, material: game.pmat.static, collisionFilterGroup: CG.STATIC, collisionFilterMask: MASK_ALL });
-      b.addShape(new CANNON.Cylinder(7, 7, 11.6, 12)); b.position.set(x, 5.8, z); b.userData = { kind: 'building' };
+      b.addShape(new CANNON.Cylinder(7, 7, 11.6, 12)); b.position.set(x+this.dx, 5.8, z+this.dz); b.userData = { kind: 'building' };
       this.physics.addBody(b); this.bodies.push(b);
-      this.mapShapes.push({ type: 'tank', x, z, sx: 14, sz: 14, rot: 0 });
+      this.mapRect('tank',x,z,14,14);
     }
     // ležaté nádrže
     for (const z of [375, 385]) {
@@ -416,19 +351,16 @@ class Base {
     };
     let k = 0;
     for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) {
-      const x = -420 + c * 16, z = -80 + r * 4;
+      const x = -726 + c * 16, z = 336 + r * 4;
       const lv = (r + c) % 3 === 0 ? 2 : (r + c) % 2 ? 1 : 0;
       for (let l = 0; l <= lv; l++) place(x, z, 0, l, k++);
     }
-    for (let r = 0; r < 3; r++) place(470, 380 + r * 4, 0, 0, k++);
-    place(470, 384, 0, 1, k++);
-    place(-380, -30, 0.3, 0, k++);
-    place(150, 260, Math.PI / 2, 0, k++);
+    for(let i=0;i<4;i++)place(-675,326+i*4,0,0,k++);
   }
   buildGuardTowers() {
-    const spots = [[BASE.minX + 25, BASE.minZ + 25], [BASE.maxX - 25, BASE.minZ + 25], [BASE.minX + 25, BASE.maxZ - 25], [BASE.maxX - 25, BASE.maxZ - 25], [BASE.minX + 25, 0], [BASE.maxX - 25, 0]];
-    this.guardTowers = spots;
-    for (const [x, z] of spots) {
+    const spots = [[-1398,-66],[-1398,424],[-205,-66],[-205,424],[-790,-66],[-790,424]];
+    this.guardTowers=spots;
+    for(const [x,z] of spots){
       const h = 9;
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
         this.add(boxGeo(0.35, h, 0.35), MAT.wood, x + sx * 1.8, h / 2, z + sz * 1.8, sz * 0.05, 0, -sx * 0.05);
@@ -459,42 +391,12 @@ class Base {
     this.collider(cx, (h + 0.25) / 2, cz, len, h + 0.25, 0.7, 0, ry, 0);
     this.mapRect('wall', cx, cz, len, 0.7, ry);
   }
-  buildDefenses() {
-    // vrecia s pieskom – brána, heliporty, bunker na ploche
-    const sbw = (a1, o1, a2, o2) => { const [x1, z1] = gateXY(a1, o1), [x2, z2] = gateXY(a2, o2); this.sandbagWall(x1, z1, x2, z2); };
-    sbw(-30, -30, -14, -30); sbw(14, -30, 30, -30);
-    sbw(-30, -30, -30, -38); sbw(30, -30, 30, -38);
-    this.sandbagWall(200, -50, 220, -50); this.sandbagWall(400, -50, 420, -50);
-    this.sandbagWall(-330, -140, -330, -120); this.sandbagWall(-330, -140, -320, -140); this.sandbagWall(-330, -120, -320, -120);
-    this.sandbagWall(130, 40, 150, 40); this.sandbagWall(-150, 40, -130, 40);
-    this.sandbagWall(-480, 110, -480, 128); this.sandbagWall(640, -320, 640, -300);
-    // protitankové ježe
-    const hh = [];
-    const beam = boxGeo(0.25, 2.2, 0.25);
-    const parts = [];
-    for (const [rx, rz] of [[0.95, 0], [-0.95, 0], [0, 0.95]]) { const b = beam.clone(); b.rotateX(rx); b.rotateZ(rz === 0 ? 0 : rz); parts.push(b.toNonIndexed()); }
-    const hedgeGeo = mergeGeometries(parts); hedgeGeo.translate(0, 0.75, 0);
-    for (let i = 0; i < 8; i++) for (const s of [-1, 1]) hh.push(gateXY(s * (20 + i * 6), 14 + (i % 2) * 4));
-    for (let i = 0; i < 6; i++) hh.push([rand(-400, 400), BASE.maxZ + 30 + rand(0, 20)]);
-    for (let i = 0; i < 6; i++) hh.push([BASE.minX - 20 - rand(0, 15), rand(-300, 200)]);
-    const im = new THREE.InstancedMesh(hedgeGeo, MAT.metalDark, hh.length);
-    hh.forEach((p, i) => {
-      this._mtx.compose(_v1.set(p[0], 0, p[1]), _q1.setFromAxisAngle(UP, rand(0, 6)), _v2.set(1, 1, 1));
-      im.setMatrixAt(i, this._mtx);
-      this.collider(p[0], 0.8, p[1], 1.6, 1.6, 1.6, 0, 0, 0, 'hedgehog');
-    });
-    im.castShadow = true;
-    this.group.add(im);
-  }
-  buildLights() {
-    const spots = [];
-    // Voľné koridory aj pre konce krídel pri rolovaní.
-    for (const x of [-690,-610,-299,-220,-140,-60,68,124]) spots.push([x, -131]);
-    for (let x = -600; x <= 600; x += 100) spots.push([x === 0 ? 15 : x, 52]);
-    for (let z = 120; z <= GATE_W.z - 20; z += 85) spots.push([INNER_X + 9, z]);
-    spots.push(gateXY(-12, -14), gateXY(12, -14), [INNER_X - 40, GATE_W.z + 9]);
-    for (const x of [230, 277, 343, 390]) spots.push([x, -118]);
-    spots.push([-520, 120], [-620, 120], [520, 260], [-150, 455], [-30, 455]);
+  buildLights(){
+    const spots=[gateXY(-12,-14),gateXY(12,-14),gateXY(-9,8),gateXY(9,8),
+      [-1397,74],[-1374,65],[-1326,75],[-1266,75],[-1206,75],[-1109,12],[-1073,16],
+      [-1316,239],[-1236,239],[-1156,239],[-1076,239],[-1030,294],[-916,294],[-798,294],
+      [-1368,398],[-1228,398],[-1088,398],[-770,365],[-407,299],[-625,292],[-330,295],
+      [-980,72],[-850,75],[-720,76],[-570,82],[-420,76],[-290,75]];
     const poleGeo = new THREE.CylinderGeometry(0.15, 0.22, 14, 6); poleGeo.translate(0, 7, 0);
     const headGeo = mergeGeometries([new THREE.BoxGeometry(3, 0.2, 0.2).toNonIndexed(), (() => { const a = new THREE.BoxGeometry(0.8, 0.35, 0.6); a.translate(-1.3, -0.2, 0); return a.toNonIndexed(); })(), (() => { const a = new THREE.BoxGeometry(0.8, 0.35, 0.6); a.translate(1.3, -0.2, 0); return a.toNonIndexed(); })()]);
     headGeo.translate(0, 14, 0);
@@ -512,7 +414,7 @@ class Base {
     this.lampSpots = spots;
   }
   buildFlags() {
-    const poles = [[-104, 446], [-90, 446], [-76, 446], gateXY(26, -15), [140, -2]];
+    const poles=[[-879,28],[-865,28],[-851,28],gateXY(26,-15),gateXY(-26,-15)];
     for (const [x, z] of poles) {
       this.add(new THREE.CylinderGeometry(0.08, 0.12, 12, 6), MAT.metal, x, 6, z);
       this.add(new THREE.SphereGeometry(0.18, 6, 4), MAT.yellow, x, 12.1, z);
@@ -532,38 +434,27 @@ class Base {
     const crate = boxGeo(1.1, 1.1, 1.1, 1.1, 1.1);
     const barrelMats = [new THREE.MeshStandardMaterial({ color: 0x3f5a2c, roughness: 0.6, metalness: 0.3 }), new THREE.MeshStandardMaterial({ color: 0x9a2a1e, roughness: 0.6, metalness: 0.3 }), new THREE.MeshStandardMaterial({ color: 0x2c4a6a, roughness: 0.6, metalness: 0.3 })];
     const add = (type, x, z) => { const mi = this.props.length % 3; this.props.push({ type, ax: x, az: z, geo: type === 'barrel' ? barrel : crate, mat: type === 'barrel' ? barrelMats[mi] : MAT.wood, explosive: type === 'barrel' && mi === 1 }); };
-    for (let i = 0; i < 7; i++) add('barrel', -520 + (i % 4) * 0.8, 118 + Math.floor(i / 4) * 0.8);
-    for (let i = 0; i < 7; i++) add('barrel', 515 + (i % 4) * 0.8, 285 + Math.floor(i / 4) * 0.8);
-    for (let i = 0; i < 5; i++) add('crate', -340 + (i % 3) * 1.3, -105 + Math.floor(i / 3) * 1.3);
-    for (let i = 0; i < 4; i++) add('crate', -395, -60 + i * 1.3);
-    for (let i = 0; i < 4; i++) add('barrel', 40 + i * 0.8, 465);
-    for (let i = 0; i < 3; i++) add('crate', 240 + i * 1.3, 120);
+    for(let i=0;i<7;i++){
+      add('barrel',-556+(i%4)*.8,-34+Math.floor(i/4)*.8);
+      add('barrel',-535+(i%4)*.8,-32+Math.floor(i/4)*.8);
+    }
+    for(let i=0;i<8;i++)add('crate',-713+(i%4)*1.3,315+Math.floor(i/4)*1.3);
+    for(let i=0;i<4;i++)add('barrel',-700+i*.8,311);
+    for(let i=0;i<4;i++)add('crate',-948+i*1.3,61);
   }
-  defineSpawns() {
-    const sp = (type, x, z, rot) => this.spawns.push({ type, x, z, rot });
-    { const [x1, z1] = gateXY(26, -38), [x2, z2] = gateXY(36, -38); sp('car', x1, z1, GATE_RY); sp('car', x2, z2, GATE_RY); } sp('car', 180, 100, -Math.PI / 2);
-    sp('sedan', -137.2, 466, 0); sp('sedan', -127.6, 466, 0); sp('sedan', -108.4, 466, 0);
-    sp('tank', -593, 151, 0); sp('tank', -562, 114, 0); sp('tank', -538, 114, 0);
-    for (const [x,z] of FLIGHT_LINE) sp('jet', x, z-5, 0);
-    sp('heli', 250, -85, 0); sp('attack', 310, -85, 0); sp('heli', 370, -85, 0);
-    sp('sedan', 250, -108, 0); sp('car', 370, -108, 0);
-    // hliadky (absolútne súradnice)
-    const p = (n, pts) => this.patrols.push({ n, pts });
-    p(2, [gateXY(-8, -22), gateXY(8, -22)]);
-    // Pešie hliadky obchádzajú výjazdy z hangárov.
-    p(1, [[-301,-53],[-301,-115],[-313,-115],[-313,-53]]);
-    p(1, [[-140,-46],[-140,-119]]);
-    p(1, [[-58,-56],[107,-56],[107,-125],[-58,-125]]);
-    p(1, [[-320, 38], [-50, 38]]);
-    p(2, [[150, -44], [420, -44], [420, -126], [150, -126]]);
-    p(2, [[180, 112], [350, 112], [350, 240], [180, 240]]);
-    p(2, [[-620, 100], [-480, 100], [-480, 200], [-620, 200]]);
-    p(1, [[500, 255], [640, 255], [640, 410], [500, 410]]);
-    p(1, [[-140, 385], [-40, 385], [-40, 462], [-140, 462]]);
-    p(2, [[-698,-120],[-698,-34],[-602,-34],[-602,-120]]);
-    p(1, [[-690, -205], [-560, -205]]);
-    p(1, [[560, -295], [690, -295]]);
-    p(1, [[GATE_W.x + 60, GATE_W.z - 10], [INNER_X + 12, GATE_W.z - 20], [INNER_X + 12, 92], [-300, 76], [INNER_X + 12, 92]]);
+  defineSpawns(){
+    const sp=(type,x,z,rot=0)=>this.spawns.push({type,x,z,rot});
+    sp('car',-1397,130,GATE_RY);sp('car',-1397,231,GATE_RY);
+    sp('car',-1180,72,GATE_RY);
+    for(const x of [-892,-882,-847])sp('sedan',x,36);
+    for(const [x,z] of ARMOUR)sp('tank',x,z,Math.PI/2);
+    for(const [x,z] of FLIGHT_LINE)sp('jet',x,z-18);
+    PADS.forEach(([x,z],i)=>{
+      sp(i===1?'attack':'heli',x,z);
+      if(i!==1)sp(i?'car':'sedan',x,z-27);
+    });
+    this.patrols.push({n:2,pts:[gateXY(-8,-22),gateXY(8,-22)]},
+      {n:1,pts:[[-1190,107],[-860,107]]},{n:1,pts:[[-1280,222],[-1130,222]]});
   }
   finalize() {
     const lightMap = airportIrradiance(this);

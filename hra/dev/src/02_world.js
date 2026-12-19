@@ -167,7 +167,7 @@ function buildMaterials() {
   MAT.camoTan = std({ map: TEX.camoTan, flatShading: true, roughness: 0.8 });
   MAT.enemyGrey = std({ color: 0x4a4f55, flatShading: true, roughness: 0.6, metalness: 0.3 });
   MAT.fence = std({ map: TEX.fence, transparent: false, alphaTest: 0.5, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.5 });
-  MAT.hpad = std({ map: TEX.hpad, roughness: 0.9 });
+  MAT.hpad = std({ map: TEX.hpad, roughness: 0.9, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 });
   MAT.paintLine = std({ color: 0xf0f0e8, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   MAT.paintYellowLine = std({ color: 0xe0b520, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   MAT.lightWhite = new THREE.MeshBasicMaterial({ color: 0xfff6d8 });

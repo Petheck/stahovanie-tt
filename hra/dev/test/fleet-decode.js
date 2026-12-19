@@ -11,7 +11,7 @@ const decode=WebAssembly=>vm.runInNewContext(code,{WebAssembly,atob,Uint8Array,c
   let triangles=0;
   for(const [id,parts] of models.entries()){
     for(const [i,group] of parts.entries()){
-      for(const field of ['position','index','color']){
+      for(const field of ['position','index','color','normal']){
         if(group[field])assert(Buffer.from(group[field].buffer).equals(Buffer.from(fallback[id][i][field].buffer)),id+' '+field);
       }
       triangles+=group.index.length/3;

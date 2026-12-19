@@ -20,7 +20,7 @@
 
 **Presnú hernú hranicu určuje [PLAY_BORDER](hra/dev/src/098_border.js).** Nákres od autora slúžil ako predloha. Na severe pokračuje obrys mimo pôvodného záberu tak, aby sa zmestil areál a príjazd. Ide o herné vymedzenie, nie o geodetické hranice. Staršie dáta celého mesta sa naďalej načítavajú. Ich prítomnosť v 3D svete ani v testoch nerozširuje zadanie.
 
-Pred modelovaním skontroluj polohu cez `inDistrict(x, z)` v absolútnych herných metroch. Pri objekte na okraji over aj rohy pôdorysu, vstupy a celú príjazdovú cestu. Pre lokálnu polohu objektu používaj `game.world.absX(p.x)` a `game.world.absZ(p.z)`. Počiatok sveta sa počas jazdy posúva. Os +x vedie pozdĺž dráhy na sever, +z na východ. Štart je na autobusovej stanici pod prístreškom (okolo (-3407, -207), nastavuje [098zz_district.js](hra/dev/src/098zz_district.js)), brána na (-800, 330). Mimo hranice sa kreslia len jednoduché tvary budov a infraštruktúra (cesty, koľaje, mosty, voda, elektrické vedenie), bez áut, stromov a mobiliáru.
+Pred modelovaním skontroluj polohu cez `inDistrict(x, z)` v absolútnych herných metroch. Pri objekte na okraji over aj rohy pôdorysu, vstupy a celú príjazdovú cestu. Pre lokálnu polohu objektu používaj `game.world.absX(p.x)` a `game.world.absZ(p.z)`. Počiatok sveta sa počas jazdy posúva. Os +x vedie pozdĺž dráhy na sever, +z na východ. Štart je na autobusovej stanici pod prístreškom (okolo (-3407, -207), nastavuje [098zz_district.js](hra/dev/src/098zz_district.js)), brána na (-1420, 180). Mimo hranice sa kreslia len jednoduché tvary budov a infraštruktúra (cesty, koľaje, mosty, voda, elektrické vedenie), bez áut, stromov a mobiliáru.
 
 ## Čo má ďalšia AI vylepšovať
 
@@ -29,22 +29,39 @@ Pred modelovaním skontroluj polohu cez `inDistrict(x, z)` v absolútnych herný
 3. Pri pohľade zblízka daj prednosť rozpoznateľným fasádam a materiálom. V diaľke zdieľaj geometriu a materiály. Zachovaj nočnú atmosféru, mokré povrchy a ostrý Full HD obraz.
 4. Odovzdaj zábery z rovnakého miesta pred úpravou a po nej. Uveď zmenené súbory, testy a miesta, ktoré ešte vyžadujú overenie.
 
-## Letisko · druhá úprava areálu vo verzii 01
+## Letisko · kompaktná základňa V01
 
-Základňa má vlastný herný návrh inšpirovaný dodanými zábermi. Nie je presnou rekonštrukciou civilného letiska. Vstup má dva kontrolné pruhy s búdkami, zábranami a pohyblivými závorami. Pri dráhe sú štyri hangáre pre stíhačky, dve väčšie servisné haly, dielne, sklady a nákladná plocha. Štvormotorové nákladné lietadlo je statický model.
+**Aktuálny areál má 1 240 × 540 m.** Oproti predchádzajúcim 1 600 × 1 000 m sa plocha zmenšila o 58,15 %. Stred sa posunul o 800 m na juh a 180 m na východ. Brána leží o 620 m bližšie k stanici v smere sever – juh. Rozmiestnenie vychádza z hráčskeho nákresu. Ide o hernú úpravu civilného letiska.
+
+Od vrátnice choď 38 m po priečnu cestu. **Vľavo sú tanky a za nimi vrtuľníky. Vpravo sú stíhačky a ďalej nákladná plocha.** K žiadnemu z týchto cieľov netreba križovať vzletovú dráhu. K prvému tanku je od brány vzdušnou čiarou 91 m a k prvej stíhačke 99 m. Na mape **M** aj v telefóne si môžeš vybrať konkrétny cieľ. Tlačidlo *Vojenská základňa* naďalej vedie k prvej stíhačke.
+
+![Mapa techniky a rozdelenie ciest pri vrátnici](hra/dev/verzia01/zakladna.png)
+![Pohľad od vjazdu](hra/dev/verzia01/rozcestie.jpg)
 
 ### Orientácia v areáli
 
 | Miesto | Absolútne x, z v metroch | Čo tam hráč nájde |
 |---|---|---|
-| Kontrolný bod | −800, 330 | Od Žilinskej cez vstupný pruh na vnútornú cestu pri x = −680. |
-| A1 až A4 | −260, −10 · −180, −10 · −100, −10 · −650, −78 | Štyri ovládateľné stíhačky. Číslovanie zodpovedá poradiu v `FLIGHT_LINE`. |
-| Riadiaca veža | 110, −20 | Presklená vyhliadka, radar a dispečing. |
-| H1 až H3 | 250, −85 · 310, −85 · 370, −85 | Vrtuľníky a náklad. |
-| B1 a B2 | 490, −17 · 607, −17 | Servisné haly a nákladné stojiská. Transportné lietadlo stojí na (490, −102). |
-| Dráha 01/19 | od −700 po 700 pri z = −250 | Paralelná rolovacia dráha pri z = −160. Pri úpravách nechaj prejazdný celý profil aj pre krídla. |
+| Letisková | vetvy od (−1645, 241,5) a (−1501, 518) | Dva oblúky sa spájajú pri (−1484, 180) pred bránou. |
+| Kontrolný bod | −1420, 180 | Dva pruhy s pohyblivými závorami. Odbočenie na obe strany pri x = −1382. |
+| Garáže | x = −1356, z = 115, 101, 87 | Tri prejazdné státia T1 až T3 s tankami otočenými k vnútornému rozcestiu. |
+| H1 až H3 | x = −1356, −1296, −1236 pri z = 34 | Dva Byvoly, Osa a vozidlá na nácvik práce s navijakom. |
+| A1 až A4 | x = −1356, −1276, −1196, −1116 pri z = 274 | Štyri hangáre. Stíhačky stoja pri z = 256. |
+| B1 a B2 | −976, 338 a −854, 338 | Servisné haly. Štvormotorové lietadlo na (−976, 244) je statický model. |
+| Riadiaca veža | −1100, 24 | Presklená vyhliadka, radar a dispečing. |
+| Dráha 01/19 | x od −1310 po −290 pri z = 180 | Dĺžka 1 020 m, šírka 45 m. Rolovacie pásy pri z = 132 a 228. Pri lete na juh zostáva za dráhou viac miesta nad mestom. |
 
-V [098_terr.js](hra/dev/src/098_terr.js) sa po rozbalení pôvodných dát vyrovná podklad základne a plynulo nadviaže na okolie. Rovnakú výšku používajú vykresľovanie a fyzika. Na severnom stojisku bola pôvodná zem až 2,9 m nad betónom. Pri pridávaní povrchov over kolízie pri zemi aj pohľad zhora.
+### Pravidlá pre ďalšie úpravy
+
+- `BASE` pokrýva x od −1420 po −180 a z od −90 po 450. Používaj `inBaseAbs(x,z)` a `inDistrict(x,z)`. Severný okraj hrateľnej mapy je pri x = −143. Pôvodný severný priestor je za bariérou. Staničná a južná hranica ostali na mieste.
+- [01_core.js](hra/dev/src/01_core.js) určuje `BASE`, `GATE_W`, `INNER_X`, `RUNWAY`, `ARMOUR`, `PADS`, `FLIGHT_LINE`, `SERVICE_LINE`, `FREIGHT` a navigačné body `FIELD_GOALS`. V [03_base.js](hra/dev/src/03_base.js) posúva `section` staršie zostavy spolu s kolíziami, osvetlením a mapovými tvarmi. Priamo pridávaným objektom Three.js treba posun pripočítať.
+- [03_airfield.js](hra/dev/src/03_airfield.js) pridáva obe vetvy funkciou `airportApproaches` pred zostavením križovatiek a navigačného grafu. `airfieldRoute` spája mestskú trasu s priečnou cestou a stojiskami. Over aj hranicu, minimapu, mapu M a telefón.
+- V novej stope bolo 12 budov z pôvodnej mapy. `FIELD_REHOUSING` presúva ich pôdorysy pri načítaní do technického dvora na severovýchode. Zachováva ID aj zdrojové dáta. Ak obnovíš geodáta, skontroluj platnosť týchto ID. Pôvodné poľné cesty v areáli nahrádzajú jeho komunikácie.
+- [098_terr.js](hra/dev/src/098_terr.js) vyrovná podklad pred vytvorením terénu a kolízií. Vrstva pôvodnej lúky sa na letisku nekreslí. `CityGrass.maskAirport` maskuje trávu pri bežnej aj postupnej aktualizácii.
+
+![Celá základňa](hra/dev/verzia01/letisko.jpg)
+![Garáže hneď vľavo](hra/dev/verzia01/tanky.jpg)
+![Vrtuľníky](hra/dev/verzia01/vrtulniky.jpg)
 
 [03_airport_detail.js](hra/dev/src/03_airport_detail.js) obsahuje diely hangárov, veže, vjazdu, prevádzkových dvorov, ťahače, návestidlá a statickú mapu osvetlenia. `airportIrradiance` používa polohy pevných reflektorov, budov a techniky. Nezahŕňa pohyblivé vozidlá ani zhoditeľné lampy mesta. Osvetlenie je viazané na súradnice areálu aj po posune počiatku sveta.
 
@@ -85,6 +102,10 @@ SHOTS=out/mapa node test/district.js
 SHOTS=out/brana node test/gate-view.js
 SHOTS=out/zakladna node test/campus.js
 node test/airfield.js
+node test/flight-controls.js
+DISTRICT=1 LEGS=2 node test/city-route.js
+DISTRICT=1 LEGS=2 APPROACH=west node test/city-route.js
+DISTRICT=1 LEGS=2 APPROACH=east node test/city-route.js
 ```
 
-Testy kontrolujú mapu, výber cieľa, hranicu, závory, počet hangárov a stíhačiek a vykreslenie areálu. Test `airfield.js` kontroluje aj navijak, rolovanie a vzlet. Zábery z prehliadača sú v `out/`. Pri `DAY=1` použije `campus.js` vývojové denné svetlo iba na kontrolu geometrie. Staršie testy centra alebo policajných hliadok vychádzajú zo širšej mapy alebo zapnutej AI a neurčujú rozsah verzie 01.
+Testy kontrolujú mapu, výber cieľa, hranicu, závory, počet hangárov a stíhačiek a vykreslenie areálu. Test `airfield.js` kontroluje aj navijak, rolovanie, vzlet z pokoja a výjazd tanku z garáže. Test trasy presúva auto po GPS a sleduje kontakty so stromami a obrubníkmi. Zábery z prehliadača sú v `out/`. Pri `DAY=1` použije `campus.js` vývojové denné svetlo iba na kontrolu geometrie. Staršie testy centra alebo policajných hliadok vychádzajú zo širšej mapy alebo zapnutej AI a neurčujú rozsah verzie 01.

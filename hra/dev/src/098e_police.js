@@ -264,9 +264,8 @@ Game.prototype.initPolice = function () {
     const city = game.city, fp = game.focusPos, ax = game.world.absX(fp.x), az = game.world.absZ(fp.z);
     if (inBaseAbs(ax, az)) {
       // Vyber priechodný nástupný bod na ceste, nikdy priamo na vzletovej dráhe.
-      const posts = [[-692,330], [INNER_X,225], [INNER_X,75], [-564,60], [-410,60], [-235,60],
-        [-64,60], [103,60], [265,60], [430,60], [560,157], [560,240], [-315,-73], [-32,-72],
-        [115,-100], [182,-74], [395,-92], [-645,-135], [-455,-160], [540,-160], [-93,451]];
+      const posts=[[INNER_X,180],[INNER_X,66],[INNER_X,308],[-1230,132],[-1040,132],
+        [-750,132],[-450,132],[-1230,228],[-1080,228],[-680,228],[-410,228]];
       posts.sort((p,q) => Math.hypot(ax-p[0],az-p[1]) - Math.hypot(ax-q[0],az-q[1]));
       for (const [x,z] of posts) {
         if (Math.hypot(ax-x,az-z) < 105) continue;

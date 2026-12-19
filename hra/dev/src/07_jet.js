@@ -362,7 +362,7 @@ class Jet extends Vehicle {
     s += `<br>Kanón: ${this.ammo} &nbsp; Strely: ${this.missiles} &nbsp; Rušičky: ${this.flares}`;
     if (this.gear.some(g => g.contact)) {
       const z = game.world.absZ(this.body.position.z);
-      if (Math.abs(z-RUNWAY.z)<RUNWAY.w/2 && Math.abs(game.world.absX(this.body.position.x))<730) {
+      if (Math.abs(z-RUNWAY.z)<RUNWAY.w/2 && game.world.absX(this.body.position.x)>=RUNWAY.x0 && game.world.absX(this.body.position.x)<=RUNWAY.x1) {
         const vr = Math.ceil(3.6 * Math.sqrt(2*AIR.mass*GRAVITY / (1.225*AIR.S*(AIR.CL0+AIR.CLa*11*DEG+AIR.CLflaps*this.flaps))) * 1.1);
         s += `<br>Vzlet · Z klapky · ${this.speed*3.6 >= vr ? '<b>↑ ZDVIHNI NOS</b>' : 'rotácia pri '+vr+' km/h'}`;
       } else if (this.speed<13) s += this.taxi ? '<br><b>ROLOVANIE</b> · A / D smer · Space brzda' : '<br>W / S · vpred / vzad · A / D · smer · B · rolovanie';

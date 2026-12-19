@@ -2,6 +2,7 @@
 
 > **[VERZIA 01 · Stanica – Letisko](../VERZIA01.md)** je aktuálna hrateľná mapa.
 > Detaily dopĺňame iba vo vyznačenej časti Piešťan vrátane základne. Staršie opisy celého mesta sú technický kontext.
+> **Letisko V01 po presune** má bránu na (−1420, 180) a dráhu 01/19 dlhú 1 020 m medzi dvoma radmi stojísk. Pri vjazde sú vľavo tanky a vrtuľníky, vpravo stíhačky a náklad. [Schéma a súradnice](../VERZIA01.md#orientácia-v-areáli) platia aj pre mapu M a telefón. Obe nové vetvy Letiskovej, výnimky pôdorysov a navigáciu v areáli nájdeš v `dev/src/03_airfield.js`. Rozsah kontroluj cez `PLAY_BORDER` a `BASE`.
 
 [Optimalizácia fyziky a vykresľovania](dev/OPTIMALIZACIA.md) · [Merania](dev/MERANIA.md)
 
@@ -14,6 +15,7 @@ Navigácia hráča, semafory, zastávky, parkovanie, letisko a sieťoví hráči
 Meranie spúšťaj z `dev` pri bežiacom HTTP serveri v priečinku hra. Nastav GAME_URL na koreň servera.
 - `SAMPLES=100 node test/city-cost.js` zmeria chôdzu, nástup, jazdu a výstup v profile Balanced pri 1920 × 1080. Pre porovnanie s pôvodnou verziou nastav aj BASELINE=1. Bez SAMPLES sa kreslí len snímka pešo a v aute. Počítadlá zahŕňajú všetky priechody. Čítanie pixela čaká na dokončenie grafických príkazov a ovplyvňuje čas.
 - `node test/city-route.js` opakuje presun podľa GPS k letisku a späť. Vzorkuje kreslenie na troch miestach každého úseku a pamäť JS po vynútenom GC.
+- `node test/car-visuals.js` preverí svetlá, brzdenie, spiatočku a polohu kolies pri prevrátení na 12 variantoch áut. Pri deviatich civilných modeloch kontroluje aj zmenu detailu kolies pri nastúpení.
 - `node test/fleet.js` overí deväť áut na izolovanej trati, parkovanie a príchod a odchod sieťového modelu.
 
 > Tento súbor je vstupný bod pre ďalšiu AI (alebo človeka), ktorá bude pokračovať vo vývoji.
@@ -24,6 +26,7 @@ Meranie spúšťaj z `dev` pri bežiacom HTTP serveri v priečinku hra. Nastav G
 - Bežný build naďalej spúšťa `bash dev/build.sh` v priečinku hra. Komprimované podklady sú v Gite.
 - Budovy v `098a_city.js` používajú sektory 256 m. Jeden indexový buffer obsahuje v poradí základné plochy vrátane veží, balkóny so vstupmi a drobné oplechovanie. Dohľad riadi `setDrawRange` podľa projekcie, najbližšieho bodu sektora a rýchlosti. Geometriu neprestavuj pri prechode hranice.
 - Zdroj vozidiel ostáva v `dev/src/098zz_fleet_data.js`. Pri zmene dát nainštaluj v dev `npm install --no-save --no-package-lock meshoptimizer@0.22.0`, spusti `node tools/pack-fleet.js`, `node test/fleet-decode.js` a `bash build.sh`. Hra vkladá iba `098zz_fleet_packed.js` s dekódermi pod licenciou MIT. Worker dekóduje všetkých 18 variantov a odovzdá polia prenosom vlastníctva. Pri nedostupnom workeri sa modely pripravia v hlavnom vlákne. Záložný dekóder funguje aj bez WebAssembly.
+- Blízke karosérie majú prepočítané normály laku a skiel v `098zz_fleet.js`. Súbor `098zz_motor.js` pripravuje zdieľané kolesá, podvozky, masky a optiku. Poradie profilov zodpovedá zoznamu FLEET, potom nasledujú Orion a Rys. Rozmery optiky sú v centimetroch. `098m_night.js` pri šoférovaní používa baterku ako druhý svetlomet.
 - Štyri farebné mapy v `tex` majú verzie KTX2 aj JPEG. Na ich obnovu použi `BASISU=/cesta/k/basisu bash dev/tools/pack-textures.sh` s Basis Universal 1.15. Zachovaj zvislé prevrátenie kvôli orientácii UV. Prehliadač používa najviac dva workery na prevod do podporovaného formátu GPU.
 - Pri HTTP teste s podporou kompresie použi v dev `CHECK_ASSETS=1 PROFILE=high node test/city-cost.js`. Náhradné načítanie otestuje `NO_WORKERS=1 node test/environment.js`. Výsledky porovnania sú v `dev/MERANIA.md`.
 
@@ -215,7 +218,7 @@ a `node --check`.
   - **Alokácie**: v horúcich funkciách (lúče, kolízie, culling) nevytváraj closure, objektové literály ani
     `new Vector3` – použi zdieľané objekty a skalárny stav v `Float64Array` (`City._rs`, `OccCuller.s`).
     Meranie `test/allocprof.js` (kB na snímku pri chôdzi a jazde, počet nových shaderov; `TRACE=meno`).
-- **Verzia 01 – detaily oblasti (`098zz_v01.js`, december 2026)**, len vnútri `PLAY_BORDER` a mimo letiska (`x < -825`):
+- **Verzia 01 – detaily oblasti (`098zz_v01.js`, december 2026)**, len vnútri `PLAY_BORDER` a mimo letiska (`!inBaseAbs(x,z)`):
   - Tabule s názvami ulíc na križovatkách pomenovaných ulíc (názvy z mapových dát, modrá tabuľa je odhad), 2 volania kreslenia.
   - Pri vrátach a bránkach pozemkov (098d) vjazd z dlažby k ceste, smetné nádoby a poštová schránka (dlaždice 200 m v `game.infra.tiles`).
   - Bankomaty zo skutočných polôh (`INF.ATM`) zabudované do najbližšej steny.

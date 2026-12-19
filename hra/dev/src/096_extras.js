@@ -267,7 +267,7 @@ World.prototype._rebuildDecor = function (cx, cz) {
       const nTuft = 40 + Math.floor(rnd() * 30);
       for (let i = 0; i < nTuft && nt < capT; i++) {
         const ax = (ix + rnd()) * C, az = (iz + rnd()) * C, sc = 0.7 + rnd() * 0.9, ry = rnd() * 6.28, hue = rnd(), lt = rnd();
-        if (this._isBaseArea(ax, az) && !(Math.abs(ax) > 700 || Math.abs(az) > 420)) continue;
+        if (inBaseAbs(ax,az)) continue;
         if (this._isBaseArea(ax, az) && Math.abs(az - HIGHWAY_Z) < 22) continue;
         p.set(this.localX(ax), 0, this.localZ(az)); q.setFromAxisAngle(UP, ry); s.set(sc, sc * (0.8 + lt * 0.5), sc);
         m.compose(p, q, s); this.tufts.setMatrixAt(nt, m);
@@ -358,48 +358,30 @@ Base.prototype.sign = function (x, z, ry, w, h, draw) {
   m.position.set(x, 2.6 + h / 2 - 0.3, z); m.rotation.y = ry; m.castShadow = true; this.group.add(m);
 };
 Base.prototype.mapOuter = function (type, x, z, sx, sz, rot = 0) { (this.outerShapes = this.outerShapes || []).push({ type, x, z, sx, sz, rot }); };
-Base.prototype.buildExtras = function () {
-  // vojenské nákladiaky
-  this.truck(-490, 150, 0); this.truck(-476, 150, 0); this.truck(530, 236, Math.PI / 2); this.truck(440, -70, 0.2); this.truck(-60, 482, Math.PI / 2);
-  // poľný tábor so stanmi a maskovacou sieťou
-  for (let i = 0; i < 6; i++) this.tent(340 + (i % 3) * 10, 300 + Math.floor(i / 3) * 14, Math.PI / 2);
-  { const net = new THREE.PlaneGeometry(18, 13, 9, 6); const p = net.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, -Math.cos(p.getX(i) / 9 * Math.PI / 2) * Math.cos(p.getY(i) / 6.5 * Math.PI / 2) * -0.6 + Math.sin(i) * 0.15); net.rotateX(-Math.PI / 2);
-    this.add(net, MAT.camoNet, 395, 4.3, 330);
-    for (const [dx, dz] of [[-8.5, -6], [8.5, -6], [-8.5, 6], [8.5, 6]]) { this.add(new THREE.CylinderGeometry(0.08, 0.08, 4.3, 5), MAT.wood, 395 + dx, 2.15, 330 + dz); this.collider(395 + dx, 2.15, 330 + dz, 0.2, 4.3, 0.2); }
-    this.truck(395, 330, 0); }
+Base.prototype.buildExtras=function(){
+  this.truck(-930,66,0);this.truck(-902,66,0);
+  this.truck(-687,306,Math.PI/2);this.truck(-635,355,0);
+  this.truck(-423,73,0);this.truck(-320,70,0);
+  for(let i=0;i<6;i++)this.tent(-413+(i%3)*15,-31+Math.floor(i/3)*17,Math.PI/2);
   // vodojem
-  { const x = -690, z = 300;
+  { const x = -322, z = -24;
     for (const [dx, dz] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) { this.add(new THREE.CylinderGeometry(0.25, 0.35, 14, 6), MAT.metal, x + dx, 7, z + dz); this.collider(x + dx, 7, z + dz, 0.6, 14, 0.6); }
     for (const y of [4, 9]) { this.add(boxGeo(6.2, 0.15, 0.15), MAT.metal, x, y, z - 3); this.add(boxGeo(6.2, 0.15, 0.15), MAT.metal, x, y, z + 3); this.add(boxGeo(0.15, 0.15, 6.2), MAT.metal, x - 3, y, z); this.add(boxGeo(0.15, 0.15, 6.2), MAT.metal, x + 3, y, z); }
     this.add(new THREE.CylinderGeometry(4.2, 4.2, 5, 18), MAT.tankWhite, x, 16.5, z);
     this.add(new THREE.ConeGeometry(4.4, 1.8, 18), MAT.tankWhite, x, 19.9, z);
     this.collider(x, 16.8, z, 8, 6, 8); this.mapRect('tank', x, z, 9, 9); }
   // radarová kupola
-  { const x = 690, z = -420;
+  { const x = -280, z = 20;
     this.add(new THREE.CylinderGeometry(3.4, 3.6, 4, 14), MAT.concrete, x, 2, z);
     this.add(new THREE.SphereGeometry(4.6, 20, 14), MAT.tankWhite, x, 7.4, z);
     this.box(MAT.wall, x + 8, 1.5, z, 5, 3, 4);
     this.collider(x, 5.5, z, 8, 11, 8); this.mapRect('tank', x, z, 9, 9); }
   // satelitná anténa
-  { const x = 62, z = 22;
+  { const x = -298, z = 21;
     this.add(new THREE.CylinderGeometry(0.4, 0.6, 3, 8), MAT.metal, x, 1.5, z);
     const dish = new THREE.SphereGeometry(2.8, 18, 8, 0, Math.PI * 2, 0, 0.55); dish.rotateX(-Math.PI / 2 + 0.6);
     this.add(dish, MAT.tankWhite, x, 3.6, z);
     this.add(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 4).rotateX(-0.95), MAT.metalDark, x, 4.3, z - 0.9);
     this.collider(x, 1.5, z, 1.2, 3, 1.2); }
-  // protilietadlové stanovištia
-  for (const [x, z] of [[-450, -405], [450, -405], [-700, 60]]) {
-    for (let i = 0; i < 8; i++) { const a0 = i / 8 * Math.PI * 2 + 0.2, a1 = (i + 0.8) / 8 * Math.PI * 2 + 0.2; if (i === 2) continue; this.sandbagWall(x + Math.cos(a0) * 5.5, z + Math.sin(a0) * 5.5, x + Math.cos(a1) * 5.5, z + Math.sin(a1) * 5.5, 1.0); }
-    this.add(new THREE.CylinderGeometry(0.9, 1.1, 1.0, 10), MAT.olive, x, 0.5, z);
-    this.add(rbox(1.6, 0.9, 1.8, 0.1), MAT.camoGreen, x, 1.4, z);
-    for (const sx of [-0.35, 0.35]) this.add(new THREE.CylinderGeometry(0.07, 0.09, 3.2, 8).rotateX(-1.0).translate(0, 1.3, -0.9), MAT.gun, x + sx, 1.4, z);
-    this.collider(x, 1.0, z, 2.2, 2.0, 2.2);
-  }
-  // značky pri bráne
-  this.sign(gateXY(14, 40)[0], gateXY(14, 40)[1], GATE_RY, 1.4, 1.4, (g, w, h) => { g.fillStyle = '#fff'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * Math.PI * 2; g.lineTo(w / 2 + Math.cos(a) * w * 0.48, h / 2 + Math.sin(a) * h * 0.48); } g.fill(); g.fillStyle = '#c0281e'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * Math.PI * 2; g.lineTo(w / 2 + Math.cos(a) * w * 0.44, h / 2 + Math.sin(a) * h * 0.44); } g.fill(); g.fillStyle = '#fff'; g.font = 'bold 80px Arial'; g.textAlign = 'center'; g.fillText('STOP', w / 2, h / 2 + 28); });
-  this.sign(gateXY(-16, 30)[0], gateXY(-16, 30)[1], GATE_RY, 3.2, 1.6, (g, w, h) => { g.fillStyle = '#f2f2ea'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c0281e'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10); g.fillStyle = '#c0281e'; g.font = 'bold 30px Arial'; g.textAlign = 'center'; g.fillText('VOJENSKÝ PRIESTOR', w / 2, 52); g.fillStyle = '#222'; g.font = '22px Arial'; g.fillText('Vstup a fotografovanie zakázané', w / 2, 88); });
-  this.sign(gateXY(12, 18)[0], gateXY(12, 18)[1], GATE_RY, 1.2, 1.2, (g, w, h) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(w / 2, h / 2, w * 0.48, 0, 7); g.fill(); g.strokeStyle = '#c0281e'; g.lineWidth = 22; g.beginPath(); g.arc(w / 2, h / 2, w * 0.4, 0, 7); g.stroke(); g.fillStyle = '#111'; g.font = 'bold 100px Arial'; g.textAlign = 'center'; g.fillText('30', w / 2, h / 2 + 36); });
-  // parkovisko pri administratíve
-  for (let i = 0; i < 26; i++) this.add(planeGeo(0.15, 5.5, 1), MAT.paintLine, -150 + i * 3.2, 0.065, 466);
   this.buildPiestany();
 };

@@ -16,7 +16,7 @@ async function exerciseControls() {
     const check = (pass,msg) => { if (!pass) failures.push(type+' '+msg); };
     const stats = result[type] = {};
     function place(air) {
-      b.position.set(g.world.localX(-500+i*160),air ? 150 : jet ? 1.8 : tank ? 1 : v.cfg.groundH+.02,g.world.localZ(-250));
+      b.position.set(g.world.localX(-1190+i*160),air ? 150 : jet ? 1.8 : tank ? 1 : v.cfg.groundH+.02,g.world.localZ(180));
       b.quaternion.setFromEuler(0,-Math.PI/2,0);
       b.velocity.set(air && jet ? 120 : 0,0,0);
       b.angularVelocity.setZero(); b.aabbNeedsUpdate=true; b.wakeUp();

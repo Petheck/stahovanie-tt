@@ -65,7 +65,10 @@ Game.prototype.perfCull = function () {
       const scale=this.camera.projectionMatrix.elements[5]*this.renderer.domElement.height/1450;
       const detailed=v.spec ? BALANCED.vehicle*clamp(scale*v.spec.length/4.5,.85,1.8) : 72;
       const limit=(v.farModel?.visible?detailed:detailed+8);
-      setOrionDetail(v,v.destroyed || d2<limit*limit);
+      // Pri malom priemere kolesa vynechaj drážky a skrutky. Rozdielne
+      // prahy zabránia prepínaniu detailov pri parkovaní na hranici.
+      const tyreLimit=v.spec?scale*v.spec.radius*(v.compactRims?32:38):0;
+      setOrionDetail(v,v.destroyed || d2<limit*limit,d2>tyreLimit*tyreLimit);
     }
     if (far && v.root.visible) { v.root.visible = false; v._fcHid = true; } else if (!far && v._fcHid) { v.root.visible = true; v._fcHid = false; }
   }
@@ -204,7 +207,7 @@ Game.prototype.perfCull = function () {
       c.restore();
     }
     if (Math.abs(ax - PRIOR.ox) < S + 120 && Math.abs(az - PRIOR.oz) < S + 120) priorGrassMask(c, X, Z, k);
-    c.fillRect(X(-700), Z(-420), 1400 * k, 840 * k);
+    this.maskAirport(c,X,Z,k);
     yield;
     this.maskTex.needsUpdate = true; this.U.uMaskC.value.set(ax, az);
   };
@@ -245,7 +248,7 @@ Game.prototype.perfCull = function () {
     }
     const tpl=templates.get(estate), pc=CAR_PAINTS[index];
     this.name=tpl.name;
-    this.paint=new THREE.MeshStandardMaterial({color:pc[0],metalness:pc[1],roughness:.21,envMap:cityReflection(),envMapIntensity:1.55});
+    this.paint=new THREE.MeshStandardMaterial({color:pc[0],metalness:Math.min(.62,pc[1]),roughness:.31,envMap:cityReflection(),envMapIntensity:1.17});
     this.paint.userData.own=true;
     if(!plates.has(index)) plates.set(index,orionPlate(index));
     for(const part of tpl.parts){
@@ -255,7 +258,7 @@ Game.prototype.perfCull = function () {
       g.add(mesh);
     }
     this.gun = null;
-    this.addWheels(MAT.metal);
+    this.addWheels();
   };
 }
 // ---------------------------------------------------------------- postavy: pripravené modely sa recyklujú (žiadne stavanie pri chôdzi mestom)
@@ -304,7 +307,12 @@ World.prototype._chunkInside = function (ix, iz) {
 // Za 87 m prepneme na spoločnú siluetu s dvoma materiálmi.
 // Hysterézia bráni prepínaniu detailov pri jazde okolo hranice.
 const orionFarShapes = new Map();
-function setOrionDetail(car,near){
+function setOrionDetail(car,near,compact=false){
+  if(car.spec && near && !!car.compactRims!==compact){
+    const rims=compact?car.spec.compactRims:car.spec.rims;
+    for(let i=0;i<4;i++)car.wheelMeshes[i].children[0].geometry=rims[i];
+    car.compactRims=compact;
+  }
   if(!near && !car.farModel){
     const tour=car.paintIdx%3===0;
     if(!orionFarShapes.has(tour)){

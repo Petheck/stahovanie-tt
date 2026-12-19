@@ -15,14 +15,14 @@ const { open } = require('./run.js');
     window.T = { g, step(n, keys = []) { for (const k of keys) g.input.keys.add(k); for (let i = 0; i < n; i++) { g.frame(1 / 60); g.input.endFrame(); } for (const k of keys) g.input.keys.delete(k); },
       hit(k) { g.input.hits.add(k); g.frame(1 / 60); g.input.endFrame(); } };
     const jets = g.vehicles.filter((x) => x.type === 'jet'); window.J = jets[3];
-    J.body.position.set(g.world.localX(-550),1.8,g.world.localZ(-250));
+    J.body.position.set(g.world.localX(-1260),1.8,g.world.localZ(180));
     J.body.quaternion.setFromEuler(0,-Math.PI/2,0);
     J.body.aabbNeedsUpdate=true; J.syncPrev();
     g.enterVehicle(J); T.step(30);
     // Každý manéver začína s vodorovným letom, aj keď posledný skončil v klesaní.
     window.level = speed => {
       const b=J.body;
-      b.position.set(g.world.localX(-550),1500,g.world.localZ(-250));
+      b.position.set(g.world.localX(-1260),1500,g.world.localZ(180));
       b.quaternion.setFromEuler(0,-Math.PI/2,0);
       b.velocity.set(speed,0,0); b.angularVelocity.setZero(); b.aabbNeedsUpdate=true;
       J.lastVel.set(speed,0,0); J.stick.p=J.stick.r=g.kbPitch=g.kbRoll=J.alphaTrim=0;
@@ -72,7 +72,7 @@ const { open } = require('./run.js');
     delete T.g.playBorder.update;
     const g = T.g, b = J.body;
     // nastavenie priblíženia na dráhu 09
-    const x = g.world.localX(-700 + 120), z = g.world.localZ(-250);
+    const x = g.world.localX(-1310 + 120), z = g.world.localZ(180);
     b.position.set(x, 30, z); b.quaternion.setFromEuler(0.07, -Math.PI / 2, 0, 'YXZ');
     b.velocity.set(72, -2.5, 0); b.angularVelocity.set(0, 0, 0); J.lastVel.set(72, -2.5, 0);
     J.gearDown = true; J.gearPos = 1; J.flapsTarget = 1; J.flaps = 1; J.throttle = 0.45; J.thrust = 30000; J.syncPrev();

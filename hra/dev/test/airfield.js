@@ -18,20 +18,28 @@ async function exerciseAirfield() {
   };
   const jets=g.vehicles.filter(v=>v.type==='jet'&&v.respawnable);
   const h=g.vehicles.find(v=>v.type==='heli');
-  const car=g.vehicles.find(v=>v.type==='car' && v.spawn.ax===250 && v.spawn.az===-108);
+  const car=g.vehicles.find(v=>v.type==='car' && v.spawn.ax===-1356 && v.spawn.az===7);
   check(jets.length===4 && !!car && !!h,'chýba letka alebo náklad');
-  place(-803,330); check(w.stars===0,'hviezda pred bránou');
-  place(-799,330);
+  const tanks=g.vehicles.filter(v=>v.type==='tank' && v.respawnable);
+  check(tanks.length===3,'chýbajú tanky');
+  for(const v of [...tanks,...jets,h]){
+    check(g.playBorder.inside(v.spawn.ax,v.spawn.az),'stojisko za hranicou');
+  }
+  const tank=tanks[0];
+  check(Math.hypot(tank.spawn.ax+1420,tank.spawn.az-180)<100 &&
+        Math.hypot(jets[0].spawn.ax+1420,jets[0].spawn.az-180)<100,'ďaleko od brány');
+  place(-1423,180); check(w.stars===0,'hviezda pred bránou');
+  place(-1419,180);
   if(w.disabled){
     check(w.stars===0 && w.units.length===0,'vypnuté hliadky v01');
-    place(254,-85);hit('F');
+    place(-1352,34);hit('F');
     check(player.inVehicle===h,'nástup do Byvola');
   }else{
     check(w.stars===1 && w.units.some(u=>u.kind==='police'),'chýba okamžitý výjazd');
     step(20); check(w.stars===1 && w.heat===30,'opakovaný trest');
-    place(-810,330); w.lastSeen=-100; w.decayT=26; w.update(.1);
+    place(-1430,180); w.lastSeen=-100; w.decayT=26; w.update(.1);
     check(w.stars===0,'hľadanosť po úniku');
-    place(254,-85); hit('F');
+    place(-1352,34); hit('F');
     check(player.inVehicle===h && w.stars===2,'krádež Byvola');
     w.onVehicleEntered(h); check(w.heat===120,'duplicitná krádež');
     w.onPlayerShot(h.body.position);check(w.heat>120,'streľba');
@@ -39,7 +47,7 @@ async function exerciseAirfield() {
   w.disabled=true; g.skipHud=true;
   step(128,'ShiftLeft'); const released=h.body.position.y;
   step(105); check(h.body.position.y>3 && h.body.position.y-released<10,'regulácia výšky');
-  place(250,-108,16,h);
+  place(-1356,7,16,h);
   hit('B'); hit('T'); step(172);
   check(h.camMode==='cargo' && h.cargo===car && car.carriedBy===h,'magnet nezachytil auto');
   check(car.body.position.y>2 && h.tension>9000,'auto nevisí na lane');
@@ -47,28 +55,34 @@ async function exerciseAirfield() {
   const len=h.cableLen; step(20,'KeyK'); const short=h.cableLen;
   step(20,'KeyJ'); check(short<len && h.cableLen>short,'ručný navijak');
   hit('T');step(64);check(!car.carriedBy && !h.cargo && h.winch==='stowed','odpojenie nákladu');
-  hit('F');place(313,-85);hit('F');step(131,'ShiftLeft');
+  hit('F');place(-1293,34);hit('F');step(131,'ShiftLeft');
   check(player.inVehicle?.type==='attack' && player.inVehicle.body.position.y>3,'vzlet Osy');
-  hit('F');place(-256,-15);hit('F');const j=player.inVehicle;
+  hit('F');place(-1352,256);hit('F');const j=player.inVehicle;
   check(j?.type==='jet','nástup do Sokola');
   hit('B');step(220);
-  check(g.world.absZ(j.body.position.z)<-45 && j.speed<9 && j.health===j.maxHealth,'rolovanie z hangára');
+  check(g.world.absZ(j.body.position.z)<222 && j.speed<9 && j.health===j.maxHealth,'rolovanie z hangára');
   // Samostatná kontrola vzletu z osi dráhy, bez vynútenej počiatočnej rýchlosti.
   j.body.quaternion.setFromEuler(0,-Math.PI/2,0);
-  place(-550,-250,1.8,j); hit('Z'); step(292,'KeyW'); step(42,'KeyW','ArrowUp');
-  check(j.airborne && j.body.velocity.y>0,'vzlet z dráhy');
+  place(-1260,180,1.8,j); hit('Z'); step(292,'KeyW'); step(42,'KeyW','ArrowUp');
+  check(j.airborne && j.body.velocity.y>0 && g.world.absX(j.body.position.x)<-290,'vzlet z dráhy');
   hit('G'); step(105); check(j.gearPos===0 && j.body.position.y>25,'podvozok a stúpanie');
+  const climb=j.body.position.y,flightX=g.world.absX(j.body.position.x);
+  hit('F');place(-1356,118);hit('F');
+  check(player.inVehicle===tank,'nástup do prvého tanku');
+  step(124,'KeyW');
+  const tankX=g.world.absX(tank.body.position.x);
+  check(tankX<-1371 && tank.health===tank.maxHealth,'výjazd tanku z garáže '+tankX);
   const count=g.scene.children.length;
   for(const t of ['jet','attack','heli']){
     const q=[0,0,0,1];
-    g.mpPeers({peers:[{peer:'test',kind:'viewer',presence:{n:'Pilot',p:[42,20,-250],v:{t,q,power:.9,gear:0,hook:[0,-10,0],load:{q,r:'sedan',c:2}}}}],left:[]});
+    g.mpPeers({peers:[{peer:'test',kind:'viewer',presence:{n:'Pilot',p:[-730,20,180],v:{t,q,power:.9,gear:0,hook:[0,-10,0],load:{q,r:'sedan',c:2}}}}],left:[]});
     g.mpTick(.05);
     check(g.scene.children.length>count,'vzdialený pilot');
     g.render();
   }
   g.mpPeers({peers:[],left:[{peer:'test'}]});
   check(g.scene.children.length===count,'neodstránený model vzdialeného pilota');
-  return {hangars:jets.length,climb:j.body.position.y,winch:h.winch};
+  return {jets:jets.length,x:flightX,climb,tankX,winch:h.winch};
 }
 (async()=>{
   const {browser,page,errors}=await open({w:640,h:360});

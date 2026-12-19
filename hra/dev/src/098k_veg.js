@@ -698,6 +698,10 @@ class CityGrass {
     this.maskS = Math.max(192, Math.ceil((RF || R * 1.45) * 2 + 20)); this.U.uMaskS.value = this.maskS;
     this.last.set(1e9, 1e9);
   }
+  maskAirport(c,X,Z,k){
+    c.fillRect(X(BASE.minX), Z(BASE.minZ+10), (BASE.maxX-BASE.minX-10)*k, (BASE.maxZ-BASE.minZ-20)*k);
+    c.fillRect(X(GATE_W.x-25),Z(GATE_W.z-15),30*k,30*k);
+  }
   drawMask(ax, az) {
     const c = this.ctx, W = 384, S = this.maskS || 192, k = W / S, x0 = ax - S / 2, z0 = az - S / 2, city = this.city;
     const X = (x) => (x - x0) * k, Z = (z) => (z - z0) * k;
@@ -734,7 +738,7 @@ class CityGrass {
       path(rings); c.fill('evenodd'); c.lineWidth = 1.2 * k; c.stroke();
     });
     // vnútro základne (dráhy, plochy) – tráva len na okrajoch
-    c.fillRect(X(-700), Z(-420), 1400 * k, 840 * k);
+    this.maskAirport(c,X,Z,k);
     // rozmazané okraje = plynulý prechod (tráva pri okraji nižšia a redšia)
     const c2 = this.ctx2; c2.clearRect(0, 0, W, W); c2.filter = 'blur(1.3px)'; c2.drawImage(this.raw, 0, 0); c2.filter = 'none';
     this.maskTex.needsUpdate = true; this.U.uMaskC.value.set(ax, az);

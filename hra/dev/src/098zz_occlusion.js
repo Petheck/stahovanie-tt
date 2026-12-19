@@ -256,10 +256,12 @@ Game.prototype.precompileHidden = async function () {
   scene.traverse((o) => { if (o.isLight) for (let p = o; p; p = p.parent) withLight.add(p); });
   scene.traverse((o) => { if (!o.visible && !withLight.has(o)) { o.visible = true; shown.push(o); } });
   const post = !!(this.composer && this.settings.post), rt = post ? new THREE.WebGLRenderTarget(4, 4) : null, old = R.getRenderTarget();
-  const n0 = R.info.programs.length; let p = null;
-  try { R.setRenderTarget(rt); p = R.compileAsync ? R.compileAsync(scene, this.camera) : (R.compile(scene, this.camera), null); }
+  const n0 = R.info.programs.length;
+  // Pozadie po načítaní. compileAsync v Three r160 kontroluje aj zrušené
+  // materiály (výmena auta počas kompilácie). Stačí odoslať rovnaké programy
+  // cez compile, na výsledok už žiadny krok načítavania nečaká.
+  try { R.setRenderTarget(rt); R.compile(scene, this.camera); }
   finally { R.setRenderTarget(old); for (const o of shown) o.visible = false; }
-  try { if (p) await p; } catch (e) { console.warn('precompile', e); }
   if (rt) rt.dispose();
   (window.__loadMarks || (window.__loadMarks = [])).push([Math.round(performance.now()), 'skryté objekty: +' + (R.info.programs.length - n0) + ' shaderov']);
 };

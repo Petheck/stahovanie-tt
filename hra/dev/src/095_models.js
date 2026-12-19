@@ -89,8 +89,7 @@ Car.prototype.buildModel = function () {
   for (let i = 0; i < 7; i++) A(new THREE.BoxGeometry(0.06, 0.4, 0.05), C, -0.42 + i * 0.14, 0.44, -2.24);
   for (const s of [-1, 1]) {
     A(cylZ(0.12, 0.12, 0.09, 14), MAT.metal, s * 0.6, 0.47, -2.2);
-    A(new THREE.CircleGeometry(0.095, 14), MAT.lightWhite, s * 0.6, 0.47, -2.252, 0, Math.PI, 0);
-    A(new THREE.BoxGeometry(0.14, 0.08, 0.04), MAT.lightRed, s * 0.62, 0.6, 2.23);
+    A(new THREE.BoxGeometry(0.15, 0.09, 0.05), MAT.metalDark, s * 0.62, 0.6, 2.223);
     A(new THREE.BoxGeometry(0.05, 0.05, 0.25), MAT.metalDark, s * 0.95, 0.95, -0.55); // držiak zrkadla
     A(new THREE.BoxGeometry(0.06, 0.16, 0.2), MAT.metalDark, s * 1.04, 1.02, -0.5);
   }
@@ -137,32 +136,16 @@ Car.prototype.buildModel = function () {
   for (const s of [-1, 1]) mkMesh(new THREE.BoxGeometry(0.03, 0.12, 0.03), MAT.gun, P, s * 0.07, -0.02, 0.36);
   this.gunMuzzle = new THREE.Object3D(); this.gunMuzzle.position.set(0, 0.02, -1.5); P.add(this.gunMuzzle);
   mergeChildrenByMaterial(g); mergeChildrenByMaterial(P);
-  this.addWheels(MAT.olive);
+  this.addWheels();
 };
-let alloyWheel;
-function orionWheel(){
-  if(alloyWheel) return alloyWheel;
-  const rubber=[cylX(.351,.218,32).toNonIndexed()], alloy=[];
-  for(const side of [-1,1]){
-    const x=side*.116;
-    rubber.push(new THREE.TorusGeometry(.298,.055,7,32).rotateY(Math.PI/2).translate(side*.069,0,0).toNonIndexed());
-    alloy.push(new THREE.TorusGeometry(.235,.013,6,32).rotateY(Math.PI/2).translate(x,0,0).toNonIndexed());
-    for(let i=0;i<10;i++)alloy.push(new THREE.BoxGeometry(.024,.20,.027).translate(x,.137,0).rotateX(i*Math.PI/5).toNonIndexed());
-    alloy.push(cylX(.062,.04,16).translate(x,0,0).toNonIndexed());
-  }
-  const geo=mergeGeometries([mergeGeometries(rubber),mergeGeometries(alloy)],true);
-  geo.userData.shared=true;
-  const silver=new THREE.MeshStandardMaterial({color:0xb0bcc7,metalness:.78,roughness:.27,envMap:cityReflection(),envMapIntensity:1.55});
-  alloyWheel={geo,mats:[MAT.rubber,silver]};
-  return alloyWheel;
-}
-Car.prototype.addWheels = function (hubMat) {
-  const w = this.variant === 'sedan' ? orionWheel() : detailedWheel(this.wheelR, .36, hubMat);
-  this.wheelMeshes = [];
-  for (let i = 0; i < 4; i++) {
-    const m = new THREE.Mesh(w.geo, w.mats); m.castShadow = true;
-    this.root.add(m); this.wheelMeshes.push(m);
-  }
+Car.prototype.addWheels = function () {
+  const spec=this.motorSpec=legacyMotor(this);
+  this.wheelMeshes=spec.wheels.map(([x,z,r],i)=>{
+    const rim=new THREE.Mesh(spec.rims[i%2],motorTrim());
+    rim.position.set(x,r-spec.base,z);
+    this.root.add(rim);
+    return rim;
+  });
 };
 // farby áut približne podľa početnosti: biela, strieborná, sivá, čierna, modrá, červená…
 const CAR_PAINTS = [
@@ -239,7 +222,7 @@ Car.prototype.buildSedan = function (g, A) {
     const mat=new THREE.MeshStandardMaterial({color,metalness,roughness,envMap:cityReflection(),envMapIntensity:intensity});
     mat.userData.own=true; return mat;
   };
-  const paint=this.paint=finish(pc[0],pc[1],.21,1.55);
+  const paint=this.paint=finish(pc[0],Math.min(.62,pc[1]),.31,1.17);
   const glass=finish(0x101c2a,.76,.105,.76), trim=finish(0x20232b,.4,.32,.6);
   const chrome=finish(0xbfc6ce,.84,.19,1.45);
   const box=(mat,x,y,z,w,h,d,r=.01)=>A(rbox(w,h,d,r),mat,x,y,z);
@@ -278,7 +261,6 @@ Car.prototype.buildSedan = function (g, A) {
     line(trim,[s*.899,.114,.443],[s*.86,.305,.443],.006);
     box(trim,s*.565,.129,2.302,.484,.133,.052,.022);
     box(trim,s*.563,.096,-2.299,.47,.128,.045,.02);
-    box(MAT.lightRed,s*.585,-.264,2.316,.24,.029,.016,.005);
     A(cylZ(.063,.065,.185),chrome,s*.623,-.393,2.277);
     A(cylZ(.05,.05,.01),trim,s*.623,-.393,2.373);
   }
@@ -292,7 +274,7 @@ Car.prototype.buildSedan = function (g, A) {
   for(const s of [-1,1]) A(new THREE.PlaneGeometry(.536,.12),plate,0,-.068,s*2.351,0,s===1?0:Math.PI);
   mergeChildrenByMaterial(g);
   this.gun=null;
-  this.addWheels(MAT.metal);
+  this.addWheels();
 };
 
 

@@ -217,111 +217,103 @@ Base.prototype.freighter=function(x,z){
 
 Base.prototype.buildFlightCampus=function(){
   const m=MAT;
-  const trim=(mat,x,y,z,w,h,d)=>this.box(mat,x,y,z,w,h,d,0,false);
-  const slab=(x,z,w,d,y=.039,mat=m.concrete,rot=0)=>{
+  const slab=(x,z,w,d,y=.039,mat=m.concrete,rot=0,type=mat===m.asphalt?'road':'apron')=>{
     this.surface(mat,x,z,w,d,y,10,rot);
-    this.mapRect(mat===m.asphalt?'road':'apron',x,z,w,d,rot);
+    this.mapRect(type,x,z,w,d,rot);
   };
-  const paint=(x,z,w,d,mat=m.paintYellowLine,angle=0,y=.078)=>this.add(planeGeo(w,d,1),mat,x,y,z,0,angle);
-  const link=(x0,z0,x1,z1,width)=>{
-    const x=(x0+x1)/2,z=(z0+z1)/2,L=Math.hypot(x1-x0,z1-z0),a=Math.atan2(z0-z1,x1-x0);
-    slab(x,z,L,width,.037,m.asphalt,a);
-    paint(x,z,L,.28,m.paintYellowLine,a,.084);
-    for(const side of [-1,1]){
-      const offset=side*(width/2-.65);
-      paint(x+offset*Math.sin(a),z+offset*Math.cos(a),L,.17,m.paintLine,a,.081);
+  const paint=(x,z,w,d,mat=m.paintYellowLine,angle=0)=>this.add(planeGeo(w,d,1),mat,x,.076,z,0,angle);
+  const detail=(mat,x,y,z,w,h,d)=>this.box(mat,x,y,z,w,h,d,0,false);
+  const mid=(RUNWAY.x0+RUNWAY.x1)/2,length=RUNWAY.x1-RUNWAY.x0;
+  slab(mid,RUNWAY.z,length+48,RUNWAY.w,.05,m.concrete,0,'runway');
+  // Priečna komunikácia prepája obe strany ešte pred prahom dráhy.
+  slab(-1380,180,76,480,.031);
+  slab(-1390,180,62,12,.045,m.asphalt);
+  slab(INNER_X,180,14,422,.046,m.asphalt);
+  for(const s of [-1,1]){
+    const z=180+s*48;
+    slab(-810,z,1156,19,.044,m.asphalt,0,'taxi');
+    paint(-810,z,1156,.29);
+    for(const dir of [-1,1])paint(-810,z+dir*9,1156,.14,m.paintLine);
+    for(const x of [-1290,-1060,-744,-468,-306]){
+      slab(x,180+s*32,20,24,.04,m.asphalt,0,'taxi');
+      paint(x,180+s*31,.31,35);
+      for(const q of [-1,1])paint(x,180+s*(29+q*.5),18,.2);
     }
-  };
-  // Prepojenie nákladnej rampy, heliportov a servisnej časti.
-  slab(535,-60,250,178);slab(-468,-94.5,276,109);
-  slab(-467,-8,272,64);slab(-30,-9,195,62,.038);
-  slab(275,-8,306,70);
-  slab(270,-132,280,34,.038);slab(270,-42,280,26,.038);
-  link(-551,-160,-478,-234,20);link(543,-160,470,-234,20);
-  link(-478,-151,-478,-59,16);link(542,-151,542,-61,18);
-  for(const x of [490,607]){
-    this.buildHangar(x,-17,true);
-    paint(x,-110,.34,99);
-    for(const side of [-1,1]){
-      paint(x+side*29,-104,.17,69,m.paintLine);
-      paint(x+side*17,-138.5,24,.18,m.paintLine);
-      paint(x+side*17,-69.5,24,.18,m.paintLine);
-      for(let j=0;j<20;j++)paint(x+side*32,-135+j*3.1,5.4,.24,m.paintYellowLine,side*.56);
-      for(const z of [-71,-136])trim(m.lightBlue,x+side*29,.12,z,.36,.15,.22);
+    for(let i=0;i<6;i++)paint(INNER_X,180+s*(12+6*i),.21,3,m.paintLine);
+    const turn=new THREE.RingGeometry(14.82,15.18,20,1,s<0?-Math.PI/2:0,Math.PI/2);
+    turn.rotateX(-Math.PI/2);this.add(turn,m.paintLine,INNER_X-15,.08,180+s*15);
+  }
+  // Vľavo od vjazdu sú tri otvorené prejazdné garáže s číslovanými státiami.
+  slab(-1220,37,344,176);
+  this.mapRect('building',-1356,101,22,42);
+  for(const z of [80,94,108,122]){
+    this.box(m.concrete,-1356,3.55,z,22,7.1,.55);
+    detail(m.yellow,-1367.32,1.52,z,.17,3.04,.6);
+    for(const y of [.5,1.5,2.5])detail(m.metalDark,-1367.44,y,z,.09,.38,.63);
+  }
+  this.box(m.hangarRoof,-1356,7.31,101,23,.46,43);
+  for(const [x,z] of ARMOUR){
+    for(const s of [-1,1]){
+      detail(m.lightWhite,x,6.83,z+s*4,17,.14,.29);
+      paint(x-1,z+s*4.9,27,.18);
+      for(let j=0;j<7;j++)paint(x-10+j*3,z+s*5.96,2.39,.19,m.paintYellowLine,s*.68);
     }
+    detail(m.oliveDark,x-10.87,6.37,z,.36,1.45,13.7);
   }
-  // Pretiahnuté biele pásy a prerušovaná obslužná komunikácia naprieč rampou.
-  for(const x of [-525,-365,-220,-140,-61,63,457,542,649]){
-    paint(x,-92,2.7,30,m.paintLine);
-    for(let j=0;j<5;j++)paint(x+4,-103+j*5.5,.42,3,m.paintLine);
-  }
-  for(const x of [-580,-500,-376,-9,66,182,490,607]){
-    for(const side of [-1,1]){
-      const bend=new THREE.RingGeometry(9.84,10.16,18,1,side<0?0:Math.PI/2,Math.PI/2);
-      bend.rotateX(-Math.PI/2);this.add(bend,m.paintYellowLine,x+side*10,.083,-150);
+  // Plochy vrtuľníkov sú otvorené zhora, zázemie je až za nimi.
+  for(const [x,z] of PADS){
+    this.box(m.corrugated,x,4.35,z-60,48,8.7,20);
+    this.mapRect('building',x,z-60,48,20);
+    detail(m.hangarRoof,x,8.96,z-60,49,.56,21);
+    for(let i=-1;i<=1;i++){
+      detail(m.hangarDoor,x+14*i,3,z-49.82,12,6,.24);
+      this.airPanel(14,x+14*i,7.25,z-49.79,12,1.4,0);
+      detail(m.lightWhite,x+14*i,6.19,z-49.53,7,.16,.35);
     }
-    paint(x,-147,.29,26);
+    paint(x,z+27,.22,22);
   }
-  for(const x of [-580,-500,-376,-9,66,182])paint(x,-107,.29,54);
-  this.freighter(490,-102);
-  this.mapRect('aircraft',490,-102,5.2,41);this.mapRect('aircraft',490,-101,45,4);
-  for(const [x,z] of [[486.34,-116.24],[-238,-79],[-124,-102],[579,-85],[14,-63]])this.apronSteps(x,z);
-  for(const x of [-284,-156,-76,518,574])for(const z of [-92,-99])this.apronCart(x,z);
-  this.truck(522,-76,0);this.truck(-360,-83,0);this.truck(638,-65,Math.PI/2);
-  // Dielne na južnej strane, servisné vráta, nadsvetlíky a technika na streche.
-  for(const [x,z,w,d] of [[-550,-6,72,48],[-457,-8,70,44],[-370,0,54,43],[44,-5,66,45],[310,6,117,33]]){
-    const front=z-d/2;
-    this.box(m.wall,x,5.6,z,w,11.2,d);
-    this.mapRect('building',x,z,w,d);
-    trim(m.hangarRoof,x,11.41,z,w+1,.48,d+1);
-    trim(m.metalDark,x,10.85,front-.32,w,.65,.7);
-    const n=Math.floor(w/14);
-    for(let i=0;i<n;i++){
-      const u=x+w*((i+.5)/n-.5);
-      trim(m.metalDark,u,3.5,front-.16,10.7,7,.35);
-      trim(m.hangarDoor,u,3.36,front-.35,10.2,6.68,.1);
-      trim(m.glassDark,u,8.9,front-.16,w/n-.7,2.14,.28);
-      for(let j=-2;j<=2;j++)trim(m.metal,u+2*j,8.9,front-.33,.09,2.14,.12);
-      for(let j=0;j<9;j++)trim(m.metal,u,.75+j*.7,front-.45,10.2,.06,.12);
-      trim(m.lightWhite,u,7.26,front-.66,3.6,.14,.23);
-      trim(m.metal,u,12.42,z,4.8,1.58,4.3);
-      trim(m.metalDark,u,13.24,z,4.19,.13,3.75);
+  // Vpravo prvé štyri stojiská ležia oproti vjazdu. Náklad je ďalej.
+  slab(-1232,278,340,122);
+  slab(-917,302,290,170);
+  [...FLIGHT_LINE,...SERVICE_LINE].forEach(([x,z],i)=>{
+    this.buildHangar(x,z,i>=4);this.detailBay(x,z,i);
+    if(i<4)return;
+    for(const s of [-1,1]){
+      paint(x+s*30,252,.17,66,m.paintLine);
+      for(let k=0;k<15;k++)paint(x+s*33,224+4*k,5,.22,m.paintYellowLine,s*.6);
     }
+    paint(x,257,.29,79);
+  });
+  this.freighter(...FREIGHT);
+  const [fx,fz]=FREIGHT;
+  this.mapRect('aircraft',fx,fz,5.2,41);this.mapRect('aircraft',fx,fz+1,45,4);
+  this.apronSteps(fx-3.66,fz-14.24);
+  for(const [x,z] of [[-933,270],[-827,266],[-1300,312],[-1050,287]])this.apronSteps(x,z);
+  for(const [x,z] of [[-957,275],[-893,268],[-1310,258],[-1156,279],[-760,315]])this.apronTug(x,z);
+  for(const x of [-1044,-938,-884,-807])for(const z of [253,263])this.apronCart(x,z);
+  this.truck(-930,288,0);this.truck(-819,287,Math.PI/2);
+  // Služobný okruh, kasárne, palivo a technický dvor.
+  slab(-652,30,820,184,.033);
+  slab(-508,322,541,174,.033);
+  for(const [z,start] of [[-55,-1382],[96,-1332],[272,-756],[406,-1382]]){
+    slab((start-229)/2,z,-229-start,9,.042,m.asphalt);
+    for(let x=start+9;x<-232;x+=18)paint(x,z,7,.15,m.paintLine);
   }
-  // Mrežové reflektory pri dverách a na hrane stojísk.
-  for(const x of [-580,-376,-300,-219,-140,-60,67,435,546,657]){
-    const z=x>400?-64:-47;
-    this.box(m.metal,x,7,z,.3,14,.3);
-    trim(m.concrete,x,.45,z,.86,.9,.86);
-    trim(m.metalDark,x,14,z,4.7,1.7,.45);
-    for(let i=-2;i<=2;i++)for(const y of [13.65,14.38]){
-      trim(m.lightWhite,x+i*.9,y,z-.24,.73,.47,.06);
-    }
-    this.lampSpots.push([x,z]);
+  for(const x of [-1047,-757,-229]){
+    for(const s of [-1,1])slab(x,180+s*141,10,187,.043,m.asphalt);
   }
-  // Zásobovací okruh a spojky do kasární, dielní, tábora a k nádržiam.
-  for(const z of [90,259,407]){
-    slab(8,z,1324,10,.0435,m.asphalt);
-    for(let x=-642;x<663;x+=16)paint(x,z,7,.16,m.paintLine);
-  }
-  for(const x of [-648,-315,88,433,668]){
-    slab(x,259,10,399,.0445,m.asphalt);
-    for(let z=72;z<454;z+=16)paint(x,z,.16,7,m.paintLine);
-  }
-  for(const [x,z,w,d] of [[-549,139,145,61],[570,351,168,96],[-92,422,104,41],[369,316,110,59]]){
-    slab(x,z,w,d,.031);
-  }
-  // Spojené nízke sklady pri servisnom okruhu.
-  for(const x of [-586,-496,-406,-248,-104,10]){
-    const z=x<-320?215:171;
-    slab(x,z,76,80,.035);
-    this.box(m.corrugated,x,4.4,z,61,8.8,28);
-    this.mapRect('building',x,z,61,28);
-    trim(m.hangarRoof,x,9,z,62,.61,29);
-    for(let i=-2;i<=2;i++){
-      trim(m.hangarDoor,x+i*11,3.1,z-14.14,8,6.2,.26);
-      trim(m.lightWhite,x+i*11,6.45,z-14.53,2.8,.12,.21);
-      paint(x+i*11,z-25,.18,21);
+  for(const x of [-988,-798,-712,-658]){
+    const z=12;
+    this.box(m.wall,x,5,z,46,10,21);
+    this.mapRect('building',x,z,46,21);
+    detail(m.hangarRoof,x,10.28,z,47,.56,22);
+    for(let i=-1;i<=1;i++){
+      detail(m.hangarDoor,x+i*14,3.4,z+10.71,12,6.8,.26);
+      this.airPanel(14,x+i*14,8.2,z+10.96,12,1.8,0);
+      detail(m.lightWhite,x+i*14,7,z+11,5,.16,.4);
+      detail(m.metal,x+i*14,11.44,z,5,1.83,6);
+      paint(x+14*i-6,z+21,.22,20);
     }
   }
+  for(let i=0;i<=12;i++)paint(-897+4.8*i,36,.15,9,m.paintLine);
 };
