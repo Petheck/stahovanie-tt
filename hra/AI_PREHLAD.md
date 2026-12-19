@@ -40,6 +40,13 @@ Meranie spúšťaj z `dev` pri bežiacom HTTP serveri v priečinku hra. Nastav G
 
 Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 127 na 0 zo 176. Pri šikmom prejazde obrubníka zostal krátky výpadok opory v 8 jazdách, najviac 7 krokov za jazdu. Brzdy v `098zz_fleet.js` sú nastavené na 40,15–42,33 m zo 100 km/h po rýchlosť pod 1 km/h. Po pol sekunde na ručnej pri 60, 85 a 110 km/h v oboch smeroch zvládlo všetkých 66 jázd s plynom a kontrou návrat pod 3° šmyku a 0,22 rad/s rotácie za 0,33–0,73 s. Aj pri samostatnej skúške na letiskovej dráhe cez vstupy D + medzerník, potom W + A, dosiahlo Porsche pri 85 km/h šmyk 25,9° a vyrovnalo sa. Bočný náraz Porsche do pevnej bariéry pri 120 km/h auto prevrátil.
 
+## Autobusová stanica z A. Hlinku · VERZIA 01
+
+- Predlohou je používateľov pohľad z A. Hlinku z mája 2025. Polohy prvkov a rozmery sú odhadnuté z fotografie v lokálnom rámci `STN_DEF.B`. Herný nápis používa názov Pieščany. Neukladaj sem snímku Street View ako textúru.
+- V `dev/src/098zz_station.js` stavia `busForecourt` dva priechody, bufet, prístrešky, dlažbu, parkovisko a značenie. Nahrádza aj generické objekty 9698 a 9699 vrátane kolízií. Tri autobusy z `busDisplay` sú pevná dekorácia bez simulácie MHD. Šesť miest pre autá využíva `city.bays`.
+- Vnútorné chodníky na dvoch ramenách pri šrafovaní rieši `098s_roads.js`, výsadbu `098zz_district.js` a masku trávy pri presunoch hráča `098z_perf.js` v `maskJob`.
+- Z priečinka `hra/dev` spusti postupne `VW=800 VH=450 node test/as-hlinku.js` a `VW=800 VH=450 node test/road-contact.js`. Prvý test kontroluje priechody a pevné objekty pomocou kolíznych lúčov a uloží šesť záberov do `out/as`. Druhý overuje aj prejazd obrubníkov a kontakty áut.
+
 ## Optimalizované podklady
 
 - Bežný build naďalej spúšťa `bash dev/build.sh` v priečinku hra. Komprimované podklady sú v Gite.

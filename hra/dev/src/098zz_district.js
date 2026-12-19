@@ -159,6 +159,31 @@ function fixRoadSigns(S, city) {
   vegPlanting = function (city, trees, bushes, beds) {
     const r = _vp(city, trees, bushes, beds);
     for (const a of [trees, bushes, beds]) { let w = 0; for (let j = 0; j < a.length; j += 4) { if (DISTRICT_OUT(a[j], a[j + 1])) continue; for (let l = 0; l < 4; l++) a[w++] = a[j + l]; } a.length = w; }
+    // Manuálne osadená plocha AS, vrátane nástupíšť a parkoviska.
+    const B=stnFrame(STN_DEF.B);
+    for(const a of [city.vegItems,trees,bushes,beds]){
+      if(!a)continue;
+      let write=0;
+      for(let j=0;j<a.length;j+=4){
+        if(Math.abs(a[j]-B.o[0])<65 && Math.abs(a[j+1]-B.o[1])<65){
+          const [s,d]=B.L(a[j],a[j+1]);
+          if((s>-24&&s<48&&d>31&&d<50)||(s>-3&&s<49&&d>13&&d<26))continue;
+        }
+        for(let l=0;l<4;l++)a[write++]=a[j+l];
+      }
+      a.length=write;
+    }
+    const planting=mulberry(441);
+    for(const [s,d,w,h] of STN_DEF.beds){
+      for(let dx=.25;dx<w;dx+=.47){
+        const [x,z]=B.W(s-w/2+dx,d+(planting()-.5)*.4);
+        bushes.push(x,z,'bush',h*(1.03+planting()*.34));
+      }
+    }
+    for(const s of [8.52,12.27,26.24]){
+      const [x,z]=B.W(s,s>20?39.85:42.45);
+      trees.push(x,z,'maple',s>20?.53:.36);
+    }
     if (city.vegItems) r.roadTrees = clearRoadTrees(city, [city.vegItems, trees]);
     return r;
   };
@@ -208,19 +233,5 @@ function fixRoadSigns(S, city) {
     const r = _ap.call(this, T); const M = this.city && this.city.mats, a = M && M.road, b = M && M.under;
     for (const [a, b] of [[M && M.road, M && M.under], [M && M.walk, M && M.walkFill]]) if (a && b) { for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'envMap']) b[k] = a[k]; b.color.copy(a.color); if (a.normalScale) b.normalScale.copy(a.normalScale); b.roughness = a.roughness; b.needsUpdate = true; }
     return r;
-  };
-}
-// maska trávy: vydláždené kliny (098s_roads.js, city.gapFill) bez trávy
-{
-  const _dm = CityGrass.prototype.drawMask;
-  CityGrass.prototype.drawMask = function (ax, az) {
-    _dm.call(this, ax, az);
-    const R = this.city && this.city.gapFill; if (!R || !R.length) return;
-    const c = this.ctx, W = 384, S = this.maskS || 192, k = W / S, x0 = ax - S / 2, z0 = az - S / 2; let any = false;
-    c.fillStyle = '#000';
-    for (let i = 0; i < R.length; i += 4) { if (R[i + 2] < x0 || R[i] > x0 + S || R[i + 3] < z0 || R[i + 1] > z0 + S) continue; c.fillRect((R[i] - x0) * k, (R[i + 1] - z0) * k, (R[i + 2] - R[i]) * k, (R[i + 3] - R[i + 1]) * k); any = true; }
-    if (!any) return;
-    const c2 = this.ctx2; c2.clearRect(0, 0, W, W); c2.filter = 'blur(1.3px)'; c2.drawImage(this.raw, 0, 0); c2.filter = 'none';
-    this.maskTex.needsUpdate = true;
   };
 }

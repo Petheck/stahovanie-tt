@@ -12,11 +12,12 @@ const STN_DEF = {
   // autobusová stanica: s pozdĺž prístreškov (0 = južný koniec), d na východ
   B: { o: [-3407.8, -208], u: [0.98645, 0.16405] },
   // generické budovy nahradené modelom [index, x, z] (kontrola polohy – dáta sa nemenia)
-  skip: [[9856, -3458.5, -250], [9857, -3418, -233], [9704, -3385.5, -199], [9705, -3382, -214], [9701, -3427, -175.5], [9700, -3428, -172]],
+  skip: [[9698, -3392.55, -165], [9699, -3397.95, -166], [9856, -3458.5, -250], [9857, -3418, -233], [9704, -3385.5, -199], [9705, -3382, -214], [9701, -3427, -175.5], [9700, -3428, -172]],
   // chybná výška v dátach (19 m) – nízka skladová budova pri koľajisku
   fix: [[9867, -3561.5, -279, 6.0]],
   // farba fasády podľa fotiek (žltá prízemná budova pri AS – foto 02, 03)
   color: [[9706, -3375.5, -226, 0xce8600]],
+  beds: [[7.66,42.5,2.85,.49],[12.25,42.5,1.95,.42],[25.8,45.9,6.2,1.08],[27.5,39.8,2.3,.96]],
   rail: 0.40, // temeno koľajnice
   plat: 0.80, // úroveň nástupíšť
 };
@@ -150,6 +151,14 @@ function stnSignAtlas() {
   g.fillStyle = '#1d1d1d'; g.fillRect(540, 760, 420, 90); g.fillStyle = '#ffffff'; g.font = 'bold 54px Arial'; g.fillText('TABAK • TLAČ', 750, 808, 400); reg('kiosk', 540, 760, 420, 90);
   // číslo domu na kiosku
   g.fillStyle = '#f7f7f7'; g.fillRect(980, 760, 160, 90); g.strokeStyle = '#222'; g.lineWidth = 5; g.strokeRect(986, 766, 148, 78); g.fillStyle = '#222'; g.font = 'bold 54px Arial'; g.fillText('8038', 1060, 808); reg('no', 980, 760, 160, 90);
+  // Voľný pás atlasu stanice pod orientačnými tabuľami.
+  g.fillStyle='#edc170';g.fillRect(6,880,308,138);g.fillStyle='#653a21';g.font='bold 61px Arial';
+  g.fillText('BUFET',160,923);g.font='bold 33px Arial';g.fillText('Vetrníčky',160,985);
+  reg('bufet',6,880,308,138);
+  g.fillStyle='#155cb0';g.fillRect(333,884,128,128);g.strokeStyle='#fff';g.lineWidth=5;g.strokeRect(337,888,120,120);
+  g.fillStyle='#fff';g.font='bold 108px Arial';g.fillText('P',397,952);reg('parking',333,884,128,128);
+  g.fillStyle='#141817';g.fillRect(480,901,555,83);g.fillStyle='#ffb943';g.font='bold 46px monospace';
+  g.fillText('MIMO PREVÁDZKY',758,945);reg('busAS',480,901,555,83);
   // dopravné značky: Daj prednosť v jazde, prikázaný smer obchádzania vľavo
   g.fillStyle = '#c4161c'; g.beginPath(); g.moveTo(1160, 870); g.lineTo(1380, 870); g.lineTo(1270, 1010); g.closePath(); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(1190, 886); g.lineTo(1350, 886); g.lineTo(1270, 986); g.closePath(); g.fill(); reg('give', 1160, 866, 220, 148);
   g.fillStyle = '#1f5fb4'; g.beginPath(); g.arc(1470, 940, 70, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 4; g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(1420, 940); g.lineTo(1455, 905); g.lineTo(1455, 925); g.lineTo(1515, 925); g.lineTo(1515, 955); g.lineTo(1455, 955); g.lineTo(1455, 975); g.closePath(); g.fill(); reg('left', 1398, 868, 144, 144);
@@ -674,17 +683,6 @@ class StationArea {
   Game.prototype.applyPBR = function (T) { const r = _ap.call(this, T); if (this.station && this.pbrState !== 'error') try { this.station.applyPBR(T); } catch (e) { console.warn('stanica pbr', e); } return r; };
 }
 {
-  // maska trávy: dlažby a koľajisko stanice bez trávy a buriny
-  const _dm = CityGrass.prototype.drawMask;
-  CityGrass.prototype.drawMask = function (ax, az) {
-    _dm.call(this, ax, az);
-    const st = game.station; if (!st || !st.noGrass) return;
-    const c = this.ctx, W = 384, S = this.maskS || 192, k = W / S, x0 = ax - S / 2, z0 = az - S / 2;
-    c.fillStyle = '#000';
-    for (const P of st.noGrass) { c.beginPath(); c.moveTo((P[0][0] - x0) * k, (P[0][1] - z0) * k); for (let q = 1; q < P.length; q++) c.lineTo((P[q][0] - x0) * k, (P[q][1] - z0) * k); c.closePath(); c.fill(); }
-    const c2 = this.ctx2; c2.clearRect(0, 0, W, W); c2.filter = 'blur(1.3px)'; c2.drawImage(this.raw, 0, 0); c2.filter = 'none';
-    this.maskTex.needsUpdate = true;
-  };
   const _ic = Game.prototype.initColliders;
   Game.prototype.initColliders = function () {
     try { const t0 = performance.now(); this.station = new StationArea(this); this.stationMs = Math.round(performance.now() - t0); } catch (e) { console.warn('stanica', e); this.station = null; }
@@ -1079,14 +1077,232 @@ Object.assign(StationArea.prototype, {
     this.streetLamp(b, -5.0, -9.6, 0, 1, 8.6); this.streetLamp(b, 22.0, 15.2, Math.PI / 2, 1, 8.6); this.streetLamp(b, 46.0, -16.0, -Math.PI / 2, 1, 8.6);
     b.push(-38, 0, -6.5, Math.PI / 2); b.box(M.metal, -0.75, 0.25, -0.12, 0.75, 2.45, 0.12, 0x6c7074, 0); b.box(M.metal, -0.08, 0, -0.08, 0.08, 0.3, 0.08, 0x6c7074, 0); this.signQuad(b, 'ad', 0, 1.35, 0.125, 1.3, 2.06, 0); this.signQuad(b, 'ad', 0, 1.35, -0.125, 1.3, 2.06, Math.PI); b.box(M.paint, 0.55, 2.2, 0.122, 0.72, 2.38, 0.13, STC.red, 0); b.pop();
     b.push(-38, 0, -6.5, Math.PI / 2); b.coll(-0.75, 0, -0.12, 0.75, 2.45, 0.12); b.pop();
-    // pergola „AS PIEŠŤANY“ s čakárňou (južný ostrov medzi vjazdmi)
+    // pergola pri nástupišti s čakárňou (južný ostrov medzi vjazdmi)
     // ostrovček medzi vjazdmi (trojuholník), pergola čelom k oblúku cesty na juhozápad (foto 13, 14)
     this.island(b, [[-11.8, 14.2], [-3.0, 14.2], [-3.0, 25.8], [-11.8, 18.9]], YI);
-    { const ry = Math.atan2(0.785, 0.62); b.push(-11.8, 0, 18.9, ry); this.pergola(b, 0.7, 3.3, 0.5, 8.3, YI); this.parkLamp(b, -0.6, -0.4); this.parkLamp(b, -0.6, 9.2); b.pop(); }
+    { const ry = Math.atan2(0.785, 0.62); b.push(-11.8, 0, 18.9, ry); this.pergola(b, 0.7, 3.3, 0.5, 8.3, YI); this.parkLamp(b, -0.6, -0.4); this.parkLamp(b, -0.6, 9.2, 4.6, false); b.pop(); }
     // kiosk (biele a čierne panely) + krytý stojan na bicykle + výdajný box zásielok
+    this.busForecourt(b);
     this.kiosk(b, -21.1, -6.1, 32.1, 38.3);
   },
-  // pergola: biele stĺpy v dvoch radoch (sF predný, sB zadný), lamely, tmavá strecha, nápis AS PIEŠŤANY na prednom nosníku
+  // Pohľad z A. Hlinku (máj 2025). Os s ide na fotke zľava doprava.
+  // Pás pred budovami ostáva priechodný aj pri obsadenom parkovisku.
+  busForecourt(b) {
+    const M=this.M, W=0xebece9, dark=0x30373b, y=.108;
+    const floor=(x,z,X,Z,h,color,mat=M.paver)=>b.flat(mat,[[x,z],[x,Z],[X,Z],[X,z]],h,color,2);
+    floor(-24,31.7,28,46.8,y,0xd7d5ce);
+    // Dlažba pri nadväzujúcom chodníku, sokel a priečniky výkladov trafiky.
+    floor(-24,46.76,28,47.78,.092,0xcac9be);
+    b.boxc(M.metal,-13.6,.33,38.326,15,.42,.048,0x64686a);
+    for(let k=0;k<6;k++){
+      const x=-19.9+k*2.4;
+      b.boxc(M.metal,x,1.68,38.37,.043,1.58,.045,0x9ba5a7);
+      b.boxc(M.metal,x,2.05,38.37,1.79,.042,.04,0xa0a3a6);
+      b.boxc(M.metal,x,.89,38.4,1.82,.052,.21,0x858789);
+      for(let k=0;k<6;k++)b.boxc(M.metal,x,2.09+k*.06,38.38,1.71,.031,.034,0x535955);
+    }
+    // Vodiaci pás prechádza od priechodu na sever k nástupištiam.
+    for(const [x,z,X,Z] of [[-21,44.1,19.65,44.45],[19.3,31.8,19.65,44.1],[-2.15,31.8,-1.8,44.1],[19.3,44.45,19.65,49.8]]){
+      floor(x,z,X,Z,Z>47?.176:y+.009,0xb36151,M.dots);
+    }
+    const post=(s,d,h)=>{
+      b.boxc(M.paint,s,h/2,d,.135,h,.135,W);
+      b.boxc(M.metal,s,y+.07,d,.18,.14,.18,0x93999a);
+      b.boxc(M.metal,s,y+.012,d,.25,.024,.25,dark);
+      b.coll(s-.085,0,d-.085,s+.085,h,d+.085);
+    };
+    // Otvorené portály, pozinkovaný lem, lamely, spádovaná krytina a zvody.
+    const arcade=(s0,s1,d0,d1,h,n)=>{
+      const w=s1-s0,mid=(s0+s1)/2;
+      for(let j=0;j<=n;j++){
+        const s=s0+w*j/n;
+        for(const d of [d0,d1])post(s,d,h);
+        b.boxc(M.paint,s,h-.095,(d0+d1)/2,.12,.19,d1-d0+.22,W);
+        if(j<n){
+          b.boxc(M.emis,s+w/n/2,h-.07,d1-.64,.92,.035,.075,W);
+          for(let k=1;k<=5;k++)b.boxc(M.paint,s+w/n*k/6,h+.05,(d0+d1)/2,.068,.1,d1-d0+.16,W);
+        }
+      }
+      for(const d of [d0,d1])b.boxc(M.paint,mid,h,d,w+.28,.23,.15,W);
+      b.boxc(M.metal,mid,h+.14,(d0+d1)/2,w+.28,.07,d1-d0+.23,0x687579);
+      b.boxc(M.paint,mid,h+.13,d1+.1,w+.31,.12,.09,W);
+      b.tube(M.paint,s1-.13,y,d1,s1-.13,h+.1,d1,.048,0xc3c8c8);
+    };
+    arcade(-5.95,6.65,36,41,2.96,4);
+    // Písmená stoja na oceľovej lište nad vstupom.
+    b.boxc(M.metal,-1.35,3.18,41,8.85,.06,.12,dark);
+    for(let i=0;i<6;i++)b.boxc(M.metal,-5.35+i*1.6,3.45,40.98,.034,.65,.045,dark);
+    this.signQuad(b,'asp',-1.35,3.59,41.12,8.65,1.36,0);
+    this.parkLamp(b,3.78,42.02,3.85,false);
+    this.parkLamp(b,-6.2,42.15,3.85,false);
+    // Fasáda bufetu s priznanými špárami, zasunutým vstupom a obslužným oknom.
+    const panel=(a,z,A,Z,h)=>{
+      b.box(M.paint,a,y,z,A,h,Z,W);
+      b.box(M.metal,a-.02,y,z-.02,A+.02,.39,Z+.02,0x666d71,0);
+      b.box(M.metal,a-.1,h,z-.1,A+.1,h+.14,Z+.1,dark,0);
+      b.coll(a,0,z,A,h,Z);
+      for(let x=a+1.24;x<A-.1;x+=1.24)b.boxc(M.paint,x,(h+.39)/2,Z+.006,.021,h-.39,.014,0x767c7c);
+      for(let t=1.05;t<h;t+=.72)b.boxc(M.paint,(a+A)/2,t,Z+.008,A-a,.022,.018,0x8d9595);
+    };
+    panel(6.8,34.9,10.48,41,3.77);
+    panel(10.48,34.9,13.55,39.6,3.25);
+    panel(13.55,34.9,17.4,41,3.77);
+    b.box(M.metal,10.46,3.14,39.5,13.56,3.27,41.06,0x838a8d,0);
+    b.boxc(M.emisW,12,3.12,40.44,1,.035,.09,W);
+    for(const x of [11.36,12.67]){
+      b.boxc(M.paint,x,1.45,39.67,1.27,2.63,.1,dark);
+      b.boxc(M.glass,x,1.47,39.735,1.14,2.39,.04,0xc8d7dc);
+      b.boxc(M.steel,x+(x<12?.48:-.48),1.35,39.83,.04,.5,.05,W);
+      b.boxc(M.paint,x,1.08,39.77,1.12,.06,.02,0xedc765);
+    }
+    // Otváracie hodiny, poštová schránka, vetracia mriežka a prah.
+    this.signQuad(b,'ad',11.34,1.84,39.79,.39,.59,0);
+    b.boxc(M.concrete,12,.144,39.95,3,.084,.51,0x898c8b);
+    for(let j=0;j<7;j++)b.boxc(M.metal,16.78,.65+j*.056,41.026,.62,.034,.045,0x707575);
+    b.boxc(M.metal,8.52,1.3,41.07,.38,.32,.115,0x969da1);
+    b.boxc(M.paint,8.52,1.39,41.133,.3,.026,.015,dark);
+    this.signQuad(b,'bufet',15.48,2.73,41.04,1.63,.76,0);
+    this.signQuad(b,'no',7.23,2.81,41.04,.47,.27,0);
+    this.signQuad(b,'tt',7.62,1.78,41.04,.65,.87,0);
+    for(const side of [1,-1]){
+      const x=side>0?17.42:6.78;
+      for(let i=0;i<3;i++){
+        const d=36.15+i*1.72;
+        b.boxc(M.paint,x,1.81,d,.08,1.67,1.69,dark);
+        b.boxc(M.glass,x+side*.05,1.86,d,.05,1.45,1.57,0xaabdc7);
+        b.boxc(M.metal,x+side*.17,1.03,d,.42,.055,1.7,0xb2b9ba);
+      }
+    }
+    arcade(17.65,22.3,35.6,41.35,2.94,1);
+    // Druhý pavilón a kryté stojany s diagonálnymi vzperami.
+    panel(22.55,35.25,25.86,40.68,2.94);
+    arcade(22.56,29.52,41.1,45.55,2.64,2);
+    for(const x of [22.56,26.04,29.52]){
+      for(const dz of [-1,1])b.beam(M.paint,x,1.68,43.32,x,2.6,43.32+dz*1.17,.085,.085,W);
+      post(x,43.32,2.6);
+    }
+    for(let i=0;i<6;i++){
+      const s=23.18+i*1.1;
+      this.bikeRack(b,s,43.3);
+      if(i!==3)this.bike(b,s,43.3,i+1);
+    }
+    this.streetLamp(b,21.5,47,0,1,8.4);
+    // Osvetlený rozpis spojov pri vstupnej bráne.
+    for(const x of [-4.98,-3.48])b.boxc(M.metal,x,1.19,36.75,.056,2.2,.06,dark);
+    b.boxc(M.metal,-4.23,1.66,36.75,1.63,1.28,.13,dark);
+    for(const x of [-4.61,-3.85])this.signQuad(b,'tt',x,1.68,36.83,.71,1.08,0);
+    b.boxc(M.emis,-4.23,2.29,36.84,1.48,.036,.058,W);
+    b.coll(-5.07,y,36.65,-3.4,2.3,36.87);
+    // Drevené lavičky, nízke výsadbové ostrovy a živý plot pod prístreškom.
+    for(const x of [4.1,15.3,23.96]){
+      const z=x>20?41.5:42.52;
+      for(const dx of [-.8,.8])b.boxc(M.metal,x+dx,.41,z,.074,.62,.48,dark);
+      for(let j=0;j<4;j++)b.boxc(M.paint,x,.61,z-.21+j*.136,2.15,.06,.116,0x935335);
+      for(let j=0;j<3;j++)b.boxc(M.paint,x,.8+j*.123,z-.26,2.15,.105,.06,0x9a5938);
+      b.coll(x-1,y,z-.25,x+1,.99,z+.25);
+    }
+    for(const [x,z,w] of STN_DEF.beds){
+      b.boxc(M.concrete,x,.118,z,w,.16,1.13,0x908679);
+      floor(x-w/2+.065,z-.5,x+w/2-.065,z+.5,.203,0x49392a,M.concrete);
+    }
+    // Parkovisko napojené zo severnej obslužnej komunikácie.
+    floor(29.9,32.7,47.8,47,.09,0x686967,M.concrete);
+    for(let i=0;i<=6;i++){
+      const s=30.56+i*2.75;
+      floor(s,40.69,s+.094,46.25,.1,0xe7e6d9,M.paint);
+      if(i===6)break;
+      const [x,z]=this.B.W(s+1.38,43.48);
+      this.g.city.bays.push({x,z,rot:this.B.ang+(i%3===0?Math.PI:0),taken:i!==4,cross:true,paint:i*3,station:true});
+    }
+    b.cyl(M.metal,30.23,.1,46.2,.044,2.88,0xbfc4c5);
+    this.signQuad(b,'parking',30.23,2.63,46.26,.74,.74,0);
+    // Vodorovné značenie na rozvetvení A. Hlinku.
+    for(let i=0;i<9;i++){
+      const d=55.4+i*.64,s=17.6+i*.43;
+      b.flat(M.paint,[[s,d],[s+3.3,d-1.42],[s+3.52,d-1.11],[s+.22,d+.31]],.066,0xe6e1d3);
+    }
+    b.flat(M.concrete,[[12.1,57.3],[15,57.3],[24.8,81.4],[19.1,87.6]],.052,0x47474a,5);
+    const left=d=>12.34+.225*(d-53.3);
+    const right=d=>Math.min(14.03+.69*(d-59.3),19.09+.30*(d-66.1));
+    for(let i=0;i<17;i++){
+      const d=59.6+i*1.18,x=(left(d)+right(d))/2+.22;
+      for(const edge of [left,right]){
+        b.flat(M.paint,[[x,d+.76],[edge(d),d],[edge(d+.45),d+.45],[x+.13,d+1.21]],.063,0xd4d3c9);
+        b.flat(M.paint,[[edge(d)-.05,d],[edge(d)+.05,d],[edge(d+1.18)+.05,d+1.18],[edge(d+1.18)-.05,d+1.18]],.064,0xd4d3c9);
+      }
+    }
+    // Spevnené odstavné plochy medzi vnútornou cestou a nástupišťami.
+    floor(-2.6,13.85,48.5,25.85,.059,0x656462,M.concrete);
+    for(const s of [1,15,18,33,47])floor(s,14,s+.11,25,.069,0xdbd6b7,M.paint);
+    this.busDisplay(b,7.8,19.1,0xf0f0ea);
+    this.busDisplay(b,25.4,19.1,0xe2a52c);
+    this.busDisplay(b,40.5,19.1,0x37a6c1);
+  },
+  // Statické odstavené autobusy sú súčasťou spoločnej geometrie stanice.
+  busDisplay(b,s,d,col) {
+    const M=this.M,K=0x171e23,G=0x31464f;
+    b.push(s,.06,d);
+    const box=(x,y,z,w,h,l,c,m=M.paint)=>b.boxc(m,x,y,z,w,h,l,c);
+    // Kontaktný tieň a čierny prah karosérie.
+    b.flat(M.paint,[[-5.93,-1.34],[5.93,-1.34],[5.93,1.34],[-5.93,1.34]],.006,0x262525);
+    box(0,.29,0,11.57,.14,2.39,K);
+    box(0,.91,0,11.72,1.22,2.44,col);
+    box(0,2.08,0,11.8,1.36,2.42,K);
+    box(0,2.87,0,11.76,.22,2.42,col);
+    box(.65,3.075,0,4,.21,1.74,0xcacbc6);
+    for(let i=0;i<9;i++)box(-.95+i*.38,3.19,0,.24,.02,1.35,0x646e6d);
+    for(const dir of [-1,1]){
+      const z=dir*1.225;
+      box(0,1.27,z,11.7,.075,.025,0xd4dedf);
+      box(0,.37,z,11.68,.125,.02,0x373d40);
+      for(let j=0;j<8;j++){
+        const x=-5.14+j*1.465;
+        if(dir===1&&(j===0||j===3||j===6)){
+          for(const a of [-.346,.346]){
+            box(x+a,1.53,z,.672,2.37,.056,K);
+            box(x+a,1.63,z+.035,.565,1.91,.028,G);
+            box(x+a,.81,z+.055,.565,.045,.02,0xd6ac40);
+          }
+        }else{
+          box(x,2.07,z,1.393,1.16,.038,G);
+          box(x,2.41,z+dir*.025,1.39,.033,.014,K);
+          box(x,2.58,z+dir*.025,1.39,.057,.015,0x546771);
+        }
+      }
+      for(const x of [-3.34,3.58]){
+        for(const [r,off,c] of [[.515,0,0x16181a],[.3,.135,0xb7b9b8],[.16,.16,0x48494a]]){
+          b.add(M.paint,new THREE.CylinderGeometry(r,r,r>.5?.34:.049,16).rotateX(Math.PI/2).translate(x,.515,dir*(1.135+off)),c,0);
+        }
+      }
+      box(-5.91,1.95,dir*.54,.044,1.22,1.026,G);
+      box(-5.91,1.28,dir*.54,.06,.32,1.08,K);
+      b.tube(M.paint,-5.95,1.36,dir*.13,-5.95,1.61,dir*.86,.019,0x0e1012);
+      b.tube(M.paint,-5.95,1.52,dir*.55,-5.95,1.69,dir*.98,.026,0x0e1012);
+      box(-5.87,.42,dir*.565,.075,.078,1.13,K);
+      box(-5.91,.79,dir*.78,.035,.126,.22,0xc0c9d1);
+      box(-5.91,.79,dir*1.07,.04,.11,.09,0xdf8723);
+      for(let j=0;j<4;j++)box(5.09,.77+j*.086,z,.96,.04,.036,K);
+      for(let j=0;j<6;j++)box(-4.4+j*1.68,.74,z,.16,.05,.023,0xd99634);
+      for(const x of [-3.34,3.58]){
+        for(let i=0;i<8;i++){
+          const a=Math.PI*i/4;
+          box(x+.219*Math.cos(a),.515+.219*Math.sin(a),dir*1.302,.047,.047,.03,K);
+        }
+      }
+      box(-5.86,.75,dir*.93,.08,.19,.39,0xd0d5cc);
+      box(5.86,.84,dir*1.08,.06,.65,.15,0xc33324);
+      b.tube(M.paint,-5.35,2.53,z,-5.96,2.49,dir*1.47,.038,K);
+      box(-5.96,2.31,dir*1.47,.11,.41,.19,K);
+    }
+    for(let i=0;i<5;i++)box(5.87,1.36+i*.1,0,.04,.055,1.77,K);
+    box(-5.89,.57,0,.04,.12,.55,0xdad7ca);
+    for(let i=0;i<4;i++)box(-5.885,.74+i*.065,0,.04,.036,1.18,K);
+    box(-5.918,.93,0,.03,.096,.23,0xb1babf);
+    this.signQuad(b,'busAS',-5.944,2.595,0,1.76,.265,-Math.PI/2);
+    b.coll(-5.87,.27,-1.23,5.87,2.98,1.23);
+    b.pop();
+  },
+  // pergola: biele stĺpy v dvoch radoch (sF predný, sB zadný), lamely, tmavá strecha, tabuľa nástupišťa na prednom nosníku
   pergola(b, sF, sB, d0, d1, YI) {
     const M = this.M, W = STC.white, y = 3.45, n = 3, ds = (d1 - d0) / n;
     for (let k = 0; k <= n; k++) { const d = d0 + k * ds; for (const s of [sF, sB]) { b.box(M.paint, s - 0.12, YI, d - 0.12, s + 0.12, y, d + 0.12, W, 0); b.coll(s - 0.13, YI, d - 0.13, s + 0.13, y, d + 0.13); } b.box(M.paint, sF - 0.35, y - 0.32, d - 0.08, sB + 0.35, y - 0.02, d + 0.08, W, 0); }
@@ -1094,7 +1310,7 @@ Object.assign(StationArea.prototype, {
     for (let s = sF - 0.2; s <= sB + 0.2; s += 0.45) b.box(M.paint, s - 0.04, y + 0.32, d0 - 0.3, s + 0.04, y + 0.42, d1 + 0.3, W, 0);
     b.box(M.paint, sF + 0.15, y + 0.42, d0 - 0.3, sB + 0.35, y + 0.6, d1 + 0.3, 0x1e2022, 0); // tmavá strecha nad lamelami
     b.box(M.metal, sF - 0.06, y + 0.32, d0 + 0.3, sF + 0.06, y + 0.4, d1 - 0.3, 0x8a8a8a, 0);
-    this.signQuad(b, 'asp', sF - 0.16, y + 0.98, (d0 + d1) / 2, 7.6, 1.34, -Math.PI / 2);
+    this.signQuad(b, 'board1', sF - .16, y + .14, (d0 + d1) / 2, 1.74, .44, -Math.PI / 2);
     // sklenená zástena vzadu, lavičky, cestovné poriadky, svetlá
     b.box(M.glass, sB + 0.15, YI + 0.1, d0, sB + 0.19, y - 0.35, d1, 0x7a8c96, 1); b.coll(sB + 0.1, YI, d0, sB + 0.22, y, d1);
     for (let d = d0 + 1.3; d < d1 - 0.5; d += 2.6) this.busBench(b, (sF + sB) / 2 + 0.3, d, Math.PI / 2, YI);
@@ -1131,12 +1347,13 @@ Object.assign(StationArea.prototype, {
     const pts = []; for (let t = 0; t <= 1.001; t += 0.05) { const a = t * Math.PI / 2; pts.push([s0 - 1.5 - Math.cos(a) * 3.5, d1 + 3.0 - Math.sin(a) * 3.5 + 3.5]); }
     for (let k = 0; k < pts.length - 1; k++) { const [x0, z0] = pts[k], [x1, z1] = pts[k + 1]; const L = Math.hypot(x1 - x0, z1 - z0), nx = -(z1 - z0) / L * 0.3, nz = (x1 - x0) / L * 0.3; b.quad(M.dots, [x0 - nx, 0.04, z0 - nz], [x1 - nx, 0.04, z1 - nz], [x1 + nx, 0.04, z1 + nz], [x0 + nx, 0.04, z0 + nz], 0xc8352b, 0.6, 0.6); }
     // parkové lampy (tmavý stĺp, lucerna)
-    for (const [s, d] of [[s0 - 5, d1 + 4.6], [s1 + 1.0, d0 - 2.5], [s0 - 5, d0 - 3.5]]) this.parkLamp(b, s, d);
+    for (const [s, d] of [[s0 - 5, d1 + 4.6], [s0 - 5, d0 - 3.5]]) this.parkLamp(b, s, d);
   },
-  parkLamp(b, x, z, H = 4.6) {
+  parkLamp(b, x, z, H = 4.6, light = true) {
     const M = this.M; b.cyl(M.metal, x, 0, z, 0.07, H, 0x2a2c2e, 8, 0.055); b.cyl(M.metal, x, 0, z, 0.12, 0.5, 0x2a2c2e, 8);
     b.cyl(M.metal, x, H, z, 0.08, 0.1, 0x2a2c2e, 8, 0.2); b.cyl(M.emis, x, H + 0.1, z, 0.2, 0.36, 0xffffff, 10, 0.13); b.cyl(M.metal, x, H + 0.46, z, 0.24, 0.12, 0x2a2c2e, 10, 0.05);
-    b.lamp(x, H + 0.25, z, 3); b.coll(x - 0.08, 0, z - 0.08, x + 0.08, H, z + 0.08);
+    if(light)b.lamp(x, H + 0.25, z, 3);
+    b.coll(x - 0.08, 0, z - 0.08, x + 0.08, H, z + 0.08);
   },
   // park s fontánou: lotosová plastika v kruhovej nádrži, betónové lavice
   buildPark(b, cs, cd) {
@@ -1172,7 +1389,9 @@ Object.assign(StationArea.prototype, {
     z.push(W(A, [[-155, 0.6], [305, 0.6], [305, -53], [-155, -53]]));
     z.push(W(A, [[-17.5, 0], [-3, 0], [-3, 18], [-17.5, 18]]));
     z.push(W(B, [[-14, -14.2], [49.5, -14.2], [49.5, 9.4], [-14, 9.4]]));
-    z.push(W(B, [[-28, 27], [-4, 27], [-4, 43], [-28, 43]]));
+    z.push(W(B, [[-28, 27], [48, 27], [48, 48], [-28, 48]]));
+    z.push(W(B, [[12,57],[15,57],[25,82],[19,88]]));
+    z.push(W(B, [[-3, 12], [49, 12], [49, 27], [-3, 27]]));
     if (this.parkC) { const c = this.parkC, p = []; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; p.push([c[0] + Math.cos(a) * 10.6, c[1] + Math.sin(a) * 10.6]); } z.push(p); }
     this.noGrass = z;
     if (this.g.cityGrass && this.g.cityGrass.last) this.g.cityGrass.last.set(1e9, 1e9);
@@ -1184,7 +1403,7 @@ Object.assign(StationArea.prototype, {
     const hide = (k, x, z) => {
       const [as, ad] = B.L(x, z), [s, d] = A.L(x, z);
       if ((k === 'shelter' || k === 'glass') && as > -30 && as < 60 && ad > -20 && ad < 45) return true;
-      if ((k === 'bench' || k === 'bin' || k === 'bike' || k === 'recycle' || k === 'post') && ((s > -80 && s < 200 && d < -0.5 && d > -48) || (as > -25 && as < 52 && ad > -16 && ad < 12) || (s > -5 && s < 86 && d > 0 && d < 27))) return true;
+      if ((k === 'bench' || k === 'bin' || k === 'bike' || k === 'recycle' || k === 'post') && ((s > -80 && s < 200 && d < -0.5 && d > -48) || (as > -25 && as < 52 && ad > -16 && ad < 47) || (s > -5 && s < 86 && d > 0 && d < 27))) return true;
       if ((k === 'fountain' || k === 'water' || k === 'art') && fc && Math.hypot(x - fc[0], z - fc[1]) < 13) return true;
       return false;
     };
