@@ -128,6 +128,11 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
   (`City.buildSimple`, bez okien, detailov, veží, AO a fasádnej stavebnice); vypnuté sú tam stromy, výsadba, záhrady a ploty, lampy,
   body infraštruktúry okrem elektrického vedenia, značky, tabule obchodov, doplnky centra (Aupark, Teplická, Winterova) a parkovanie áut.
   Cesty, koľaje, mosty, voda a zeleň ostávajú. Spawn je na autobusovej stanici (mení sa obsah `DISTRICT_SPAWN`, `098_border.js` ostáva).
+- **Žilinská cesta podľa Street View (december 2026)** – `098zz_v01zilinska.js`: tabuľka `ZIL.fix` (farby, krytiny, opravené výšky a druhy
+  budov, ktoré zábery vyvracajú, napr. 8425 a 3679), tabule podnikov v atlase `ZIL_SIGNS` (svietia), prístrešky Billa a Emaila, pylóny Lidl,
+  Billa a Aquacentrum, múr a brána cintorína, pamätník s krížom. Ploty z mapových dát dostávajú typ podľa záberov cez `v01FenceType`
+  (nový typ `F_PANEL` = betónový panelový plot v `098d_plots.js`), chýbajúce ploty cez `v01ExtraFences`. Presné farby z fotiek idú cez
+  `city.fcRaw` a `city.rcRaw` (bez zosvetlenia `soften`), `noAwn` vypne markízy stavebnice. Zoznam overené vs. odhad: `dev/BUDOVY_STAV.md`.
 - **V01 · budovy podľa skutočnosti (december 2026)** – `098zz_v01budovy.js`: krížové valbové strechy členitých rodinných domov
   (rozklad pôdorysu na maximálne obdĺžniky, valba s rovnakým sklonom nad každým, úžľabia z prieniku), ručný tehlový model Starej
   elektrárne (9670, 9671) s oblúkovými oknami, farby a strechy domov oproti parku podľa fotky 11 (`V01_BUDOVY.fix`). Overené vs. odhad,
@@ -314,7 +319,7 @@ a `node --check`.
     `test/areadump.js` (inventár oblasti), `test/occprobe.js` s `CX/CZ` (počty kreslení v oblasti).
 - **HUD 2 (`098zz_hud2.js`, `10_game.js`, `00_shell.html`)**: minimapa je obdĺžnik (`#mmwrap`) s mapou naklonenou v perspektíve
 - **HUD 3 (`098zz_hud3.js`)**: detailné biele ikony predmetov (`drawItemIconHD`, kreslené v priestore 320×160 a kešované; `drawItemIcon` ich používa prednostne), koleso je bielo-sivé. Vzdialenosť cieľa je iba v `#mmdist` (ľavý dolný roh minimapy), `#navinfo` je skrytý. `#msg`, `#hint`, `#prompt` a `#dispatch` sú čistý text bez pozadia, správa pomaly zmizne. Esc otvorí menu pauzy s kategóriami (`.pmTabs`/`[data-pane]`: Hra, Mapa, Ovládanie, Nastavenia, Svet, Zvuk; Q/E prepína; Esc menu otvorí aj zatvorí jedným stlačením – keďže prehliadač nedovolí zamknúť myš z klávesy Esc, hra po zatvorení beží a myš sa zamkne pri najbližšom kliknutí), nastavenia majú pôvodné ID. Ladiace okno F1 aj hviezdičky hľadanosti vpravo hore sú skryté (`#stars`). Mobil má rám telefónu (`.island`, `.scr`, stavový riadok) a čiernobiely vzhľad; obal je cez `CityPhone.prototype.render`, `098zz_phone.js` sa nemenil. Test: `test/hudshot.js` (zábery mapa/cieľ/koleso/menu/mobil).
-- **Bez peňazí, času a zákaziek**: `098zz_phone.js` nemá peňaženku, zákazky ani hodiny; garáž (Orion GT/Tour) aj servis sú zadarmo. Server (`hra/server/server.js`) stále overuje staré polia `wallet/done/step`, preto ich mobil posiela ako nuly. Menu pauzy ukazuje len zdravie, počasie a polohu. Nastavenie dennej doby (deň/noc) v menu Svet ostalo.
+- **Bez peňazí, času a zákaziek**: `098zz_phone.js` nemá peňaženku, zákazky ani hodiny; servis je zadarmo. Garáž (vlastné auto) je z mobilu odstránená. Server (`hra/server/server.js`) stále overuje staré polia `wallet/done/step`, preto ich mobil posiela ako nuly. Menu pauzy ukazuje len zdravie, počasie a polohu. Nastavenie dennej doby (deň/noc) v menu Svet ostalo.
   (CSS `rotateX` na plátne 440 px, kreslí sa v súradniciach 200 × 200), nočná paleta `MM_COL`, tyrkysová trasa so žiarou a značka
   cieľa (kosoštvorec s vlajočkou). Cieľ v 3D: svietiaci valec s bežiacimi pásmi, otáčavý prstenec, šípky a slabý lúč (`buildWaypointMarker`).
   Koleso predmetov (Tab): tmavé sklo, tyrkysový vybraný diel, poradie a náboje. Vlastný štýl hry, nie kópia inej hry. Test: `test/hudshot.js`.

@@ -26,12 +26,10 @@ function setup(){
   }
   return {g,arrive,load:()=>new CityPhone(g)};
 }
-test('Garáž je zadarmo, auto sa uloží a dá sa vrátiť',()=>{
-  const {g,load}=setup();
-  const f=load();assert.equal(f.wallet,undefined);assert.equal(f.jobs,undefined);
-  f.choose('tour');assert.equal(load().garage.index,3);
-  f.choose('sell');assert.ok(!load().garage);
-  f.choose('gt');assert.equal(load().garage.index,1);
+test('Mobil nemá garáž ani vlastné auto',()=>{
+  const {load}=setup();
+  const f=load();f.choose('tour');f.choose('garage');
+  assert.equal(f.garage,undefined);assert.equal(f.personal,undefined);assert.equal(typeof f.deliver,'undefined');
 });
 test('Bageta lieči bez platenia a uloženie nemá peniaze ani zákazky',()=>{
   const {g,load}=setup();

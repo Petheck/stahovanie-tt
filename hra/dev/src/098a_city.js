@@ -965,8 +965,9 @@ class City {
     const cls = this.cls[i], roof = this.roof[i], h = this.bh[i], rh = this.rh[i];
     const facadeList = B_FACADE[cls] || B_FACADE[0];
     const fronts = this.centre.fronts.get(i);
-    const fcol = this._fc[i] ? soften(this._fc[i]) : centreColour(i, fronts, facadeList[Math.floor(hash01(i, 1) * facadeList.length)]);
-    const rcol = CENTRE.roofs[i] ?? (this._rc[i] ? soften(this._rc[i], 0.25) : (roof ? B_ROOF_P[Math.floor(hash01(i, 2) * B_ROOF_P.length)] : B_ROOF_F[Math.floor(hash01(i, 2) * B_ROOF_F.length)]));
+    // presná farba overená z fotky (098zz_v01budovy.js) sa nezosvetľuje
+    const fcol = this.fcRaw && this.fcRaw.has(i) ? this.fcRaw.get(i) : this._fc[i] ? soften(this._fc[i]) : centreColour(i, fronts, facadeList[Math.floor(hash01(i, 1) * facadeList.length)]);
+    const rcol = CENTRE.roofs[i] ?? this.rcRaw?.get(i) ?? (this._rc[i] ? soften(this._rc[i], 0.25) : (roof ? B_ROOF_P[Math.floor(hash01(i, 2) * B_ROOF_P.length)] : B_ROOF_F[Math.floor(hash01(i, 2) * B_ROOF_F.length)]));
     const kind = i===CENTRE.cinema || i===CENTRE.mall ? K_PLAIN : B_KIND[cls] ?? 0;
     if (this.fcolA) this.fcolA[i] = fcol;
     G.acc = cls === 1 && this.bh[i] > 9 && hash01(i, 11) < 0.7 ? 1 + Math.floor(hash01(i, 12) * 7) : 0;
