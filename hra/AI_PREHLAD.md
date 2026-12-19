@@ -67,6 +67,7 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
 
 ## Aktuálne rozšírenia
 
+<<<<<<< HEAD
 - **Multiplayer HUD, mapa a chat (december 2026, `098r_multiplayer.js`).** Vľavo hore pod vysvetlivkami `#mplist`: ty + 9 najbližších
   (`MP_LIST_MAX`), zvyšok „+N ďalších · M mapa“; `#prompt`/`#dispatch` sa posúvajú o `--mpH`. Na veľkej mape (M) vpravo `#mapPlayers`:
   všetci hráči so vzdialenosťou, klik priblíži a sleduje hráča (`bigmap.follow`), ťahanie mapy sledovanie zruší; pri otvorenej mape
@@ -74,10 +75,21 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
   myš sa uvoľní kvôli ikonke ➤), Enter/➤ odošle, Esc zavrie; zavretý ukazuje správy 10 s, otvorený celú históriu (120, koliesko).
   Server: `{chat:"text"}` → všetkým `{chat:{id,n,t}}`, 160 znakov, 1 správa / 0,7 s (Worker aj Node). C už nie je náhrada za Ctrl.
   Nesmrteľnosť `#godmode` je vpravo.
+=======
+- **Vrtuľníky – ovládanie ako stíhačka, držanie klávesov (december 2026).** `fillPlayerCtrl` (10_game.js): pre vrtuľníky `c.pitch = kp`
+  (↓ = stúpanie ako potiahnutie v stíhačke). `08_heli.js`: hráčovi ↑/↓ už nenakláňajú nos (`cp` = iba W/S), `hold` platí vždy vo vzduchu –
+  bez W/S cyklika brzdí pozdĺžny pohyb, bez ←/→ bočný, takže po pustení klávesov stroj zastaví a visí (výšku drží regulátor zvislej rýchlosti).
+  AI piloti majú pôvodné správanie (`pilot` = len hráč). HUD: panel `hudInfo` pre vrtuľníky skrytý (rýchlosť je na tachometri),
+  umelý horizont odstránený, `drawHeliHUD` píše dole v strede funkcie navyše (magnet/lano/kamera Byvolu, rušičky).
+  Samobrzdenie `hk` 0,16 / max. 0,38 rad (pri lane a R pôvodných 0,089 / 0,24), kolektív nabieha `dt·3,2`. Merania (`air-handling.js`):
+  rýchlosť 4 s po pustení W Byvol 50 → 3 km/h, Osa 56 → 10 km/h; ↓ 2 s: −6,5 m → +8,9 m; po pustení ←/→ Byvol 49 → 1 km/h.
+
+>>>>>>> origin/claude/gifted-mccarthy-4ck7q9
 - **Stíhačka – silnejší ťah a vybratie nízko nad zemou (december 2026).** Vo vzduchu `thrustDry` 105 kN, `thrustAB` 210 kN
   (na zemi pôvodných 80 kN a pomalší nábeh, rolovanie a cúvanie sa nemenia), rýchlejší nábeh motora; pri potiahnutí (↓) pomáha
   navyše až `AIR.pullG` = 3,2 g kolmo na smer letu bez odporu a výškovka reaguje rýchlejšie. Test `test/jet-pullup.js`
   (strata výšky pri vybratí: 20° strmhlav 27 → 18 m, 30° pri 448 km/h 50 → 35 m). Návrat za hranicou mapy po 60 s (`AIR_TIME`).
+
 - **Stíhačka 448 km/h, svižná výškovka, mierne A/D; brzdy o 40 % kratšie (december 2026).** `AIR.vMax` = 448 km/h: ťah sa 14 m/s pred limitom
   stiahne, nad limitom brzdí odpor `m·min(30, 3·ΔV)` (vodorovne 443 km/h, strmhlavo 445 km/h). Výškovka `effC·46`, tlmenie 10, šípky ↑/↓ nabiehajú 7/s;
   obmedzovač uhla nábehu `alphaStall − 5°` (pád pri potiahnutí až pri ~8 km/h). A/D: náklon 35°, krídelká max. 45 %, smerovka 0,2.

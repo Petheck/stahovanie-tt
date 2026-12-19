@@ -45,12 +45,12 @@ async function exerciseControls() {
     check(stats.reverse<-.5 && stats.stop<.5,'cúvanie a brzda');
     if (!tank) {
       place(true); step(23,'KeyW','KeyD'); stats.gentle=attitude();
-      place(true); step(23,'KeyW','KeyD','ArrowRight',jet?'ArrowDown':'ArrowUp'); stats.sharp=attitude();
+      place(true); step(23,'KeyW','KeyD','ArrowRight','ArrowDown'); stats.sharp=attitude(); stats.sharpVs=b.velocity.y; // ↓ = hore aj vo vrtuľníku
       check(v.ctrl.throttle===1 && v.ctrl.steer===1 && v.ctrl.roll===1 && Math.abs(v.ctrl.pitch)===1,'súčasné vstupy');
       check(stats.gentle.roll>0 && stats.gentle.roll<(jet?80:30) && stats.gentle.yaw>0,'zatáčanie A/D'); // A/D nakláňa svižne (stíhačka až 70°)
-      check(jet ? stats.sharp.yaw>stats.gentle.yaw : stats.sharp.pitch>stats.gentle.pitch+10 && stats.sharp.roll>stats.gentle.roll+5,'ostrý náklon a stúpanie');
-      place(true); step(23,'KeyS','KeyA','ArrowLeft',jet?'ArrowUp':'ArrowDown'); stats.down=attitude();
-      check(stats.down.pitch < -1 && stats.down.roll < -5,'klesanie doľava');
+      check(jet ? stats.sharp.yaw>stats.gentle.yaw : stats.sharp.roll>stats.gentle.roll+5 && stats.sharpVs>.2,'ostrý náklon a stúpanie'); // pri plnom náklone stúpa pomalšie (ťah ide do strany)
+      place(true); step(23,'KeyS','KeyA','ArrowLeft','ArrowUp'); stats.down=attitude(); stats.downVs=b.velocity.y;
+      check((jet ? stats.down.pitch < -1 : stats.downVs < -.5) && stats.down.roll < -5,'klesanie doľava');
       if (jet) {
         check(b.velocity.x>0 && b.velocity.x<120,'vzdušná brzda');
         // šípka = plynulý obrat okolo pozdĺžnej osi (aj 360°), po pustení sa obrat zastaví a náklon ostane
@@ -59,7 +59,7 @@ async function exerciseControls() {
         check(stats.rollDeg>360,'obrat o 360° šípkou');
         step(30); check(axis()<.3,'zastavenie obratu');
       } else {
-        place(false); step(90,'ArrowUp'); stats.lift=v.radarAlt;
+        place(false); step(90,'ArrowDown'); stats.lift=v.radarAlt; // ↓ = stúpanie
         check(stats.lift>3,'vzlet šípkou');
         step(120,'KeyR'); step(240,'KeyC','KeyR');
         stats.landed=v.radarAlt;

@@ -170,7 +170,7 @@ class Helicopter extends Aircraft {
       const tilt = Math.max(.45, upright);
       const vTarget = rise ? (lifting ? 3 : 8) : c.thrDown || c.pitch > 0 ? -Math.min(lifting ? 2.2 : 5,1.15+.37*this.radarAlt) : 0;
       const desired = W + cargoW + cfg.mass*clamp((vTarget-this.vs)*1.62,-6.8,5.5);
-      this.collective = approach(this.collective,clamp(desired/(Tmax*rpm2*ge*inflow*tilt),0,1),dt*1.65);
+      this.collective = approach(this.collective,clamp(desired/(Tmax*rpm2*ge*inflow*tilt),0,1),dt*3.2); // svižná odozva na ↓/↑
     }
     const T = this.collective * Tmax * rpm2 * ge * inflow;
     this.thrustN = T;
@@ -193,16 +193,20 @@ class Helicopter extends Aircraft {
     const pitch = Math.asin(clamp(f.y, -1, 1)), roll = Math.asin(clamp(-r.y, -1, 1));
     // Pri odlepení od zeme pridávame náklon postupne, aby chvost nezachytil dráhu.
     const clearance = pilot ? clamp((this.radarAlt - .2) / 1.8, 0, 1) : 1;
-    const drive = pilot && !c.brake ? c.throttle * (c.pitch ? .3 : .7) : 0;
+    // W/S = let dopredu/dozadu (len kým držíš), ↑/↓ = iba stúpanie/klesanie bez náklonu nosa
+    const drive = pilot && !c.brake ? c.throttle * .7 : 0;
     const steer = pilot && !c.brake ? c.steer * .4 : 0;
-    const cp = this.engineOn ? clearance * clamp(c.pitch + drive, -1, 1) : 0;
+    const cp = this.engineOn ? clearance * clamp(pilot ? drive : c.pitch + drive, -1, 1) : 0;
     const cr = this.engineOn ? clearance * clamp(c.roll + steer, -1, 1) : 0;
     const turn = taxi ? c.steer * clamp(-vB.z / 6, -1, 1) * .68 : .55 * c.steer + .7 * c.roll * clearance;
     const cy = this.engineOn ? clamp(c.yaw + (pilot && !c.brake ? turn : 0), -1, 1) : 0;
     // Pri presnom vznášaní cyklika brzdí bočný drift miernym protináklonom.
-    const hold = pilot && !taxi && (lifting || c.brake);
-    const pT = hold && !cp ? clamp(-.089*vB.z,-.24,.24) : -cp * cfg.maxPitch;
-    const rT = hold && !cr ? clamp(-.089*vB.x,-.24,.24) : cr * cfg.maxRoll;
+    // Bez W/S a ←/→ cyklika sama zabrzdí pohyb a vrtuľník visí na mieste (nič sa nedeje, kým nedržíš kláves).
+    const hold = pilot && !taxi;
+    // samobrzdenie po pustení (až ~22° protináklon); pri práci s lanom a brzde R jemnejšie ako predtým
+    const hk = lifting || c.brake ? .089 : .16, hm = lifting || c.brake ? .24 : .38;
+    const pT = hold && !cp ? clamp(-hk*vB.z,-hm,hm) : -cp * cfg.maxPitch;
+    const rT = hold && !cr ? clamp(-hk*vB.x,-hm,hm) : cr * cfg.maxRoll;
     const kp = Math.abs(cp) > 0.05 ? 4.4 : 2.4, kr = Math.abs(cr) > 0.05 ? 4.8 : 2.6; // svižnejšia cyklika
     const pitchRateT = kp * (pT - pitch), rollRateT = kr * (rT - roll), yawRateT = -cy * cfg.yawRate;
     const wB = _v5.set(b.angularVelocity.x, b.angularVelocity.y, b.angularVelocity.z).applyQuaternion(_hqi);
