@@ -17546,6 +17546,80 @@ class RemoteAircraft {
 //  CESTY 2: súvislé pásy so skosenými spojmi, križovatky ako vlastné polygóny so zaoblenými rohmi
 //  (polomer obrubníka), zaoblené konce, chodníky s obrubníkmi aj v oblúkoch – bez prekrývania textúr
 // =====================================================================
+// Úzke uzavreté trávnaté kliny medzi vykreslenými plochami ciest (samostatná funkcia – V8 ju optimalizuje, generátor stavby ciest je na to príliš veľký).
+function roadGapFill(buf) {
+  const gapT0 = performance.now(), CS = 0.5, CORE = 100, MAR = 30, NN = Math.round((CORE + 2 * MAR) / CS), fill = [];
+  let bx0 = 1e9, bz0 = 1e9, bx1 = -1e9, bz1 = -1e9; for (const [x, z] of PLAY_BORDER) { bx0 = Math.min(bx0, x); bz0 = Math.min(bz0, z); bx1 = Math.max(bx1, x); bz1 = Math.max(bz1, z); }
+  // trojuholníky plôch do dlaždíc
+  const TT = new Map(), tk = (ix, iz) => (ix + 5) * 1000 + iz + 5;
+  for (const key in buf) { if (buf[key].m === 'under') continue; const P = buf[key].pos;
+    for (let i = 0; i < P.length; i += 9) {
+      const mx0 = Math.min(P[i], P[i + 3], P[i + 6]), mx1 = Math.max(P[i], P[i + 3], P[i + 6]), mz0 = Math.min(P[i + 2], P[i + 5], P[i + 8]), mz1 = Math.max(P[i + 2], P[i + 5], P[i + 8]);
+      if (mx1 < bx0 - MAR || mx0 > bx1 + MAR || mz1 < bz0 - MAR || mz0 > bz1 + MAR) continue;
+      for (let ix = Math.floor((mx0 - MAR - bx0) / CORE); ix <= Math.floor((mx1 + MAR - bx0) / CORE); ix++) for (let iz = Math.floor((mz0 - MAR - bz0) / CORE); iz <= Math.floor((mz1 + MAR - bz0) / CORE); iz++) {
+        const k = tk(ix, iz); let t = TT.get(k); if (!t) TT.set(k, t = []); t.push(P[i], P[i + 2], P[i + 3], P[i + 5], P[i + 6], P[i + 8]); } } }
+  const gapT1 = performance.now(); let tR = 0, tF = 0, tP = 0, nTile = 0, nCand = 0, nTri = 0;
+  const EG = new Float64Array(8), EU = new Float64Array(12);
+  const cov = new Uint8Array(NN * NN), lab = new Int32Array(NN * NN), dist = new Uint16Array(NN * NN), st = new Int32Array(NN * NN);
+  for (const [k, T] of TT) {
+    const ix = Math.floor(k / 1000) - 5, iz = (k % 1000) - 5;
+    const ox = bx0 + ix * CORE - MAR, oz = bz0 + iz * CORE - MAR;
+    let any = false; for (let a = 0; a <= 6 && !any; a++) for (let b2 = 0; b2 <= 6; b2++) if (inDistrict(ox + MAR + CORE * a / 6, oz + MAR + CORE * b2 / 6)) { any = true; break; }
+    if (!any) continue; // dlaždica celá mimo hrateľnej oblasti
+    nTile++;
+    cov.fill(0); lab.fill(-1); const tr0 = performance.now(); nTri += T.length / 6;
+    for (let t = 0; t < T.length; t += 6) {
+      const ax = T[t], az = T[t + 1], cx = T[t + 2], cz = T[t + 3], dx = T[t + 4], dz = T[t + 5];
+      const ar = (cx - ax) * (dz - az) - (cz - az) * (dx - ax); if (Math.abs(ar) < 1e-6) continue; const sg = ar > 0 ? 1 : -1;
+      // polroviny hrán (rozšírené o 3 cm): sg·(ux·(z−z1) − uz·(x−x1)) ≥ −0,03 → pre riadok z interval x
+      EG[0] = ax; EG[1] = az; EG[2] = cx; EG[3] = cz; EG[4] = dx; EG[5] = dz; EG[6] = ax; EG[7] = az;
+      for (let e = 0; e < 3; e++) { const x1 = EG[e * 2], z1 = EG[e * 2 + 1], l = Math.hypot(EG[e * 2 + 2] - x1, EG[e * 2 + 3] - z1) || 1; EU[e * 4] = x1; EU[e * 4 + 1] = z1; EU[e * 4 + 2] = (EG[e * 2 + 2] - x1) / l; EU[e * 4 + 3] = (EG[e * 2 + 3] - z1) / l; }
+      const j0 = Math.max(0, Math.floor((Math.min(az, cz, dz) - oz) / CS - 1)), j1 = Math.min(NN - 1, Math.floor((Math.max(az, cz, dz) - oz) / CS + 1));
+      const xa = Math.min(ax, cx, dx) - 0.3, xb = Math.max(ax, cx, dx) + 0.3;
+      for (let j = j0; j <= j1; j++) { const z = oz + (j + 0.5) * CS; let lo = xa, hi = xb;
+        for (let e = 0; e < 3 && lo <= hi; e++) { const x1 = EU[e * 4], z1 = EU[e * 4 + 1], ux = EU[e * 4 + 2], uz = EU[e * 4 + 3];
+          const A = -sg * uz, Bc = sg * (ux * (z - z1) + uz * x1) + 0.03; // A·x + Bc ≥ 0 (rozšírenie 3 cm)
+          if (A > 1e-9) lo = Math.max(lo, -Bc / A); else if (A < -1e-9) hi = Math.min(hi, -Bc / A); else if (Bc < 0) hi = lo - 1; }
+        if (lo > hi) continue;
+        const i0 = Math.max(0, Math.ceil((lo - ox) / CS - 0.5)), i1 = Math.min(NN - 1, Math.floor((hi - ox) / CS - 0.5));
+        if (i1 >= i0) cov.fill(1, j * NN + i0, j * NN + i1 + 1); }
+    }
+    const tf0 = performance.now(); tR += tf0 - tr0;
+    for (let i = 0; i < NN; i++) { cov[i] = cov[(NN - 1) * NN + i] = cov[i * NN] = cov[i * NN + NN - 1] = 2; } // strážny okraj okna
+    let id = 0;
+    for (let s0 = 0; s0 < NN * NN; s0++) {
+      if (cov[s0] || lab[s0] >= 0) continue;
+      const cells = []; let border = false, big = false, sp = 0; st[sp++] = s0; lab[s0] = id;
+      while (sp) { const c = st[--sp]; if (!big) { cells.push(c); if (cells.length * CS * CS > 260) big = true; }
+        let n = c - 1, v = cov[n]; if (v === 0) { if (lab[n] < 0) { lab[n] = id; st[sp++] = n; } } else if (v === 2) border = true;
+        n = c + 1; v = cov[n]; if (v === 0) { if (lab[n] < 0) { lab[n] = id; st[sp++] = n; } } else if (v === 2) border = true;
+        n = c - NN; v = cov[n]; if (v === 0) { if (lab[n] < 0) { lab[n] = id; st[sp++] = n; } } else if (v === 2) border = true;
+        n = c + NN; v = cov[n]; if (v === 0) { if (lab[n] < 0) { lab[n] = id; st[sp++] = n; } } else if (v === 2) border = true; }
+      const myId = id++;
+      if (border || big || cells.length < 4) continue;
+      nCand++; const tp0 = performance.now();
+      let sx = 0, sz = 0, mi0 = 1e9, mi1 = -1, mj0 = 1e9, mj1 = -1; for (const c of cells) { const ci = c % NN, cj = (c / NN) | 0; sx += ci; sz += cj; mi0 = Math.min(mi0, ci); mi1 = Math.max(mi1, ci); mj0 = Math.min(mj0, cj); mj1 = Math.max(mj1, cj); }
+      const gx = ox + (sx / cells.length + 0.5) * CS, gz = oz + (sz / cells.length + 0.5) * CS;
+      if (gx < ox + MAR || gx >= ox + MAR + CORE || gz < oz + MAR || gz >= oz + MAR + CORE) continue; // patrí susednej dlaždici
+      if (!inDistrict(gx, gz) || Math.hypot(mi1 - mi0, mj1 - mj0) * CS > 48) continue;
+      // šírka: najväčšia vzdialenosť bunky od okraja komponentu (BFS)
+      let q = [], maxD = 1;
+      for (const c of cells) { dist[c] = 0; const ci = c % NN; if (cov[c - 1] || cov[c + 1] || cov[c - NN] || cov[c + NN] || ci === 0 || ci === NN - 1) { dist[c] = 1; q.push(c); } }
+      while (q.length) { const nq = []; for (const c of q) { const d = dist[c]; for (const n of [c - 1, c + 1, c - NN, c + NN]) if (lab[n] === myId && !dist[n]) { dist[n] = d + 1; maxD = d + 1; nq.push(n); } } q = nq; }
+      if (maxD * CS > 3.0) continue;
+      // klin (zbieha sa do špičky) alebo malá medzera – nie rovnomerne široký pás (stredový zelený pás, trávnik pri chodníku)
+      const A = cells.length * CS * CS, len = Math.hypot(mi1 - mi0 + 1, mj1 - mj0 + 1) * CS;
+      if (A > 30 && maxD * CS > 0.5 && A / (len * 2 * maxD * CS) > 0.72) continue; // prúžky do ~1 m vždy (vyzerajú ako chyba)
+      tP += performance.now() - tp0;
+      const rows = new Map(); for (const c of cells) { const cj = (c / NN) | 0; let r = rows.get(cj); if (!r) rows.set(cj, r = []); r.push(c % NN); }
+      for (const [cj, r] of rows) { r.sort((a, b) => a - b); let a0 = r[0];
+        for (let k2 = 1; k2 <= r.length; k2++) { if (k2 < r.length && r[k2] === r[k2 - 1] + 1) continue; const b0 = r[k2 - 1];
+          fill.push(ox + a0 * CS - 0.5, oz + cj * CS - 0.5, ox + (b0 + 1) * CS + 0.5, oz + (cj + 1) * CS + 0.5); if (k2 < r.length) a0 = r[k2]; } }
+    }
+  }
+  const prof = { bin: Math.round(gapT1 - gapT0), r: Math.round(tR), p: Math.round(tP), nTile, nCand, tiles: TT.size, nTri };
+  return { fill, prof, t0: gapT0 };
+}
 City.prototype.buildRoads = function (group) { for (const _ of this.buildRoadsGen(group)); }; // eslint-disable-line no-unused-vars
 // stavba ciest po krokoch (yield [podiel mesta 0–1, popis]) – percentá na načítavacej obrazovke
 City.prototype.buildRoadsGen = function* (group) {
@@ -17562,6 +17636,17 @@ City.prototype.buildRoadsGen = function* (group) {
     this.lines.push({ cls, name: PDATA.names[name] || '', flags, pts });
   }
   airportApproaches(this.lines);
+  // Ostrá vlásenka (otočenie o viac ako 120°) v jednej čiare: pásy oboch ramien by sa prekryli a orezali na úzke kliny.
+  // Čiara sa vo vrchole rozdelí – vrchol sa stane uzlom a dostane vlastný polygón križovatky.
+  if (typeof inDistrict === 'function') for (let li = 0; li < this.lines.length; li++) {
+    const L = this.lines[li], p = L.pts, n = p.length / 2; if (n < 3 || !ROAD_CLS[L.cls] || ROAD_CLS[L.cls].m !== 'asphalt') continue;
+    for (let k = 1; k < n - 1; k++) {
+      const ax = p[k * 2] - p[k * 2 - 2], az = p[k * 2 + 1] - p[k * 2 - 1], bx = p[k * 2 + 2] - p[k * 2], bz = p[k * 2 + 3] - p[k * 2 + 1];
+      const la = Math.hypot(ax, az), lb = Math.hypot(bx, bz); if (la < 1e-3 || lb < 1e-3) continue;
+      if ((ax * bx + az * bz) / (la * lb) > -0.5 || !inDistrict(p[k * 2], p[k * 2 + 1])) continue;
+      this.lines.push(Object.assign({}, L, { pts: p.slice(k * 2) })); L.pts = p.slice(0, k * 2 + 2); break; // zvyšok sa skontroluje ako nová čiara
+    }
+  }
   inferSidewalks(this.lines);
   this.mats.centre = streetFinish(new THREE.MeshStandardMaterial({roughness:.8}), 'centre');
   for (const L of this.lines) if (centreStreet(L)) L.apron = centreApron(L);
@@ -18042,6 +18127,17 @@ City.prototype.buildRoadsGen = function* (group) {
   }
   const apron=B('asphalt',.032);
   squareWalkPhysics(walkSegs,(a,b,c)=>tri(apron,a,b,c,apron.y));
+  // ------------------------------------------------ úzke trávnaté kliny medzi blízkymi cestami → dlažba (len hrateľná oblasť V01)
+  // Vykreslené plochy (vozovky, chodníky, križovatky) sa rastrujú do buniek 0,5 m po dlaždiciach 100 m (+30 m okraj); výpočet je v roadGapFill().
+  // Uzavretá tráva, ktorá je úzka (do ~6 m) a malá, sa vydláždi pod úrovňou chodníkov (okraje skryje vozovka a chodník).
+  if (typeof inDistrict === 'function' && typeof PLAY_BORDER !== 'undefined') {
+    if (!this.mats.walkFill) this.mats.walkFill = streetFinish(new THREE.MeshStandardMaterial({ map: TEX.concrete, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }), 'walk');
+    const { fill, prof, t0: gapT0 } = roadGapFill(buf), rects = (this.gapFill = []); this.gapProf = prof;
+    const fb = B('walkFill', 0.03);
+    for (let i = 0; i < fill.length; i += 4) { const [X0, Z0, X1, Z1] = [fill[i], fill[i + 1], fill[i + 2], fill[i + 3]];
+      tri(fb, [X0, Z0, 0, 0, 99], [X1, Z0, 0, 0, 99], [X1, Z1, 0, 0, 99], 0.03); tri(fb, [X0, Z0, 0, 0, 99], [X1, Z1, 0, 0, 99], [X0, Z1, 0, 0, 99], 0.03); rects.push(X0, Z0, X1, Z1); }
+    this.gapFillMs = Math.round(performance.now() - gapT0);
+  }
   yield [0.30, 'Mesto – značenie a terén ciest'];
   // ------------------------------------------------ terén: všetko okrem mostov sleduje výšku terénu
   const BG = 32, bgrid = new Map();
@@ -28460,8 +28556,22 @@ function fixRoadSigns(S, city) {
   const _ap = Game.prototype.applyPBR;
   Game.prototype.applyPBR = function (T) {
     const r = _ap.call(this, T); const M = this.city && this.city.mats, a = M && M.road, b = M && M.under;
-    if (a && b) { for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'envMap']) b[k] = a[k]; b.color.copy(a.color); if (a.normalScale) b.normalScale.copy(a.normalScale); b.roughness = a.roughness; b.needsUpdate = true; }
+    for (const [a, b] of [[M && M.road, M && M.under], [M && M.walk, M && M.walkFill]]) if (a && b) { for (const k of ['map', 'normalMap', 'roughnessMap', 'aoMap', 'envMap']) b[k] = a[k]; b.color.copy(a.color); if (a.normalScale) b.normalScale.copy(a.normalScale); b.roughness = a.roughness; b.needsUpdate = true; }
     return r;
+  };
+}
+// maska trávy: vydláždené kliny (098s_roads.js, city.gapFill) bez trávy
+{
+  const _dm = CityGrass.prototype.drawMask;
+  CityGrass.prototype.drawMask = function (ax, az) {
+    _dm.call(this, ax, az);
+    const R = this.city && this.city.gapFill; if (!R || !R.length) return;
+    const c = this.ctx, W = 384, S = this.maskS || 192, k = W / S, x0 = ax - S / 2, z0 = az - S / 2; let any = false;
+    c.fillStyle = '#000';
+    for (let i = 0; i < R.length; i += 4) { if (R[i + 2] < x0 || R[i] > x0 + S || R[i + 3] < z0 || R[i + 1] > z0 + S) continue; c.fillRect((R[i] - x0) * k, (R[i + 1] - z0) * k, (R[i + 2] - R[i]) * k, (R[i + 3] - R[i + 1]) * k); any = true; }
+    if (!any) return;
+    const c2 = this.ctx2; c2.clearRect(0, 0, W, W); c2.filter = 'blur(1.3px)'; c2.drawImage(this.raw, 0, 0); c2.filter = 'none';
+    this.maskTex.needsUpdate = true;
   };
 }
 
