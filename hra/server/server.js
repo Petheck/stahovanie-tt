@@ -160,12 +160,12 @@ room.on('connection',ws=>{
 });
 setInterval(()=>{
   const players=[];
-  for(const ws of room.clients)if(ws.current)players.push({peer:ws.id,kind:'viewer',presence:ws.current});
+  for(const ws of room.clients)if(ws.readyState===1&&ws.current)players.push({peer:ws.id,kind:'viewer',presence:ws.current});
   const payload=JSON.stringify({players});
   for(const ws of room.clients)if(ws.readyState===1&&ws.bufferedAmount<65536)ws.send(payload);
 },80).unref();
 setInterval(()=>{
   for(const ws of room.clients){if(!ws.alive)ws.terminate();else{ws.alive=false;ws.ping();}}
   for(const [ip,a] of attempts)if(a.until<Date.now())attempts.delete(ip);
-},30000).unref();
+},10000).unref();
 server.listen(port,'127.0.0.1',()=>console.log(origin));

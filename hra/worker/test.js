@@ -86,4 +86,20 @@ test('Cloudflare: stránka, súbory, bez účtov, prezývky a dvaja hráči', { 
   }
   a.close(); await once(a, 'close');
   await next((p) => p.length === 0);
+
+  // Jeden klient pauzuje a odpovedá, druhý prestal úplne komunikovať.
+  let replies = 0;
+  b.on('message', data => {
+    if (JSON.parse(data).ping) { b.send('pong'); replies++; }
+  });
+  const [silent, , reused] = await joinRoom(nameA);
+  assert.equal(reused, nameA);
+  silent.send(JSON.stringify({ p: [4, 5, 6] }));
+  const [code] = await once(silent, 'close');
+  assert.equal(code, 4000);
+  assert.ok(replies >= 2);
+  assert.equal(b.readyState, WebSocket.OPEN);
+  const [again, , available] = await joinRoom(nameA);
+  assert.equal(available, nameA);
+  again.close();
 });

@@ -1,9 +1,9 @@
 // Samostatný server je voliteľný. Statická stránka neotvára žiadny socket.
 const CITY_HOST = window.cityAccount;
 function cityConnect(g,status){
-  let delay=1500;
+  let delay=1500, retry, active, stopped=false;
   function connect(){
-    const socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/room?n='+encodeURIComponent(MP.nick));
+    const socket=active=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/room?n='+encodeURIComponent(MP.nick));
     // Server drží posledný stav. Po zmene ho ešte raz zopakuj pre
     // prípad, že prvá správa prišla v 45 ms ochrannom intervale.
     let last='', repeated=false, sent=0;
@@ -18,8 +18,11 @@ function cityConnect(g,status){
       last=data;sent=now;
     },chat(t){if(socket.readyState===1)socket.send(JSON.stringify({chat:t}));}};
     socket.onmessage=({data})=>{
+      if(stopped)return;
       const msg=JSON.parse(data);
       if(msg.chat){if(g.started)chatAdd(msg.chat.n,msg.chat.t,msg.chat.id===MP.me);return;}
+      // Počas pauzy sa neposielajú polohy, ale spojenie stále žije.
+      if(msg.ping && socket.readyState===WebSocket.OPEN)socket.send('pong');
       if(msg.id){MP.me=msg.id;if(msg.n)MP.nick=MP_SAFE(msg.n);MP.room=transport;delay=1500;status('online');return;}
       if(!g.started)return;
       const peers=[],left=[];
@@ -32,13 +35,21 @@ function cityConnect(g,status){
       g.mpPeers({peers,left});
     };
     socket.onclose=()=>{
+      if(stopped)return;
       MP.room=null; MP.me=null;
       g.mpPeers({peers:[],left:[...MP.peers.keys()].map(peer=>({peer}))});
       status('offline');
-      setTimeout(connect,delay); delay=Math.min(delay*2,30000);
+      retry=setTimeout(connect,delay); delay=Math.min(delay*2,30000);
     };
   }
   connect();
+  return () => {
+    if(stopped)return;
+    stopped=true;
+    clearTimeout(retry);
+    MP.room=null; MP.me=null;
+    active.close(1000,'leave');
+  };
 }
 // =====================================================================
 //  MULTIPLAYER – všetci, kto majú hru práve otvorenú (capability `room`, len presence):
@@ -54,12 +65,26 @@ Game.prototype.initMultiplayer = function () {
   this.mpProxies = new Map();
   const setStat = (t) => { MP.status = t; const el = document.getElementById('mpstat'); if (el) el.textContent = t === 'online' ? 'Multiplayer: pripojený – hráči v meste sa uvidia na mape' : t === 'offline' ? 'Režim pre jedného hráča' : 'Multiplayer: pripájam…'; };
   setStat('connecting');
-  if(CITY_HOST){cityConnect(this,setStat);return;}
+  const disconnect=CITY_HOST ? cityConnect(this,setStat) : () => MP.room?.leave?.();
+  let left=false;
+  const leave=()=>{
+    if(left)return;
+    left=true;
+    disconnect();
+  };
+  document.getElementById('btnLeave').onclick=()=>{
+    try { leave(); } finally { location.reload(); }
+  };
+  window.addEventListener('pagehide',leave);
+  // Po návrate z cache prehliadača neobnovuj odpojenú hernú reláciu.
+  window.addEventListener('pageshow',e=>{if(e.persisted && left)location.reload();});
+  if(CITY_HOST)return;
   (async () => {
     try {
       if (!window.claude || !window.claude.use) { setStat('offline'); return; }
       const room = await window.claude.use('room');
       if (!room) { setStat('offline'); return; }
+      if(left){room.leave?.();return;}
       MP.room = room; setStat('online');
       room.onPeers((ch) => this.mpPeers(ch), () => setStat('offline'));
       room.onConnection((c) => { if (MP.room) setStat(c ? 'online' : 'connecting'); }, () => setStat('offline'));

@@ -255,6 +255,7 @@
   .pmBody section.pmSplit.on { display:grid; grid-template-columns:minmax(200px,300px) 1fr; gap:14px; align-items:start }
   .pmList { display:flex; flex-direction:column; gap:2px }
   .pmList button { text-align:left; padding:11px 16px; border:0; background:rgba(0,0,0,.5); color:#e8eaec; font:600 14px "Segoe UI",system-ui,sans-serif; letter-spacing:.03em; cursor:pointer }
+  .pmList #btnLeave { margin-top:8px; border-left:3px solid #ec8177 }
   .pmList button:hover,.pmList button:focus-visible { background:rgba(255,255,255,.92); color:#111316; outline:0 }
   .pmCard { background:rgba(0,0,0,.5); padding:14px 18px 16px }
   .pmCard h3,#pause section[data-pane] > h3 { margin:0 0 10px; font:700 12px "Segoe UI",system-ui,sans-serif; letter-spacing:.26em; text-transform:uppercase; color:#9aa0a7 }
@@ -425,6 +426,7 @@
         <button id="btnHelp">Ovládanie</button>
         <button id="btnFull">Celá obrazovka</button>
         <button id="btnReset">Obnoviť mapu</button>
+        <button id="btnLeave" type="button">Opustiť hru</button>
       </div>
       <div class="pmCard"><h3>Prehľad</h3><div id="pmStats" class="pmStats"></div></div>
     </section>
@@ -17699,9 +17701,9 @@ function deadDriverTick(car, dt) {
 // Samostatný server je voliteľný. Statická stránka neotvára žiadny socket.
 const CITY_HOST = window.cityAccount;
 function cityConnect(g,status){
-  let delay=1500;
+  let delay=1500, retry, active, stopped=false;
   function connect(){
-    const socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/room?n='+encodeURIComponent(MP.nick));
+    const socket=active=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/room?n='+encodeURIComponent(MP.nick));
     // Server drží posledný stav. Po zmene ho ešte raz zopakuj pre
     // prípad, že prvá správa prišla v 45 ms ochrannom intervale.
     let last='', repeated=false, sent=0;
@@ -17716,8 +17718,11 @@ function cityConnect(g,status){
       last=data;sent=now;
     },chat(t){if(socket.readyState===1)socket.send(JSON.stringify({chat:t}));}};
     socket.onmessage=({data})=>{
+      if(stopped)return;
       const msg=JSON.parse(data);
       if(msg.chat){if(g.started)chatAdd(msg.chat.n,msg.chat.t,msg.chat.id===MP.me);return;}
+      // Počas pauzy sa neposielajú polohy, ale spojenie stále žije.
+      if(msg.ping && socket.readyState===WebSocket.OPEN)socket.send('pong');
       if(msg.id){MP.me=msg.id;if(msg.n)MP.nick=MP_SAFE(msg.n);MP.room=transport;delay=1500;status('online');return;}
       if(!g.started)return;
       const peers=[],left=[];
@@ -17730,13 +17735,21 @@ function cityConnect(g,status){
       g.mpPeers({peers,left});
     };
     socket.onclose=()=>{
+      if(stopped)return;
       MP.room=null; MP.me=null;
       g.mpPeers({peers:[],left:[...MP.peers.keys()].map(peer=>({peer}))});
       status('offline');
-      setTimeout(connect,delay); delay=Math.min(delay*2,30000);
+      retry=setTimeout(connect,delay); delay=Math.min(delay*2,30000);
     };
   }
   connect();
+  return () => {
+    if(stopped)return;
+    stopped=true;
+    clearTimeout(retry);
+    MP.room=null; MP.me=null;
+    active.close(1000,'leave');
+  };
 }
 // =====================================================================
 //  MULTIPLAYER – všetci, kto majú hru práve otvorenú (capability `room`, len presence):
@@ -17752,12 +17765,26 @@ Game.prototype.initMultiplayer = function () {
   this.mpProxies = new Map();
   const setStat = (t) => { MP.status = t; const el = document.getElementById('mpstat'); if (el) el.textContent = t === 'online' ? 'Multiplayer: pripojený – hráči v meste sa uvidia na mape' : t === 'offline' ? 'Režim pre jedného hráča' : 'Multiplayer: pripájam…'; };
   setStat('connecting');
-  if(CITY_HOST){cityConnect(this,setStat);return;}
+  const disconnect=CITY_HOST ? cityConnect(this,setStat) : () => MP.room?.leave?.();
+  let left=false;
+  const leave=()=>{
+    if(left)return;
+    left=true;
+    disconnect();
+  };
+  document.getElementById('btnLeave').onclick=()=>{
+    try { leave(); } finally { location.reload(); }
+  };
+  window.addEventListener('pagehide',leave);
+  // Po návrate z cache prehliadača neobnovuj odpojenú hernú reláciu.
+  window.addEventListener('pageshow',e=>{if(e.persisted && left)location.reload();});
+  if(CITY_HOST)return;
   (async () => {
     try {
       if (!window.claude || !window.claude.use) { setStat('offline'); return; }
       const room = await window.claude.use('room');
       if (!room) { setStat('offline'); return; }
+      if(left){room.leave?.();return;}
       MP.room = room; setStat('online');
       room.onPeers((ch) => this.mpPeers(ch), () => setStat('offline'));
       room.onConnection((c) => { if (MP.room) setStat(c ? 'online' : 'connecting'); }, () => setStat('offline'));
@@ -28926,7 +28953,7 @@ function pauseMenuInit(g) {
     if (!open) return;
     if (e.code === 'ArrowRight' || e.code === 'KeyE') { e.preventDefault(); show(cur + 1); }
     else if (e.code === 'ArrowLeft' || e.code === 'KeyQ') { e.preventDefault(); show(cur - 1); }
-    else if (e.code === 'Enter' && performance.now() - shownAt > 250) { e.preventDefault(); closeMenu(); }
+    else if (e.code === 'Enter' && e.target !== $('btnLeave') && performance.now() - shownAt > 250) { e.preventDefault(); closeMenu(); }
   });
   const res = $('btnResume'); if (res) res.onclick = closeMenu;
 }

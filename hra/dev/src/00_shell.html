@@ -209,6 +209,7 @@
   .pmBody section.pmSplit.on { display:grid; grid-template-columns:minmax(200px,300px) 1fr; gap:14px; align-items:start }
   .pmList { display:flex; flex-direction:column; gap:2px }
   .pmList button { text-align:left; padding:11px 16px; border:0; background:rgba(0,0,0,.5); color:#e8eaec; font:600 14px "Segoe UI",system-ui,sans-serif; letter-spacing:.03em; cursor:pointer }
+  .pmList #btnLeave { margin-top:8px; border-left:3px solid #ec8177 }
   .pmList button:hover,.pmList button:focus-visible { background:rgba(255,255,255,.92); color:#111316; outline:0 }
   .pmCard { background:rgba(0,0,0,.5); padding:14px 18px 16px }
   .pmCard h3,#pause section[data-pane] > h3 { margin:0 0 10px; font:700 12px "Segoe UI",system-ui,sans-serif; letter-spacing:.26em; text-transform:uppercase; color:#9aa0a7 }
@@ -320,6 +321,7 @@
         <button id="btnHelp">Ovládanie</button>
         <button id="btnFull">Celá obrazovka</button>
         <button id="btnReset">Obnoviť mapu</button>
+        <button id="btnLeave" type="button">Opustiť hru</button>
       </div>
       <div class="pmCard"><h3>Prehľad</h3><div id="pmStats" class="pmStats"></div></div>
     </section>

@@ -19,6 +19,7 @@ const ROOM_MAX = 100;           // spojení naraz
 const VIEW_M = 900;             // dosah rozosielania polôh
 const VIEW_MAX = 60;            // najviac hráčov v jednej správe
 const TICK_MS = 80;             // rozosielanie stavu (12,5×/s ako na Node serveri)
+const PING_MS = 8000, TIMEOUT_MS = 24000;
 const CONFIG = encodeURIComponent(JSON.stringify({ room: 1 }));
 
 const SECURITY = { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' };
@@ -101,7 +102,8 @@ export class Mesto extends DurableObject {
     this.live = new Map();         // WebSocket -> {id, name, last, current, json}
     this.timer = null;
     // po prebudení z hibernácie obnov zoznam spojení (stav polohy pošle klient do sekundy znova)
-    for (const ws of ctx.getWebSockets()) { const a = ws.deserializeAttachment() || {}; this.live.set(ws, { id: a.id, name: a.name, last: 0, current: null, json: '' }); }
+    for (const ws of ctx.getWebSockets()) { const a = ws.deserializeAttachment() || {}; this.live.set(ws, { id: a.id, name: a.name, last: 0, seen: Date.now(), ping: 0, current: null, json: '' }); }
+    if (this.live.size) this.startTimer();
   }
   async fetch(request) {
     const url = new URL(request.url);
@@ -124,16 +126,19 @@ export class Mesto extends DurableObject {
     this.ctx.acceptWebSocket(server);
     const id = crypto.randomUUID();
     server.serializeAttachment({ id, name });
-    this.live.set(server, { id, name, last: 0, current: null, json: '' });
+    this.live.set(server, { id, name, last: 0, seen: Date.now(), ping: 0, current: null, json: '' });
     server.send(JSON.stringify({ id, n: name }));
     this.startTimer();
     return new Response(null, { status: 101, webSocket: client });
   }
   webSocketMessage(ws, msg) {
-    const p = this.live.get(ws) || (() => { const a = ws.deserializeAttachment() || {}; const n = { id: a.id, name: a.name, last: 0, current: null, json: '' }; this.live.set(ws, n); return n; })();
+    const p = this.live.get(ws);
+    if (!p) return;
     if (typeof msg !== 'string' || msg.length > 4096) return;
-    let data; try { data = JSON.parse(msg); } catch { ws.close(1007, 'chybné údaje'); return; }
     const now = Date.now();
+    p.seen = now;
+    if (msg === "pong") return;
+    let data; try { data = JSON.parse(msg); } catch { ws.close(1007, 'chybné údaje'); return; }
     // chat: rozošle sa hneď všetkým (aj odosielateľovi), najviac jedna správa za 0,7 s
     if (data && typeof data.chat === 'string') {
       const t = cleanText(data.chat, 160); if (!t || now - (p.lastChat || 0) < 700) return; p.lastChat = now;
@@ -155,8 +160,13 @@ export class Mesto extends DurableObject {
   }
   tick() {
     if (!this.live.size) { clearInterval(this.timer); this.timer = null; return; }
-    const all = [];
-    for (const p of this.live.values()) if (p.current) all.push(p);
+    const now = Date.now(), all = [];
+    for (const [ws, p] of this.live) {
+      if (now - p.seen >= TIMEOUT_MS) {
+        this.live.delete(ws);
+        try { ws.close(4000, 'timeout'); } catch {}
+      } else if (p.current) all.push(p);
+    }
     for (const [ws, me] of this.live) {
       let list = all;
       // len hráči v okolí (pri malom počte vidí každý každého)
@@ -165,7 +175,10 @@ export class Mesto extends DurableObject {
         list = all.map((o) => [o, (o.current.p[0] - mx) ** 2 + (o.current.p[2] - mz) ** 2])
           .filter(([o, d]) => d <= VIEW_M * VIEW_M || o === me).sort((a, b) => a[1] - b[1]).slice(0, VIEW_MAX).map(([o]) => o);
       }
-      try { ws.send('{"players":[' + list.map((o) => o.json).join(',') + ']}'); } catch { this.live.delete(ws); }
+      // Živý hráč v pauze odpovie aj bez zmeny polohy.
+      const ping = now - Math.max(me.seen, me.ping) >= PING_MS;
+      if (ping) me.ping = now;
+      try { ws.send((ping ? '{"ping":true,"players":[' : '{"players":[') + list.map((o) => o.json).join(',') + ']}'); } catch { this.live.delete(ws); }
     }
   }
 }
