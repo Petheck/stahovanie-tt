@@ -47,6 +47,8 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
 
 ## Autobusová stanica z A. Hlinku · VERZIA 01
 
+- Tri odstavené autobusy stoja vedľa seba v zadnej časti plochy pri s = 40,5 m. Zábery z hry [cez deň](dev/verzia01/stanica/autobusy.jpg) a [v noci](dev/verzia01/stanica/autobusy-noc.jpg) vytvorí v priečinku hra/dev príkaz `BUSES=1 node test/as-hlinku.js`. Overí aj kolízie všetkých autobusov, medzery medzi nimi a voľný priestor vpredu.
+
 - Predlohou je používateľov pohľad z A. Hlinku z mája 2025. Polohy prvkov a rozmery sú odhadnuté z fotografie v lokálnom rámci `STN_DEF.B`. Herný nápis používa názov Pieščany. Neukladaj sem snímku Street View ako textúru.
 - V `dev/src/098zz_station.js` stavia `busForecourt` dva priechody, bufet, prístrešky, dlažbu, parkovisko a značenie. Nahrádza aj generické objekty 9698 a 9699 vrátane kolízií. Tri autobusy z `busDisplay` sú pevná dekorácia bez simulácie MHD. Šesť miest pre autá využíva `city.bays`.
 - Pri Priore sa výška bicyklov odvíja od miestnej dlažby alebo asfaltu a náklonu. Test `test/bicycle-ground.js` meria dosadnutie všetkých 56 kolies na povrch s toleranciou 3 mm.
