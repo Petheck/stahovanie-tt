@@ -429,7 +429,8 @@ class VegTrees {
   }
   update() {
     const cp = game.camera.position; VEG_UNI.uCam.value.copy(cp);
-    const ax = game.world.absX(cp.x), az = game.world.absZ(cp.z);
+    const ah = viewAhead(.6, 18); // stromy sa pripravia s predstihom v smere jazdy
+    const ax = game.world.absX(cp.x) + ah[0], az = game.world.absZ(cp.z) + ah[1];
     const R = this.R;
     // vysoko nad mestom (lietadlo) len impostory
     if (cp.y > Math.max(70, R * 0.7)) { if(this.floor) this.floor.shade.count=this.floor.stone.count=this.floor.litter.count=0; VEG_UNI.uHiR.value = 0; for (const h of this.hi.values()) { h.ids=null; h.bark.count = h.leaves.count = 0; } this.last.set(1e9, 1e9); return; }

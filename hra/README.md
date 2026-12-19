@@ -299,6 +299,9 @@ dlhých manévrov dočasne vypínajú a pred pristátím ju obnovia.
 - Autá majú o 35 % väčšiu priľnavosť pneumatík a zatáčajú ostrejšie, bez prevracania (`node test/car-grip.js`).
 - Výstrely, výbuchy, rakety, nárazy a motory áut a tanku hrajú skutočné nahrávky z `zvuky/` (zoznam v `zvuky/ZDROJE.md`).
   Keď sa hra otvorí priamo zo súboru (file://), zvuky sa nenačítajú a ostanú syntetické.
+- **Načítanie:** pred štartom sa pripravia všetky shadery, textúry a geometria okolia štartu v grafickej karte (bar ukazuje skutočný postup –
+  shadery, textúry, geometria). Počas jazdy sa okolie pripravuje dopredu v smere pohybu. Na slabšom počítači hra sama zníži detaily
+  (nie rozlíšenie, to ostáva aspoň 1080p) a krátko to oznámi.
 - `node test/armament.js` v priečinku `dev` overí výber zbraní, kameru a streľbu. `node test/tank-handling.js` zmeria sklz, dobeh, svah a streľbu tanku.
 
 ## Pieščany City – Balanced

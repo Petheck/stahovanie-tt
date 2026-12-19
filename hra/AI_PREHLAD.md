@@ -69,6 +69,15 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
 
 ## Aktuálne rozšírenia
 
+- **Prednačítanie a plynulosť (december 2026).** `098zz_preload.js`: pred prvým obrazom (`prepareDrive`, 70–95 % baru) `preloadGPU`
+  skompiluje shadery všetkých objektov scény vrátane skrytých (vrstva po vrstve, `compileAsync`, cieľ ako v hre – postprocess, svetlá len
+  tie, ktoré naozaj svietia), nahrá všetky textúry (`initTexture`) a geometriu do 700 m od štartu (vykreslenie do 4×4 cieľa kamerou s vrstvou 31).
+  Počas hry `render` pred hlavným obrazom nahrá do GPU ďalšiu geometriu do 500 m od polohy o 4 s vpred (rozpočet 1,5 ms, max. 24 objektov).
+  `viewAhead(t, max)` posúva stred fasád (1 s), pozemkov (0,8 s) a stromov (0,6 s) v smere jazdy. `adaptQuality`: po štarte meria FPS
+  a pod 40 FPS zníži dosah fasád a stromov, potom vypne žiaru (bloom) – rozlíšenie ostáva ≥ 1080 px (`applyResolution`).
+  Bar načítania (`99_start.js`): stavba mesta 0–60 %, prednačítanie 70–95 % so skutočnými počtami (shadery, textúry, geometria).
+  Test `dev/test/stutter.js` (jazda po trase, logika a nahrávanie do GPU po snímkach; pri SwiftShaderi len krátke úseky – pamäť).
+
 - **Zvuky zo súborov (december 2026).** `hra/zvuky/` (MP3 jednorazové zvuky, WAV slučky motorov; zdroj a úseky v `zvuky/ZDROJE.md`).
   `098zz_sounds.js` obaľuje `AudioManager`: `loadSamples` (fetch + `decodeAudioData`, preskočí ticho na začiatku), `playSample`,
   `shot`/`explosion` zo súborov, nové `launch` (rakety, predtým `whoosh`) a `crash` (nárazy vozidiel, predtým `impact`), motory auta a tanku
