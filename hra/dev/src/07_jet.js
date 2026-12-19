@@ -21,6 +21,7 @@ class Aircraft extends Vehicle {
     this.resetLock();
   }
   get guided(){return this.weaponIndex===1;}
+  get hasGuidance(){return this.guided && this.locked && !!this.lockTarget && !this.lockTarget.destroyed;}
   resetLock(){this.lockTarget=null;this.lockTime=0;this.locked=false;}
   updateMissiles(dt){
     this.missileCooldown=Math.max(0,this.missileCooldown-dt);
@@ -30,13 +31,12 @@ class Aircraft extends Vehicle {
   }
   launchMissile() {
     if(this.missileCooldown>0)return;
-    if(this.driver===game.player && (this.weaponIndex===0 ||
-       (this.guided && (!this.locked || !this.lockTarget || this.lockTarget.destroyed))))return;
+    if(this.driver===game.player && this.weaponIndex===0)return;
     this.missileCooldown=2;
     this.missileSide=-this.missileSide;
     const p=(this.rocketPods?_v1.copy(this.rocketPods[this.missileSide>0?1:0]):
       _v1.set(this.missileSide*3.6,-.5,1.2)).applyQuaternion(this.renderQuat).add(this.renderPos);
-    if(this.driver===game.player && !this.guided){
+    if(this.driver===game.player && !this.hasGuidance){
       // Rovnaký bod ako značka osi v leteckom HUD. Pohľad kamery je nezávislý.
       const velocity=this.sightPoint(_v2).sub(p).setLength(520);
       game.projectiles.spawn('rocket',p,velocity,{damage:200,radius:7,impulse:14000,size:.9,

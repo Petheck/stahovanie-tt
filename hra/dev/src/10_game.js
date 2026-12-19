@@ -232,7 +232,7 @@ class HUD {
       else if (v.type === 'tank') this.drawTankHUD(ctx, v);
       else if (v.type === 'heli' || v.type === 'attack') {
         this.drawHeliHUD(ctx,v,W,H);
-        if(v.weaponIndex===2){
+        if(v.weaponIndex!==0 && !v.hasGuidance){
           const point={};
           if(this.project(v.sightPoint(_v3),point)){
             ctx.strokeStyle='#7dff9a';ctx.strokeRect(point.x-6,point.y-6,12,12);
@@ -243,7 +243,7 @@ class HUD {
       if(v.weapons){
         const wait=v.reloadLeft;
         const status=wait>0?'NABÍJAM '+(Math.ceil(wait*10)/10).toFixed(1)+' s':
-          v.guided&&!v.locked?'ZAMERIAVAM':'PRIPRAVENÉ';
+          v.guided&&!v.hasGuidance?'PRIAMY VÝSTREL':'PRIPRAVENÉ';
         ctx.save();ctx.translate(W/2,48);
         ctx.fillStyle='rgba(8,15,20,.84)';ctx.fillRect(-163,-18,326,36);
         ctx.font='bold 14px Arial';ctx.textAlign='left';ctx.fillStyle='#fff';

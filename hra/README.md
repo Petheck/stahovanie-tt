@@ -264,7 +264,7 @@ dlhých manévrov dočasne vypínajú a pred pristátím ju obnovia.
 - V stíhačke myš zvonka otáča kameru o 360°. Kliknutie kolieskom vráti pohľad za lietadlo. V kokpite je riadenie myšou voliteľné, podržaním kolieska sa rozhliadaš.
 - Na Sokole, Ose a Byvole prepína koliesko v oboch smeroch guľomet, navádzanú raketu a neriadenú raketu. V tanku vyberáš guľomet alebo kanón.
 - **Space** odpáli vybranú zbraň. Pri držaní strieľa guľomet dávkou, rakety majú spoločnú dvojsekundovú prestávku a kanón tanku sa nabíja tri sekundy. Prepnutie zbrane prestávku neskráti.
-- Navádzaná raketa čaká na **ZAMERANÉ**. Neriadená letí podľa značky nosa. Zvolenú zbraň a čas do ďalšej strely vidíš hore na obrazovke.
+- V režime navádzania raketa bez zámku okamžite vyletí podľa zameriavača. Po **ZAMERANÉ** ďalšia raketa sleduje cieľ. Neriadená vždy letí podľa značky nosa. Zvolenú zbraň a čas do ďalšej strely vidíš hore na obrazovke.
 - Náboje a rakety sú neobmedzené. Prestávky medzi výstrelmi aj počet tepelných rušičiek zostávajú zachované.
 - `node test/armament.js` v priečinku `dev` overí výber zbraní, kameru a streľbu.
 

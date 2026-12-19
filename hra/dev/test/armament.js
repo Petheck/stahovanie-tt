@@ -64,11 +64,17 @@ const assert=require('node:assert/strict');
         }
         check(v.guided,type+' navádzanie');
         const n=shots.missiles.length;
-        press();release();check(shots.missiles.length===n,'bez zámku');
+        press();
+        check(v.guided && shots.missiles.length===n && count('rocket')===1,type+' priamy výstrel bez zámku');
+        const direct=events.find(e=>e.kind==='rocket');
+        check(direct.velocity.clone().normalize().dot(v.sightPoint(direct.pos.clone()).sub(direct.pos).normalize())>.9999,type+' smer podľa zameriavača');
+        events.length=0;
         // Kontrolovaný cieľ izoluje stav zámku od náhodne zaparkovaných vozidiel.
         const target=g.vehicles.find(a=>a.type==='tank');
         v.lockTarget=target;v.locked=true;v.updateLock=()=>{};
-        i.hits.add('Space');step();delete v.updateLock;
+        run(117);
+        check(shots.missiles.length===n && !count('rocket'),type+' nabíjanie po priamom výstrele');
+        run(5);release();delete v.updateLock;
         check(shots.missiles.at(-1)?.target===target,type+' riadená strela');
         scroll(100);check(v.weaponIndex===2&&!v.lockTarget&&!v.locked,'prepnutie');
         press();run(99);check(!count('rocket'),type+' spoločný čas');

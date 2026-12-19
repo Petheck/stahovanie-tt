@@ -496,7 +496,7 @@
         <tr><td>Z</td><td>klapky</td></tr>
         <tr><td>Koliesko</td><td>guľomet / navádzaná raketa / neriadená raketa</td></tr>
         <tr><td>Space</td><td>streľba · drž pre dávku alebo ďalšiu raketu po 2 s</td></tr>
-        <tr><td>Navádzanie</td><td>počkaj na ZAMERANÉ, neriadená raketa letí podľa značky nosa</td></tr>
+        <tr><td>Navádzanie</td><td>bez zámku letí raketa podľa zameriavača, po ZAMERANÉ sleduje cieľ</td></tr>
         <tr><td>X</td><td>tepelné rušičky</td></tr>
         <tr><td>V</td><td>kamera z kokpitu / zvonka</td></tr>
         <tr><td>Stredné tlačidlo</td><td>zvonka vráti kameru za stíhačku, v kokpite podrž na rozhliadanie</td></tr>
@@ -513,7 +513,7 @@
         <tr><td>B</td><td>pohľad pod trup na magnet</td></tr>
         <tr><td>Koliesko</td><td>guľomet / navádzaná raketa / neriadená raketa</td></tr>
         <tr><td>Space</td><td>streľba · drž pre dávku alebo ďalšiu raketu po 2 s</td></tr>
-        <tr><td>Navádzanie</td><td>počkaj na ZAMERANÉ, neriadená raketa letí podľa značky nosa</td></tr>
+        <tr><td>Navádzanie</td><td>bez zámku letí raketa podľa zameriavača, po ZAMERANÉ sleduje cieľ</td></tr>
         <tr><td>X</td><td>tepelné rušičky</td></tr>
         <tr><td>V</td><td>kamera z kabíny / zvonka</td></tr>
         <tr><th colspan="2">OSTATNÉ</th></tr>
@@ -4731,6 +4731,7 @@ class Aircraft extends Vehicle {
     this.resetLock();
   }
   get guided(){return this.weaponIndex===1;}
+  get hasGuidance(){return this.guided && this.locked && !!this.lockTarget && !this.lockTarget.destroyed;}
   resetLock(){this.lockTarget=null;this.lockTime=0;this.locked=false;}
   updateMissiles(dt){
     this.missileCooldown=Math.max(0,this.missileCooldown-dt);
@@ -4740,13 +4741,12 @@ class Aircraft extends Vehicle {
   }
   launchMissile() {
     if(this.missileCooldown>0)return;
-    if(this.driver===game.player && (this.weaponIndex===0 ||
-       (this.guided && (!this.locked || !this.lockTarget || this.lockTarget.destroyed))))return;
+    if(this.driver===game.player && this.weaponIndex===0)return;
     this.missileCooldown=2;
     this.missileSide=-this.missileSide;
     const p=(this.rocketPods?_v1.copy(this.rocketPods[this.missileSide>0?1:0]):
       _v1.set(this.missileSide*3.6,-.5,1.2)).applyQuaternion(this.renderQuat).add(this.renderPos);
-    if(this.driver===game.player && !this.guided){
+    if(this.driver===game.player && !this.hasGuidance){
       // Rovnaký bod ako značka osi v leteckom HUD. Pohľad kamery je nezávislý.
       const velocity=this.sightPoint(_v2).sub(p).setLength(520);
       game.projectiles.spawn('rocket',p,velocity,{damage:200,radius:7,impulse:14000,size:.9,
@@ -6357,7 +6357,7 @@ class HUD {
       else if (v.type === 'tank') this.drawTankHUD(ctx, v);
       else if (v.type === 'heli' || v.type === 'attack') {
         this.drawHeliHUD(ctx,v,W,H);
-        if(v.weaponIndex===2){
+        if(v.weaponIndex!==0 && !v.hasGuidance){
           const point={};
           if(this.project(v.sightPoint(_v3),point)){
             ctx.strokeStyle='#7dff9a';ctx.strokeRect(point.x-6,point.y-6,12,12);
@@ -6368,7 +6368,7 @@ class HUD {
       if(v.weapons){
         const wait=v.reloadLeft;
         const status=wait>0?'NABÍJAM '+(Math.ceil(wait*10)/10).toFixed(1)+' s':
-          v.guided&&!v.locked?'ZAMERIAVAM':'PRIPRAVENÉ';
+          v.guided&&!v.hasGuidance?'PRIAMY VÝSTREL':'PRIPRAVENÉ';
         ctx.save();ctx.translate(W/2,48);
         ctx.fillStyle='rgba(8,15,20,.84)';ctx.fillRect(-163,-18,326,36);
         ctx.font='bold 14px Arial';ctx.textAlign='left';ctx.fillStyle='#fff';
