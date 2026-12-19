@@ -41,7 +41,7 @@ Po načítaní klikni na **VSTÚPIŤ DO HRY**. Klávesom **P** otvoríš mobil. 
 - **Obchod a servis** umožňujú doplniť zdravie a odolnosť alebo zmeniť lak odstaveného Orionu. Servis obnoví odolnosť po zásahoch.
 - **Garáž** má jedno miesto. Orion GT stojí 60 €, Tour 75 €. Po kúpe vystúp a pri bežnej ulici vyber Pristaviť auto. Keď už je v meste, môžeš ho nájsť na mape. Kúpené vozidlo a jeho lak zostávajú v uloženom postupe.
 - **Autorádio** prepína medzi dvoma krátkymi pôvodnými syntetickými slučkami. Počuť ho počas jazdy.
-- **F** slúži na nastúpenie a vystúpenie. **V** v Orione zapne alebo vypne kameru vodiča. **H** otvorí pomoc, **Esc** nastavenia, **M** mapu a **L** baterku.
+- **F** slúži na nastúpenie a vystúpenie. Autá používajú iba vonkajšiu kameru. V lietadlách a vrtuľníkoch môžeš naďalej meniť pohľad klávesom **V**. **H** otvorí pomoc, **Esc** nastavenia, **M** mapu a **L** baterku.
 
 Hosť má lokálny postup v prehliadači pod kľúčom `piescany.city/career/v1`. Ukladá sa zostatok, počet splnených zákaziek, rozpracovaná trasa a garáž. Poloha hráča a stav premávky sa pri načítaní obnovia na východiskové hodnoty.
 
@@ -64,6 +64,10 @@ Otvor [lokálnu hru](http://127.0.0.1:8118/). Hra sa k nemu pripája bez účtu,
 Server počúva na 127.0.0.1. Port nastavuje `PORT`, povolenú adresu `ORIGIN`. Pri nasadení na doménu použiješ HTTPS reverzný proxy s podporou WebSocket na ceste `/room` a rovnakú verejnú adresu v `ORIGIN`. Po zostavení hry reštartuj proces, pretože HTML číta pri spustení.
 
 V jednej miestnosti sa môže vidieť najviac 24 klientov. Zdieľajú polohy, mená, vzhľady postáv, pohyb, autá, stíhačky a vrtuľníky. Ostatní vidia aj vysunutý magnet a zavesené auto. Fyzika nákladu, premávka, polícia, poškodenie a zákazky bežia lokálne. Hlasový chat nie je k dispozícii. Server prijíma postup z klienta a neoveruje splnenie úloh. Ide o vývojovú verziu pre dôveryhodných testerov. Prezývka v hre nie je doklad totožnosti. Pri súčasnom hraní na viacerých zariadeniach vyhráva posledný zápis. Pred verejnou súťažou treba presunúť rozhodovanie o odmenách na server.
+
+## Spoločná jazda v aute
+
+Stlač **F** pri aute. Prvý hráč šoféruje, ďalší traja nastúpia ako spolujazdci. **F** slúži aj na samostatné vystúpenie. Po vystúpení alebo odpojení vodiča prevezme volant najdlhšie sediaci spolujazdec. Ak auto vybuchne, výbuch zasiahne celú posádku. Pravidlá platia na Node a Cloudflare serveri s modulom `server/seats.js`.
 
 ## Zásahy a zrážky v multiplayeri
 

@@ -76,7 +76,7 @@ function sample(ws,peer,now){
 export function collisions(entries,now=Date.now()){
   const cars=[];
   for(const [ws,peer] of entries){
-    if(peer.current?.v&&!peer.current.dd&&ws.readyState===1)cars.push(sample(ws,peer,now));
+    if(peer.current?.v&&!peer.current.passenger&&!peer.current.dd&&ws.readyState===1)cars.push(sample(ws,peer,now));
     else peer.previous=null;
   }
   for(let i=0;i<cars.length;i++)for(let j=i+1;j<cars.length;j++){
@@ -103,7 +103,7 @@ export function collisions(entries,now=Date.now()){
         shift:Math.min(3,(hit.depth+.04)*share)}});
     }
     if(blast)for(const [ws,p] of entries){
-      if(ws!==a.ws&&ws!==b.ws&&p.current&&Math.hypot(...sub(p.current.p,a.p))<500)
+      if(ws!==a.ws&&ws!==b.ws&&p.current&&!p.current.passenger&&Math.hypot(...sub(p.current.p,a.p))<500)
         send(ws,{blast:[a.p,b.p]});
     }
   }
@@ -149,7 +149,7 @@ export function combat(ws,peer,data,entries,now=Date.now()){
   for(const [target,other] of entries){
     if(other.id!==h.to||target===ws)continue;
     const victim=other.current;
-    if(!victim||victim.dd||!!victim.v!==!!h.veh||victim.v&&victim.v.ride!==h.ride)return true;
+    if(!victim||victim.passenger||victim.dd||!!victim.v!==!!h.veh||victim.v&&victim.v.ride!==h.ride)return true;
     const offset=sub(h.at,victim.p);
     const margin=Math.min(victim.v?12:2,victim.s*.24);
     const size=!victim.v?1.15:victim.v.t==='car'?3:9;

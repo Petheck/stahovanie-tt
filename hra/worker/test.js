@@ -48,6 +48,33 @@ test('Cloudflare: stránka, súbory, bez účtov, prezývky a dvaja hráči', { 
     const h = JSON.parse(hello);
     return [socket, h.id, h.n];
   };
+  // Päť klientov pri rovnakom aute. Prvý vodič odíde bez vystúpenia.
+  const team=[];
+  function seatEvent(ws){
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(new Error('Chýba odpoveď o sedadle')),4000);
+      const receive=raw=>{
+        const m=JSON.parse(raw);
+        if(m.seat){clearTimeout(timer);ws.off('message',receive);resolve(m.seat);}
+      };
+      ws.on('message',receive);
+    });
+  }
+  for(let i=0;i<5;i++){
+    const [ws]=await joinRoom('Seat'+i);
+    team.push(ws);
+    const incoming=seatEvent(ws);
+    ws.send(JSON.stringify({p:[0,1,1]}));
+    ws.send(JSON.stringify({seat:{action:'join',key:'0:0',pose:{p:[0,1,0],v:{t:'car',q:[0,0,0,1]}}}}));
+    const reply=await incoming;
+    if(i===4)assert.equal(reply.reason,'full');
+    else assert.equal(reply.index,i);
+  }
+  const transfer=seatEvent(team[1]);
+  team[0].close();
+  assert.equal((await transfer).index,0);
+  for(const ws of team.slice(1))ws.close();
+
   const [a, id, nameA] = await joinRoom(' Šaňo<b>\u200b '), [b, idB, nameB] = await joinRoom('šaňob');
   assert.equal(nameA, 'Šaňob'); assert.equal(nameB, 'šaňob2');
   const [c, , nameC] = await joinRoom(); assert.match(nameC, /^Hráč\d{4}$/); c.close();

@@ -62,7 +62,7 @@ const path=require('node:path');
       if(g.waypoint?.label==='Moje auto'||g.wpBeam?.visible)throw Error('Navigácia ostala po nastúpení zapnutá');
       framesFor(35);g.input.hits.add('KeyV');framesFor(3);
     });
-    assert.equal(await page.evaluate(()=>g.cameraRig.mode),'cockpit');
+    assert.equal(await page.evaluate(()=>g.cameraRig.mode),'chase');
     await capture('vodic');
     await page.evaluate(()=>{g.input.hits.add('KeyV');framesFor(3);});
     await capture('kombi');

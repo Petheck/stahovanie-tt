@@ -1,3 +1,4 @@
+import { Seats } from './seats.js';
 import { collisions, combat, recordMotion } from '../server/combat.js';
 import {createServer} from 'node:http';
 import {readFileSync,createReadStream,existsSync} from 'node:fs';
@@ -141,14 +142,17 @@ function state(s){
     dd:s.dd?1:0,hp:Math.max(0,Math.min(100,s.hp|0)),
     v:vehicle};
 }
+const seats=new Seats();
 function members(){return Array.from(room.clients,ws=>[ws,ws]);}
 room.on('connection',ws=>{
+  ws.on('close',()=>seats.leave(ws,members()));
   ws.id=randomUUID();ws.alive=true;ws.on('pong',()=>ws.alive=true);
   ws.on('error',()=>ws.terminate());
   ws.send(JSON.stringify({id:ws.id}));
   ws.on('message',(msg,binary)=>{
     if(binary||msg.length>4096)return;
     let data;try{data=JSON.parse(msg);}catch{ws.close(1007);return;}
+    if(data?.seat)return seats.request(ws,ws,data.seat,state,members());
     if(data?.strike||data?.shot)return combat(ws,ws,data,members());
     // chat: rozošle sa hneď všetkým, najviac jedna správa za 0,7 s
     if(data&&typeof data.chat==='string'){
@@ -161,7 +165,9 @@ room.on('connection',ws=>{
     }
     if(Date.now()-(ws.last||0)<45)return;
     ws.last=Date.now();
-    ws.current=state(data);recordMotion(ws,data);if(ws.current&&ws.name)ws.current.n=ws.name;
+    const next=state(data);
+    if(next&&ws.name)next.n=ws.name;
+    seats.update(ws,next,data,recordMotion);
   });
 });
 setInterval(()=>{

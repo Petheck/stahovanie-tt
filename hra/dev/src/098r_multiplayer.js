@@ -16,6 +16,10 @@ function cityConnect(g,status){
       socket.send(data);
       repeated=last===data;
       last=data;sent=now;
+    },seat(seat){
+      if(socket.readyState!==WebSocket.OPEN)return false;
+      socket.send(JSON.stringify({seat}));
+      return true;
     },shot(shot){
       if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({shot}));
     },strike(h){
@@ -28,6 +32,7 @@ function cityConnect(g,status){
     socket.onmessage=({data})=>{
       if(stopped)return;
       const msg=JSON.parse(data);
+      if(g.started&&msg.seat)return seatMessage(g,msg.seat);
       if(g.started&&mpCombatMessage(g,msg))return;
       if(msg.chat){
         const mine=msg.chat.id===MP.me;
@@ -56,6 +61,8 @@ function cityConnect(g,status){
       if(stopped)return;
       chatUnconfirmed();
       MP.room=null; MP.me=null;
+      g.boarding=null;
+      if(g.player.inVehicle?.seated)g.exitVehicle(false);
       g.mpPeers({peers:[],left:[...MP.peers.keys()].map(peer=>({peer}))});
       status('offline');
       retry=setTimeout(connect,delay); delay=Math.min(delay*2,30000);
@@ -113,12 +120,13 @@ Game.prototype.initMultiplayer = function () {
 };
 // ---------------------------------------------------------------- odosielanie stavu (presence ~15×/s)
 Game.prototype.mpSend = function (dt) {
-  if (!MP.room || !this.started) return;
+  if (!MP.room || !this.started || this.player.inVehicle?.passenger) return;
   MP.sendT -= dt; if (MP.sendT > 0) return; MP.sendT = 0.066;
   const p = this.player, v = p.inVehicle, src = v ? v.renderPos : p.renderPos, R = (x) => Math.round(x * 100) / 100;
   const st = { n: MP.nick, look:selectedLook, punch:p.weapon.key==='fist'?this.vm2.side*this.vm2.swing:0, o: MP.seed, p: [R(this.world.absX(src.x)), R(src.y), R(this.world.absZ(src.z))], y: R(v ? Math.atan2(-v.forward(_v1).x, -v.forward(_v1).z) : this.cameraRig.yaw), pi: R(this.cameraRig.pitch),
     s: R(v ? v.speed : Math.hypot(p.body.velocity.x, p.body.velocity.z)), w: p.weapon.key, hp: Math.round(p.health), dd: p.dead ? 1 : 0, k: MP.kills, d: MP.deaths, kb: MP.kb, hit: MP.hits.slice(-10), sh: MP.shot };
   if (v) { const q = v.renderQuat; st.v = { t: v.type, r: v.variant || '', m:v.spec?.id, c: v.paintIdx || 0, q: [R(q.x), R(q.y), R(q.z), R(q.w)] }; } else st.v = null;
+  if(v?.seated){st.v.key=carKey(v);st.v.health=v.health;}
   if(v){st.v.ride=v.mpRide;st.v.vel=[R(v.body.velocity.x),R(v.body.velocity.y),R(v.body.velocity.z)];}
   if (v && (v.type==='jet' || v.type==='heli' || v.type==='attack')) {
     st.v.power = R(v.type==='jet' ? v.throttle : v.rpm);
@@ -135,13 +143,140 @@ Game.prototype.mpSend = function (dt) {
   MP.room.presence(st).catch(() => {});
 };
 // ---------------------------------------------------------------- príjem
+// Jedno auto má rovnaký kľúč aj pri inom poradí streamovania parkovacích miest.
+const occupiedCars=new Set();
+function bayKey(x,z){return Math.round(x*100)+':'+Math.round(z*100);}
+function carKey(v){return v.sharedKey||bayKey(v.spawn.ax,v.spawn.az);}
+function remoteCar(g,near){
+  if(!MP.room?.seat)return null;
+  const p=g.player.body.position,W=g.world;
+  // Pri dverách obsadeného auta uprednostni spolujazdu pred susedným státím.
+  let dist=near?Math.min(4.2,Math.max(2.4,p.distanceTo(near.body.position))):4.2,best=null;
+  for(const r of MP.peers.values()){
+    if(r.passenger||r.dead||r.veh?.t!=='car'||!r.veh.key)continue;
+    const d=Math.hypot(W.absX(p.x)-r.target.x,p.y-r.target.y,W.absZ(p.z)-r.target.z);
+    if(d<dist){dist=d;best=r;}
+  }
+  return best;
+}
+function requestSeat(g,local,remote){
+  if(g.boarding)return;
+  const key=remote?remote.veh.key:carKey(local);
+  const req={key,action:'join'};
+  if(!remote){
+    const b=local.body,q=b.quaternion;
+    req.pose={p:[g.world.absX(b.position.x),b.position.y,g.world.absZ(b.position.z)],
+      v:{t:'car',r:local.variant,c:local.paintIdx,m:local.spec?.id,q:[q.x,q.y,q.z,q.w],ride:(MP.ride|0)+1}};
+  }
+  g.mpSend(1);
+  if(MP.room.seat(req))g.boarding={key,local};
+}
+function placeCar(g,v,pose,dt){
+  const [x,y,z]=pose.p, W=g.world,b=v.body;
+  const t=dt?1-Math.exp(-18*dt):1;
+  b.position.x+=(W.localX(x)-b.position.x)*t;
+  b.position.y+=(y-b.position.y)*t;
+  b.position.z+=(W.localZ(z)-b.position.z)*t;
+  v.renderQuat.slerp(_q1.fromArray(pose.v.q).normalize(),t);
+  b.quaternion.copy(v.renderQuat);
+  b.velocity.set(...(pose.v.velocity||[0,0,0]));
+  if(Number.isFinite(pose.v.health))v.health=pose.v.health;
+  b.aabbNeedsUpdate=true;
+  v.syncPrev();v.interpolate(1);v.updateWheels();
+}
+function sharedCar(g,key,pose){
+  const [x,z]=key.split(':').map(n=>Number(n)/100);
+  const v=new Car(x,z,0,false,pose.v.r,pose.v.c,pose.v.m);
+  v.sharedKey=key;v.stolen=true;v.parked=true;
+  placeCar(g,v,pose);
+  return v;
+}
+function releaseSeat(g,v){
+  if(!v.seated)return;
+  MP.room?.seat?.({action:'leave',destroyed:v.destroyed});
+  v.seated=false;
+  if(v.passenger)v.remove();
+}
+function seatMessage(g,seat){
+  const p=g.player,req=g.boarding;
+  g.boarding=null;
+  if(seat.reason){
+    g.hud.message(seat.reason==='full'?'Auto je plné (4/4)':'Nastúpenie nie je možné. Príď bližšie.',2);
+    return;
+  }
+  if(seat.park){
+    if(!g.vehicles.some(v=>v.type==='car'&&carKey(v)===seat.key)){
+      const car=sharedCar(g,seat.key,seat.pose);
+      car.ctrl.handbrake=true;
+      g.vehicles.push(car);g.parkedMgr.list.push(car);
+    }
+    return;
+  }
+  let v=p.inVehicle;
+  if(seat.wreck){
+    if(v?.passenger&&carKey(v)===seat.key){
+      const pos=v.renderPos.clone();
+      g.exitVehicle(true);p.die(null);
+      g.effects.explosion(pos,1,true);g.audio.explosion(pos,1);
+    }
+    return;
+  }
+  if(!v){
+    if(!req)return;
+    if(p.dead||req.key!==seat.key||g.overlay){
+      MP.room.seat({action:'leave'});return;
+    }
+    if(seat.index===0&&req.local&&g.vehicles.includes(req.local))v=req.local;
+    else{
+      if(req.local&&g.vehicles.includes(req.local))req.local.remove();
+      v=sharedCar(g,seat.key,seat.pose);
+      if(seat.index===0){g.vehicles.push(v);g.parkedMgr.list.push(v);}
+      else v.vehicle.removeFromWorld(g.physics);
+    }
+    v.seated=true;
+    v.passenger=seat.index!==0;
+    g.enterVehicle(v);
+    if(v.passenger){
+      v.driver=null;
+      const driver=MP.peers.get(seat.driver);
+      if(driver?.vehicle)driver.vehicle.visible=false;
+    }
+  }
+  if(!v.seated||carKey(v)!==seat.key)return;
+  if(seat.index===0&&v.passenger){
+    placeCar(g,v,seat.pose);
+    v.vehicle.addToWorld(g.physics);
+    g.vehicles.push(v);g.parkedMgr.list.push(v);
+    v.passenger=false;v.driver=p;v.body.wakeUp();
+  }
+  v.driverPeer=seat.driver;
+  v.occupants=seat.count;
+  MP.sendT=0;
+  g.hud.message((seat.index?'Spolujazdec':'Vodič')+' · '+seat.count+'/4',2);
+}
+function followDriver(g,v,dt){
+  const driver=MP.peers.get(v.driverPeer);
+  if(driver?.veh?.key===carKey(v)){
+    placeCar(g,v,{p:driver.target.toArray(),v:driver.veh},dt);
+    g.player.body.position.copy(v.body.position);
+  }
+}
 Game.prototype.mpPeers = function (ch) {
+  occupiedCars.clear();
   for (const pe of ch.peers) if (pe.isMe && pe.sameTab) MP.me = pe.peer;
   for (const pe of ch.left) { const r = MP.peers.get(pe.peer); if (r) { if (MP.listed) chatAdd(null, r.nick + ' odišiel z mesta'); r.dispose(); MP.peers.delete(pe.peer); } }
   for (const pe of ch.peers) {
     if (pe.isMe || pe.kind !== 'viewer') continue;
     const pr = pe.presence || {}; if (!pr.p || !Array.isArray(pr.p)) continue;
     let r = MP.peers.get(pe.peer); if (!r) { r = new RemotePlayer(pe.peer, pr); MP.peers.set(pe.peer, r); if (MP.listed) chatAdd(null, r.nick + ' prišiel do mesta'); }
+    if(pr.v?.key){
+      occupiedCars.add(pr.v.key);
+      if(!pr.passenger&&(pr.v.key!==r.veh?.key||r.passenger)){
+        const copy=this.vehicles.find(v=>v.type==='car'&&!v.driver&&!v.carriedBy&&carKey(v)===pr.v.key);
+        if(copy)copy.remove();
+      }
+    }
+    r.passenger=pr.passenger;
     r.apply(pr);
   }
   if (ch.peers.length || ch.left.length) MP.listed = true;
@@ -202,6 +337,11 @@ class RemotePlayer {
     this.yaw = smoothAngle(this.yaw, this.tyaw, 12, dt);
     const lx = W.localX(this.pos.x), lz = W.localZ(this.pos.z);
     const inVeh = !!this.veh;
+    if(this.passenger||this.veh?.key&&game.player.inVehicle?.seated&&this.veh.key===carKey(game.player.inVehicle)){
+      m.root.visible=false;this.label.visible=false;
+      if(this.vehicle)this.vehicle.visible=false;
+      return;
+    }
     m.root.visible = !inVeh;
     if (!inVeh) {
       m.root.position.set(lx, this.pos.y - 0.95, lz); m.root.rotation.set(this.dead ? -Math.PI / 2 : 0, this.yaw, 0);
@@ -259,7 +399,7 @@ class RemotePlayer {
   // Najprv lacný test vzdialenosti. Presný prienik overíme na animovanej
   // geometrii hráča alebo v lokálnom priestore otočenej karosérie.
   rayHit(ray,maxD) {
-    if(this.dead)return null;
+    if(this.dead||this.passenger)return null;
     const c=mpCenter.set(game.world.localX(this.pos.x),this.pos.y,game.world.localZ(this.pos.z));
     const radius=this.veh?9:1.45;
     if(ray.distanceSqToPoint(c)>radius*radius || c.distanceToSquared(ray.origin)>(maxD+radius)**2)return null;
