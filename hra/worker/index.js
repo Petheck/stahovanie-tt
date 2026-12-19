@@ -7,6 +7,7 @@
 //  Mesto:   jeden Durable Object pre celý svet – spoločná miestnosť cez
 //           WebSocket (/room). Bez účtov a hesiel: prezývka platí len pre
 //           jedno pripojenie, server ju upraví, ak ju už má iný hráč online.
+//           Chat: {chat:"text"} sa rozošle všetkým ako {chat:{id,n,t}}.
 //
 //  Kontroly stavu hráča sú rovnaké ako v hra/server/server.js (Node).
 //  Až 100 hráčov naraz, každý dostáva len hráčov vo svojom okolí
@@ -18,6 +19,7 @@ const ROOM_MAX = 100;           // spojení naraz
 const VIEW_M = 900;             // dosah rozosielania polôh
 const VIEW_MAX = 60;            // najviac hráčov v jednej správe
 const TICK_MS = 80;             // rozosielanie stavu (12,5×/s ako na Node serveri)
+const PING_MS = 8000, TIMEOUT_MS = 24000;
 const CONFIG = encodeURIComponent(JSON.stringify({ room: 1 }));
 
 const SECURITY = { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' };
@@ -62,7 +64,8 @@ function indexOf(hay, needle) {
 
 const vector = (v, n) => Array.isArray(v) && v.length === n && v.every((x) => Number.isFinite(x) && Math.abs(x) < 100000);
 // prezývka: bez riadiacich a neviditeľných znakov a bez < >, najviac 16 znakov
-const cleanName = (s) => String(s || '').replace(/[<>\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, 16);
+const cleanText = (s, n) => String(s || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, n);
+const cleanName = (s) => cleanText(String(s || '').replace(/[<>]/g, ''), 16);
 
 // stav hráča – rovnaká kontrola ako na Node serveri (hra/server/server.js)
 function state(s) {
@@ -99,7 +102,8 @@ export class Mesto extends DurableObject {
     this.live = new Map();         // WebSocket -> {id, name, last, current, json}
     this.timer = null;
     // po prebudení z hibernácie obnov zoznam spojení (stav polohy pošle klient do sekundy znova)
-    for (const ws of ctx.getWebSockets()) { const a = ws.deserializeAttachment() || {}; this.live.set(ws, { id: a.id, name: a.name, last: 0, current: null, json: '' }); }
+    for (const ws of ctx.getWebSockets()) { const a = ws.deserializeAttachment() || {}; this.live.set(ws, { id: a.id, name: a.name, last: 0, seen: Date.now(), ping: 0, current: null, json: '' }); }
+    if (this.live.size) this.startTimer();
   }
   async fetch(request) {
     const url = new URL(request.url);
@@ -122,20 +126,30 @@ export class Mesto extends DurableObject {
     this.ctx.acceptWebSocket(server);
     const id = crypto.randomUUID();
     server.serializeAttachment({ id, name });
-    this.live.set(server, { id, name, last: 0, current: null, json: '' });
+    this.live.set(server, { id, name, last: 0, seen: Date.now(), ping: 0, current: null, json: '' });
     server.send(JSON.stringify({ id, n: name }));
     this.startTimer();
     return new Response(null, { status: 101, webSocket: client });
   }
   webSocketMessage(ws, msg) {
-    const p = this.live.get(ws) || (() => { const a = ws.deserializeAttachment() || {}; const n = { id: a.id, name: a.name, last: 0, current: null, json: '' }; this.live.set(ws, n); return n; })();
+    const p = this.live.get(ws);
+    if (!p) return;
     if (typeof msg !== 'string' || msg.length > 4096) return;
-    const now = Date.now(); if (now - p.last < 45) return; p.last = now;
-    try {
-      p.current = state(JSON.parse(msg));
-      if (p.current) p.current.n = p.name;
-      p.json = p.current ? JSON.stringify({ peer: p.id, kind: 'viewer', presence: p.current }) : '';
-    } catch { ws.close(1007, 'chybné údaje'); }
+    const now = Date.now();
+    p.seen = now;
+    if (msg === "pong") return;
+    let data; try { data = JSON.parse(msg); } catch { ws.close(1007, 'chybné údaje'); return; }
+    // chat: rozošle sa hneď všetkým (aj odosielateľovi), najviac jedna správa za 0,7 s
+    if (data && typeof data.chat === 'string') {
+      const t = cleanText(data.chat, 160); if (!t || now - (p.lastChat || 0) < 700) return; p.lastChat = now;
+      const out = JSON.stringify({ chat: { id: p.id, n: p.name, t } });
+      for (const w of this.ctx.getWebSockets()) try { w.send(out); } catch {}
+      return;
+    }
+    if (now - p.last < 45) return; p.last = now;
+    p.current = state(data);
+    if (p.current) p.current.n = p.name;
+    p.json = p.current ? JSON.stringify({ peer: p.id, kind: 'viewer', presence: p.current }) : '';
     this.startTimer();
   }
   webSocketClose(ws) { this.live.delete(ws); try { ws.close(); } catch {} }
@@ -146,8 +160,13 @@ export class Mesto extends DurableObject {
   }
   tick() {
     if (!this.live.size) { clearInterval(this.timer); this.timer = null; return; }
-    const all = [];
-    for (const p of this.live.values()) if (p.current) all.push(p);
+    const now = Date.now(), all = [];
+    for (const [ws, p] of this.live) {
+      if (now - p.seen >= TIMEOUT_MS) {
+        this.live.delete(ws);
+        try { ws.close(4000, 'timeout'); } catch {}
+      } else if (p.current) all.push(p);
+    }
     for (const [ws, me] of this.live) {
       let list = all;
       // len hráči v okolí (pri malom počte vidí každý každého)
@@ -156,7 +175,10 @@ export class Mesto extends DurableObject {
         list = all.map((o) => [o, (o.current.p[0] - mx) ** 2 + (o.current.p[2] - mz) ** 2])
           .filter(([o, d]) => d <= VIEW_M * VIEW_M || o === me).sort((a, b) => a[1] - b[1]).slice(0, VIEW_MAX).map(([o]) => o);
       }
-      try { ws.send('{"players":[' + list.map((o) => o.json).join(',') + ']}'); } catch { this.live.delete(ws); }
+      // Živý hráč v pauze odpovie aj bez zmeny polohy.
+      const ping = now - Math.max(me.seen, me.ping) >= PING_MS;
+      if (ping) me.ping = now;
+      try { ws.send((ping ? '{"ping":true,"players":[' : '{"players":[') + list.map((o) => o.json).join(',') + ']}'); } catch { this.live.delete(ws); }
     }
   }
 }

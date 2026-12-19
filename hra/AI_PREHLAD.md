@@ -70,6 +70,13 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
 - **Štart a minimapa (december 2026).** `DISTRICT_SPAWN` (098zz_district.js) = chodník A. Hlinku (-3418,6, -151,1), pohľad na vstupný nápis
   AS PIEŠČANY (`signQuad 'asp'` v rámci B, s = −1,35, d = 41,12, smer +d); kamera = `DISTRICT_SPAWN[2] + 1,28`. Značka severu „S“ na minimape vypnutá.
 
+- **Multiplayer HUD, mapa a chat (december 2026, `098r_multiplayer.js`).** Vľavo hore pod vysvetlivkami `#mplist`: ty + 9 najbližších
+  (`MP_LIST_MAX`), zvyšok „+N ďalších · M mapa“; `#prompt`/`#dispatch` sa posúvajú o `--mpH`. Na veľkej mape (M) vpravo `#mapPlayers`:
+  všetci hráči so vzdialenosťou, klik priblíži a sleduje hráča (`bigmap.follow`), ťahanie mapy sledovanie zruší; pri otvorenej mape
+  sa kreslí poloha zo siete (`r.target`) každých 250 ms. Chat `#chat` vľavo nad minimapou: C otvorí (hra beží, `overlay='chat'`,
+  myš sa uvoľní kvôli ikonke ➤), Enter/➤ odošle, Esc zavrie; zavretý ukazuje správy 10 s, otvorený celú históriu (120, koliesko).
+  Server: `{chat:"text"}` → všetkým `{chat:{id,n,t}}`, 160 znakov, 1 správa / 0,7 s (Worker aj Node). C už nie je náhrada za Ctrl.
+  Nesmrteľnosť `#godmode` je vpravo.
 - **Vrtuľníky – ovládanie ako stíhačka, držanie klávesov (december 2026).** `fillPlayerCtrl` (10_game.js): pre vrtuľníky `c.pitch = kp`
   (↓ = stúpanie ako potiahnutie v stíhačke). `08_heli.js`: hráčovi ↑/↓ už nenakláňajú nos (`cp` = iba W/S), `hold` platí vždy vo vzduchu –
   bez W/S cyklika brzdí pozdĺžny pohyb, bez ←/→ bočný, takže po pustení klávesov stroj zastaví a visí (výšku drží regulátor zvislej rýchlosti).

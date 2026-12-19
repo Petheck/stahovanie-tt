@@ -1,9 +1,9 @@
 // Samostatný server je voliteľný. Statická stránka neotvára žiadny socket.
 const CITY_HOST = window.cityAccount;
 function cityConnect(g,status){
-  let delay=1500;
+  let delay=1500, retry, active, stopped=false;
   function connect(){
-    const socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/room?n='+encodeURIComponent(MP.nick));
+    const socket=active=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/room?n='+encodeURIComponent(MP.nick));
     // Server drží posledný stav. Po zmene ho ešte raz zopakuj pre
     // prípad, že prvá správa prišla v 45 ms ochrannom intervale.
     let last='', repeated=false, sent=0;
@@ -16,9 +16,13 @@ function cityConnect(g,status){
       socket.send(data);
       repeated=last===data;
       last=data;sent=now;
-    }};
+    },chat(t){if(socket.readyState===1)socket.send(JSON.stringify({chat:t}));}};
     socket.onmessage=({data})=>{
+      if(stopped)return;
       const msg=JSON.parse(data);
+      if(msg.chat){if(g.started)chatAdd(msg.chat.n,msg.chat.t,msg.chat.id===MP.me);return;}
+      // Počas pauzy sa neposielajú polohy, ale spojenie stále žije.
+      if(msg.ping && socket.readyState===WebSocket.OPEN)socket.send('pong');
       if(msg.id){MP.me=msg.id;if(msg.n)MP.nick=MP_SAFE(msg.n);MP.room=transport;delay=1500;status('online');return;}
       if(!g.started)return;
       const peers=[],left=[];
@@ -31,13 +35,21 @@ function cityConnect(g,status){
       g.mpPeers({peers,left});
     };
     socket.onclose=()=>{
+      if(stopped)return;
       MP.room=null; MP.me=null;
       g.mpPeers({peers:[],left:[...MP.peers.keys()].map(peer=>({peer}))});
       status('offline');
-      setTimeout(connect,delay); delay=Math.min(delay*2,30000);
+      retry=setTimeout(connect,delay); delay=Math.min(delay*2,30000);
     };
   }
   connect();
+  return () => {
+    if(stopped)return;
+    stopped=true;
+    clearTimeout(retry);
+    MP.room=null; MP.me=null;
+    active.close(1000,'leave');
+  };
 }
 // =====================================================================
 //  MULTIPLAYER – všetci, kto majú hru práve otvorenú (capability `room`, len presence):
@@ -53,12 +65,26 @@ Game.prototype.initMultiplayer = function () {
   this.mpProxies = new Map();
   const setStat = (t) => { MP.status = t; const el = document.getElementById('mpstat'); if (el) el.textContent = t === 'online' ? 'Multiplayer: pripojený – hráči v meste sa uvidia na mape' : t === 'offline' ? 'Režim pre jedného hráča' : 'Multiplayer: pripájam…'; };
   setStat('connecting');
-  if(CITY_HOST){cityConnect(this,setStat);return;}
+  const disconnect=CITY_HOST ? cityConnect(this,setStat) : () => MP.room?.leave?.();
+  let left=false;
+  const leave=()=>{
+    if(left)return;
+    left=true;
+    disconnect();
+  };
+  document.getElementById('btnLeave').onclick=()=>{
+    try { leave(); } finally { location.reload(); }
+  };
+  window.addEventListener('pagehide',leave);
+  // Po návrate z cache prehliadača neobnovuj odpojenú hernú reláciu.
+  window.addEventListener('pageshow',e=>{if(e.persisted && left)location.reload();});
+  if(CITY_HOST)return;
   (async () => {
     try {
       if (!window.claude || !window.claude.use) { setStat('offline'); return; }
       const room = await window.claude.use('room');
       if (!room) { setStat('offline'); return; }
+      if(left){room.leave?.();return;}
       MP.room = room; setStat('online');
       room.onPeers((ch) => this.mpPeers(ch), () => setStat('offline'));
       room.onConnection((c) => { if (MP.room) setStat(c ? 'online' : 'connecting'); }, () => setStat('offline'));
@@ -90,13 +116,14 @@ Game.prototype.mpSend = function (dt) {
 // ---------------------------------------------------------------- príjem
 Game.prototype.mpPeers = function (ch) {
   for (const pe of ch.peers) if (pe.isMe && pe.sameTab) MP.me = pe.peer;
-  for (const pe of ch.left) { const r = MP.peers.get(pe.peer); if (r) { r.dispose(); MP.peers.delete(pe.peer); } }
+  for (const pe of ch.left) { const r = MP.peers.get(pe.peer); if (r) { if (MP.listed) chatAdd(null, r.nick + ' odišiel z mesta'); r.dispose(); MP.peers.delete(pe.peer); } }
   for (const pe of ch.peers) {
     if (pe.isMe || pe.kind !== 'viewer') continue;
     const pr = pe.presence || {}; if (!pr.p || !Array.isArray(pr.p)) continue;
-    let r = MP.peers.get(pe.peer); if (!r) { r = new RemotePlayer(pe.peer, pr); MP.peers.set(pe.peer, r); }
+    let r = MP.peers.get(pe.peer); if (!r) { r = new RemotePlayer(pe.peer, pr); MP.peers.set(pe.peer, r); if (MP.listed) chatAdd(null, r.nick + ' prišiel do mesta'); }
     r.apply(pr);
   }
+  if (ch.peers.length || ch.left.length) MP.listed = true;
 };
 class RemotePlayer {
   constructor(peer, pr) {
@@ -265,18 +292,28 @@ Game.prototype.mpTick = function (dt) {
   MP.deadPrev = p.dead;
   for (const [, r] of MP.peers) r.update(dt);
   this.mpSend(dt);
-  // zoznam hráčov
+  // zoznam hráčov vľavo hore pod vysvetlivkami: ty + 9 najbližších, zvyšok na mape (M)
   this.mpListT = (this.mpListT || 0) - dt;
-  if (this.mpListT <= 0 && this.mpList) {
-    this.mpListT = 0.5;
-    const el = this.mpList; el.textContent = '';
-    el.hidden = !MP.room; if (el.hidden) return;
-    const head = document.createElement('div'); head.className = 'h'; head.textContent = MP.room ? `ONLINE · ${MP.peers.size + 1}` : 'OFFLINE · hráš sám'; el.appendChild(head);
-    const row = (name, k, me) => { const d = document.createElement('div'); d.className = me ? 'me' : ''; d.textContent = `${name}  ${k}☠`; el.appendChild(d); };
-    if (MP.nick) row(MP.nick, MP.kills, true);
-    for (const [, r] of MP.peers) row(r.nick, r.k || 0, false);
-  }
+  if (this.mpListT <= 0 && this.mpList) { this.mpListT = 0.5; mpDrawList(this); }
 };
+const MP_LIST_MAX = 10;
+function mpDist(r) { const fp = game.focusPos, t = r.target || r.pos; return Math.hypot(t.x - game.world.absX(fp.x), t.z - game.world.absZ(fp.z)); }
+function mpDistTxt(d) { return d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d) + ' m'; }
+function mpDrawList(g) {
+  const el = g.mpList, hud = document.getElementById('hud');
+  el.hidden = !MP.room;
+  if (el.hidden) { hud.style.setProperty('--mpH', '0px'); return; }
+  const hint = document.getElementById('hint');
+  if (hint && hint.offsetHeight) el.style.setProperty('--mpTop', (hint.offsetTop + hint.offsetHeight + 8) + 'px');
+  el.textContent = '';
+  const add = (cls, ...txt) => { const d = document.createElement('div'); d.className = cls; for (const t of txt) { const s = document.createElement('span'); s.textContent = t; d.appendChild(s); } el.appendChild(d); return d; };
+  add('h', `ONLINE · ${MP.peers.size + 1}`);
+  add('r me', MP.nick || 'Ty', MP.kills + '☠');
+  const others = [...MP.peers.values()].sort((a, b) => mpDist(a) - mpDist(b));
+  for (const r of others.slice(0, MP_LIST_MAX - 1)) add('r', r.nick, (r.k || 0) + '☠');
+  if (others.length > MP_LIST_MAX - 1) add('more', `+${others.length - MP_LIST_MAX + 1} ďalších · M mapa`);
+  hud.style.setProperty('--mpH', (el.offsetTop + el.offsetHeight - 52) + 'px');
+}
 // hráči na minimape a veľkej mape
 {
   const _mm = Minimap.prototype.draw;
@@ -295,16 +332,56 @@ Game.prototype.mpTick = function (dt) {
     g.restore();
   };
   const _bm = BigMap.prototype.draw;
+  const where = (r) => r.target || r.pos;  // pri otvorenej mape hra stojí, poloha zo siete je aktuálnejšia
   BigMap.prototype.draw = function () {
+    const r = this.follow && (this.follow === 'me' ? null : MP.peers.get(this.follow));
+    if (this.follow === 'me') this.center(); else if (r) { this.cx = where(r).x; this.cz = where(r).z; } else this.follow = null;
     _bm.call(this);
     if (!MP.peers.size) return;
     const g = this.g;
-    for (const [, r] of MP.peers) {
-      const [px, py] = this.toScreen(r.pos.x, r.pos.z);
-      g.fillStyle = r.dead ? '#888' : '#36d1ff'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(px, py, 7, 0, Math.PI * 2); g.fill(); g.stroke();
-      g.font = 'bold 14px Segoe UI, sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(r.nick, px, py - 12); g.fillStyle = '#dff7ff'; g.fillText(r.nick, px, py - 12);
+    for (const [id, r] of MP.peers) {
+      const [px, py] = this.toScreen(where(r).x, where(r).z), sel = this.follow === id;
+      if (sel) { g.strokeStyle = '#defe58'; g.lineWidth = 3; g.beginPath(); g.arc(px, py, 14, 0, Math.PI * 2); g.stroke(); }
+      g.fillStyle = r.dead ? '#888' : '#36d1ff'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.arc(px, py, sel ? 9 : 7, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.font = 'bold 14px Segoe UI, sans-serif'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.8)'; g.strokeText(r.nick, px, py - 12 - (sel ? 6 : 0)); g.fillStyle = sel ? '#defe58' : '#dff7ff'; g.fillText(r.nick, px, py - 12 - (sel ? 6 : 0));
     }
   };
+  // zoznam všetkých hráčov vpravo na veľkej mape; klik priblíži mapu na hráča a sleduje ho
+  function panel(map) {
+    let el = document.getElementById('mapPlayers');
+    if (!el) {
+      el = document.createElement('aside'); el.id = 'mapPlayers';
+      el.innerHTML = '<header><small>MULTIPLAYER</small><span></span></header><div class="list" role="list"></div>';
+      map.el.appendChild(el);
+      el.addEventListener('click', (e) => {
+        const b = e.target.closest('button'); if (!b) return;
+        map.follow = map.follow === b.dataset.peer ? null : b.dataset.peer;
+        if (map.follow) map.s = Math.max(map.s, 1.6);
+        map.draw(); panel(map);
+      });
+      map.cv.addEventListener('mousedown', () => { if (map.follow) { map.follow = null; panel(map); } });
+    }
+    el.hidden = !MP.room;
+    if (el.hidden) return;
+    el.querySelector('header span').textContent = `HRÁČI ONLINE · ${MP.peers.size + 1}`;
+    const list = el.querySelector('.list'), rows = [['me', (MP.nick || 'Ty') + ' (ty)', 'ty', false]];
+    for (const r of [...MP.peers.values()].sort((a, b) => mpDist(a) - mpDist(b))) rows.push([r.peer, r.nick, mpDistTxt(mpDist(r)), r.dead]);
+    const key = rows.map((r) => r.join('|')).join(';') + map.follow;
+    if (list.dataset.key === key) return;
+    list.dataset.key = key; list.textContent = '';
+    for (const [id, name, info, dead] of rows) {
+      const b = document.createElement('button'); b.dataset.peer = id; b.className = (id === 'me' ? 'me' : '') + (dead ? ' dead' : '');
+      b.setAttribute('aria-pressed', String(map.follow === id));
+      const n = document.createElement('span'); n.textContent = name; const d = document.createElement('span'); d.textContent = info;
+      b.append(n, d); list.appendChild(b);
+    }
+  }
+  const _toggle = Game.prototype.toggleMap;
+  Game.prototype.toggleMap = function (on) {
+    _toggle.call(this, on);
+    if (this.mapOpen) { this.bigmap.follow = null; panel(this.bigmap); }
+  };
+  setInterval(() => { if (game?.mapOpen && game.bigmap && !game.bigmap.drag) { if (MP.peers.size || game.bigmap.follow) game.bigmap.draw(); panel(game.bigmap); } }, 250);
 }
 
 // Vzdialený pilot má rovnaký model bez druhého fyzikálneho telesa.
@@ -380,3 +457,65 @@ class RemoteAircraft {
     }
   }
 }
+
+// =====================================================================
+//  CHAT vľavo nad minimapou (ako v Minecrafte): C otvorí písanie, Enter alebo ➤ odošle,
+//  Esc zavrie. Hra beží ďalej, nič sa nepozastaví. Zavretý chat ukazuje len správy z posledných 10 s,
+//  otvorený celú históriu (posúvanie kolieskom).
+// =====================================================================
+const CHAT = { open: false, max: 120, fade: 10000 };
+function chatEls() {
+  if (!CHAT.el) { CHAT.el = document.getElementById('chat'); CHAT.log = CHAT.el.querySelector('.log'); CHAT.form = CHAT.el.querySelector('form'); CHAT.input = document.getElementById('chatIn'); CHAT.tip = CHAT.el.querySelector('.tip'); }
+  return CHAT;
+}
+function chatAdd(name, text, mine) {
+  const C = chatEls(), atBottom = C.log.scrollHeight - C.log.scrollTop - C.log.clientHeight < 30;
+  const d = document.createElement('div'); d.dataset.t = performance.now();
+  if (name == null) { d.className = 'sys'; d.textContent = String(text); }
+  else { if (mine) d.className = 'mine'; const b = document.createElement('b'); b.textContent = MP_SAFE(name) || 'Hráč'; d.append(b, String(text).slice(0, 160)); }
+  C.log.appendChild(d);
+  while (C.log.children.length > CHAT.max) C.log.firstChild.remove();
+  if (!CHAT.open || atBottom) C.log.scrollTop = C.log.scrollHeight;
+}
+function chatOpen(g) {
+  const C = chatEls(); if (CHAT.open) return;
+  CHAT.open = true; g.overlay = 'chat';
+  C.el.classList.add('open'); C.form.hidden = C.tip.hidden = false;
+  g.input.keys.clear(); g.input.mouse = [false, false, false];
+  if (g.input.locked) document.exitPointerLock(); // kurzor kvôli ikonke odoslania; hra beží ďalej
+  C.input.value = ''; C.input.focus(); C.log.scrollTop = C.log.scrollHeight;
+}
+function chatClose(g, relock) {
+  const C = chatEls(); if (!CHAT.open) return;
+  CHAT.open = false; if (g.overlay === 'chat') g.overlay = null;
+  C.el.classList.remove('open'); C.form.hidden = C.tip.hidden = true; C.input.blur();
+  chatFade(); C.log.scrollTop = C.log.scrollHeight;
+  if (relock && navigator.userActivation?.isActive !== false) g.input.lock();
+  else setTimeout(() => { if (g.started && !g.input.locked && !g.paused && !g.overlay) g.hud.message('Klikni myšou a môžeš sa znova rozhliadať', 2.5); }, 250);
+}
+function chatSend(g) {
+  const C = chatEls(), t = MP_SAFE(C.input.value).trim().slice(0, 160); C.input.value = '';
+  if (!t) return;
+  if (MP.room && MP.room.chat && MP.me) MP.room.chat(t);
+  else { chatAdd(MP.nick || 'Ty', t, true); if (!CHAT.soloNote) { CHAT.soloNote = true; chatAdd(null, 'Nie si pripojený k ostatným hráčom – správu vidíš len ty.'); } }
+}
+function chatFade() {
+  const now = performance.now();
+  for (const d of chatEls().log.children) d.classList.toggle('old', now - d.dataset.t > CHAT.fade);
+}
+window.addEventListener('city-enter', () => {
+  const g = game, C = chatEls();
+  C.form.addEventListener('submit', (e) => { e.preventDefault(); chatSend(g); chatClose(g, true); });
+  C.input.addEventListener('keydown', (e) => {
+    e.stopPropagation(); // písanie nesmie ovládať hru ani menu
+    if (e.code === 'Escape') { e.preventDefault(); chatClose(g, false); }
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'KeyC' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || CHAT.open) return;
+    if (!g.started || g.paused || g.overlay || g.mapOpen) return;
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    e.preventDefault(); e.stopImmediatePropagation(); chatOpen(g);
+  }, true);
+  setInterval(() => { if (!CHAT.open) chatFade(); }, 1000);
+  chatAdd(null, 'Chat: stlač C a píš, Enter odošle, Esc zavrie.');
+}, { once: true });

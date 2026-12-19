@@ -229,7 +229,7 @@ function pauseMenuInit(g) {
     if (!open) return;
     if (e.code === 'ArrowRight' || e.code === 'KeyE') { e.preventDefault(); show(cur + 1); }
     else if (e.code === 'ArrowLeft' || e.code === 'KeyQ') { e.preventDefault(); show(cur - 1); }
-    else if (e.code === 'Enter' && performance.now() - shownAt > 250) { e.preventDefault(); closeMenu(); }
+    else if (e.code === 'Enter' && e.target !== $('btnLeave') && performance.now() - shownAt > 250) { e.preventDefault(); closeMenu(); }
   });
   const res = $('btnResume'); if (res) res.onclick = closeMenu;
 }

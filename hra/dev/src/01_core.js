@@ -196,7 +196,7 @@ class Input {
   lock() {
     try {
       const p = this.canvas.requestPointerLock({ unadjustedMovement: true });
-      if (p && p.catch) p.catch(() => { try { this.canvas.requestPointerLock(); } catch (e) { /* */ } });
+      if (p && p.catch) p.catch(() => { try { const q = this.canvas.requestPointerLock(); if (q && q.catch) q.catch(() => {}); } catch (e) { /* */ } });
     } catch (e) { try { this.canvas.requestPointerLock(); } catch (e2) { /* */ } }
   }
   down(code) { return this.enabled && this.keys.has(code); }
@@ -204,7 +204,7 @@ class Input {
   btn(i) { return this.enabled && this.locked && this.mouse[i]; }
   btnHit(i) { return this.enabled && this.locked && this.mouseHits[i]; }
   get shift() { return this.down('ShiftLeft') || this.down('ShiftRight'); }
-  get ctrl() { return this.down('ControlLeft') || this.down('ControlRight') || this.down('KeyC'); }
+  get ctrl() { return this.down('ControlLeft') || this.down('ControlRight'); } // C otvára chat
   axis(neg, pos) { return (this.down(pos) ? 1 : 0) - (this.down(neg) ? 1 : 0); }
   endFrame() { this.scrollSteps=0; this.hits.clear(); this.mouseHits.fill(false); this.dx = 0; this.dy = 0; }
 }

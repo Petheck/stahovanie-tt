@@ -52,7 +52,17 @@ test('Cloudflare: stránka, súbory, bez účtov, prezývky a dvaja hráči', { 
   assert.equal(nameA, 'Šaňob'); assert.equal(nameB, 'šaňob2');
   const [c, , nameC] = await joinRoom(); assert.match(nameC, /^Hráč\d{4}$/); c.close();
   const [d, , nameD] = await joinRoom('x'.repeat(40) + 'šaňob'); assert.equal(nameD, 'x'.repeat(16)); d.close();
-  const next = async (pred) => { for (;;) { const players = JSON.parse((await once(b, 'message'))[0]).players.filter((p) => p.peer === id); if (pred(players)) return players; } };
+  const next = async (pred) => { for (;;) { const m = JSON.parse((await once(b, 'message'))[0]); if (!m.players) continue; const players = m.players.filter((p) => p.peer === id); if (pred(players)) return players; } };
+  // chat: správa príde všetkým s menom zo servera, riadiace znaky preč, druhá správa hneď po prvej sa zahodí
+  const chatOf = (ws) => new Promise((res) => { const on = (d) => { const m = JSON.parse(d); if (m.chat) { ws.off('message', on); res(m.chat); } }; ws.on('message', on); });
+  const gotA = chatOf(a), gotB = chatOf(b);
+  a.send(JSON.stringify({ chat: '  Ahoj <b>mesto</b>\u0007 ' + 'x'.repeat(300) }));
+  a.send(JSON.stringify({ chat: 'spam' }));
+  const [ca, cb] = await Promise.all([gotA, gotB]);
+  assert.deepEqual(cb, ca); assert.equal(cb.n, 'Šaňob'); assert.equal(cb.id, id);
+  assert.equal(cb.t, ('Ahoj <b>mesto</b> ' + 'x'.repeat(300)).slice(0, 160));
+  const late = chatOf(b); await new Promise((r) => setTimeout(r, 750)); a.send(JSON.stringify({ chat: 'druhá' }));
+  assert.equal((await late).t, 'druhá');
   a.send(JSON.stringify({ n: 'Adam', look: 12, w: 'fist', punch: -0.85, p: [1, 2, 3], v: { t: 'car', r: 'sedan', q: [0, 0, 0, 1], m: 0, c: 3 } }));
   let players = await next((p) => p.length > 0);
   assert.equal(players[0].presence.n, 'Šaňob');
@@ -76,4 +86,20 @@ test('Cloudflare: stránka, súbory, bez účtov, prezývky a dvaja hráči', { 
   }
   a.close(); await once(a, 'close');
   await next((p) => p.length === 0);
+
+  // Jeden klient pauzuje a odpovedá, druhý prestal úplne komunikovať.
+  let replies = 0;
+  b.on('message', data => {
+    if (JSON.parse(data).ping) { b.send('pong'); replies++; }
+  });
+  const [silent, , reused] = await joinRoom(nameA);
+  assert.equal(reused, nameA);
+  silent.send(JSON.stringify({ p: [4, 5, 6] }));
+  const [code] = await once(silent, 'close');
+  assert.equal(code, 4000);
+  assert.ok(replies >= 2);
+  assert.equal(b.readyState, WebSocket.OPEN);
+  const [again, , available] = await joinRoom(nameA);
+  assert.equal(available, nameA);
+  again.close();
 });
