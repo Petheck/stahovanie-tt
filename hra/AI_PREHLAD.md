@@ -69,6 +69,10 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
 
 ## Aktuálne rozšírenia
 
+- **Vrtuľníky – nové rozloženie kláves (december 2026).** `fillPlayerCtrl`: pre vrtuľníky W/S → `thrUp/thrDown` (len výška), A/D (aj Q/E) → `c.yaw`,
+  ↑/↓ → `c.throttle` (sklon vpred/vzad), ←/→ → `c.roll`, `c.pitch = 0`; na zemi (`radarAlt < 0,3`) A/D → `c.steer` (pojazd), vo vzduchu → `c.yaw`.
+  `08_heli.js`: hráčovi ←/→ už nepridáva otáčanie (`turn = 0`). Pozor: C od zavedenia chatu nie je Ctrl – klesanie je S alebo Ctrl.
+
 - **Prednačítanie a plynulosť (december 2026).** `098zz_preload.js`: pred prvým obrazom (`prepareDrive`, 70–95 % baru) `preloadGPU`
   skompiluje shadery všetkých objektov scény vrátane skrytých (vrstva po vrstve, `compileAsync`, cieľ ako v hre – postprocess, svetlá len
   tie, ktoré naozaj svietia), nahrá všetky textúry (`initTexture`) a geometriu do 700 m od štartu (vykreslenie do 4×4 cieľa kamerou s vrstvou 31).

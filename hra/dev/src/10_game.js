@@ -971,8 +971,12 @@ class Game {
       c.bank = this.kbRoll;
       c.roll = clamp(c.bank + st.r, -1, 1);
     } else {
-      // vrtuľníky ako stíhačka: ↓ = hore (stúpanie), ↑ = dole (klesanie); ←/→ náklon do strany
-      c.pitch = kp; c.roll = kr;
+      // vrtuľníky: W/S len výška, A/D otáčanie okolo osi, ↑/↓ sklon vpred/vzad (let), ←/→ náklon do strany (let bokom)
+      c.thrUp = inp.down('KeyW') || inp.shift; c.thrDown = inp.down('KeyS') || inp.ctrl;
+      c.throttle = kp; c.roll = kr; c.pitch = 0;
+      // na zemi A/D riadi pojazd (podľa rýchlosti), vo vzduchu otáča okolo osi
+      const ad = inp.axis('KeyA', 'KeyD'), onGround = v.radarAlt !== undefined && v.radarAlt < .3;
+      c.steer = onGround ? ad : 0; c.yaw = clamp((onGround ? 0 : ad) + inp.axis('KeyQ', 'KeyE'), -1, 1);
     }
   }
   // --------------------------------------------------------- výbuch
