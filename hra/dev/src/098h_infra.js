@@ -41,6 +41,11 @@ class Infra {
   constructor(city, group) {
     this.city = city; this.group = group;
     const G = infraGeos(), items = {}, push = (k, x, z, rot, s = 1) => (items[k] = items[k] || []).push(x, z, rot, s);
+    // Celý pôdorys vrátane krajov prístrešku alebo dlhého radu nádob.
+    const clear=(x,z,rot,w,r)=>{
+      const dx=Math.cos(rot)*w,dz=-Math.sin(rot)*w;
+      return !city.roadSpace.blocked(x-dx,z-dz,r,x+dx,z+dz);
+    };
     const d = PDATA.ip || [], names = PDATA.inames || [];
     // smer najbližšej ulice (natočenie objektov)
     const roadDir = (x, z, maxCls = 9) => { const r = city.nearestRoad(x, z, maxCls, 1, 40); if (!r) return null; const p = city.lines[r.li].pts, k = r.seg * 2; const dx = p[k + 2] - p[k], dz = p[k + 3] - p[k + 1], L = Math.hypot(dx, dz) || 1; return { r, ux: dx / L, uz: dz / L, L: city.lines[r.li] }; };
@@ -68,13 +73,23 @@ class Infra {
           const off = hw + 1.6, px = rd.r.x - rd.uz * side * off, pz = rd.r.z + rd.ux * side * off;
           if (city.occupied(px, pz, 1.2)) break;
           const rot = Math.atan2(-rd.uz * side, rd.ux * side); // otvorená strana (lokálne -z) k ceste
+          if(!clear(px,pz,rot,2.1,1))break;
           push(centre?'cityStop':'shelter', px, pz, rot); push('glass', px, pz, rot);
           this.busStops.push([px, pz, rot, nm]); break; }
         case INF.GIVEWAY: case INF.STOP: { const rd = roadDir(x, z, 7); let rot = faceRoad(x, z);
           if (rd) { const p = rd.L.pts, n = p.length / 2, d0 = Math.hypot(p[0] - x, p[1] - z), d1 = Math.hypot(p[n * 2 - 2] - x, p[n * 2 - 1] - z); const toward = d1 < d0 ? 1 : -1; rot = Math.atan2(-rd.ux * toward, -rd.uz * toward); }
           this.osmSigns.push([x, z, rot, t === INF.STOP ? 'stop' : 'give']); break; }
         case INF.BIN: push('bin', x, z, 0); break;
-        case INF.RECYCLE: push('recycle', x, z, faceRoad(x, z)); break;
+        case INF.RECYCLE: {
+          const a=faceRoad(x,z);
+          for(const d of [0,.5,1,1.5,2]){
+            const u=x-d*Math.sin(a),v=z-d*Math.cos(a);
+            if(clear(u,v,a,2.3,.8) && !city.occupied(u,v,.65)){
+              push('recycle',u,v,a);break;
+            }
+          }
+          break;
+        }
         case INF.POST: push('post', x, z, faceRoad(x, z)); break;
         case INF.FOUNTAIN: {
           const basin=city.pools.sources.has(i);
@@ -235,8 +250,8 @@ class Infra {
   }
   update(dt) {
     this.visT = (this.visT || 0) - dt; if (this.visT > 0) return; this.visT = 0.5;
-    const cx = game.camera.position.x, cz = game.camera.position.z, gx0 = this.group.position.x, gz0 = this.group.position.z, vs = game.viewScale || 1, air = game.camera.position.y > 60 ? 2 : 1;
-    for (const im of this.tiles) { const s = im.isInstancedMesh ? im.boundingSphere : im.geometry.boundingSphere; if (!s) continue; const dx = s.center.x + gx0 - cx, dz = s.center.z + gz0 - cz; im.visible = dx * dx + dz * dz < ((im.userData.far || 400) * vs * air + s.radius) ** 2; }
+    const {show} = streetView(this.group), air = game.camera.position.y > 60 ? 2 : 1;
+    for (const im of this.tiles) show(im, (im.userData.far || 400) * air);
     this.centreMat.emissiveIntensity = game.night ? .58 : .08;
     if (this.signMat) this.signMat.emissive.setScalar(game.night ? 0.85 : 0);
   }

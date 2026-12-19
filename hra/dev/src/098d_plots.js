@@ -130,10 +130,16 @@ class Plots {
   // ------------------------------------------------ výpočet pozemkov
   build() {
     const city = this.city, S = this.secs;
-    const addRun = (x1, z1, x2, z2, t) => {
+    const addSection = (x1, z1, x2, z2, t) => {
       const L = Math.hypot(x2 - x1, z2 - z1); if (L < 0.4) return;
       const n = Math.max(1, Math.ceil(L / 3));
       for (let k = 0; k < n; k++) { S.x1.push(x1 + (x2 - x1) * k / n); S.z1.push(z1 + (z2 - z1) * k / n); S.x2.push(x1 + (x2 - x1) * (k + 1) / n); S.z2.push(z1 + (z2 - z1) * (k + 1) / n); S.t.push(t); }
+    };
+    // Vyrež iba kolidujúci úsek ešte pred priradením ID a delením na
+    // diely. Zvyšok oplotenia končí s rezervou za hranou asfaltu.
+    const addRun = (x1,z1,x2,z2,t) => {
+      const pad=(t===F_HEDGE ? .4 : t===F_WALL ? .14 : .08)+.45;
+      city.roadSpace.outside(x1,z1,x2,z2,pad,(a,b,c,d)=>addSection(a,b,c,d,t));
     };
     // skutočné ploty a múry z mapových dát
     { const d = PDATA.il; if (d) for (let i = 0; i < d.length;) { const t = d[i], n = d[i + 1]; i += 2; const pts = []; for (let k = 0; k < n; k++) pts.push(d[i + k * 2] / 2, d[i + k * 2 + 1] / 2); i += n * 2;
@@ -216,6 +222,8 @@ class Plots {
     this.plotCount = plots;
   }
   addGate(x, z, ux, uz, w, type, leaves, cx, cz) {
+    // Otvor vjazdu nechaj voľný, ak by cez cestu išlo krídlo brány.
+    if(this.city.roadSpace.blocked(x,z,.55,x+ux*w,z+uz*w))return;
     const S = this.secs, id0 = S.t.length;
     // statické krídla (v zatvorenom stave), každé krídlo ako jeden úsek
     const lw = w / leaves;
@@ -316,6 +324,7 @@ class Plots {
       let write=0;
       for(let j=0;j<list.length;j+=4) {
         const x=list[j],z=list[j+1];
+        if (city.roadSpace.blocked(x,z,list===this.bushes ? .75 : .2))continue;
         if (x>-3960 && x<-3660 && z>1280 && z<1560) {
           const r=city.nearestRoad(x,z,8,8,11);
           if (r && r.d<city.lines[r.li].apron) continue;
@@ -390,13 +399,11 @@ class Plots {
     this.visT = (this.visT || 0) - dt;
     if (this.visT <= 0) {
       this.visT = 0.5;
-      const cx = game.camera.position.x, cz = game.camera.position.z, gx0 = this.group.position.x, gz0 = this.group.position.z, vs = game.viewScale || 1;
-      const air = game.camera.position.y > 60;
-      const vis = (im, L) => { const s = im.isInstancedMesh ? im.boundingSphere : im.geometry.boundingSphere; if (!s) return; const dx = s.center.x + gx0 - cx, dz = s.center.z + gz0 - cz; im.visible = dx * dx + dz * dz < (L * vs + s.radius) ** 2; };
-      for (const m of this.tiles) vis(m, air ? 900 : 650);
-      for (const m of this.treeTiles) vis(m, air ? 2000 : 650);
-      for (const m of this.bushTiles) vis(m, air ? 600 : 235);
-      for (const m of this.bedTiles || []) vis(m, air ? 260 : 190);
+      const {show} = streetView(this.group), air = game.camera.position.y > 60;
+      for (const m of this.tiles) show(m, air ? 900 : 650);
+      for (const m of this.treeTiles) show(m, air ? 2000 : 650);
+      for (const m of this.bushTiles) show(m, air ? 600 : 235);
+      for (const m of this.bedTiles || []) show(m, air ? 260 : 190);
     }
   }
   S_t(i) { return this.secs.t[i]; }

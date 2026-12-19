@@ -1,7 +1,7 @@
 // =====================================================================
 //  VERZIA 01 – mimo hrateľnej oblasti (PLAY_BORDER, inDistrict) len to podstatné.
 //  Hráč sa tam pešo ani autom nedostane, mesto vidí len z lietadla či vrtuľníka:
-//  budovy = jednoduchý hranol s plochou strechou (bez okien, detailov, veží),
+//  budovy = jednoduchý hranol s plochou strechou (blízko hranice aj s oknami),
 //  zostávajú cesty, koľaje, mosty, voda, zeleň a elektrické vedenia.
 //  Preč sú stromy, záhrady a ploty, lampy, mobiliár, značky, tabule obchodov,
 //  výklady a doplnky centra a zaparkované autá. Zdrojové geodáta sa nemenia.
@@ -48,7 +48,7 @@ function clearRoadTrees(city, lists) {
       const r = inDistrict(x, z) ? roadUnder(city, x, z) : null;
       if (r && r.d < r.hw + 12) {
         const V = VEG_SPECIES[sp], cr = ((V && V.o.cr) || 3) * (sc || 1), con = sp === 'spruce' || sp === 'pine', side = r.walk ? WALK : 0;
-        if (r.d < r.hw + side + (r.walk ? 0.6 : 1.3)) { ok = false; st.near++; }
+        if (r.d < r.hw + side + (r.walk ? 0.6 : 1.3) || city.roadSpace.blocked(x,z,.8)) { ok = false; st.near++; }
         else if (r.d < r.hw + (con ? side * 0.5 + cr * 0.9 + 0.3 : cr - 2.5)) { ok = false; st.crown++; }
         else if (r.d < r.hw + side + 7) { // hustota pri ceste
           for (let ox = -1; ox <= 1 && ok; ox++) for (let oz = -1; oz <= 1 && ok; oz++) for (const q of kept.get(gk(x + ox * G, z + oz * G)) || []) if ((q[0] - x) ** 2 + (q[1] - z) ** 2 < 25) { ok = false; st.dense++; break; }
@@ -64,7 +64,7 @@ function clearRoadTrees(city, lists) {
 function fixRoadSigns(S, city) {
   const zero = new THREE.Matrix4().makeScale(0, 0, 0); let moved = 0, hidden = 0;
   const hide = (s) => { s.st = 2; s.hidden = true; s.pole[0].setMatrixAt(s.pole[1], zero); s.pole[0].instanceMatrix.needsUpdate = true; for (const [im, c] of s.pm) { im.setMatrixAt(c, zero); im.instanceMatrix.needsUpdate = true; } };
-  const onRoad = (x, z, pad) => { const r = roadUnder(city, x, z); return r && r.d < r.hw + pad ? r : null; };
+  const onRoad = (x, z, pad) => { const r = roadUnder(city, x, z); return r && (r.d < r.hw + pad || city.roadSpace.blocked(x,z,pad)) ? r : null; };
   for (const s of S.list) {
     const r = onRoad(s.x, s.z, 0.45); if (!r) continue;
     let nx = s.x - r.fx, nz = s.z - r.fz, l = Math.hypot(nx, nz);
@@ -91,19 +91,31 @@ function fixRoadSigns(S, city) {
 }
 {
   // ---------------------------------------------------------------- budovy mimo oblasti: len hlavný tvar
+  // Dom v pozadí môže byť pár metrov od hráča na okrajovej ulici.
+  // Okná pridá existujúci shader, bez novej geometrie či rozšírenia mapy.
+  function backdropFacade(x, z, radius) {
+    for (let i=0, j=PLAY_BORDER.length-1; i<PLAY_BORDER.length; j=i++) {
+      const [a,b]=PLAY_BORDER[j], [u,v]=PLAY_BORDER[i], dx=u-a, dz=v-b;
+      const t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz || 1),0,1);
+      if ((x-a-t*dx)**2 + (z-b-t*dz)**2 <= radius*radius) return true;
+    }
+    return false;
+  }
   City.prototype.buildSimple = function (G, i) {
     const rings = this.rings(i); if (!rings.length || rings[0].length < 6) return;
     const cls = this.cls[i], list = B_FACADE[cls] || B_FACADE[0];
     const fcol = this._fc && this._fc[i] ? soften(this._fc[i]) : list[Math.floor(hash01(i, 1) * list.length)];
     const rcol = this._rc && this._rc[i] ? soften(this._rc[i], 0.25) : (this.roof[i] ? B_ROOF_P[Math.floor(hash01(i, 2) * B_ROOF_P.length)] : B_ROOF_F[Math.floor(hash01(i, 2) * B_ROOF_F.length)]);
     if (this.fcolA) this.fcolA[i] = fcol;
+    const radius = BALANCED.detail + Math.hypot(this.bw[i],this.bd[i]) / 2;
+    const kind = backdropFacade(this.bx[i],this.bz[i],radius) ? (B_KIND[cls] ?? 0) : K_PLAIN;
     const R = rings[0], m = R.length / 2, top = this.bh[i] + this.rh[i] * 0.45;
     G.acc = 0; G.bm = 0; G.d0 = -1; G.ds = 0; G.wl = 0; G.wh = top;
     let a2 = 0; for (let k = 0; k < m; k++) { const k2 = (k + 1) % m; a2 += R[k * 2] * R[k2 * 2 + 1] - R[k2 * 2] * R[k * 2 + 1]; }
     const sg = a2 > 0 ? 1 : -1; let u = 0;
     for (let k = 0; k < m; k++) {
       const k2 = (k + 1) % m, x1 = R[k * 2], z1 = R[k * 2 + 1], x2 = R[k2 * 2], z2 = R[k2 * 2 + 1], L = Math.hypot(x2 - x1, z2 - z1); if (L < 0.05) continue;
-      G.face([[x1, 0, z1, u], [x2, 0, z2, u + L], [x2, top, z2, u + L], [x1, top, z1, u]], [(z2 - z1) * sg, 0, -(x2 - x1) * sg], fcol, K_PLAIN, i);
+      G.face([[x1, 0, z1, u], [x2, 0, z2, u + L], [x2, top, z2, u + L], [x1, top, z1, u]], [(z2 - z1) * sg, 0, -(x2 - x1) * sg], fcol, kind, i);
       u += L;
     }
     const pts = []; for (let k = 0; k < m; k++) pts.push(new THREE.Vector2(R[k * 2], R[k * 2 + 1]));
@@ -167,7 +179,8 @@ function fixRoadSigns(S, city) {
     for (let i = 0; i < ip.length; i += 4) {
       const t = ip[i], x = ip[i + 1] / 2, z = ip[i + 2] / 2;
       if (!DISTRICT_KEEP_INF.has(t) && DISTRICT_OUT(x, z)) continue;
-      if (ONROAD_DROP.has(t)) { const r = roadUnder(city, x, z); if (r && r.d < r.hw + (t === INF.BOLLARD ? 0.35 : 0.1)) continue; }
+      if (ONROAD_DROP.has(t)) { const r = roadUnder(city, x, z); if (r && r.d < r.hw + (t === INF.BOLLARD ? 0.35 : 0.1)) continue;
+        if(t!==INF.RECYCLE && city.roadSpace.blocked(x,z,t===INF.BENCH||t===INF.BIKE?1.2:.65))continue; }
       keep.push(ip[i], ip[i + 1], ip[i + 2], ip[i + 3]);
     }
     st.ip = [ip.length / 4, keep.length / 4]; PDATA.ip = ip instanceof Int16Array ? new Int16Array(keep) : keep;
@@ -176,7 +189,7 @@ function fixRoadSigns(S, city) {
     let l0 = 0, l1 = 0;
     city.lampTiles = (city.lampTiles || []).filter((im) => {
       l0 += im.count; const heads = im.userData.heads;
-      const n = districtCompact(im, (keepI) => { const h = []; for (const c of keepI) h.push(heads[c * 2], heads[c * 2 + 1]); im.userData.heads = h; }, (x, z) => { if (DISTRICT_OUT(x, z)) return false; const r = roadUnder(city, x, z); return !(r && r.d < r.hw + 0.2); });
+      const n = districtCompact(im, (keepI) => { const h = []; for (const c of keepI) h.push(heads[c * 2], heads[c * 2 + 1]); im.userData.heads = h; }, (x, z) => { if (DISTRICT_OUT(x, z)) return false; const r = roadUnder(city, x, z); return !(r && r.d < r.hw + 0.2) && !city.roadSpace.blocked(x,z,.25); });
       l1 += n; if (!n) { if (im.parent) im.parent.remove(im); return false; } return true;
     });
     st.lamps = [l0, l1];

@@ -81,7 +81,7 @@ function buildV01Streets(game) {
       const sinH = Math.max(0.35, Math.abs(ax * mz - az * mx));
       const d = Math.min(16, (Math.max(A.w, B.w) / 2 + 1.6) / sinH);
       const x = j.x + mx * d, z = j.z + mz * d;
-      if (onRoad(x, z) || inBld(x, z) || !V01.inArea(x, z)) continue;
+      if (C.roadSpace.blocked(x,z,.6) || onRoad(x, z) || inBld(x, z) || !V01.inArea(x, z)) continue;
       if (!best || d < best.d) best = { x, z, d };
     }
     if (!best) continue;
@@ -173,7 +173,7 @@ function buildV01Homes(game) {
         const n = h > 0.62 ? 2 : 1;
         for (let k = 0; k < n; k++) {
           const along = g.w + 0.45 + k * 0.68, px = g.x + ux * along + g.nx * 0.55, pz = g.z + uz * along + g.nz * 0.55;
-          if (bldAt(px, pz, 0.5) || roadAt(px, pz)) continue;
+          if (bldAt(px, pz, 0.5) || C.roadSpace.blocked(px,pz,.5) || roadAt(px, pz)) continue;
           const a = (hash01(bins, 9) - 0.5) * 0.4, ca = Math.cos(a), sa = Math.sin(a), bux = ux * ca - uz * sa, buz = uz * ca + ux * sa;
           const bc = BINS[Math.floor(hash01(bins, 11) * BINS.length)], yb = ground(px, pz);
           box(t, px, yb, pz, 0.56, 0.95, 0.68, bux, buz, bc);                       // telo 120–240 l
@@ -246,5 +246,7 @@ function buildV01Atms(game) {
     try { buildV01Streets(this); } catch (e) { console.warn('v01 ulice', e); }
     try { buildV01Homes(this); } catch (e) { console.warn('v01 domácnosti', e); }
     try { buildV01Atms(this); } catch (e) { console.warn('v01 bankomaty', e); }
+    // Všetci generátori skončili, kolízie používajú vlastné lokálne indexy.
+    this.city.roadSpace = null;
   };
 }

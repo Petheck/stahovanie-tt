@@ -270,8 +270,8 @@ class StreetSigns {
       this.setMat(s, _sq2.setFromAxisAngle(s.axis, s.a));
     }
     this.visT = (this.visT || 0) - dt; if (this.visT > 0) return; this.visT = 0.5;
-    const cx = game.camera.position.x, cz = game.camera.position.z, gx0 = this.group.position.x, gz0 = this.group.position.z, vs = game.viewScale || 1, air = game.camera.position.y > 60 ? 2 : 1;
-    for (const im of this.tiles) { const s = im.boundingSphere; if (!s) continue; const dx = s.center.x + gx0 - cx, dz = s.center.z + gz0 - cz; im.visible = dx * dx + dz * dz < ((im.userData.far || 260) * vs * air + s.radius) ** 2; }
+    const {show} = streetView(this.group), air = game.camera.position.y > 60 ? 2 : 1;
+    for (const im of this.tiles) show(im, (im.userData.far || 260) * air);
   }
   // výbuch zvalí značky v okolí
   blast(lx, lz, r) {

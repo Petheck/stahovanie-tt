@@ -92,6 +92,7 @@ City.prototype.buildRoadsGen = function* (group) {
     this.lines.push({ cls, name: PDATA.names[name] || '', flags, pts });
   }
   airportApproaches(this.lines);
+  fitAccessRoads(this.lines);
   // Ostrá vlásenka (otočenie o viac ako 120°) v jednej čiare: pásy oboch ramien by sa prekryli a orezali na úzke kliny.
   // Čiara sa vo vrchole rozdelí – vrchol sa stane uzlom a dostane vlastný polygón križovatky.
   if (typeof inDistrict === 'function') for (let li = 0; li < this.lines.length; li++) {
@@ -104,6 +105,12 @@ City.prototype.buildRoadsGen = function* (group) {
     }
   }
   inferSidewalks(this.lines);
+  // Na Kláštorskej vedie cez nadjazd jeden súbežný chodník. Jeho
+  // zmapovaná os miestami leží v asfalte. Obrubník drž pri kraji cesty.
+  for(const l of this.lines)if(l.name==='Kláštorská' && (l.flags&2) && l.cls===4){
+    l.flags|=1;
+    l.walkSide=-1;
+  }
   this.mats.centre = streetFinish(new THREE.MeshStandardMaterial({roughness:.8}), 'centre');
   for (const L of this.lines) if (centreStreet(L)) L.apron = centreApron(L);
   this.bays = [];
@@ -180,7 +187,12 @@ City.prototype.buildRoadsGen = function* (group) {
       for (let k = 1; k < 8; k++) { const t = k / 8, u = 1 - t; curve.push([u * u * aL[0] + 2 * u * t * cx + t * t * bR[0], u * u * aL[1] + 2 * u * t * cz + t * t * bR[1]]); }
       poly.push(...curve);
       // roh chodníka (ak majú obe ramená chodník)
-      if (a.walk && b.walk && N.g === 'asphalt' && x.ang > 0.75) corners.push({ N, pts: [aL, ...curve, bR], y: Math.max(a.y, b.y), la: a.li, lb: b.li });
+      const sideA = this.lines[a.li].walkSide, sideB = this.lines[b.li].walkSide;
+      if (a.walk && b.walk && N.g === 'asphalt' && x.ang > 0.75 &&
+          (!sideA || sideA === (a.end ? -1 : 1)) && (!sideB || sideB === (b.end ? 1 : -1))) {
+        corners.push({N, pts:[aL, ...curve, bR], y:Math.max(a.y,b.y), la:a.li, lb:b.li,
+          normals:[anx,anz,-bnx,-bnz]});
+      }
     }
     junc.push({ N, poly, y: Math.max(...A.map((a) => a.y)) + 0.0006 });
   }
@@ -330,7 +342,7 @@ City.prototype.buildRoadsGen = function* (group) {
       const count=Math.min(6,Math.floor((length-14)/6.1));
       const start=(length-count*6.1)/2, end=length-start;
       let free=count>=2 && hash01(li,sg+52)<.63;
-      if (free && road.apron) {
+      if (free && (road.apron || inDistrict(a[0],a[1]))) {
         // Záliv nesmie zasiahnuť zastávku, priechod ani mobiliár pri kraji cesty.
         const ip=PDATA.ip;
         for(let k=0;k<ip.length;k+=4) {
@@ -445,6 +457,7 @@ City.prototype.buildRoadsGen = function* (group) {
       if (Pw.length >= 2) {
         const wb = B(L.apron ? 'centre' : 'walk', wy);
         for (const sg of [-1, 1]) {
+          if(L.walkSide && L.walkSide!==sg)continue;
           const ok = [];
           for (let k = 0; k < Pw.length - 1; k++) {
             const A0 = Pw[k], A1 = Pw[k + 1], mx = (A0[0] + A1[0]) / 2, mz = (A0[1] + A1[1]) / 2, dx = A1[0] - A0[0], dz = A1[1] - A0[1], l = Math.hypot(dx, dz) || 1, nx = -dz / l * sg, nz = dx / l * sg;
@@ -476,7 +489,9 @@ City.prototype.buildRoadsGen = function* (group) {
       const flush = (key) => { const r = runs.get(key); if (r) { flatStrip(marks, r[0], r[1], r[2], r[3], r[4]); runs.delete(key); } };
       const piece = (x1, z1, ux, uz, t, t2, off, w) => {
         const ox = -uz * off, oz = ux * off, tm = (t + t2) / 2, key = off.toFixed(2);
-        if (c.m === 'asphalt' && onOther(x1 + ux * tm + ox, z1 + uz * tm + oz, li0, -1, -0.15)) { flush(key); return; }
+        if (c.m === 'asphalt' && (onOther(x1+ux*tm+ox,z1+uz*tm+oz,li0,-1,-.15) ||
+            onOther(x1+ux*t+ox,z1+uz*t+oz,li0,-1,-.05) ||
+            onOther(x1+ux*t2+ox,z1+uz*t2+oz,li0,-1,-.05))) { flush(key); return; }
         const ax = x1 + ux * t + ox, az = z1 + uz * t + oz, bx = x1 + ux * t2 + ox, bz = z1 + uz * t2 + oz, r = runs.get(key);
         if (r && Math.hypot(r[2] - ax, r[3] - az) < 0.02 && r[4] === w && Math.abs(TERR.h(ax, az)) < 0.03 && Math.abs(TERR.h(bx, bz)) < 0.03 && Math.abs(TERR.h(r[0], r[1])) < 0.03) { const dx1 = r[2] - r[0], dz1 = r[3] - r[1], dx2 = bx - ax, dz2 = bz - az, l1 = Math.hypot(dx1, dz1), l2 = Math.hypot(dx2, dz2); if (l1 > 0 && l2 > 0 && Math.abs(dx1 * dz2 - dz1 * dx2) / (l1 * l2) < 0.003) { r[2] = bx; r[3] = bz; return; } }
         flush(key); runs.set(key, [ax, az, bx, bz, w]);
@@ -516,7 +531,13 @@ City.prototype.buildRoadsGen = function* (group) {
     if ((L.flags & 2) && L.cls <= 9) for (let k = 0; k < p.length - 2; k += 2) {
       const x1 = p[k], z1 = p[k + 1], x2 = p[k + 2], z2 = p[k + 3], len = Math.hypot(x2 - x1, z2 - z1); if (len < 0.01) continue;
       const ux = (x2 - x1) / len, uz = (z2 - z1) / len;
-      for (const sg of [-1, 1]) { const ox = -uz * (hw + 0.15) * sg, oz = ux * (hw + 0.15) * sg; rails.push(x1 + ox, z1 + oz, x2 + ox, z2 + oz, LI); }
+      for(const sg of [-1,1]){
+        const local=inDistrict(x1,z1) || inDistrict(x2,z2);
+        const walk=local && (L.flags&1) && L.cls<=6 && (!L.walkSide || L.walkSide===sg);
+        const off=sg*(hw+(walk?WALK_W:0)+(local ? .58 : .15));
+        const ox=-uz*off,oz=ux*off;
+        rails.push(x1+ox,z1+oz,x2+ox,z2+oz,LI);
+      }
     }
   }
   block = 0;
@@ -529,6 +550,7 @@ City.prototype.buildRoadsGen = function* (group) {
     J.minC = minC;
     for (const a of minor) {
       const d = a.d + 0.3, cx = J.x + a.ux * d, cz = J.z + a.uz * d, rx = a.uz, rz = -a.ux;
+      if ((this.lines[a.li].flags&4) || onOther(cx,cz,a.li,-1,.1))continue;
       for (let o = 0.15; o < a.hw - 0.2; o += 1.0) { const o2 = Math.min(a.hw - 0.2, o + 0.5); flatStrip(marks, cx + rx * o, cz + rz * o, cx + rx * o2, cz + rz * o2, 0.15); }
     }
     if (major.length === 2 && minor.length && minC <= 6) {
@@ -563,10 +585,13 @@ City.prototype.buildRoadsGen = function* (group) {
         // aj voči vlastným dvom cestám (dvojpruhové a odbočovacie vetvy): stred a vonkajšia hrana nesmú ležať hlboko vo vozovke
         for (const o of [WALK_W * 0.5, WALK_W - 0.2]) if (onOther(q[0] + nx * o, q[1] + nz * o, -1, -1, -0.15)) { bad = true; break; } if (bad) break; }
       if (bad) continue; }
-    const outer = P.map((q, k) => {
-      const a = P[Math.max(0, k - 1)], b = P[Math.min(P.length - 1, k + 1)];
-      let tx = b[0] - a[0], tz = b[1] - a[1]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
-      let nx = -tz, nz = tx; if (nx * (q[0] - N.x) + nz * (q[1] - N.z) < 0) { nx = -nx; nz = -nz; }
+    // Na krátkom ramene môže koniec Bézierovej krivky cúvať. Normála
+    // z dotyčnice by vtedy prehodila okraj aj kolíziu na stranu vozovky.
+    // Nadviaž presne na normály oboch chodníkov a plynulo ich prepoj.
+    const [ax,az,bx,bz] = C.normals;
+    const outer = P.map((q,k) => {
+      const t = k/(P.length-1), dx = ax*(1-t)+bx*t, dz = az*(1-t)+bz*t;
+      const len = Math.hypot(dx,dz), nx = dx/len, nz = dz/len;
       return [q[0] + nx * WALK_W, q[1] + nz * WALK_W, nx, nz];
     });
     curbs.y = wy + 0.003;
@@ -665,11 +690,26 @@ City.prototype.buildRoadsGen = function* (group) {
   });
   // zábradlia / zvodidlá mostov: kúsky ≤ 4 m, vynechané tie, ktoré by stáli na inej vozovke
   // (súbežné pásy diaľnice, napojenia chodníkov) – inak by auto narazilo do zábradlia uprostred cesty
+  const space=this.roadSpace=new RoadSpace(this.lines,junc,this.bays);
   const segs = [];
   for (let i = 0; i < rails.length; i += 5) {
     const x1 = rails[i], z1 = rails[i + 1], x2 = rails[i + 2], z2 = rails[i + 3], li = rails[i + 4], len = Math.hypot(x2 - x1, z2 - z1), m = Math.max(1, Math.ceil(len / 4));
+    const points = this.lines[li].pts;
+    const local = points.some((x,k) => k%2===0 && inDistrict(x,points[k+1]));
     for (let j = 0; j < m; j++) {
       const ax = x1 + (x2 - x1) * j / m, az = z1 + (z2 - z1) * j / m, bx = x1 + (x2 - x1) * (j + 1) / m, bz = z1 + (z2 - z1) * (j + 1) / m;
+      const mx=(ax+bx)/2,mz=(az+bz)/2;
+      if(local || inDistrict(mx,mz) || inDistrict(ax,az) || inDistrict(bx,bz)){
+        // Príznak mosta je aj na dlhých nájazdoch a chodníkoch. Na rovine
+        // patrí zábradlie len nad trať alebo tok. Vyvýšená mostovka má
+        // vlastný parapet v Bridges.span. Dvojitý rad pri chodníku netreba.
+        const foot=this.lines[li].cls>7;
+        if(!space.cuts(mx,mz,mx,mz,7,'crossing',true).length && TERR.h(mx,mz)>-.4)continue;
+        if(space.blocked(ax,az,foot?3.5:.34,bx,bz))continue;
+        if(!foot && TERR.h(mx,mz)<-.4)continue;
+        segs.push(ax,az,bx,bz);
+        continue;
+      }
       let ok = true;
       for (const [x, z] of [[(ax + bx) / 2, (az + bz) / 2], [ax, az], [bx, bz]]) {
         const r = this.nearestRoad(x, z, 12, 1, 30); if (!r || r.li === li) continue;

@@ -1458,37 +1458,19 @@ class City {
     if (this.visT <= 0) {
       this.visT = 0.5;
       const air = game.cameraRig.mode === 'air' || game.cameraRig.mode === 'cockpit' || game.camera.position.y > 60;
-      const vs = game.viewScale || 1;
-      const lim = ((air ? clamp(game.scene.fog.far, 3200, 6500) : 1700) * vs) ** 2, limT = ((air ? 2500 : 1100) * vs) ** 2, limS = ((air ? 900 : 500) * vs) ** 2;
-      const cx = game.camera.position.x, cz = game.camera.position.z, gx0 = this.base.group.position.x, gz0 = this.base.group.position.z;
-      // Polsekundový predstih v smere jazdy. Aktuálny záber ostáva celý,
-      // aj keď sa hráč pozerá dozadu. Objekty úplne za hmlou sa nekreslia.
-      const speed = game.player.inVehicle?.body.velocity;
-      const aheadX = speed ? speed.x * .55 : 0, aheadZ = speed ? speed.z * .55 : 0;
-      const fog = game.scene.fog.far + 90;
-      const vis = (im, L) => { const s = im.isInstancedMesh ? im.boundingSphere : im.geometry.boundingSphere; if (!s) return; const gx = s.center.x + gx0, gz = s.center.z + gz0;
-        const dx = gx - cx, dz = gz - cz;
-        const d2 = Math.min(dx*dx + dz*dz, (dx-aheadX)**2 + (dz-aheadZ)**2);
-        im.visible = d2 < Math.min(L + 4*s.radius*s.radius, (fog + s.radius)**2);
-      };
-      const limAO = ((air ? 900 : 600) * vs) ** 2; // tieňovanie pri zemi (AO) ďaleko nevidno
-      // Najbližší bod sektora, nie jeho stred. Pri jazde priprav plný
-      // detail v predstihu, pri vzďaľovaní ho drž o 15 % dlhšie.
-      const focal=game.renderer.domElement.height*game.camera.projectionMatrix.elements[5]*.5;
-      const trimRange=clamp(focal*.16,95,220), balconyRange=clamp(focal*.35,265,460);
-      const x=cx-gx0, z=cz-gz0;
-      const distanceToSectorSq = box => {
-        const dx=Math.max(0,box.min.x-x-Math.max(0,aheadX),x+Math.min(0,aheadX)-box.max.x);
-        const dz=Math.max(0,box.min.z-z-Math.max(0,aheadZ),z+Math.min(0,aheadZ)-box.max.z);
-        return dx*dx+dz*dz;
-      };
+      const {range, sectorDistanceSq, show} = streetView(this.base.group);
+      const far = air ? clamp(game.scene.fog.far, 3200, 6500) : 1700;
+      // LOD 0 obsahuje aj oplechovania, vstupy a balkóny. Pri vzďaľovaní
+      // drž detaily o 15 % dlhšie, aby nepreblikávali na hranici.
+      const focal = game.renderer.domElement.height * game.camera.projectionMatrix.elements[5] * .5;
+      const trimRange = BALANCED.detail, balconyRange = clamp(focal * .35, trimRange + 80, 600);
       for (const im of this.tiles) {
-        vis(im,lim);
+        show(im,far);
         const ao=im.userData.ao;
-        if (ao) { vis(ao,limAO); ao.visible=ao.visible && im.visible; }
+        if (ao) { show(ao,air ? 900 : 600); ao.visible=ao.visible && im.visible; }
         if(!im.visible)continue;
         const geo=im.geometry, box=geo.boundingBox;
-        const d2=distanceToSectorSq(box), old=im.userData.lod;
+        const d2=sectorDistanceSq(box), old=im.userData.lod;
         const level=d2<(trimRange*(old===0?1.15:1))**2 ? 0 :
           d2<(balconyRange*(old===1?1.15:1))**2 ? 1 : 2;
         if(old!==level){
@@ -1496,14 +1478,14 @@ class City {
           geo.setDrawRange(0,geo.userData.lodCounts[level]);
         }
       }
-      for (const im of this.treeTiles) vis(im, limT);
-      for (const im of this.lampTiles) vis(im, limS);
+      for (const im of this.treeTiles) show(im, air ? 2500 : 1100);
+      for (const im of this.lampTiles) show(im, air ? 900 : 500);
       // dlaždice ciest, chodníkov, obrubníkov, značenia, trávnikov a vody – dohľad podľa druhu
       if (this.roadTiles) {
-        const lM = ((air ? 1600 : 670) * vs) ** 2, lN = ((air ? 600 : 320) * vs) ** 2;
+        const farSq = range(far)**2, midSq = range(air ? 1600 : 670)**2, nearSq = range(air ? 600 : 320)**2;
         for (const m of this.roadTiles) {
-          const range=m.userData.rk==='far'?lim:m.userData.rk==='mid'?lM:lN;
-          m.visible=distanceToSectorSq(m.geometry.boundingBox)<Math.min(range,fog*fog);
+          const limit = m.userData.rk==='far' ? farSq : m.userData.rk==='mid' ? midSq : nearSq;
+          m.visible = sectorDistanceSq(m.geometry.boundingBox) <= limit;
         }
       }
     }
