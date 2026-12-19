@@ -49,7 +49,9 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
 
 - Predlohou je používateľov pohľad z A. Hlinku z mája 2025. Polohy prvkov a rozmery sú odhadnuté z fotografie v lokálnom rámci `STN_DEF.B`. Herný nápis používa názov Pieščany. Neukladaj sem snímku Street View ako textúru.
 - V `dev/src/098zz_station.js` stavia `busForecourt` dva priechody, bufet, prístrešky, dlažbu, parkovisko a značenie. Nahrádza aj generické objekty 9698 a 9699 vrátane kolízií. Tri autobusy z `busDisplay` sú pevná dekorácia bez simulácie MHD. Šesť miest pre autá využíva `city.bays`.
+- Pri Priore sa výška bicyklov odvíja od miestnej dlažby alebo asfaltu a náklonu. Test `test/bicycle-ground.js` meria dosadnutie všetkých 56 kolies na povrch s toleranciou 3 mm.
 - Bicykle aj stojany používajú výšku dlažby z `pavingHeight` (AS 108 mm, ŽST 35 mm). V `098d_plots.js` vynechaj domy z `heroSkip`, aby pri cestovnom poriadku nevzniklo pletivo zo starého pozemku. Test `as-hlinku.js` kontroluje aj ploty a ukladá detaily stojanov a tabule.
+- Šrafovanie a priechod pri AS sú súčasťou geometrie ciest v `098s_roads.js`. Klin používa rovnaký mokrý asfalt ako okolité pruhy. Zebra spája chodník pri AS s peším ostrovčekom a stredovú čiaru na jej šírku prerušujeme. Pohľady z oboch strán, zhora a v noci uloží `FORK=1 VW=800 VH=450 node test/as-hlinku.js`.
 - Vnútorné chodníky na dvoch ramenách pri šrafovaní rieši `098s_roads.js`, výsadbu `098zz_district.js` a masku trávy pri presunoch hráča `098z_perf.js` v `maskJob`.
 - Z priečinka `hra/dev` spusti postupne `VW=800 VH=450 node test/as-hlinku.js` a `VW=800 VH=450 node test/road-contact.js`. Prvý test kontroluje priechody a pevné objekty pomocou kolíznych lúčov a uloží osem záberov do `out/as`. Druhý overuje aj prejazd obrubníkov a kontakty áut.
 - Zábery z hry v 1080p zachytávajú pohľad [pred úpravou](dev/verzia01/stanica/pred.jpg) a [po úprave](dev/verzia01/stanica/po.jpg), [príchod z A. Hlinku](dev/verzia01/stanica/hlinku.jpg) a [detail vstupu s bufetom](dev/verzia01/stanica/bufet.jpg).
@@ -72,6 +74,11 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
   umelý horizont odstránený, `drawHeliHUD` píše dole v strede funkcie navyše (magnet/lano/kamera Byvolu, rušičky).
   Samobrzdenie `hk` 0,16 / max. 0,38 rad (pri lane a R pôvodných 0,089 / 0,24), kolektív nabieha `dt·3,2`. Merania (`air-handling.js`):
   rýchlosť 4 s po pustení W Byvol 50 → 3 km/h, Osa 56 → 10 km/h; ↓ 2 s: −6,5 m → +8,9 m; po pustení ←/→ Byvol 49 → 1 km/h.
+
+- **Stíhačka – silnejší ťah a vybratie nízko nad zemou (december 2026).** Vo vzduchu `thrustDry` 105 kN, `thrustAB` 210 kN
+  (na zemi pôvodných 80 kN a pomalší nábeh, rolovanie a cúvanie sa nemenia), rýchlejší nábeh motora; pri potiahnutí (↓) pomáha
+  navyše až `AIR.pullG` = 3,2 g kolmo na smer letu bez odporu a výškovka reaguje rýchlejšie. Test `test/jet-pullup.js`
+  (strata výšky pri vybratí: 20° strmhlav 27 → 18 m, 30° pri 448 km/h 50 → 35 m). Návrat za hranicou mapy po 60 s (`AIR_TIME`).
 
 - **Stíhačka 448 km/h, svižná výškovka, mierne A/D; brzdy o 40 % kratšie (december 2026).** `AIR.vMax` = 448 km/h: ťah sa 14 m/s pred limitom
   stiahne, nad limitom brzdí odpor `m·min(30, 3·ΔV)` (vodorovne 443 km/h, strmhlavo 445 km/h). Výškovka `effC·46`, tlmenie 10, šípky ↑/↓ nabiehajú 7/s;
@@ -126,7 +133,7 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
   OD Prior. Lesk lámp na oknách (`FAC_U`, 16 lámp) a svetelná hmla (`FacHalos`, 128 lámp) plynulo slabnú pred hranicou výberu.
   Test: `VW=320 VH=180 LEN=210 node test/light-drive.js` porovná záber pred prepočtom svetiel a po ňom v rovnakej polohe kamery.
 - **Lietadlá za hranicou** – `dev/src/098l_border.js`: stíhačka, vrtuľníky a bitevník (`PlayBorder.AIR`) smú preletieť za hranicu. Správa odpočíta
-  15 s (`AIR_TIME`), potom `returnAircraft` presunie stroj 80 m (`AIR_MARGIN`) kolmo od úseku steny, cez ktorý vyletel, otočí ho nosom do mapy
+  60 s (`AIR_TIME`), potom `returnAircraft` presunie stroj 80 m (`AIR_MARGIN`) kolmo od úseku steny, cez ktorý vyletel, otočí ho nosom do mapy
   so zachovaním rýchlosti, výšky nad zemou (vo vzduchu aspoň 40 m), klesania aj náklonu. Návrat do mapy pred uplynutím času odpočet zruší.
   Pešo a v autách hranica blokuje ako doteraz. Test: `node test/air-border.js`.
 - **Dohľady detailu**: `098j_profiles.js` – detailný model auta ~80 m pri Full HD (`vehicle: 62`), detailné stromy 80 m, hustá tráva 18 m

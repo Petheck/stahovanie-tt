@@ -140,5 +140,5 @@ class PlayBorder {
   }
 }
 PlayBorder.AIR=new Set(['jet','heli','attack']);
-PlayBorder.AIR_TIME=15;
+PlayBorder.AIR_TIME=60;
 PlayBorder.AIR_MARGIN=80;

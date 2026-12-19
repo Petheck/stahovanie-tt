@@ -36,13 +36,14 @@ process.env.INIT='let seed=12345;Math.random=()=>((seed=Math.imul(seed,1664525)+
   const dir=__dirname+'/../out/'+(process.env.LABEL||'as');
   fs.mkdirSync(dir,{recursive:true});
   fs.writeFileSync(dir+'/data.json',JSON.stringify(data));
-  for(const a of [['bikes',-13,1.05,44,-13,.72,39.65,95],['board',-2,1.58,41,-4,1.4,36,73],['top',11,76,44,11,0,43.99,83],['street',13,2.65,76,15,3.8,37,90],['detail',3,1.7,57,3,2,36,88],['bus',16,1.8,28,21,1.6,19,97],['entrance',-2,1.8,50,-2,2.25,37,96],['night',13,2.65,76,15,3.8,37,90]]){
+  const roadViews=[['fork',18,43,69,18,0,68.99,91],['cross',25,1.7,47,26,.1,58,86],['driver',9,1.6,55,22,0,75,92],['forkNight',9,1.6,55,22,0,75,92],['approach',15,1.65,86,12,1,51,86]];
+  for(const a of process.env.FORK ? roadViews : [['bikes',-13,1.05,44,-13,.72,39.65,95],['board',-2,1.58,41,-4,1.4,36,73],['top',11,76,44,11,0,43.99,83],['street',13,2.65,76,15,3.8,37,90],['detail',3,1.7,57,3,2,36,88],['bus',16,1.8,28,21,1.6,19,97],['entrance',-2,1.8,50,-2,2.25,37,96],['night',13,2.65,76,15,3.8,37,90]]){
    const img=await page.evaluate(([name,s,h,d,ts,th,td,fov])=>{
     const g=window.__game,B=g.station.B,[x,z]=B.W(s,d),[tx,tz]=B.W(ts,td);
-    g.setTimeRaw(name==='night'?22:13.5);
     g.player.body.position.set(g.world.localX(x),1,g.world.localZ(z));
     g.cameraRig.yaw=Math.atan2(x-tx,z-tz);
     for(let i=0;i<45;i++){g.frame(1/60);g.input.endFrame()}
+    g.setTimeRaw((name==='night'||name==='forkNight')?22:13.5);
     const c=g.camera;c.position.set(g.world.localX(x),h,g.world.localZ(z));c.lookAt(g.world.localX(tx),th,g.world.localZ(tz));
     c.fov=2*Math.atan(Math.tan(fov*Math.PI/360)/c.aspect)*180/Math.PI;c.updateProjectionMatrix();c.updateMatrixWorld();
     g.vm2.root.visible=false;g.fpView=false;g.player.model.root.visible=false;g._perf.cullT=0;g.perfCull();g.render();
