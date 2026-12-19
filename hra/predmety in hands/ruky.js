@@ -617,5 +617,5 @@ const HANDS=(()=>{
     }
     align(R);if(L)align(L);
   }
-  return {load,arms,equip,animate,beat,curl};
+  return {load,arms,equip,animate,beat,curl,firearm};
 })();
