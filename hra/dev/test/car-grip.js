@@ -3,7 +3,8 @@
 const {open}=require('./run');
 process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.stringify({profile:'low',autoQ:false}))";
 (async()=>{
-  const {browser,page,errors}=await open({w:640,h:360,dpr:1});
+  const {browser,page,errors}=await open({w:+process.env.VW||640,h:+process.env.VH||360,dpr:1});
+  await page.waitForFunction(()=>window.__game?.loadedUI,null,{timeout:180000});
   await page.evaluate(()=>window.__game.testMode=true);
   await page.click('#startbtn');
   const R=await page.evaluate(()=>{

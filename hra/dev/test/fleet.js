@@ -55,7 +55,9 @@ process.env.INIT+=';let seed=12345;Math.random=()=>((seed=Math.imul(seed,1664525
         cars.forEach((c,j)=>{if(!times[j]&&-c.body.velocity.z>=100/3.6)times[j]=i/60;});
       }
       for(const c of cars){c.ctrl.throttle=-1;c.body.velocity.set(0,0,-100/3.6);}
-      for(let i=0;i<120;i++)run();
+      // Pri držaní S auto po zastavení automaticky cúva. Odmeraj rýchlosť
+      // po sekunde brzdenia a pred zmenou smeru otestuj aj zatáčanie.
+      for(let i=0;i<60;i++)run();
       const rows=cars.map((c,j)=>[c.name,c.spec.sprint,+times[j].toFixed(2),+(-c.body.velocity.z*3.6).toFixed(1),c.wheelMeshes.every(w=>w.children.length>0)]);
       for(const c of cars)c.ctrl.steer=.55;
       for(let i=0;i<15;i++)run();
@@ -67,7 +69,7 @@ process.env.INIT+=';let seed=12345;Math.random=()=>((seed=Math.imul(seed,1664525
     assert(result.turning&&result.colors>1&&result.parked.length);
     assert.equal(result.moving.length>0,result.ai);
     for(const [name,target,time,after,wheels] of result.rows){
-      assert(wheels&&Math.abs(time-target)<.65&&after>0&&after<55,name);
+      assert(wheels&&Math.abs(time-target)<.65&&after>25&&after<45,name);
     }
     assert(!errors.some(x=>/pageerror|shader error/i.test(x)));
   } finally {

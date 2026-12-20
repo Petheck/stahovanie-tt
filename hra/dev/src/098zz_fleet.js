@@ -1,6 +1,6 @@
 // Poradie zodpovedá FLEET_DATA a ID v multiplayeri. Referenčné verzie,
 // približné kg, 0–100 s, km/h, predný podiel pohonu, brzdy m/s², grip, riadenie, CdA.
-// Brzdy na mokrej vozovke vrátane nábehu pedála dávajú približne 40–42 m zo 100 km/h.
+// Brzdy na mokrej vozovke vrátane nábehu pedála dávajú približne 22–23 m zo 100 km/h s brzdovým asistentom.
 const FLEET = [
   ['Porsche Cayman GT4', 1340,4.4,295,0,9.9,1.90,11.4,.69],
   ['Audi A7 55 TFSI', 1815,5.3,250,.4,9.6,1.64,9.7,.62],
