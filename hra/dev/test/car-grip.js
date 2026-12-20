@@ -15,7 +15,8 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
     const fleet=g.vehicles.filter(v=>v.type==='car'&&v.spec).slice(0,3);
     const list=[['sedan',add(new Car(0,0,0,false,'sedan',1))],['dzip',add(new Car(0,0,0,false))],['bus',add(new Car(0,0,0,false,'bus',3))],...fleet.map((v,k)=>['flotila'+k,v])];
     for(const [name,v] of list){
-      if(g.player.inVehicle)g.exitVehicle(true);
+      // Uvoľni trať. Predchádzajúce vozidlo by stálo v dráhe nasledujúceho.
+      if(g.player.inVehicle){const prev=g.player.inVehicle;g.exitVehicle(true);prev.remove();}
       g.enterVehicle(v);const b=v.body;
       for(const kmh of [60,90]){
         b.position.set(g.world.localX(-1150),1.2,g.world.localZ(180));b.quaternion.setFromEuler(0,-Math.PI/2,0);

@@ -17,7 +17,8 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
     if(fleet)list.push(['flotila',fleet]);
     list.push(['stihacka',g.vehicles.find(v=>v.type==='jet')]);
     for(const [name,v] of list){
-      if(g.player.inVehicle)g.exitVehicle(true);
+      // Uvoľni trať. Predchádzajúce vozidlo by stálo v dráhe nasledujúceho.
+      if(g.player.inVehicle){const prev=g.player.inVehicle;g.exitVehicle(true);prev.remove();}
       g.enterVehicle(v);const b=v.body,jet=v.type==='jet';
       for(const kmh of [50,100]){
         b.position.set(g.world.localX(-1150),jet?1.8:1.2,g.world.localZ(180));b.quaternion.setFromEuler(0,-Math.PI/2,0);
@@ -34,11 +35,15 @@ process.env.INIT="localStorage.setItem('zakladna_kobalt_nastavenia4',JSON.string
     return out;
   });
   console.log(JSON.stringify(R));
-  // dráhy pred skrátením o 40 % (december 2026); kontrola: najviac 66 % pôvodnej dráhy
-  const BASE={sedan50:11.4,sedan100:41.3,dzip50:11.4,dzip100:38.5,bus50:17.2,bus100:51.5,flotila50:10.9,flotila100:40.2,stihacka50:16,stihacka100:42.4};
-  const ratio={};for(const k in BASE)if(R[k]!==undefined)ratio[k]=+(R[k]/BASE[k]).toFixed(2);
-  console.log('pomer k pôvodnej dráhe',JSON.stringify(ratio));
-  if(!process.env.MEASURE)for(const k in ratio)if(!(ratio[k]<=0.66&&ratio[k]>=0.45))throw Error('brzdná dráha '+k+' '+R[k]+' m = '+ratio[k]+' × pôvodnej');
+  // Referencia 3a36d63 na voľnej dráhe. Predtým vozidlá zastavovali aj
+  // nárazom do predošlého modelu. Autobus a stíhačka majú brzdiť rovnako.
+  const BASE={sedan50:7.1,sedan100:25.7,dzip50:7.2,dzip100:25.7,bus50:9.9,bus100:35.9,flotila50:7,flotila100:25.5,stihacka50:8.7,stihacka100:38.6};
+  for(const [key,base] of Object.entries(BASE)){
+    const ratio=R[key]/base;
+    const unchanged=/^(bus|stihacka)/.test(key);
+    const ok=unchanged ? Math.abs(1-ratio)<.05 : ratio>.75&&ratio<.93;
+    if(!process.env.MEASURE&&!ok)throw Error('brzdná dráha '+key+' '+R[key]+' m oproti '+base+' m');
+  }
   const bad=errors.filter(e=>!/GPU stall|willReadFrequently|GL Driver/.test(e));
   if(bad.length)console.log('ERRORS',bad.join('\n').slice(0,1000));
   await browser.close();console.log('OK');

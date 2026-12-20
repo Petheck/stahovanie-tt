@@ -43,6 +43,8 @@ Meranie spúšťaj z `dev` pri bežiacom HTTP serveri v priečinku hra. Nastav G
 
 Vyrovnanie znamená návrat pod 3° šmyku a 0,22 rad/s rotácie až do konca merania. Na letiskovej dráhe sa Porsche pri 85 km/h po D + medzerník a následnom W + A vyrovnalo zo šmyku 31,05°.
 
+V `test/brake.js` a `test/car-grip.js` sa pred ďalšou jazdou odstráni predošlé vozidlo z dráhy. Cez kláves S na letisku zo 100 km/h na voľnej dráhe (rovnaký test na `3a36d63` a po úprave) sedan a džíp 25,7 → 21,9 m, autobus 35,9 → 35,9 m a stíhačka cez R 38,6 → 38,6 m. Oproti izolovanému testu na rovine prebehnú pred meraním dva kroky voľného dojazdu. Test `fleet.js` meria rýchlosť po 1 s brzdenia, pretože po 2 s držania S už autá cúvajú.
+
 **Staršie merania stability**
 
 - Na rovnej dráhe stačilo v pôvodnom builde `9c1811b` pri 180 km/h prudko zatočiť. V `06_vehicles.js` sa s rýchlosťou zvyšoval koeficient ramena bočnej sily kolies až o 0,5 (pri džípe z 0,25 na 0,75). Po odľahčení vnútorných kolies sa spodná hrana karosérie zaprela o zem. Teraz má každý model pevný `rollInfluence` podľa svojej výšky.
