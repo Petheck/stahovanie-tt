@@ -4247,8 +4247,9 @@ function makeCtrl() {
     pitch: 0, roll: 0, bank: 0, yaw: 0, thrUp: false, thrDown: false, collective: null, freelook: false };
 }
 
-// brzdenie vozidiel s kolesami: dráha o 40 % kratšia – doplnkové spomalenie [m/s²] k brzdám kolies
-const BRAKE_ASSIST = 6.5;
+// Doplnkové spomalenie v ťažisku [m/s²] pri plnom kontakte.
+const CAR_BRAKE_ASSIST = 11.9, BUS_BRAKE_ASSIST = 6.5 * .8;
+const ROAD_GRIP_GAIN = 1.5; // zachovaj pôvodný rozsah pri ručnej brzde
 // priľnavosť pneumatík áut (všetky kolesá) – +35 % pre ostrejšie zatáčanie
 const CAR_GRIP = 1.35;
 const AIR_WEAPONS=['Guľomet','Riadené strely','Neriadené strely'];
@@ -4613,7 +4614,7 @@ class Car extends Vehicle {
     // Rameno bočnej sily závisí od výšky auta. Rýchlosť už vstupuje
     // do sily pneumatík, ďalšie zväčšenie ramena odľahčovalo vnútorné kolesá.
     const wo = { radius: this.wheelR, directionLocal: new CANNON.Vec3(0, -1, 0), suspensionStiffness: 34, suspensionRestLength: 0.42,
-      frictionSlip: 2.6, dampingRelaxation: 2.4, dampingCompression: 4.4, maxSuspensionForce: 200000, rollInfluence: this.rollBase / CAR_GRIP, // klopný moment ako pred zvýšením priľnavosti
+      frictionSlip: 2.6, dampingRelaxation: 2.4, dampingCompression: 4.4, maxSuspensionForce: 200000, rollInfluence: this.rollBase / (CAR_GRIP * (bus ? 1 : ROAD_GRIP_GAIN)), // klopný moment ako pred zvýšením priľnavosti
       axleLocal: new CANNON.Vec3(-1, 0, 0), chassisConnectionPointLocal: new CANNON.Vec3(), maxSuspensionTravel: 0.32,
       customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true };
     for (const [x, z, radius] of (spec ? spec.wheels : bus ? [[-1.0, -2.7], [1.0, -2.7], [-1.0, 2.75], [1.0, 2.75]] : [[-0.86, -1.32], [0.86, -1.32], [-0.86, 1.32], [0.86, 1.32]])) {
@@ -4642,9 +4643,7 @@ class Car extends Vehicle {
     } else if (thr < -0.05) {
       if (vf > 1.0) braking = true; else this.gear = -1;
     }
-    // brzda nabieha postupne (~0,35 s), max. spomalenie ~1 g
-    // brzda nabieha postupne (~0,25 s), max. spomalenie kolesami ~1 g; zvyšok skrátenia dráhy dodá BRAKE_ASSIST nižšie
-    this.brakeHold = braking ? Math.min(1, this.brakeHold + dt / 0.25) : 0;
+    this.brakeHold = braking ? Math.min(1, this.brakeHold + dt / (this.isBus ? .25 : .13)) : 0;
     if (braking) brake = (12 + 42 * this.brakeHold) * this.body.mass / 1350 * (this.isBus ? 0.62 : 1);
     const ratio = this.gear < 0 ? 3.0 : this.gears[this.gear - 1];
     const wheelRpm = absV / this.wheelR * 60 / (2 * Math.PI);
@@ -4664,21 +4663,23 @@ class Car extends Vehicle {
     // aerodynamický odpor a valivý odpor
     const v = b.velocity, sp = v.length();
     if (sp > 0.5) { const k = 0.5 * 1.2 * this.cdA * sp + 0.015 * b.mass * GRAVITY / sp; b.applyForce(_c2.set(-v.x * k, -v.y * k * 0.2, -v.z * k)); }
-    // Po ručnej sleduj uhol medzi smerom jazdy a pozdĺžnou osou auta.
-    // Pri kontre potrebuje vodič väčší rejd aj vo vysokej rýchlosti.
+    // Uhol meriame aj bez ručnej, aby sa dala zachytiť strata smeru po brzdení.
+    const road = !!this.driver && !this.isBus;
     const hb = !!(c.handbrake && this.driver);
     let slip = 0;
-    if ((hb || this.drifting) && this.driver && !this.isBus && vf > 4) {
+    if (road && vf > 4) {
       b.vectorToLocalFrame(v, _c2);
       slip = Math.atan2(_c2.x, vf);
     }
-    this.driftSlip=slip;
-    this.drifting = !this.isBus && vf > 4 && (hb || Math.abs(slip) > .035);
-    const slide = clamp((Math.abs(slip) - .04) / .28, 0, 1);
-    const counter = !hb && slip * c.steer > .045;
-    // Predstih 120 ms pri rotácii, pri vyrovnávaní rejd plynule klesá.
-    const maxSteer = counter ? clamp(Math.abs(slip) + c.steer*b.angularVelocity.y*.12, .04, .58)
-                             : .58 / (1 + absV / this.steerK);
+    const angle = Math.abs(slip);
+    this.driftSlip = slip;
+    this.drifting = road && vf > 4 && (hb || (this.drifting && angle > .035));
+    const slide = clamp((angle - .04) / .28, 0, 1);
+    const counter = !hb && slip * c.steer > .045 && (this.drifting || c.steer*b.angularVelocity.y > 0);
+    const normal = .58 / (1 + absV / this.steerK);
+    // Pri vyššej rýchlosti obmedz rejd, pri kontre nechaj priestor na zachytenie zadku.
+    const limit = road && !hb ? Math.min(normal, (braking ? 32 : 46 + this.steerK) / (absV * absV + 85)) : normal;
+    const maxSteer = counter ? clamp(angle + c.steer*b.angularVelocity.y*.12, .04, .58) : limit;
     const steerRate = counter ? 4 : Math.abs(c.steer) > .01 ? 2.2 : 3.5;
     this.steerVal = approach(this.steerVal, -c.steer * maxSteer, dt * steerRate);
     veh.setSteeringValue(this.steerVal, 0); veh.setSteeringValue(this.steerVal, 1);
@@ -4696,28 +4697,34 @@ class Car extends Vehicle {
       const decel = .49 + .015 * Math.min(absV, 35);
       brake = b.mass * Math.min(absV, decel * dt) / 4;
     }
-    for (let i = 0; i < 4; i++) veh.setBrake(brake, i);
+    // Zjednodušené ABS: Cannon hlási podiel dostupného trenia v minulom kroku.
+    // Pri sklze uber impulz danému kolesu, aby ostala rezerva na bočné vedenie.
+    for (let i = 0; i < 4; i++) {
+      const w = veh.wheelInfos[i];
+      veh.setBrake(braking && road ? brake * .65 * clamp(w.skidInfo, .15, 1) : brake, i);
+    }
     if (!this.driver) for (let i = 0; i < 4; i++) veh.setBrake(18, i);
     if (hb) { veh.setBrake(14, 2); veh.setBrake(14, 3); veh.applyEngineForce(0, 2); veh.applyEngineForce(0, 3); }
-    // Pri veľkom uhle šmyku predok postupne stráca bočné vedenie.
-    // Plyn s kontrou vráti záber zadnej náprave. Rotáciu vytvárajú len
-    // pneumatiky v kontakte s vozovkou, bez prídavného momentu na karosérii.
-    veh.wheelInfos[0].frictionSlip = veh.wheelInfos[1].frictionSlip = this.gripF * (1 - .46*slide);
-    const powerSlide = !counter && thr > .8 && Math.abs(c.steer) > .5 && absV > 9 && this.driver;
+    const grip = road && !hb ? ROAD_GRIP_GAIN : 1;
+    const frontGrip = this.gripF * grip * (1 - .46*slide);
+    veh.wheelInfos[0].frictionSlip = veh.wheelInfos[1].frictionSlip = frontGrip;
     const handGrip = (this.drifting ? .8 + .5*slide : .95) * CAR_GRIP;
-    const targetGrip = hb ? handGrip : powerSlide ? this.gripR * .78 : this.gripR;
-    const recovery = 1.6 + (counter ? 2.4*Math.max(thr, 0) : 0);
-    this.rearGrip = approach(this.rearGrip, targetGrip, dt * (targetGrip < this.rearGrip ? 6 : recovery));
+    const targetGrip = hb ? handGrip : this.gripR * grip;
+    // Po uvoľnení ručnej pridávanie plynu s kontrou urýchli návrat záberu.
+    const recovery = 2.5 + (counter ? 4*Math.max(thr, 0) : 0);
+    this.rearGrip = approach(this.rearGrip, targetGrip, dt * (hb ? 15 : recovery));
     veh.wheelInfos[2].frictionSlip = veh.wheelInfos[3].frictionSlip = this.rearGrip;
-    // Brzdná dráha o 40 % kratšia: doplnkové spomalenie v ťažisku, len pozdĺž jazdy a úmerne kolesám na zemi.
-    // Nemení priľnavosť ani záklon karosérie (silnejšie brzdy kolies auto pri brzdení v zákrute prevracali).
-    if (braking && absV > .3) {
-      // kolesá na zemi (isInContact cannon pred krokom sveta ešte nemá): krátky lúč z ťažiska nadol
+    if (braking && absV > .3 && this.isBus) {
       const p0 = tv(b.position, _v1), onGround = physRay(p0, _v2.set(p0.x, p0.y - 1.6, p0.z), MASK_WORLD, b) ? 1 : 0;
-      const a = Math.min(BRAKE_ASSIST * (this.isBus ? .8 : 1) * this.brakeHold * onGround, absV / dt * .5);
+      const a = Math.min(BUS_BRAKE_ASSIST * this.brakeHold * onGround, absV / dt * .5);
       b.vectorToWorldFrame(_c3.set(0, 0, 1), _c3);
-      const sgn = vf > 0 ? 1 : -1; // vf > 0 = jazda dopredu (-Z karosérie)
-      b.applyForce(_c3.scale(b.mass * a * sgn, _c3));
+      b.applyForce(_c3.scale(b.mass * a * Math.sign(vf), _c3));
+    } else if (braking && road && veh.numWheelsOnGround) {
+      // Sila v ťažisku proti pohybu, bez klopného momentu a bez brzdenia vo vzduchu.
+      const support = veh.numWheelsOnGround / 4;
+      const a = Math.min(CAR_BRAKE_ASSIST * this.brakeHold * support, absV / dt * .5);
+      const f = -b.mass * a / Math.max(.3, Math.hypot(v.x, v.z));
+      b.applyForce(_c3.set(v.x * f, 0, v.z * f));
     }
     // prevrátenie
     if (this.isFlipped() && sp < 4) this.flipTimer += dt; else this.flipTimer = 0;
@@ -26228,7 +26235,7 @@ const FLEET_DATA = [[[1.997,1.289,4.446],[[-0.7417,-1.156,0.3516],[0.7417,-1.156
 
 // Poradie zodpovedá FLEET_DATA a ID v multiplayeri. Referenčné verzie,
 // približné kg, 0–100 s, km/h, predný podiel pohonu, brzdy m/s², grip, riadenie, CdA.
-// Brzdy na mokrej vozovke vrátane nábehu pedála dávajú približne 40–42 m zo 100 km/h.
+// Brzdy na mokrej vozovke vrátane nábehu pedála dávajú približne 22–23 m zo 100 km/h s brzdovým asistentom.
 const FLEET = [
   ['Porsche Cayman GT4', 1340,4.4,295,0,9.9,1.90,11.4,.69],
   ['Audi A7 55 TFSI', 1815,5.3,250,.4,9.6,1.64,9.7,.62],

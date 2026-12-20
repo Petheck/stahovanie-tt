@@ -105,7 +105,7 @@ Fiktívne mesto **Pieščany** podľa skutočných Piešťan, vždy v noci.
 - Ľavé tlačidlo vykoná akciu. Pri prázdnych rukách sa striedajú údery, pravé tlačidlo zdvihne ruky do postoja.
 - [Modely a animácie pre jednotlivé postavy](predmety%20in%20hands/README.md)
 - **Streľba**: rozptyl podľa pohybu, spätný ráz, záblesk osvetlí okolie; mierenie pravým tlačidlom.
-- **Autá**: ~10 s na 100 km/h, max ~180 km/h, brzdná dráha zo 100 km/h ~42 m, drift ručnou brzdou (medzerník);
+- **Autá**: ~10 s na 100 km/h, max ~180 km/h, brzdná dráha zo 100 km/h ~22 m. Na drift v zákrute krátko podrž medzerník, potom ho pusti, pridaj W a na chvíľu zatoč opačne.
   svetlá stále, brzdové a cúvacie svetlá; rýchlomer. Po strelách auto môže dymiť, horieť a vybuchnúť.
 - **Polícia a hviezdičky**: zabitie civilistu, zničenie auta alebo zasiahnutý vodič = 1 hviezda; streľba
   zvyšuje hľadanosť; od 3 hviezd vojenský vrtuľník.

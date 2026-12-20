@@ -22,7 +22,7 @@ function measure(){
       const b=c.body,rv=c.vehicle,local=new V();
       const step=()=>{c.fixedUpdate(dt);w.step(dt);};
       function run(test,speed,throttle,steer,angle=null){
-        const crash=test==='impact', drift=test==='drift'||test==='noCounter';
+        const crash=test==='impact', drift=test==='drift'||test==='noCounter'||test==='fastDrift';
         let obstacle;
         if(angle!==null){
           const h=crash ? .65 : .45;
@@ -45,16 +45,17 @@ function measure(){
         const height=b.position.y;
         b.velocity.z=-speed/3.6;
         Object.assign(c.ctrl,{throttle,steer,handbrake:drift});
-        let peakSlip=0,recovered=null,straight=false,angleDeg=0;
+        let turn=0,fastSlip=0,peakSlip=0,recovered=null,straight=false,angleDeg=0;
         let rise=0,vy=0,air=0,tilt=0,contacts=0,bumper=false,side=0,onKerb=0,dist=null;
         // Pol sekundy ručná, potom plyn. Kontru uvoľni pri vyrovnaní.
         for(let i=0;i<(drift?150:300);i++){
           if(drift&&i>=30){
             if(angleDeg<3)straight=true;
             c.ctrl.handbrake=false;
-            c.ctrl.throttle=1;
+            c.ctrl.throttle=test==='fastDrift' ? .35 : 1;
             c.ctrl.steer=straight||test==='noCounter'?0:-steer;
           }
+          if(test==='midBrake'&&i===45)c.ctrl.throttle=-1;
           step();
           const q=b.quaternion;
           rise=Math.max(rise,b.position.y-height);
@@ -73,8 +74,14 @@ function measure(){
             }
           }
           if(!supported)air++;
+          b.vectorToLocalFrame(b.velocity,local);
+          if(i<150)turn+=b.angularVelocity.y*dt*180/Math.PI;
+          if(!drift&&b.velocity.length()>4){
+            const slip=Math.abs(Math.atan2(local.x,-local.z))*180/Math.PI;
+            peakSlip=Math.max(peakSlip,slip);
+            if(b.velocity.length()>15)fastSlip=Math.max(fastSlip,slip);
+          }
           if(drift){
-            b.vectorToLocalFrame(b.velocity,local);
             angleDeg=Math.atan2(-steer*local.x,-local.z)*180/Math.PI;
             peakSlip=Math.max(peakSlip,Math.abs(angleDeg));
             if(i>=30){
@@ -86,19 +93,25 @@ function measure(){
           if(c.ctrl.throttle<0 && b.vectorToLocalFrame(b.velocity,local).z>=-1)c.ctrl.throttle=0;
           if(test==='brake'&&b.velocity.length()<1/3.6){dist=-b.position.z;break;}
         }
-        rows.push({id,name:c.name,test,speed,rise,vy,tilt,air,contacts,bumper,side,onKerb,dist,peakSlip,recovered,steer});
+        rows.push({id,name:c.name,test,speed,rise,vy,tilt,air,contacts,bumper,side,onKerb,dist,fastSlip,peakSlip,recovered,steer,turn});
         if(obstacle)w.removeBody(obstacle);
       }
-      for(const speed of [100,130,140,180]){
+      for(const speed of [100,130,140,180,200]){
         run('brake',speed,-1,0);
         run('turn',speed,0,1);
         run('brakeTurn',speed,-1,-1);
+        run('midBrake',speed,1,1);
         run('powerTurn',speed,1,1);
         run('kerbBrake',speed,-1,0,0);
         const angle=speed===100 ? .28 : 1.14;
         run('kerbTurn',speed,0,1,angle);
         run('kerbBrakeTurn',speed,-1,1,angle);
       }
+      for(const speed of [30,50]){
+        run('slowTurn',speed,0,1);
+        run('brake',speed,-1,0);
+      }
+      for(const speed of [140,200])run('fastDrift',speed,0,1);
       for(const speed of [60,85,110]){
         run('drift',speed,0,1);
         run('drift',speed,0,-1);
@@ -149,6 +162,8 @@ function driveRunway(){
 (async()=>{
   const {browser,page,errors}=await open({w:+process.env.VW||800,h:+process.env.VH||450});
   try{
+    page.setDefaultTimeout(180000);
+    await page.waitForFunction(()=>window.__game?.loadedUI);
     await page.evaluate(()=>window.__game.testMode=true);
     await page.click('#startbtn');
     const rows=await page.evaluate(measure);
@@ -166,14 +181,16 @@ function driveRunway(){
       assert(r.rise<.20&&r.vy<1.2&&r.tilt<15&&!r.bumper&&!r.side,label);
       if(r.test.startsWith('kerb'))assert(r.onKerb>0&&r.air<=9,label);
       else assert(!r.air&&!r.contacts,label);
+      if(['brakeTurn','midBrake','turn','powerTurn'].includes(r.test))assert(r.fastSlip<4,label);
+      if(r.test==='powerTurn'||r.test==='slowTurn')assert(Math.abs(r.turn)>25,label);
+      if(r.test==='fastDrift')assert(r.peakSlip>8&&r.peakSlip<40&&r.recovered>0&&r.recovered<1,label);
       if(r.test==='drift'){
         assert(r.peakSlip>4&&r.peakSlip<40&&r.recovered>0&&r.recovered<1.2,label);
         const control=rows.find(x=>x.id===r.id&&x.speed===r.speed&&x.test==='noCounter');
         assert(r.peakSlip<control.peakSlip,label);
       }
     }
-    // brzdná dráha zo 100 km/h skrátená o 40 % (pôvodne 38–45 m)
-    for(const r of brakes)assert(r.dist>21&&r.dist<28.5,JSON.stringify(r));
+    for(const r of brakes)assert(r.dist>21&&r.dist<23.5,JSON.stringify(r));
     const runway=await page.evaluate(driveRunway);
     console.log('Drift na dráhe',runway);
     assert(runway.peak>5&&runway.peak<40&&Math.abs(runway.angle)<3&&runway.rise<.1&&runway.kmh>55);

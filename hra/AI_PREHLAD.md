@@ -23,6 +23,30 @@ Meranie spúšťaj z `dev` pri bežiacom HTTP serveri v priečinku hra. Nastav G
 
 ### Autá vo V01 – stabilita a ovládanie šmyku
 
+**Aktuálne ovládanie a fyzika**
+
+- V `06_vehicles.js` majú autá pri bežnej jazde násobok priľnavosti `ROAD_GRIP_GAIN = 1.5` nad pôvodnými hodnotami modelu. Plný plyn v zákrute už neuberá zadným pneumatikám 22 % záberu. Rameno bočnej sily kolies sa skracuje v rovnakom pomere ako rastie priľnavosť. Rejd pri vyššej rýchlosti klesá približne s druhou mocninou rýchlosti, pri kontre sa riadi uhlom šmyku a rotáciou.
+- S má nábeh 0,13 s. Zjednodušené ABS znižuje impulz brzdy každého kolesa podľa posledného `skidInfo` z Cannonu. Asistent v ťažisku brzdí proti vodorovnému pohybu najviac 11,9 m/s² podľa počtu podopretých kolies. Ide o herné nastavenie. Autobus si ponecháva pôvodné brzdy.
+- Medzerník v zákrute povoľuje zadnú nápravu. Po pustení ručnej sa záber obnovuje postupne, pri kontre ho W obnoví rýchlejšie. Po narovnaní povoľ A/D. Kláves W je digitálny, skúška s 35 % plynu zadáva hodnotu priamo do ovládania auta.
+
+`VW=800 VH=450 node test/car-jump.js` v Chromiu, 9 modelov flotily, sedan a džíp, 606 jázd po zmene. Východisková verzia `3a36d63`. Na rovine test nastavuje počiatočnú rýchlosť aj nad maximom niektorých áut. Uhol šmyku je odchýlka smeru pohybu od pozdĺžnej osi.
+
+| Meranie | Pred | Po |
+|---|---:|---:|
+| Brzdenie z 50 km/h pod 1 km/h | 7,33–7,68 m | 6,14–6,48 m |
+| Brzdenie zo 100 km/h | 25,47–26,20 m | 22,09–22,58 m |
+| Brzdenie z 200 km/h | 93,57–96,15 m | 82,33–84,07 m |
+| Najväčší šmyk pri plnom plyne a riadení z 200 km/h nad 15 m/s | 179,99° | 0,18° |
+| Najväčší šmyk pri S a riadení z 200 km/h nad 15 m/s | 170,15° | 2,43° |
+| Najdlhšie vyrovnanie po 0,5 s na ručnej pri 85 km/h s kontrou a W | 0,73 s | 0,55 s |
+| Najdlhšie vyrovnanie pri 200 km/h s kontrou a 35 % plynu | 1,25 s | 0,75 s |
+
+Vyrovnanie znamená návrat pod 3° šmyku a 0,22 rad/s rotácie až do konca merania. Na letiskovej dráhe sa Porsche pri 85 km/h po D + medzerník a následnom W + A vyrovnalo zo šmyku 31,05°.
+
+V `test/brake.js` a `test/car-grip.js` sa pred ďalšou jazdou odstráni predošlé vozidlo z dráhy. Cez kláves S na letisku zo 100 km/h na voľnej dráhe (rovnaký test na `3a36d63` a po úprave) sedan a džíp 25,7 → 21,9 m, autobus 35,9 → 35,9 m a stíhačka cez R 38,6 → 38,6 m. Oproti izolovanému testu na rovine prebehnú pred meraním dva kroky voľného dojazdu. Test `fleet.js` meria rýchlosť po 1 s brzdenia, pretože po 2 s držania S už autá cúvajú.
+
+**Staršie merania stability**
+
 - Na rovnej dráhe stačilo v pôvodnom builde `9c1811b` pri 180 km/h prudko zatočiť. V `06_vehicles.js` sa s rýchlosťou zvyšoval koeficient ramena bočnej sily kolies až o 0,5 (pri džípe z 0,25 na 0,75). Po odľahčení vnútorných kolies sa spodná hrana karosérie zaprela o zem. Teraz má každý model pevný `rollInfluence` podľa svojej výšky.
 - Cannon-es 0.20 nastaví medze trenia podľa sily μ·m·g, riešič ich aplikuje na impulz. Pri kontakte podvozka so zemou to dovolilo zmenu rýchlosti až 5,4 m/s na bod za krok. `ContactSolver` v `097z_perf.js` iba pre trenie auta o materiál `ground` prevádza silu na impulz násobením dĺžkou kroku (0,09 m/s pri 60 Hz). Normálový kontakt, nárazy do stien a iné vozidlá používajú pôvodný výpočet.
 - Lúč kolesa v `RoadVehicle.castRay` odmietne príliš strmú plochu (zložka Y normály pod 0,5). Bok obrubníka sa tak nestane oporou pružiny. Jeho vrch zostáva prejazdný. Pôvodná stabilizácia nárazníka sa pri výskoku na rovine neaktivovala. Pri tvrdom bočnom náraze od 20 m/s už nebráni prevráteniu. Oprava výskoku nepridáva obmedzenie zvislej rýchlosti.
@@ -38,7 +62,7 @@ Meranie spúšťaj z `dev` pri bežiacom HTTP serveri v priečinku hra. Nastav G
 | Brzda cez obrubník 12,5 cm | 1,354 → 0,088 | 3,811 → 0,563 |
 | Šikmý prejazd s rejdom | 10,726 → 0,140 | 13,849 → 0,719 |
 
-Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 127 na 0 zo 176. Pri šikmom prejazde obrubníka zostal krátky výpadok opory v 8 jazdách, najviac 7 krokov za jazdu. Brzdy v `098zz_fleet.js` sú nastavené na 40,15–42,33 m zo 100 km/h po rýchlosť pod 1 km/h. Po pol sekunde na ručnej pri 60, 85 a 110 km/h v oboch smeroch zvládlo všetkých 66 jázd s plynom a kontrou návrat pod 3° šmyku a 0,22 rad/s rotácie za 0,33–0,73 s. Aj pri samostatnej skúške na letiskovej dráhe cez vstupy D + medzerník, potom W + A, dosiahlo Porsche pri 85 km/h šmyk 25,9° a vyrovnalo sa. Bočný náraz Porsche do pevnej bariéry pri 120 km/h auto prevrátil.
+Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 127 na 0 zo 176. Pri šikmom prejazde obrubníka zostal krátky výpadok opory v 8 jazdách, najviac 7 krokov za jazdu. V tejto staršej verzii boli brzdy v `098zz_fleet.js` nastavené na 40,15–42,33 m zo 100 km/h po rýchlosť pod 1 km/h. Po pol sekunde na ručnej pri 60, 85 a 110 km/h v oboch smeroch zvládlo všetkých 66 jázd s plynom a kontrou návrat pod 3° šmyku a 0,22 rad/s rotácie za 0,33–0,73 s. Aj pri samostatnej skúške na letiskovej dráhe cez vstupy D + medzerník, potom W + A, dosiahlo Porsche pri 85 km/h šmyk 25,9° a vyrovnalo sa. Bočný náraz Porsche do pevnej bariéry pri 120 km/h auto prevrátil.
 
 ## Triedenie odpadu
 
@@ -136,13 +160,13 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
 - **Stíhačka 448 km/h, svižná výškovka, mierne A/D; brzdy o 40 % kratšie (december 2026).** `AIR.vMax` = 448 km/h: ťah sa 14 m/s pred limitom
   stiahne, nad limitom brzdí odpor `m·min(30, 3·ΔV)` (vodorovne 443 km/h, strmhlavo 445 km/h). Výškovka `effC·46`, tlmenie 10, šípky ↑/↓ nabiehajú 7/s;
   obmedzovač uhla nábehu `alphaStall − 5°` (pád pri potiahnutí až pri ~8 km/h). A/D: náklon 35°, krídelká max. 45 %, smerovka 0,2.
-  Brzdy (`06_vehicles.js`): brzdy kolies a priľnavosť ostali pôvodné, `BRAKE_ASSIST` 6,5 m/s² (autobus ×0,8) pôsobí v ťažisku proti smeru jazdy,
+  Historické nastavenie pred ďalším ladením áut vo V01 (aktuálne hodnoty sú hore v časti Autá). V `06_vehicles.js` brzdy kolies a priľnavosť ostali pôvodné, `BRAKE_ASSIST` 6,5 m/s² (autobus ×0,8) pôsobí v ťažisku proti smeru jazdy,
   len keď je auto na zemi (krátky lúč z ťažiska; `isInContact` cannon pred krokom sveta ešte nemá) a úmerne nábehu brzdy (0,25 s).
   Prvá verzia so silnejšími brzdami kolies a väčšou priľnavosťou auto pri brzdení v zákrute cez obrubník prevracala (`car-jump.js`).
   Podvozok stíhačky: trenie pri brzdení 1,12 (predtým 0,78). Test `dev/test/brake.js` (pomer k pôvodnej dráhe ~0,6): sedan 100 km/h 41,3 → 25,7 m,
   džíp 38,5 → 22,5 m, autobus 51,5 → 30 m, flotila 40,2 → 23 m; `car-jump.js` očakáva zo 100 km/h 21–28,5 m (predtým 38–45 m).
   Podvozok stíhačky: trenie podľa rýchlosti `clamp(1,85 − 0,036·|v|; 0,8; 1,6)` (pri vyššej rýchlosti pomáha odpor vzduchu).
-  Priľnavosť áut ×`CAR_GRIP` 1,35 (`gripF/gripR`, flotila `s.grip`, ručná brzda úmerne); `rollInfluence = rollBase / CAR_GRIP`, aby klopný moment
+  Pôvodná priľnavosť áut ×`CAR_GRIP` 1,35 (`gripF/gripR`, flotila `s.grip`, ručná brzda úmerne); `rollInfluence = rollBase / CAR_GRIP`, aby klopný moment
   ostal pôvodný – bez toho sa auto pri zatáčaní cez obrubník v 180 km/h prevrátilo (`car-jump.js`). Test `dev/test/car-grip.js`: zmena smeru jazdy
   za 2,5 s plného rejdu z 60 km/h sedan 148° → ~210°, z 90 km/h 98° → ~142°, náklon karosérie do 3°.
 
