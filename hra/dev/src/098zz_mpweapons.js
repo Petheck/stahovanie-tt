@@ -40,8 +40,8 @@
   const POLE_R = new V3(0.75, -0.65, 0.1), POLE_L = new V3(-0.75, -0.65, 0.1), POLE_STAB = new V3(0.8, -0.5, 0.3);
   const STAB = { rest: new V3(0.26, 0.95, -0.05), wind: new V3(0.3, 1.2, 0.12), hit: new V3(0.28, 1.3, -0.6) };
   const AIM = {
-    // pravá dlaň (pažba pri ramene), ľavá dlaň na predpažbí
-    rifle: { r: new V3(0.1, 1.31, -0.22), l: new V3(0.09, 1.36, -0.5) },
+    // pravá dlaň (pažba pri ramene), ľavá dlaň pod predpažbím
+    rifle: { r: new V3(0.1, 1.31, -0.22), l: new V3(0.09, 1.326, -0.52) },
     // obojručný úchop pištole s natiahnutými rukami
     pistol: { r: new V3(0.05, 1.37, -0.48), l: new V3(0.025, 1.35, -0.46) }
   };

@@ -2,6 +2,11 @@
 const HANDS=(()=>{
   const v=(...p)=>new THREE.Vector3(...p);
   const rad=Math.PI*2;
+  // Voľný úchop AK. Menšie vytočenie nechá pri krížiku medzeru.
+  // Sklon odvodíme z osi rúry (69 mm nad úchopom), aby smerovala do stredu.
+  const rifleHip=v(.165,-.184,-.29), rifleYaw=.156;
+  const depth=rifleHip.x/Math.tan(rifleYaw);
+  const riflePitch=Math.asin(-rifleHip.y/Math.hypot(depth,.069))-Math.atan2(.069,depth);
   // UV, pôvodná váha štyroch vplyvov a tri mapy z dodaných modelov.
   let atlas;
   async function load({night=false}={}){
@@ -159,7 +164,7 @@ const HANDS=(()=>{
   // dĺžky prstov a šírku dlane konkrétnej postavy.
   function wrapFinger(hand,mode,f,rest){
     const axes={knife:[9,15],torch:[16,16],vodka:[34,34],pistol:[15,21],
-      rifle:[15,21],support:[24,33],cradle:[29,31],press:[15,21]}[mode];
+      rifle:[15,21],support:[27,24],cradle:[29,31],press:[15,21]}[mode];
     if(!axes)return null;
     const {mesh,pivot}=hand;
     const start=pivot[1+3*f].clone().applyQuaternion(mesh.quaternion).add(mesh.position);
@@ -207,7 +212,7 @@ const HANDS=(()=>{
             knife:[[-.60,.55,-.58],[-.49,.14,-.86],[-.44,-.44,-.78]],
             torch:[[-.81,.21,-.57],[-.39,-.27,-.88],[-.13,-.94,-.35]],
             vodka:[[-.78,.31,-.54],[-.58,.11,-.8],[-.1,-.24,-.96]],
-            support:[[-.81,.41,-.43],[-.44,.45,-.76],[-.14,.24,-.96]],
+            support:[[-.75,.50,-.43],[-.50,.86,-.10],[-.20,.95,-.13]],
             cradle:[[-.74,.35,-.57],[-.38,.12,-.91],[-.04,.02,-1]],
             pistol:[[-.74,.42,-.53],[-.38,.15,-.91],[-.22,.02,-.97]]
           };
@@ -307,13 +312,15 @@ const HANDS=(()=>{
     const hand=palm(p,m.hand,side>0,m.geometry),{mesh,bones}=hand;
     mesh.receiveShadow=atlas.night;
     grip.add(mesh);
-    const radius={open:2,fist:1,knife:9,torch:15.5,support:24,vodka:34,rifle:16,pistol:16,cradle:30}[mode];
-    const angles={knife:[0,0],torch:[1.89,-.11],support:[1.52,-.1],vodka:[-.06,.13],open:[.19,-.29],fist:[.07,-.2],cradle:[-.2,.09]};
+    const radius={open:2,fist:1,knife:9,torch:15.5,support:27,vodka:34,rifle:16,pistol:16,cradle:30}[mode];
+    const angles={knife:[0,0],torch:[1.89,-.11],support:[-Math.PI/2,-Math.PI/2],vodka:[-.06,.13],open:[.19,-.29],fist:[.07,-.2],cradle:[-.2,.09]};
     const [pitch,roll]=angles[mode]||[-.14,0];
-    grip.rotation.set(pitch,0,roll);
+    grip.rotation.set(pitch,0,roll,mode==='support'?'ZXY':'XYZ');
     mesh.position.set(radius+14*W,mode==='cradle'?-6:mode==='knife'?3:0,mode==='fist'?6:mode==='vodka'?-6:mode==='torch'?-3:mode==='knife'?8:0);
     mesh.rotation.y=mode==='vodka'?-.025:mode==='cradle'?-.08:-.19;
     if(mode==='knife')mesh.rotation.x=.12;
+    // Ľavá dlaň pod drevom, hánky pri pravom okraji a palec vľavo.
+    if(mode==='support'){mesh.position.z=-17*L;mesh.rotation.y=.03;}
     const wrist=v(0,0,(mode==='knife'?6:32)*L);
     const dir=v(0,0,1);
     const ring=(t,a,b,c=1)=>[...wrist.clone().addScaledVector(dir,t).toArray(),a*W,b*W,c];
@@ -371,8 +378,8 @@ const HANDS=(()=>{
       if(key==='fist')R.position.set(.204,-.154,-.364);
       else if(key==='pistol'||key==='rifle'){
         const rifle=key==='rifle';
-        R.position.set(rifle?.154:.132,rifle?-.176:-.157,rifle?-.315:-.398);
-        L.position.copy(R.position).add(rifle?v(0,.061,-.3):v(0,-.013,-.009));
+        if(rifle)R.position.copy(rifleHip);else R.position.set(.132,-.157,-.398);
+        L.position.copy(R.position).add(rifle?v(0,.059,-.3):v(0,-.013,-.009));
         g.userData.hip=R.position.clone();g.userData.offset=L.position.clone().sub(R.position);
       }else {
         const pos={knife:[.123,-.097,-.26],torch:[.182,-.136,-.334],vodka:[.195,-.17,-.37]}[key];
@@ -534,9 +541,8 @@ const HANDS=(()=>{
       const {hip,offset}=V.items[key].userData;
       gun.position.copy(hip).lerp(v(0,long?-.135:-.101,long?-.369:-.368),a);
       gun.position.z+=kick*.028;
-      // Os hlavne AK (y = 0,069 m) pretína stred obrazu pri vytočení o 0,20 rad.
-      const hipPitch=long ? 0.142240*(1-a)*(1-tilt) : 0;
-      gun.rotation.set(hipPitch+(long?.046:.097)*kick+.26*tilt,.20*(1-a)+tilt*.35,-.6*tilt+.031*kick);
+      const hipPitch=long ? riflePitch*(1-a)*(1-tilt) : 0;
+      gun.rotation.set(hipPitch+(long?.046:.097)*kick+.26*tilt,(long?rifleYaw:.20)*(1-a)+tilt*.35,-.6*tilt+.031*kick);
       V.props[key].trigger.rotation.x=.31-.48*V.squeeze;
       V.props[key].trigger.position.z=-.037+.003*V.squeeze;
       curl(R,V.squeeze);
@@ -552,7 +558,11 @@ const HANDS=(()=>{
       L.position.z+=lift*.05;
       L.position.applyQuaternion(gun.quaternion).add(gun.position);
       L.quaternion.copy(gun.quaternion);
-      L.rotateX((long?-1.42:.24)*reach);L.rotateZ(-.22*retrieve);
+      if(long){
+        // Pri prebití ľavá ruka prejde zo spodného úchopu na zvislý zásobník.
+        L.userData.grip.rotation.set(-Math.PI/2*(1-reach),0,-Math.PI/2*(1-reach),'ZXY');
+      }
+      L.rotateX((long?.10:.24)*reach);L.rotateZ(-.22*retrieve);
       mag.position.x=-.056*lift;mag.position.z=.05*lift;
       V.root.position.x*=1-a;V.root.position.y*=1-a*.88;
       // Výkyv zápästia je tlmený pri mierení.
