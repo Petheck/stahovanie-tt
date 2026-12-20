@@ -606,8 +606,8 @@ class Tank extends Vehicle {
     const rate = !powered ? 7 : !thr ? 5.5 : mean * thr < 0 ? 6 : 3.4;
     const drive = approach(mean, target, dt * rate);
     // Rozdiel pásov obmedzený tak, aby bočné zrýchlenie v oblúku neprekročilo ~4 m/s² (pásy ho udržia bez šmyku).
-    const turn = st * Math.min(0.8, 5.8 / Math.max(0.1, Math.abs(drive))); // na mieste ~32°/s
-    const diff0 = (this.trackL - this.trackR) * .5, diff = approach(diff0, turn, dt * (Math.abs(turn) < Math.abs(diff0) ? 10 : 5));
+    const turn = st * Math.min(1.45, 9 / Math.max(0.1, Math.abs(drive))); // na mieste ~57°/s, v jazde ostrejší oblúk (bočné zrýchlenie ~6 m/s²)
+    const diff0 = (this.trackL - this.trackR) * .5, diff = approach(diff0, turn, dt * (Math.abs(turn) < Math.abs(diff0) ? 14 : 8));
     this.trackL = drive + diff;
     this.trackR = drive - diff;
     const up = _tkU.set(0, 1, 0); q.vmult(up, up);
@@ -653,6 +653,8 @@ class Tank extends Vehicle {
       b.applyForce(F, rel);
     }
     this.contacts = contacts;
+    // bez zatáčania pásy bežia rovnako a trenie otočenie hneď zastaví (inak po pustení A/D dotáča)
+    if (!st && contacts >= 6) { const av = b.angularVelocity, wy = av.dot(up), k = wy * (1 - Math.exp(-dt * 9)); av.x -= up.x * k; av.y -= up.y * k; av.z -= up.z * k; }
     // odpor vzduchu a valenie
     const v = b.velocity;
     b.applyForce(_c4.set(-v.x * 300, 0, -v.z * 300));
@@ -688,7 +690,7 @@ class Tank extends Vehicle {
       d.applyQuaternion(inv);
       const ty = Math.atan2(-d.x, -d.z);
       const dy = wrapAngle(ty - this.turretYaw);
-      this.turretYaw = wrapAngle(this.turretYaw + clamp(dy, -30 * DEG * dt, 30 * DEG * dt));
+      this.turretYaw = wrapAngle(this.turretYaw + clamp(dy, -42 * DEG * dt, 42 * DEG * dt)); // veža 42°/s
       // elevácia v rámci veže
       const dl = d.applyAxisAngle(UP, -this.turretYaw);
       const tpch = clamp(Math.atan2(dl.y, -dl.z), -8 * DEG, 20 * DEG);

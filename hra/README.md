@@ -301,6 +301,9 @@ dlhých manévrov dočasne vypínajú a pred pristátím ju obnovia.
 - V stíhačke myš zvonka otáča kameru o 360°. Kliknutie kolieskom vráti pohľad za lietadlo. V kokpite je riadenie myšou voliteľné, podržaním kolieska sa rozhliadaš.
 - **Vrtuľníky Byvol a Osa:** **W/S** iba stúpanie/klesanie, **A/D** otáčanie okolo vlastnej osi, **↑/↓** sklon vpred/vzad (let dopredu/dozadu),
   **←/→** náklon a let do strany. Všetko platí len kým kláves držíš – po pustení vrtuľník sám zabrzdí, visí na mieste a drží výšku.
+  **V + ↑/↓** = plné zrýchlenie (Byvol do ~220 km/h, Osa ~230 km/h; bežne 145/160 km/h). Samotné V prepne kameru po pustení.
+- Tank sa otáča na mieste ~50°/s a v jazde ostrejšie, po pustení A/D zastane. Veža sa otáča 42°/s.
+- Stíhačka pri pristátí znesie dosadnutie do 7 m/s; brzdenie na S/R na zemi zruší vztlak krídla a vysunie brzdy (z 250 km/h ~220 m).
   Na obrazovke je len rýchlomer; funkcie navyše (Byvol: magnet T, lano J/K, kamera B; rušičky X) sú napísané dole v strede.
 - Na Sokole, Ose a Byvole prepína koliesko v oboch smeroch guľomet, riadené strely a neriadené strely. V tanku vyberáš guľomet alebo kanón.
 - **Space** odpáli vybranú zbraň. Pri držaní strieľa guľomet dávkou, rakety majú spoločnú dvojsekundovú prestávku a kanón tanku sa nabíja tri sekundy. Prepnutie zbrane prestávku neskráti.

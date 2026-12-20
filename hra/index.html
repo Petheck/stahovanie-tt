@@ -555,6 +555,7 @@
         <tr><td>↑ / ↓</td><td>sklon vpred / vzad – let dopredu / dozadu</td></tr>
         <tr><td>← / →</td><td>náklon doľava / doprava – let do strany</td></tr>
         <tr><td>Shift / Ctrl</td><td>stúpanie / klesanie (ako W / S)</td></tr>
+        <tr><td>V + ↑ / ↓</td><td>plné zrýchlenie dopredu / dozadu (samotné V prepne kameru)</td></tr>
         <tr><td colspan="2">všetko platí len kým držíš; po pustení vrtuľník zabrzdí, visí a drží výšku</td></tr>
         <tr><td>R</td><td>brzda na zemi, spomalenie vo vzduchu</td></tr>
         <tr><td>Q / E</td><td>otáčanie (ako A / D)</td></tr>
@@ -4843,8 +4844,8 @@ class Tank extends Vehicle {
     const rate = !powered ? 7 : !thr ? 5.5 : mean * thr < 0 ? 6 : 3.4;
     const drive = approach(mean, target, dt * rate);
     // Rozdiel pásov obmedzený tak, aby bočné zrýchlenie v oblúku neprekročilo ~4 m/s² (pásy ho udržia bez šmyku).
-    const turn = st * Math.min(0.8, 5.8 / Math.max(0.1, Math.abs(drive))); // na mieste ~32°/s
-    const diff0 = (this.trackL - this.trackR) * .5, diff = approach(diff0, turn, dt * (Math.abs(turn) < Math.abs(diff0) ? 10 : 5));
+    const turn = st * Math.min(1.45, 9 / Math.max(0.1, Math.abs(drive))); // na mieste ~57°/s, v jazde ostrejší oblúk (bočné zrýchlenie ~6 m/s²)
+    const diff0 = (this.trackL - this.trackR) * .5, diff = approach(diff0, turn, dt * (Math.abs(turn) < Math.abs(diff0) ? 14 : 8));
     this.trackL = drive + diff;
     this.trackR = drive - diff;
     const up = _tkU.set(0, 1, 0); q.vmult(up, up);
@@ -4890,6 +4891,8 @@ class Tank extends Vehicle {
       b.applyForce(F, rel);
     }
     this.contacts = contacts;
+    // bez zatáčania pásy bežia rovnako a trenie otočenie hneď zastaví (inak po pustení A/D dotáča)
+    if (!st && contacts >= 6) { const av = b.angularVelocity, wy = av.dot(up), k = wy * (1 - Math.exp(-dt * 9)); av.x -= up.x * k; av.y -= up.y * k; av.z -= up.z * k; }
     // odpor vzduchu a valenie
     const v = b.velocity;
     b.applyForce(_c4.set(-v.x * 300, 0, -v.z * 300));
@@ -4925,7 +4928,7 @@ class Tank extends Vehicle {
       d.applyQuaternion(inv);
       const ty = Math.atan2(-d.x, -d.z);
       const dy = wrapAngle(ty - this.turretYaw);
-      this.turretYaw = wrapAngle(this.turretYaw + clamp(dy, -30 * DEG * dt, 30 * DEG * dt));
+      this.turretYaw = wrapAngle(this.turretYaw + clamp(dy, -42 * DEG * dt, 42 * DEG * dt)); // veža 42°/s
       // elevácia v rámci veže
       const dl = d.applyAxisAngle(UP, -this.turretYaw);
       const tpch = clamp(Math.atan2(dl.y, -dl.z), -8 * DEG, 20 * DEG);
@@ -5188,6 +5191,8 @@ class Jet extends Aircraft {
     if (dead) CD += 0.15;
     // brzdiace klapky pri brzdení na zemi
     if (c.brake && onGround) CD += 0.09;
+    // brzdenie na zemi (S alebo R): krídlo prestane niesť (kolesá tlačia plnou váhou) a pridá sa aerodynamická brzda
+    if (onGround && pilot && (c.brake || drive < 0)) { CL *= 0.15; CD += 0.3; }
     if (pilot && !onGround && (c.brake || drive < 0)) CD += .058; // aerodynamická brzda
     // sily v súradniciach lietadla
     _jF.set(0, 0, 0);
@@ -5275,7 +5280,7 @@ class Jet extends Aircraft {
       _v1.set(b.position.x, b.position.y, b.position.z);
       _v2.copy(_v1).addScaledVector(_v3.set(b.velocity.x, b.velocity.y, b.velocity.z), dt * 1.5);
       const hit = physRay(_v1, _v2, MASK_WORLD | CG.VEHICLE, b);
-      if (hit && !(hit.body.userData && hit.body.userData.kind === 'ground' && this.gearPos > 0.95 && Math.abs(b.velocity.y) < 4.5 && _v3.set(0, 1, 0).applyQuaternion(_jq).y > 0.8)) {
+      if (hit && !(hit.body.userData && hit.body.userData.kind === 'ground' && this.gearPos > 0.95 && Math.abs(b.velocity.y) < 9 && _v3.set(0, 1, 0).applyQuaternion(_jq).y > 0.55)) {
         if (!this.destroyed) { this.damage(sp * 10, null, 'neutral'); }
       }
     }
@@ -5305,7 +5310,7 @@ class Jet extends Aircraft {
       // nose by os trupu započítala do nárazu aj rýchlosť pozdĺž dráhy.
       const vUp = _cpv.dot(hit.normal);
       // tvrdé pristátie
-      if (g.prevComp === 0 && vUp < -4.2 && !this.destroyed) hardHit = Math.max(hardHit, -vUp);
+      if (g.prevComp === 0 && vUp < -7 && !this.destroyed) hardHit = Math.max(hardHit, -vUp); // tolerantnejšie dosadnutie (predtým 4,2 m/s)
       let fs = g.k * comp - g.c * vUp;
       if (comp > 0.75) fs += (comp - 0.75) * g.k * 6;
       if (fs < 0) fs = 0;
@@ -5326,7 +5331,7 @@ class Jet extends Aircraft {
       // Asistované cúvanie pôsobí iba cez zaťažené hlavné kolesá.
       const reverse = !g.nose && drive < 0 && !c.brake && vf <= .25;
       const braking = !g.nose && (c.brake || !this.driver || drive * vf < -.25);
-      const mu = braking ? clamp(1.85 - .036 * Math.abs(vf), .8, 1.6) : this.pedal && !drive ? .07 : .025; // brzdy kolies (dráha o 40 % kratšia, predtým 0,78)
+      const mu = braking ? clamp(1.85 - .036 * Math.abs(vf), 1.25, 1.6) : this.pedal && !drive ? .07 : .025; // brzdy kolies (dráha o 40 % kratšia, predtým 0,78)
       const fl = reverse ? clamp((-5 - vf) * mShare * 1.8, -.3 * fs, .3 * fs)
                          : clamp(-vf * mShare / dt * .5, -mu * fs, mu * fs);
       let fa = -vl * mShare / dt * 0.5;
@@ -5338,7 +5343,7 @@ class Jet extends Aircraft {
     }
     // tvrdé pristátie – vyhodnotené až po výpočte síl
     if (hardHit > 0) {
-      this.damage(hardHit > 9 ? 9999 : (hardHit - 4.2) * 70, null, 'neutral');
+      this.damage(hardHit > 14 ? 9999 : (hardHit - 7) * 45, null, 'neutral');
       game.effects.shakeAt(this.renderPos, 0.3);
     }
   }
@@ -5453,8 +5458,8 @@ class Jet extends Aircraft {
 //  VRTUĽNÍKY – transportný tandem „BYVOL“ (navijak) a útočný „OSA“
 // =====================================================================
 const HELI_CFG = {
-  heli: { mass: 15000, twr: 1.75, rotorR: 7.6, groundH: 2.05, maxPitch: 32 * DEG, maxRoll: 42 * DEG, yawRate: 1.25, drag: [26, 55, 11], hp: 700, rockets: 38 },
-  attack: { mass: 6200, twr: 1.85, rotorR: 6.6, groundH: 1.55, maxPitch: 36 * DEG, maxRoll: 55 * DEG, yawRate: 1.8, drag: [12, 30, 4.5], hp: 480, rockets: 24 },
+  heli: { mass: 15000, twr: 1.75, rotorR: 7.6, groundH: 2.05, maxPitch: 32 * DEG, maxRoll: 42 * DEG, yawRate: 1.25, drag: [26, 55, 6.5], hp: 700, rockets: 38 },
+  attack: { mass: 6200, twr: 1.85, rotorR: 6.6, groundH: 1.55, maxPitch: 36 * DEG, maxRoll: 55 * DEG, yawRate: 1.8, drag: [12, 30, 2.8], hp: 480, rockets: 24 },
 };
 const WINCH = { max: 22, minLoaded: 4, limit: 2800, speed: 4 };
 const _hq = new THREE.Quaternion(), _hqi = new THREE.Quaternion();
@@ -5635,6 +5640,12 @@ class Helicopter extends Aircraft {
       const limit = c.brake || goal * vB.z < 0 ? 6 : goal ? 3 : 1.4;
       F.z += cfg.mass * clamp((goal - vB.z) * 2, -limit, limit);
       F.x -= cfg.mass * clamp(vB.x * 5, -6, 6);
+    } else if (pilot && this.radarAlt > .5) {
+      // stabilita: bez ←/→ sa bočný posun tlmí priamo (nie len nakláňaním – to sa rozkývalo), bez ↑/↓ aj pozdĺžny
+      if (!c.roll) F.x -= cfg.mass * clamp(vB.x * 1.4, -9, 9);
+      if (!c.throttle) F.z -= cfg.mass * clamp(vB.z * .45, -4, 4);
+      // V + ↑/↓: plné zrýchlenie (prídavný ťah v smere letu)
+      if (this.boost && c.throttle) F.z -= cfg.mass * 3.5 * Math.sign(c.throttle);
     }
     F.applyQuaternion(_hq);
     b.applyForce(_cF.set(F.x, F.y, F.z));
@@ -5644,7 +5655,7 @@ class Helicopter extends Aircraft {
     // Pri odlepení od zeme pridávame náklon postupne, aby chvost nezachytil dráhu.
     const clearance = pilot ? clamp((this.radarAlt - .2) / 1.8, 0, 1) : 1;
     // W/S = let dopredu/dozadu (len kým držíš), ↑/↓ = iba stúpanie/klesanie bez náklonu nosa
-    const drive = pilot && !c.brake ? c.throttle * .7 : 0;
+    const drive = pilot && !c.brake ? c.throttle * (this.boost ? 1 : .7) : 0;
     const steer = pilot && !c.brake ? c.steer * .4 : 0;
     const cp = this.engineOn ? clearance * clamp(pilot ? drive : c.pitch + drive, -1, 1) : 0;
     const cr = this.engineOn ? clearance * clamp(c.roll + steer, -1, 1) : 0;
@@ -5655,10 +5666,11 @@ class Helicopter extends Aircraft {
     // Bez W/S a ←/→ cyklika sama zabrzdí pohyb a vrtuľník visí na mieste (nič sa nedeje, kým nedržíš kláves).
     const hold = pilot && !taxi;
     // samobrzdenie po pustení (až ~22° protináklon); pri práci s lanom a brzde R jemnejšie ako predtým
-    const hk = lifting || c.brake ? .089 : .16, hm = lifting || c.brake ? .24 : .38;
-    const pT = hold && !cp ? clamp(-hk*vB.z,-hm,hm) : -cp * cfg.maxPitch;
-    const rT = hold && !cr ? clamp(-hk*vB.x,-hm,hm) : cr * cfg.maxRoll;
-    const kp = Math.abs(cp) > 0.05 ? 4.4 : 2.4, kr = Math.abs(cr) > 0.05 ? 4.8 : 2.6; // svižnejšia cyklika
+    // dorovnávanie náklonom je mierne (pri silnom zosilnení sa stroj kýval zo strany na stranu), zvyšok brzdí priamy odpor vyššie
+    const hk = lifting || c.brake ? .089 : .1, hm = lifting || c.brake ? .24 : .3, hx = lifting || c.brake ? .089 : .022, hxm = lifting || c.brake ? .24 : .12;
+    const pT = hold && !cp ? clamp(-hk*vB.z,-hm,hm) : -cp * (this.boost ? Math.min(cfg.maxPitch * 1.35, 40 * DEG) : cfg.maxPitch);
+    const rT = hold && !cr ? clamp(-hx*vB.x,-hxm,hxm) : cr * cfg.maxRoll;
+    const kp = Math.abs(cp) > 0.05 ? 4.4 : 3.6, kr = Math.abs(cr) > 0.05 ? 4.8 : 4.0; // svižnejšia cyklika, rýchle ustálenie
     const pitchRateT = kp * (pT - pitch), rollRateT = kr * (rT - roll), yawRateT = -cy * cfg.yawRate;
     const wB = _v5.set(b.angularVelocity.x, b.angularVelocity.y, b.angularVelocity.z).applyQuaternion(_hqi);
     const auth = taxi ? 1 : rpm2 * (this.radarAlt < 0.3 && this.collective < 0.4 ? 0.15 : 1);
@@ -5668,7 +5680,8 @@ class Helicopter extends Aircraft {
     // stabilita v smere letu pri rýchlosti
     const V = vB.length();
     const beta = V > 5 ? Math.atan2(vB.x, -vB.z) : 0;
-    const wv = V > 15 && -vB.z > 0 ? -0.012 * V * beta : 0;
+    // natáčanie po smere letu: pri veľkej rýchlosti obmedzené, inak stroj rozkýva
+    const wv = V > 15 && -vB.z > 0 ? clamp(-0.006 * V * beta, -.45, .45) : 0;
     wB.y += auth * K * (yawRateT + wv - wB.y) * dt;
     const wW = wB.applyQuaternion(_hq);
     b.angularVelocity.set(wW.x, wW.y, wW.z);
@@ -5786,7 +5799,11 @@ class Helicopter extends Aircraft {
     this.cargo = null; this.tension = 0; this.winch = 'retracting';
   }
   handleInput(inp) {
-    if (inp.hit('KeyV')) this.camMode = this.camMode === 'chase' ? 'cockpit' : 'chase';
+    // V + ↑/↓ = plné zrýchlenie; samotné V prepne kameru až po pustení
+    const arrows = inp.down('ArrowUp') || inp.down('ArrowDown');
+    if (inp.down('KeyV')) { if (!this.vDown) { this.vDown = true; this.vUsed = false; } if (arrows) this.vUsed = true; }
+    else if (this.vDown) { this.vDown = false; if (!this.vUsed) this.camMode = this.camMode === 'chase' ? 'cockpit' : 'chase'; }
+    this.boost = inp.down('KeyV') && arrows;
     if (inp.hit('KeyX')) this.flareQueue += 4;
     if (this.variant === 'heli') {
       if (inp.hit('KeyT')) this.toggleWinch();

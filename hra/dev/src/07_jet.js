@@ -175,6 +175,8 @@ class Jet extends Aircraft {
     if (dead) CD += 0.15;
     // brzdiace klapky pri brzdení na zemi
     if (c.brake && onGround) CD += 0.09;
+    // brzdenie na zemi (S alebo R): krídlo prestane niesť (kolesá tlačia plnou váhou) a pridá sa aerodynamická brzda
+    if (onGround && pilot && (c.brake || drive < 0)) { CL *= 0.15; CD += 0.3; }
     if (pilot && !onGround && (c.brake || drive < 0)) CD += .058; // aerodynamická brzda
     // sily v súradniciach lietadla
     _jF.set(0, 0, 0);
@@ -262,7 +264,7 @@ class Jet extends Aircraft {
       _v1.set(b.position.x, b.position.y, b.position.z);
       _v2.copy(_v1).addScaledVector(_v3.set(b.velocity.x, b.velocity.y, b.velocity.z), dt * 1.5);
       const hit = physRay(_v1, _v2, MASK_WORLD | CG.VEHICLE, b);
-      if (hit && !(hit.body.userData && hit.body.userData.kind === 'ground' && this.gearPos > 0.95 && Math.abs(b.velocity.y) < 4.5 && _v3.set(0, 1, 0).applyQuaternion(_jq).y > 0.8)) {
+      if (hit && !(hit.body.userData && hit.body.userData.kind === 'ground' && this.gearPos > 0.95 && Math.abs(b.velocity.y) < 9 && _v3.set(0, 1, 0).applyQuaternion(_jq).y > 0.55)) {
         if (!this.destroyed) { this.damage(sp * 10, null, 'neutral'); }
       }
     }
@@ -292,7 +294,7 @@ class Jet extends Aircraft {
       // nose by os trupu započítala do nárazu aj rýchlosť pozdĺž dráhy.
       const vUp = _cpv.dot(hit.normal);
       // tvrdé pristátie
-      if (g.prevComp === 0 && vUp < -4.2 && !this.destroyed) hardHit = Math.max(hardHit, -vUp);
+      if (g.prevComp === 0 && vUp < -7 && !this.destroyed) hardHit = Math.max(hardHit, -vUp); // tolerantnejšie dosadnutie (predtým 4,2 m/s)
       let fs = g.k * comp - g.c * vUp;
       if (comp > 0.75) fs += (comp - 0.75) * g.k * 6;
       if (fs < 0) fs = 0;
@@ -313,7 +315,7 @@ class Jet extends Aircraft {
       // Asistované cúvanie pôsobí iba cez zaťažené hlavné kolesá.
       const reverse = !g.nose && drive < 0 && !c.brake && vf <= .25;
       const braking = !g.nose && (c.brake || !this.driver || drive * vf < -.25);
-      const mu = braking ? clamp(1.85 - .036 * Math.abs(vf), .8, 1.6) : this.pedal && !drive ? .07 : .025; // brzdy kolies (dráha o 40 % kratšia, predtým 0,78)
+      const mu = braking ? clamp(1.85 - .036 * Math.abs(vf), 1.25, 1.6) : this.pedal && !drive ? .07 : .025; // brzdy kolies (dráha o 40 % kratšia, predtým 0,78)
       const fl = reverse ? clamp((-5 - vf) * mShare * 1.8, -.3 * fs, .3 * fs)
                          : clamp(-vf * mShare / dt * .5, -mu * fs, mu * fs);
       let fa = -vl * mShare / dt * 0.5;
@@ -325,7 +327,7 @@ class Jet extends Aircraft {
     }
     // tvrdé pristátie – vyhodnotené až po výpočte síl
     if (hardHit > 0) {
-      this.damage(hardHit > 9 ? 9999 : (hardHit - 4.2) * 70, null, 'neutral');
+      this.damage(hardHit > 14 ? 9999 : (hardHit - 7) * 45, null, 'neutral');
       game.effects.shakeAt(this.renderPos, 0.3);
     }
   }

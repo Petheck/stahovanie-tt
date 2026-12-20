@@ -71,6 +71,15 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
 
 ## Aktuálne rozšírenia
 
+- **Tank, vrtuľníky, pristátie stíhačky (december 2026).** Tank: rozdiel pásov `min(1,45; 9/|v|)` (na mieste 202° za 4 s namiesto 113°,
+  v jazde 71° namiesto 46°), tlmenie otáčania bez A/D (dotočenie 14° → 4°), veža 42°/s. Vrtuľníky: kývanie zo strany na stranu spôsobovalo
+  bočné dorovnávanie len náklonom so zosilnením 0,16 rad/(m/s) – nahradené priamym tlmením bočného a pozdĺžneho posunu (`F.x`, `F.z`),
+  slabým náklonom (0,022, max. 0,12 rad) a obmedzeným natáčaním po smere letu (`wv`); kývanie pri premenlivom kroku ±24° → < 1°.
+  V + ↑/↓ = `boost` (plný sklon až 40°, prídavný ťah 3,5 m/s²), nižší odpor dopredu (maximálka 144/159 km/h, s V 222/231 km/h). Samotné V
+  prepne kameru až po pustení. Stíhačka: tvrdé dosadnutie od 7 m/s (zničenie od 14 m/s), ochrana proti tunelovaniu toleruje klesanie 9 m/s,
+  pri brzdení na zemi `CL × 0,15`, `CD + 0,3`, trenie kolies ≥ 1,25. Test `dev/test/jet-landing.js`: dosadnutie 6 m/s 109/380 HP → bez poškodenia,
+  brzdenie z 250 km/h 439 m → 217 m.
+
 - **Vrtuľníky – nové rozloženie kláves (december 2026).** `fillPlayerCtrl`: pre vrtuľníky W/S → `thrUp/thrDown` (len výška), A/D (aj Q/E) → `c.yaw`,
   ↑/↓ → `c.throttle` (sklon vpred/vzad), ←/→ → `c.roll`, `c.pitch = 0`; na zemi (`radarAlt < 0,3`) A/D → `c.steer` (pojazd), vo vzduchu → `c.yaw`.
   `08_heli.js`: hráčovi ←/→ už nepridáva otáčanie (`turn = 0`). Pozor: C od zavedenia chatu nie je Ctrl – klesanie je S alebo Ctrl.

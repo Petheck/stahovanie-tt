@@ -3,8 +3,8 @@
 //  VRTUĽNÍKY – transportný tandem „BYVOL“ (navijak) a útočný „OSA“
 // =====================================================================
 const HELI_CFG = {
-  heli: { mass: 15000, twr: 1.75, rotorR: 7.6, groundH: 2.05, maxPitch: 32 * DEG, maxRoll: 42 * DEG, yawRate: 1.25, drag: [26, 55, 11], hp: 700, rockets: 38 },
-  attack: { mass: 6200, twr: 1.85, rotorR: 6.6, groundH: 1.55, maxPitch: 36 * DEG, maxRoll: 55 * DEG, yawRate: 1.8, drag: [12, 30, 4.5], hp: 480, rockets: 24 },
+  heli: { mass: 15000, twr: 1.75, rotorR: 7.6, groundH: 2.05, maxPitch: 32 * DEG, maxRoll: 42 * DEG, yawRate: 1.25, drag: [26, 55, 6.5], hp: 700, rockets: 38 },
+  attack: { mass: 6200, twr: 1.85, rotorR: 6.6, groundH: 1.55, maxPitch: 36 * DEG, maxRoll: 55 * DEG, yawRate: 1.8, drag: [12, 30, 2.8], hp: 480, rockets: 24 },
 };
 const WINCH = { max: 22, minLoaded: 4, limit: 2800, speed: 4 };
 const _hq = new THREE.Quaternion(), _hqi = new THREE.Quaternion();
@@ -185,6 +185,12 @@ class Helicopter extends Aircraft {
       const limit = c.brake || goal * vB.z < 0 ? 6 : goal ? 3 : 1.4;
       F.z += cfg.mass * clamp((goal - vB.z) * 2, -limit, limit);
       F.x -= cfg.mass * clamp(vB.x * 5, -6, 6);
+    } else if (pilot && this.radarAlt > .5) {
+      // stabilita: bez ←/→ sa bočný posun tlmí priamo (nie len nakláňaním – to sa rozkývalo), bez ↑/↓ aj pozdĺžny
+      if (!c.roll) F.x -= cfg.mass * clamp(vB.x * 1.4, -9, 9);
+      if (!c.throttle) F.z -= cfg.mass * clamp(vB.z * .45, -4, 4);
+      // V + ↑/↓: plné zrýchlenie (prídavný ťah v smere letu)
+      if (this.boost && c.throttle) F.z -= cfg.mass * 3.5 * Math.sign(c.throttle);
     }
     F.applyQuaternion(_hq);
     b.applyForce(_cF.set(F.x, F.y, F.z));
@@ -194,7 +200,7 @@ class Helicopter extends Aircraft {
     // Pri odlepení od zeme pridávame náklon postupne, aby chvost nezachytil dráhu.
     const clearance = pilot ? clamp((this.radarAlt - .2) / 1.8, 0, 1) : 1;
     // W/S = let dopredu/dozadu (len kým držíš), ↑/↓ = iba stúpanie/klesanie bez náklonu nosa
-    const drive = pilot && !c.brake ? c.throttle * .7 : 0;
+    const drive = pilot && !c.brake ? c.throttle * (this.boost ? 1 : .7) : 0;
     const steer = pilot && !c.brake ? c.steer * .4 : 0;
     const cp = this.engineOn ? clearance * clamp(pilot ? drive : c.pitch + drive, -1, 1) : 0;
     const cr = this.engineOn ? clearance * clamp(c.roll + steer, -1, 1) : 0;
@@ -205,10 +211,11 @@ class Helicopter extends Aircraft {
     // Bez W/S a ←/→ cyklika sama zabrzdí pohyb a vrtuľník visí na mieste (nič sa nedeje, kým nedržíš kláves).
     const hold = pilot && !taxi;
     // samobrzdenie po pustení (až ~22° protináklon); pri práci s lanom a brzde R jemnejšie ako predtým
-    const hk = lifting || c.brake ? .089 : .16, hm = lifting || c.brake ? .24 : .38;
-    const pT = hold && !cp ? clamp(-hk*vB.z,-hm,hm) : -cp * cfg.maxPitch;
-    const rT = hold && !cr ? clamp(-hk*vB.x,-hm,hm) : cr * cfg.maxRoll;
-    const kp = Math.abs(cp) > 0.05 ? 4.4 : 2.4, kr = Math.abs(cr) > 0.05 ? 4.8 : 2.6; // svižnejšia cyklika
+    // dorovnávanie náklonom je mierne (pri silnom zosilnení sa stroj kýval zo strany na stranu), zvyšok brzdí priamy odpor vyššie
+    const hk = lifting || c.brake ? .089 : .1, hm = lifting || c.brake ? .24 : .3, hx = lifting || c.brake ? .089 : .022, hxm = lifting || c.brake ? .24 : .12;
+    const pT = hold && !cp ? clamp(-hk*vB.z,-hm,hm) : -cp * (this.boost ? Math.min(cfg.maxPitch * 1.35, 40 * DEG) : cfg.maxPitch);
+    const rT = hold && !cr ? clamp(-hx*vB.x,-hxm,hxm) : cr * cfg.maxRoll;
+    const kp = Math.abs(cp) > 0.05 ? 4.4 : 3.6, kr = Math.abs(cr) > 0.05 ? 4.8 : 4.0; // svižnejšia cyklika, rýchle ustálenie
     const pitchRateT = kp * (pT - pitch), rollRateT = kr * (rT - roll), yawRateT = -cy * cfg.yawRate;
     const wB = _v5.set(b.angularVelocity.x, b.angularVelocity.y, b.angularVelocity.z).applyQuaternion(_hqi);
     const auth = taxi ? 1 : rpm2 * (this.radarAlt < 0.3 && this.collective < 0.4 ? 0.15 : 1);
@@ -218,7 +225,8 @@ class Helicopter extends Aircraft {
     // stabilita v smere letu pri rýchlosti
     const V = vB.length();
     const beta = V > 5 ? Math.atan2(vB.x, -vB.z) : 0;
-    const wv = V > 15 && -vB.z > 0 ? -0.012 * V * beta : 0;
+    // natáčanie po smere letu: pri veľkej rýchlosti obmedzené, inak stroj rozkýva
+    const wv = V > 15 && -vB.z > 0 ? clamp(-0.006 * V * beta, -.45, .45) : 0;
     wB.y += auth * K * (yawRateT + wv - wB.y) * dt;
     const wW = wB.applyQuaternion(_hq);
     b.angularVelocity.set(wW.x, wW.y, wW.z);
@@ -336,7 +344,11 @@ class Helicopter extends Aircraft {
     this.cargo = null; this.tension = 0; this.winch = 'retracting';
   }
   handleInput(inp) {
-    if (inp.hit('KeyV')) this.camMode = this.camMode === 'chase' ? 'cockpit' : 'chase';
+    // V + ↑/↓ = plné zrýchlenie; samotné V prepne kameru až po pustení
+    const arrows = inp.down('ArrowUp') || inp.down('ArrowDown');
+    if (inp.down('KeyV')) { if (!this.vDown) { this.vDown = true; this.vUsed = false; } if (arrows) this.vUsed = true; }
+    else if (this.vDown) { this.vDown = false; if (!this.vUsed) this.camMode = this.camMode === 'chase' ? 'cockpit' : 'chase'; }
+    this.boost = inp.down('KeyV') && arrows;
     if (inp.hit('KeyX')) this.flareQueue += 4;
     if (this.variant === 'heli') {
       if (inp.hit('KeyT')) this.toggleWinch();
