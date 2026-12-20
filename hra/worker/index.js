@@ -43,6 +43,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url), path = url.pathname;
     if (path === '/room') return env.MESTO.get(env.MESTO.idFromName('mesto')).fetch(request);
+    if (path === '/hraci') return visitorsPage(request, env);
     if (request.method !== 'GET' && request.method !== 'HEAD') return reply(405);
     if (path === '/' || path === '/index.html') {
       const page = await env.ASSETS.fetch(new Request(url.origin + '/'));
@@ -69,6 +70,44 @@ export default {
     return env.ASSETS.fetch(request);
   },
 };
+// ---------------------------------------------------------------- Kniha návštev
+// Kto a kedy bol na serveri: stránka /hraci, chránená heslom zo sekretu ADMIN_KEY
+// (Cloudflare → Workers & Pages → piescany → Settings → Variables and Secrets).
+// Prihlásenie oknom prehliadača: meno ľubovoľné, heslo = ADMIN_KEY. Bez nastaveného hesla je stránka zamknutá.
+const VISIT_DAYS = 30;            // záznamy staršie ako 30 dní sa mažú
+async function visitorsPage(request, env) {
+  const key = String(env.ADMIN_KEY || '');
+  if (!key) return reply(503, 'Kniha návštev je zamknutá: v Cloudflare nastav sekret ADMIN_KEY (heslo).');
+  const auth = request.headers.get('Authorization') || '';
+  let pass = '';
+  if (auth.startsWith('Basic ')) { try { pass = new TextDecoder().decode(Uint8Array.from(atob(auth.slice(6)), (c) => c.charCodeAt(0))).split(':').slice(1).join(':'); } catch {} }
+  if (!(await sameText(pass, key))) return reply(401, 'Treba heslo.', 'text/plain; charset=utf-8', { 'WWW-Authenticate': 'Basic realm="Piescany - hraci", charset="UTF-8"' });
+  return env.MESTO.get(env.MESTO.idFromName('mesto')).fetch(new Request(new URL('/hraci', request.url)));
+}
+// porovnanie hesiel cez odtlačky (rovnako dlhé, bez skratky pri prvom rozdielnom znaku)
+async function sameText(a, b) {
+  const h = async (x) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(x)));
+  const [x, y] = await Promise.all([h(a), h(b)]);
+  let d = 0; for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i];
+  return d === 0;
+}
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const when = (ms) => new Intl.DateTimeFormat('sk-SK', { timeZone: 'Europe/Bratislava', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(ms));
+function howLong(ms) {
+  const m = Math.max(0, Math.round(ms / 60000));
+  return m < 1 ? 'menej ako minúta' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+}
+function visitorsHtml(rows, now) {
+  const online = rows.filter((r) => r.left == null).length;
+  const names = new Set(rows.map((r) => String(r.name).toLowerCase())).size;
+  const body = rows.map((r) => `<tr${r.left == null ? ' class="on"' : ''}><td>${esc(r.name)}</td><td>${when(r.joined)}</td><td>${r.left == null ? 'práve hrá' : when(r.left)}</td><td>${howLong((r.left ?? now) - r.joined)}</td></tr>`).join('');
+  return `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Pieščany – hráči</title>
+<style>body{font:15px/1.4 system-ui,sans-serif;margin:24px;background:#111;color:#eee}h1{font-size:22px;margin:0 0 4px}p{color:#aaa;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;max-width:900px}th,td{text-align:left;padding:7px 10px;border-bottom:1px solid #2a2a2a}th{color:#999;font-weight:600}tr.on td{color:#8fe39a}</style></head>
+<body><h1>Kto bol na serveri</h1><p>Teraz hrá: <b>${online}</b> · rôznych prezývok za ${VISIT_DAYS} dní: <b>${names}</b> · zobrazených návštev: ${rows.length} (najnovšie hore, najviac 1000). Prezývku si každý volí sám.</p>
+<table><thead><tr><th>Prezývka</th><th>Prišiel</th><th>Odišiel</th><th>Ako dlho</th></tr></thead><tbody>${body || '<tr><td colspan="4">Zatiaľ nikto.</td></tr>'}</tbody></table></body></html>`;
+}
+
 function indexOf(hay, needle) {
   outer: for (let i = 0; i + needle.length <= hay.length; i++) { for (let k = 0; k < needle.length; k++) if (hay[i + k] !== needle[k]) continue outer; return i; }
   return -1;
@@ -111,6 +150,8 @@ export class Mesto extends DurableObject {
     super(ctx, env);
     // staršia verzia mala účty s heslami – už sa nepoužívajú, údaje sa zmažú
     ctx.storage.sql.exec('DROP TABLE IF EXISTS players; DROP TABLE IF EXISTS sessions');
+    // kniha návštev: jedna riadka na pripojenie (bez IP adries)
+    ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS visits (id TEXT PRIMARY KEY, name TEXT NOT NULL, joined INTEGER NOT NULL, left INTEGER)');
     this.seats = new Seats();
     // súkromné hlasové hovory: server len pozýva a preposiela signalizáciu medzi členmi hovoru
     const byId = (id) => { for (const [ws, p] of this.live) if (p.id === id) return [ws, p]; return []; };
@@ -119,11 +160,18 @@ export class Mesto extends DurableObject {
     this.timer = null;
     // po prebudení z hibernácie obnov zoznam spojení (stav polohy pošle klient do sekundy znova)
     for (const ws of ctx.getWebSockets()) { const a = ws.deserializeAttachment() || {}; this.live.set(ws, { id: a.id, name: a.name, last: 0, seen: Date.now(), ping: 0, current: null, json: '' }); }
+    // návštevy, ktoré ostali otvorené (server sa reštartoval bez odhlásenia) – uzavri ich teraz
+    const alive = [...this.live.values()].map((p) => p.id);
+    for (const { id } of [...ctx.storage.sql.exec('SELECT id FROM visits WHERE left IS NULL')]) if (!alive.includes(id)) this.visitEnd(id);
     if (this.live.size) this.startTimer();
   }
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === '/room') return this.join(request, url);
+    if (url.pathname === '/hraci') {
+      const rows = [...this.ctx.storage.sql.exec('SELECT name, joined, left FROM visits ORDER BY joined DESC LIMIT 1000')];
+      return reply(200, visitorsHtml(rows, Date.now()), 'text/html; charset=utf-8', { 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' });
+    }
     return reply(404);
   }
   // voľná prezývka: ak ju už niekto online má, pridá sa číslo (Jano, Jano2, …)
@@ -143,6 +191,7 @@ export class Mesto extends DurableObject {
     const id = crypto.randomUUID();
     server.serializeAttachment({ id, name });
     this.live.set(server, { id, name, last: 0, seen: Date.now(), ping: 0, current: null, json: '' });
+    this.visitStart(id, name);
     server.send(JSON.stringify({ id, n: name }));
     this.startTimer();
     return new Response(null, { status: 101, webSocket: client });
@@ -171,9 +220,20 @@ export class Mesto extends DurableObject {
     this.seats.update(p,next,data,recordMotion);
     this.startTimer();
   }
+  visitStart(id, name) {
+    try {
+      const now = Date.now();
+      this.ctx.storage.sql.exec('DELETE FROM visits WHERE joined < ?', now - VISIT_DAYS * 86400000);
+      this.ctx.storage.sql.exec('INSERT OR IGNORE INTO visits (id, name, joined) VALUES (?, ?, ?)', id, name, now);
+    } catch (e) { console.warn('kniha návštev', e); }
+  }
+  visitEnd(id) {
+    try { if (id) this.ctx.storage.sql.exec('UPDATE visits SET left = ? WHERE id = ? AND left IS NULL', Date.now(), id); } catch (e) { console.warn('kniha návštev', e); }
+  }
   drop(ws) {
     const peer=this.live.get(ws);
     this.live.delete(ws);
+    if(peer)this.visitEnd(peer.id);
     if(peer)this.seats.leave(peer,this.live);
     if(peer)this.voice.drop(peer.id);
   }

@@ -78,6 +78,14 @@ Ak ho budeš chcieť, vo Workeri `piescany` → **Settings → Variables and Sec
 - `TURN_USERNAME`, `TURN_CREDENTIAL` – prihlasovacie údaje TURN služby (ako Secret).
 Bez týchto premenných hra používa len bezplatné STUN servery. Rovnaké premenné číta aj Node server.
 
+## Kniha návštev (kto a kedy hral)
+
+Adresa hry + `/hraci` (napr. `https://…/hraci`) ukáže prezývky, čas príchodu, odchodu a dĺžku hry za posledných 30 dní.
+Stránka je zamknutá heslom. Nastavenie raz: vo Workeri `piescany` → **Settings → Variables and Secrets** → **Add** →
+typ **Secret**, názov `ADMIN_KEY`, hodnota = tvoje heslo → uložiť (Deploy). Pri otvorení stránky prehliadač vypýta
+meno a heslo: meno ľubovoľné, heslo = `ADMIN_KEY`. Bez tohto sekretu sa stránka neotvorí nikomu.
+IP adresy sa neukladajú; prezývku si volí každý sám.
+
 ## Lokálne skúšanie
 
 ```bash

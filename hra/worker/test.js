@@ -14,7 +14,7 @@ const once = (ws, ev) => new Promise((res) => ws.once(ev, (...a) => res(a)));
 
 async function start(t) {
   const child = spawn(join(import.meta.dirname, 'node_modules', '.bin', 'wrangler'), ['dev', '--config', '../../wrangler.jsonc', '--ip', '127.0.0.1', '--port', String(PORT),
-    '--persist-to', mkdtempSync(join(tmpdir(), 'mesto-')), '--show-interactive-dev-session=false'],
+    '--persist-to', mkdtempSync(join(tmpdir(), 'mesto-')), '--var', 'ADMIN_KEY:tajne-heslo', '--show-interactive-dev-session=false'],
     { cwd: import.meta.dirname, detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
   t.after(() => { try { process.kill(-child.pid, 'SIGTERM'); } catch {} });
   let log = '';
@@ -132,6 +132,20 @@ test('Cloudflare: stránka, súbory, bez účtov, prezývky a dvaja hráči', { 
   assert.equal(events.find(m=>m.impact)?.impact.blast,true);
   a.close(); await once(a, 'close');
   await next((p) => p.length === 0);
+
+  // kniha návštev: bez hesla a so zlým heslom zamknutá, so správnym ukáže, kto kedy prišiel a odišiel
+  const book = (pass) => fetch(origin + '/hraci', pass == null ? {} : { headers: { Authorization: 'Basic ' + Buffer.from('admin:' + pass).toString('base64') } });
+  const locked = await book();
+  assert.equal(locked.status, 401); assert.match(locked.headers.get('www-authenticate') || '', /Basic/);
+  assert.equal((await book('zle')).status, 401);
+  const visits = await book('tajne-heslo');
+  assert.equal(visits.status, 200);
+  const page = await visits.text();
+  assert.match(page, /Kto bol na serveri/);
+  assert.match(page, /<td>šaňob2<\/td><td>[^<]+<\/td><td>práve hrá<\/td>/); // b je ešte pripojený
+  assert.match(page, /<td>Šaňob<\/td><td>[^<]+<\/td><td>\d/); // a odišiel – má čas odchodu
+  assert.match(page, /<td>Seat0<\/td>/);
+  assert.doesNotMatch(page, /<b>\u200b|Šaňo<b>/); // prezývky sú očistené a escapované
 
   // Jeden klient pauzuje a odpovedá, druhý prestal úplne komunikovať.
   let replies = 0;

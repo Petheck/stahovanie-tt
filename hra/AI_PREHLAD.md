@@ -201,6 +201,7 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
   (bez účtov a hesiel, obsadená prezývka dostane číslo)
   (100 spojení, každý dostáva najviac 60 najbližších hráčov do 900 m). Kontroly stavu hráča sú zhodné s `hra/server/server.js`.
   Testy: `cd hra/worker && npm test`, celá hra `hra/dev/test/cloudflare-play.js`. Postup nasadenia a limity: `hra/NASADENIE.md`.
+  - **Kniha návštev `/hraci`**: `Mesto` zapisuje do SQLite tabuľky `visits` (id, prezývka, príchod, odchod; bez IP) každé pripojenie, záznamy staršie ako 30 dní maže. Stránka `/hraci` je za heslom (HTTP Basic, meno ľubovoľné, heslo = sekret `ADMIN_KEY` v Cloudflare); bez sekretu je zamknutá (503). Len Cloudflare verzia, Node server ju nemá.
 - **Žilinská cesta podľa Street View (december 2026)** – `098zz_v01zilinska.js`: tabuľka `ZIL.fix` (farby, krytiny, opravené výšky a druhy
   budov, ktoré zábery vyvracajú, napr. 8425 a 3679), tabule podnikov v atlase `ZIL_SIGNS` (svietia), prístrešky Billa a Emaila, pylóny Lidl,
   Billa a Aquacentrum, múr a brána cintorína, pamätník s krížom. Ploty z mapových dát dostávajú typ podľa záberov cez `v01FenceType`
