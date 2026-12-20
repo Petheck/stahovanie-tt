@@ -38,7 +38,7 @@ async function exerciseControls() {
     place(false); step(25);
     if (!jet && !tank) check(v.radarAlt<.03, 'výškomer na dráhe');
     // vrtuľník na zemi: ↑/↓ pojazd, A/D otáčanie
-    const FW=heli?'ArrowUp':'KeyW', BK=heli?'ArrowDown':'KeyS', UP=heli?'KeyW':'ArrowDown', DN=heli?'KeyS':'ArrowUp';
+    const FW=heli?'ArrowUp':'KeyW', BK=heli?'ArrowDown':'KeyS', UP=heli?'ShiftLeft':'ArrowDown', DN=heli?'ControlLeft':'ArrowUp';
     step(60,FW); stats.forward=b.velocity.x;
     step(30,FW,'KeyD'); stats.right=attitude().yaw;
     step(130,BK); stats.reverse=b.velocity.x;
@@ -48,6 +48,7 @@ async function exerciseControls() {
     if (!tank) {
       place(true); step(23,FW,'KeyD'); stats.gentle=attitude();
       place(true); step(23,FW,'KeyD','ArrowRight',UP); stats.sharp=attitude(); stats.sharpVs=b.velocity.y; // stíhačka ↓, vrtuľník W = hore
+      if (heli) { place(true); step(3,'ArrowUp','KeyW'); check(v.boost && !v.ctrl.thrUp,'W + ↑ = zrýchlenie bez stúpania'); place(true); step(23,FW,'KeyD','ArrowRight',UP); }
       check(heli ? v.ctrl.throttle===1 && v.ctrl.yaw===1 && v.ctrl.roll===1 && v.ctrl.thrUp : v.ctrl.throttle===1 && v.ctrl.steer===1 && v.ctrl.roll===1 && Math.abs(v.ctrl.pitch)===1,'súčasné vstupy');
       check((heli || stats.gentle.roll>0 && stats.gentle.roll<80) && stats.gentle.yaw>0,'zatáčanie A/D'); // vrtuľník A/D len otáča // A/D nakláňa svižne (stíhačka až 70°)
       check(jet ? stats.sharp.yaw>stats.gentle.yaw : stats.sharp.roll>stats.gentle.roll+5 && stats.sharpVs>.2,'ostrý náklon a stúpanie'); // pri plnom náklone stúpa pomalšie (ťah ide do strany)
