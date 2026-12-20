@@ -55,3 +55,18 @@ test('Okamžitý presun po štarte sa nezapočíta',()=>{
   assert.equal(room.racers.size,0);
   assert.equal(entries[0][2].at(-1).end,'Neplatný prejazd medzi bránami');
 });
+
+test('Póza je ohraničená a neprepisuje fyziku ani stav sedadla',()=>{
+  const room=new StreetRoom(),peer={id:'a',sportReady:true};
+  const parse=(anim,w='rifle',extra={})=>{
+    const s={w,p:[0,1,0],...extra};
+    room.update({},peer,s,{anim},[]);
+    return s.anim;
+  };
+  assert.deepEqual(parse([3,-5,4,3,200]),[3,-5,4,3,200]);
+  assert.deepEqual(parse([-99,77,82,255,1400]),[-12,12,60,7,1000]);
+  assert.deepEqual(parse([1,0,0,0,88],'fist'),[1,0,0,0,0]);
+  for(const a of [null,{},[],[0,0,null,0,0],[1,2,NaN,0,0],[1,2,3,4,5,6]])
+    assert.equal(parse(a),undefined);
+  assert.equal(parse([1,0,0,1,0],'rifle',{v:{t:'car'}}),undefined);
+});

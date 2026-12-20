@@ -74,10 +74,11 @@ test('Účty, postup, izolácia hosťa a dvaja hráči', {timeout:14000},async t
   assert.equal(players[0].presence.v.r,'sedan');
   assert.equal(players[0].presence.v.m,0);
   await new Promise(resolve=>setTimeout(resolve,65));
-  a.send(JSON.stringify({n:'Adam',look:99,p:[4,5,6],w:'knife',punch:.6}));
+  a.send(JSON.stringify({n:'Adam',look:99,p:[4,5,6],w:'knife',punch:.6,anim:[1,-3,5,1,0]}));
   do{players=JSON.parse((await once(b,'message'))[0]).players;}while(players[0]?.presence.p[0]!==4);
   assert.equal(players[0].presence.look,0);
   assert.equal(players[0].presence.punch,.6); // bodnutie nožom vidia aj ostatní
+  assert.deepEqual(players[0].presence.anim,[1,-3,5,1,0]);
   for (const [i,type] of ['jet','attack','heli','heli'].entries()){
     await new Promise(resolve=>setTimeout(resolve,65));
     const q=[0,0,0,1],p=[10+i,20,3];

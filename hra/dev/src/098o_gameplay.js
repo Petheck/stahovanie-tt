@@ -183,7 +183,7 @@ Game.prototype.fpsTick = function (dt) {
   for(const k in V.items)V.items[k].visible=fp&&k===key;
   if(this.muzzleT>0){this.muzzleT-=dt;if(this.muzzleT<=0)this.muzzleL.intensity=0;}
   if(fp){
-    const sp=Math.hypot(p.body.velocity.x,p.body.velocity.z);
+    const sp=p.grounded?Math.hypot(p.body.velocity.x,p.body.velocity.z):0;
     V.bob+=dt*sp*1.7;V.kick=Math.max(0,V.kick-dt*7);
     V.swing=Math.max(0,V.swing-dt/w.interval);V.switchT=Math.max(0,V.switchT-dt*6);
     if(V.contact===w&&V.swing<=.52){
@@ -193,7 +193,13 @@ Game.prototype.fpsTick = function (dt) {
     V.sway.x=smooth(V.sway.x,clamp(-inp.dx*.0009,-.04,.04),8,dt);
     V.sway.y=smooth(V.sway.y,clamp(inp.dy*.0009,-.04,.04),8,dt);
     HANDS.animate(this,V,key,dt,sp);
+    // Tlmenie pri skoku a dopade patrí iba rukám, neotáča kameru ani strelu.
+    const flight=V.flight??=newMotion();
+    movePose(flight,dt,0,0,p.body.velocity.y,!p.grounded);
+    V.root.position.y-=(.024*flight.air+.042*flight.land)*(1-V.aim);
+    V.root.rotation.x-=(.06*flight.air+.10*flight.land)*(1-V.aim);
   }
+  if(!fp)V.flight=null;
   V.lastKey = key;
   // opitosť – pomaly vyprcháva
   this.drunk = Math.max(0, this.drunk - dt * 0.012);

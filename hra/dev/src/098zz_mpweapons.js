@@ -11,7 +11,10 @@
     if (props[key] === undefined) {
       let o = null;
       try {
-        if (key === 'pistol' || key === 'rifle') o = HANDS.firearm(key === 'rifle').gun;
+        if (key === 'pistol' || key === 'rifle') {
+          const parts=HANDS.firearm(key==='rifle');
+          parts.mag.name='magazine';parts.slide.name='slide';o=parts.gun;
+        }
         else if (key === 'knife') { o = new THREE.Group(); const k = ITEMS.knife({ step: 1.13 }); k.rotation.set(0, -Math.PI / 2, 0); k.position.z = -0.06; o.add(k); }
         else if (key === 'torch') { o = new THREE.Group(); const t = ITEMS.torch(); t.rotation.set(-Math.PI / 2, 0, 0); o.add(t); }
         else if (key === 'vodka') { o = new THREE.Group(); const b = ITEMS.vodka(); b.position.y = -0.13; o.add(b); }
@@ -45,6 +48,37 @@
     // obojručný úchop pištole s natiahnutými rukami
     pistol: { r: new V3(0.05, 1.37, -0.48), l: new V3(0.025, 1.35, -0.46) }
   };
+  const handR=new V3(),handL=new V3(),gripQ=new THREE.Quaternion();
+  const gripAngles=new THREE.Euler(),waist=new V3(0,.99,0);
+  function firearmPose(r,skin,b,aim,dt){
+    const m=r.motion,rifle=r.weapon==='rifle',u=m.action;
+    const tilt=poseStep(u,0,.22)-poseStep(u,.73,1);
+    const reachMag=poseStep(u,.06,.19)-poseStep(u,.78,.94);
+    const release=poseStep(u,.15,.37)-poseStep(u,.56,.76);
+    const lift=poseStep(u,.28,.46)-poseStep(u,.52,.73);
+    // Po výstrele od pása nechaj hlaveň krátko v smere streľby.
+    m.ready=Math.max(0,(m.ready||0)-dt/.38);
+    const kick=r.kick,low=(1-m.aim)*.20*(1-poseStep(m.ready,0,.7))+.68*(m.draw||0)+.16*m.air;
+    r.pitch=smooth(r.pitch||0,r.aimPitch||0,16,dt);
+    const torso=clamp(r.pitch*.7+b[10].rotation.x,-.94,.83);
+    b[10].rotation.x=torso;
+    b[9].rotation.x=clamp(r.pitch-torso,-.53,.44);
+    // Obe ruky sledujú rovnakú zbraň vrátane kopnutia a dráhy zásobníka.
+    handR.copy(aim.r);
+    handR.y+=.083*m.aim-.18*low-.1*tilt;
+    handR.z+=kick*.05+tilt*.08;
+    gripQ.setFromEuler(gripAngles.set(r.pitch-torso-low+kick*.14+tilt*.22,.20*tilt,-.49*tilt));
+    const mag=r.magazine.position;
+    mag.set(-.056*lift,-.21*release,.05*lift);
+    r.slide.position.z=.029*kick;
+    handL.subVectors(aim.l,aim.r);
+    _p.set(-.02,rifle?-.072:-.052,rifle?-.123:.008).add(mag);
+    handL.lerp(_p,reachMag).applyQuaternion(gripQ).add(handR);
+    reach(b,7,8,1,handR,POLE_R);
+    reach(b,3,4,-1,handL,POLE_L);
+    r.held.position.copy(handR).sub(waist).applyQuaternion(b[10].quaternion).add(waist).add(skin.position);
+    r.held.quaternion.copy(b[10].quaternion).multiply(gripQ);
+  }
   const _update = RemotePlayer.prototype.update;
   RemotePlayer.prototype.update = function (dt) {
     _update.call(this, dt);
@@ -54,11 +88,10 @@
       m.root.rotation.x=1.48*Math.min(1,(this.fallen-game.time)/.45);
       m.root.position.y+=.23;
     }
-    // chôdza nastavuje predlaktiu len os X – po mierení vráť ostatné osi, inak by ruka ostala vykrútená
-    if (skin && !AIM[this.weapon]) { const b = skin.skeleton.bones; for (const i of [4, 8]) { b[i].rotation.y = 0; b[i].rotation.z = 0; } }
+    const free=!this.veh&&!this.dead&&!this.transfer&&!falling&&this.cycle==null&&!(this.motionInput?.[3]&4);
     // bodnutie nožom: nápräh, výpad dopredu a späť (rovnaké časovanie ako úder päsťou)
     let stab = 0;
-    if (skin && this.weapon === 'knife' && !this.dead && !this.veh && this.strike > 0) {
+    if (free && skin && this.weapon === 'knife' && this.strike > 0) {
       const b = skin.skeleton.bones, { wind, hit, twist } = HANDS.beat(1 - this.strike);
       _t.copy(STAB.rest).lerp(STAB.wind, wind).addScaledVector(_d.subVectors(STAB.hit, STAB.rest), hit);
       reach(b, 7, 8, 1, _t, POLE_STAB);
@@ -66,13 +99,18 @@
       stab = hit;
       this.strike = Math.max(0, this.strike - dt / 0.56);
     }
-    const key = this.weapon, show = !falling && this.cycle==null && !!skin && m.root.visible && !this.dead && !this.veh && ['pistol', 'rifle', 'knife', 'torch', 'vodka'].includes(key);
+    const key = this.weapon, show = free && !!skin && m.root.visible && ['pistol', 'rifle', 'knife', 'torch', 'vodka'].includes(key);
     if (this.heldKey !== (show ? key : null)) {
       if (this.held) { m.root.remove(this.held); this.held = null; }
+      this.magazine=this.slide=null;
       this.heldKey = show ? key : null;
-      if (show) { this.held = prop(key); if (this.held) m.root.add(this.held); }
+      if (show) { this.held = prop(key); if (this.held) {
+        m.root.add(this.held);
+        this.magazine=this.held.getObjectByName('magazine');
+        this.slide=this.held.getObjectByName('slide');
+      } }
     }
-    if(skin)skin.skeleton.bones[9].rotation.x=0;
+
     if (!show || !this.held) return;
     if(key==='torch'){
       if(!this.lens){
@@ -86,24 +124,26 @@
     this.kick = Math.max(0, (this.kick || 0) - dt * 9);
     const aim = AIM[key];
     if (aim) {
-      reach(b, 7, 8, 1, aim.r, POLE_R);
-      reach(b, 3, 4, -1, aim.l, POLE_L);
-      // zbraň v pravej dlani, hlaveň dopredu; pri výstrele krátky ráz dozadu a nahor
-      this.held.position.copy(aim.r); this.held.position.y += skin.position.y; this.held.position.z += this.kick * 0.05;
-      // Sklon hrudníka aj predmetu okolo toho istého bodu na páse.
-      const pitch=this.pitch=smooth(this.pitch||0,this.aimPitch||0,16,dt);
-      b[10].rotation.x=pitch;
-      this.held.position.y-=.99+skin.position.y;
-      this.held.position.applyAxisAngle(_m.set(1,0,0),pitch);
-      this.held.position.y+=.99+skin.position.y;
-      this.held.rotation.set(pitch+this.kick*.14,0,0);
+      firearmPose(this,skin,b,aim,dt);
     } else {
+      const t=this.motion.action*1.9;
+      const drink=key==='vodka'?poseStep(t,.15,.73)-poseStep(t,1.25,1.85):0;
+      if(drink>0){
+        b[9].rotation.x+=.28*drink;
+        _t.set(.22,1.03,-.24).lerp(_p.set(.025,1.62,-.235),drink);
+        reach(b,7,8,1,_t,POLE_R);
+      }else if(key==='torch'){
+        _t.set(.22,1.26,-.46);
+        reach(b,7,8,1,_t,POLE_R);
+        b[10].rotation.x=this.aimPitch*.65;
+        b[9].rotation.x=this.aimPitch*.35;
+      }
       // predmet v pravej dlani podľa aktuálnej polohy predlaktia
       m.root.updateMatrixWorld(true);
       _t.set(F0.x * FORE, F0.y * FORE, F0.z * FORE).applyMatrix4(b[8].matrixWorld);
       m.root.worldToLocal(_t);
       this.held.position.copy(_t);
-      this.held.rotation.set(key === 'vodka' ? 0 : -0.25 * (1 - stab), 0, 0);
+      this.held.rotation.set(key==='vodka'?1.65*drink:key==='torch'?this.aimPitch:-.25*(1-stab), 0, 0);
     }
   };
   const _dispose = RemotePlayer.prototype.dispose;
@@ -128,6 +168,7 @@ function mpShotFx(g, origin, dir, w, shooter) {
   let at = null;
   if (shooter) {
     shooter.kick = 1;
+    if(shooter.motion)shooter.motion.ready=1;
     if (shooter.held && shooter.heldKey === w) {
       shooter.model.root.updateMatrixWorld(true);
       at = _mpAt.copy(MP_MUZZLE[w]).applyMatrix4(shooter.held.matrixWorld);

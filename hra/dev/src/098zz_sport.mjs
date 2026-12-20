@@ -98,6 +98,14 @@ export class StreetRoom {
       s.tilt=Number.isFinite(data.tilt)?Math.max(0,Math.min(1.45,data.tilt)):0;
     }
     s.pi=Number.isFinite(data.pi)?Math.max(-1.4,Math.min(1.1,data.pi)):0;
+    // Len pre vizuálnu pózu. O pohybe, zásahu ani sedadle tieto dáta nerozhodujú.
+    const a=data.anim;
+    if(!s.v && !s.dd && s.cycle==null && Array.isArray(a) && a.length===5 && a.every(Number.isFinite)){
+      const limit=(v,n)=>Math.max(-n,Math.min(n,v));
+      const flags=(a[3]|0)&7;
+      s.anim=[limit(a[0],12),limit(a[1],12),limit(a[2],60),flags,
+        ['rifle','pistol','vodka'].includes(s.w)?Math.max(0,Math.min(1000,a[4]|0)):0];
+    }
     if(s.w==='torch')s.light=!!data.light;
     if(s.v?.t==='car'&&Number.isInteger(data.drift))s.drift=Math.min(999999,Math.max(0,data.drift));
     const r=this.racers.get(peer.id);

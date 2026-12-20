@@ -10,7 +10,7 @@ function cityConnect(g,status){
     const ids=new Set();
     const transport={async presence(s){
       if(socket.readyState!==1||socket.bufferedAmount>=16384)return;
-      const data=JSON.stringify({n:s.n,look:s.look,w:s.w,punch:s.punch,p:s.p,y:s.y,s:s.s,dd:s.dd,hp:s.hp,v:s.v,o:s.o,pi:s.pi,light:s.light,tilt:s.tilt,drift:s.drift});
+      const data=JSON.stringify({n:s.n,look:s.look,w:s.w,punch:s.punch,p:s.p,y:s.y,s:s.s,dd:s.dd,hp:s.hp,v:s.v,o:s.o,pi:s.pi,light:s.light,tilt:s.tilt,drift:s.drift,anim:s.anim});
       const now=performance.now();
       if(last===data&&repeated&&now-sent<1000)return;
       socket.send(data);
@@ -132,6 +132,7 @@ Game.prototype.mpSend = function (dt) {
   const st = { n: MP.nick, look:selectedLook, punch:['fist','knife'].includes(p.weapon.key)?this.vm2.side*this.vm2.swing:0, o: MP.seed, p: [R(this.world.absX(src.x)), R(src.y), R(this.world.absZ(src.z))], y: R(v ? Math.atan2(-v.forward(_v1).x, -v.forward(_v1).z) : this.cameraRig.yaw), pi: R(this.cameraRig.pitch),
     s: R(v ? v.speed : Math.hypot(p.body.velocity.x, p.body.velocity.z)), w: p.weapon.key, hp: Math.round(p.health), dd: p.dead ? 1 : 0, k: MP.kills, d: MP.deaths, kb: MP.kb, hit: MP.hits.slice(-10), sh: MP.shot };
   if(gRideActive(this)){st.y=R(this.rides.yaw);st.tilt=R(this.rides.angle);st.w='fist';st.punch=0;}
+  else if(!v && !p.dead)st.anim=bodyPacket(p,this.itemAnim);
   if(st.w==='torch')st.light=this.flashOn;
   if(v?.type==='car')st.drift=this.rides?.points||0;
   if (v) { const q = v.renderQuat; st.v = { t: v.type, r: v.variant || '', m:v.spec?.id, c: v.paintIdx || 0, q: [R(q.x), R(q.y), R(q.z), R(q.w)] }; } else st.v = null;
@@ -313,6 +314,7 @@ class RemotePlayer {
     const punch=Number.isFinite(pr.punch)?clamp(pr.punch,-1,1):0;
     // Rovnaká opakovaná sieťová snímka nesmie spustiť úder druhýkrát.
     if(punch!==this.lastPunch){this.strike=Math.abs(punch);this.strikeSide=Math.sign(punch);this.lastPunch=punch;}
+    receiveMotion(this,pr);
     this.cycle=pr.cycle;this.tilt=pr.tilt||0;this.aimPitch=pr.pi||0;this.light=pr.light;this.drift=pr.drift||0;
     const nick = MP_SAFE(pr.n) || 'Hráč'; if (nick !== this.nick) { this.nick = nick; this.drawLabel(); }
     this.target.set(+pr.p[0] || 0, +pr.p[1] || 0, +pr.p[2] || 0); this.tyaw = +pr.y || 0; this.speed = +pr.s || 0; this.weapon = pr.w; this.hp = +pr.hp || 0; this.k = +pr.k || 0;
@@ -350,23 +352,17 @@ class RemotePlayer {
     const inVeh = !!this.veh;
     if(this.passenger||this.veh?.key&&game.player.inVehicle?.seated&&this.veh.key===carKey(game.player.inVehicle)){
       m.root.visible=false;this.label.visible=false;
+      vehiclePose(this,dt);
       if(this.vehicle)this.vehicle.visible=false;
       return;
     }
     m.root.visible = !inVeh;
     if (!inVeh) {
-      m.root.position.set(lx, this.pos.y - 0.95, lz); m.root.rotation.set(this.dead ? -Math.PI / 2 : 0, this.yaw, 0);
-      if (this.dead) m.root.position.y = this.pos.y - 0.75;
-      this.phase += dt * this.speed * 2.1; const amp = clamp(this.speed / 4, 0, 1), s = Math.sin(this.phase);
-      stridePose(m.skin,this.phase,this.dead?0:this.speed);
-      if(!this.dead&&this.weapon==='fist'&&this.strike>0){
-        strikePose(m.skin,this.strikeSide,1-this.strike);
-        this.strike=Math.max(0,this.strike-dt/.42);
-      }
-      m.legL.rotation.x = s * 0.6 * amp; m.legR.rotation.x = -s * 0.6 * amp;
-      const armed = this.weapon === 'pistol' || this.weapon === 'rifle';
-      if (armed) { m.armR.rotation.set(-1.35, 0, 0.1); m.armL.rotation.set(-1.25, 0, -0.45); } else { m.armL.rotation.set(-s * 0.5 * amp, 0, 0); m.armR.rotation.set(s * 0.5 * amp, 0, 0); }
+      m.root.position.set(lx,this.pos.y-.9,lz);
+      m.root.rotation.set(0,this.yaw,0,'YXZ');
+      remotePose(this,dt);
     }
+    vehiclePose(this,dt);
     // vozidlo – len vizuálna kópia
     if (inVeh && this.veh.t === 'car') {
       if (!this.vehicle || this.vehicleKey !== this.veh.r + this.veh.c + ':' + this.veh.m) { this.disposeVehicle(); this.vehicle = mpProxyCar(this.veh.r === 'sedan' ? 'sedan' : 'jeep', this.veh.c | 0, this.veh.m); this.vehicleKey = this.veh.r + this.veh.c + ':' + this.veh.m; }
@@ -542,6 +538,7 @@ Game.prototype.mpTick = function (dt) {
   if (p.dead && !MP.deadPrev) { MP.deaths++; if (!MP.kb) MP.kb = null; MP.sendT = 0; } // smrť pošli ostatným hneď
   if (!p.dead && MP.deadPrev) MP.kb = null;
   MP.deadPrev = p.dead;
+  resetFootBudget();
   for (const [, r] of MP.peers) r.update(dt);
   this.rides?.tick(dt);
   this.mpSend(dt);

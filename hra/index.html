@@ -4098,7 +4098,9 @@ class Weapon {
     }
   }
   reload() {
-    if (this.reloading > 0 || this.ammo >= this.mag || this.reserve <= 0) return;
+    // Nekonečné náboje udržiavajú zásobník plný. R stále prehrá výmenu
+    // zásobníka, pri plnom zásobníku update() odoberie z rezervy nulu.
+    if (this.reloading > 0 || !this.reloadTime || this.reserve <= 0) return;
     this.reloading = this.reloadTime; game.audio.ui(400, 0.05, 'square', 0.06);
   }
 }
@@ -16605,7 +16607,7 @@ Game.prototype.fpsTick = function (dt) {
   for(const k in V.items)V.items[k].visible=fp&&k===key;
   if(this.muzzleT>0){this.muzzleT-=dt;if(this.muzzleT<=0)this.muzzleL.intensity=0;}
   if(fp){
-    const sp=Math.hypot(p.body.velocity.x,p.body.velocity.z);
+    const sp=p.grounded?Math.hypot(p.body.velocity.x,p.body.velocity.z):0;
     V.bob+=dt*sp*1.7;V.kick=Math.max(0,V.kick-dt*7);
     V.swing=Math.max(0,V.swing-dt/w.interval);V.switchT=Math.max(0,V.switchT-dt*6);
     if(V.contact===w&&V.swing<=.52){
@@ -16615,7 +16617,13 @@ Game.prototype.fpsTick = function (dt) {
     V.sway.x=smooth(V.sway.x,clamp(-inp.dx*.0009,-.04,.04),8,dt);
     V.sway.y=smooth(V.sway.y,clamp(inp.dy*.0009,-.04,.04),8,dt);
     HANDS.animate(this,V,key,dt,sp);
+    // Tlmenie pri skoku a dopade patrí iba rukám, neotáča kameru ani strelu.
+    const flight=V.flight??=newMotion();
+    movePose(flight,dt,0,0,p.body.velocity.y,!p.grounded);
+    V.root.position.y-=(.024*flight.air+.042*flight.land)*(1-V.aim);
+    V.root.rotation.x-=(.06*flight.air+.10*flight.land)*(1-V.aim);
   }
+  if(!fp)V.flight=null;
   V.lastKey = key;
   // opitosť – pomaly vyprcháva
   this.drunk = Math.max(0, this.drunk - dt * 0.012);
@@ -17783,7 +17791,7 @@ function cityConnect(g,status){
     const ids=new Set();
     const transport={async presence(s){
       if(socket.readyState!==1||socket.bufferedAmount>=16384)return;
-      const data=JSON.stringify({n:s.n,look:s.look,w:s.w,punch:s.punch,p:s.p,y:s.y,s:s.s,dd:s.dd,hp:s.hp,v:s.v,o:s.o,pi:s.pi,light:s.light,tilt:s.tilt,drift:s.drift});
+      const data=JSON.stringify({n:s.n,look:s.look,w:s.w,punch:s.punch,p:s.p,y:s.y,s:s.s,dd:s.dd,hp:s.hp,v:s.v,o:s.o,pi:s.pi,light:s.light,tilt:s.tilt,drift:s.drift,anim:s.anim});
       const now=performance.now();
       if(last===data&&repeated&&now-sent<1000)return;
       socket.send(data);
@@ -17905,6 +17913,7 @@ Game.prototype.mpSend = function (dt) {
   const st = { n: MP.nick, look:selectedLook, punch:['fist','knife'].includes(p.weapon.key)?this.vm2.side*this.vm2.swing:0, o: MP.seed, p: [R(this.world.absX(src.x)), R(src.y), R(this.world.absZ(src.z))], y: R(v ? Math.atan2(-v.forward(_v1).x, -v.forward(_v1).z) : this.cameraRig.yaw), pi: R(this.cameraRig.pitch),
     s: R(v ? v.speed : Math.hypot(p.body.velocity.x, p.body.velocity.z)), w: p.weapon.key, hp: Math.round(p.health), dd: p.dead ? 1 : 0, k: MP.kills, d: MP.deaths, kb: MP.kb, hit: MP.hits.slice(-10), sh: MP.shot };
   if(gRideActive(this)){st.y=R(this.rides.yaw);st.tilt=R(this.rides.angle);st.w='fist';st.punch=0;}
+  else if(!v && !p.dead)st.anim=bodyPacket(p,this.itemAnim);
   if(st.w==='torch')st.light=this.flashOn;
   if(v?.type==='car')st.drift=this.rides?.points||0;
   if (v) { const q = v.renderQuat; st.v = { t: v.type, r: v.variant || '', m:v.spec?.id, c: v.paintIdx || 0, q: [R(q.x), R(q.y), R(q.z), R(q.w)] }; } else st.v = null;
@@ -18086,6 +18095,7 @@ class RemotePlayer {
     const punch=Number.isFinite(pr.punch)?clamp(pr.punch,-1,1):0;
     // Rovnaká opakovaná sieťová snímka nesmie spustiť úder druhýkrát.
     if(punch!==this.lastPunch){this.strike=Math.abs(punch);this.strikeSide=Math.sign(punch);this.lastPunch=punch;}
+    receiveMotion(this,pr);
     this.cycle=pr.cycle;this.tilt=pr.tilt||0;this.aimPitch=pr.pi||0;this.light=pr.light;this.drift=pr.drift||0;
     const nick = MP_SAFE(pr.n) || 'Hráč'; if (nick !== this.nick) { this.nick = nick; this.drawLabel(); }
     this.target.set(+pr.p[0] || 0, +pr.p[1] || 0, +pr.p[2] || 0); this.tyaw = +pr.y || 0; this.speed = +pr.s || 0; this.weapon = pr.w; this.hp = +pr.hp || 0; this.k = +pr.k || 0;
@@ -18123,23 +18133,17 @@ class RemotePlayer {
     const inVeh = !!this.veh;
     if(this.passenger||this.veh?.key&&game.player.inVehicle?.seated&&this.veh.key===carKey(game.player.inVehicle)){
       m.root.visible=false;this.label.visible=false;
+      vehiclePose(this,dt);
       if(this.vehicle)this.vehicle.visible=false;
       return;
     }
     m.root.visible = !inVeh;
     if (!inVeh) {
-      m.root.position.set(lx, this.pos.y - 0.95, lz); m.root.rotation.set(this.dead ? -Math.PI / 2 : 0, this.yaw, 0);
-      if (this.dead) m.root.position.y = this.pos.y - 0.75;
-      this.phase += dt * this.speed * 2.1; const amp = clamp(this.speed / 4, 0, 1), s = Math.sin(this.phase);
-      stridePose(m.skin,this.phase,this.dead?0:this.speed);
-      if(!this.dead&&this.weapon==='fist'&&this.strike>0){
-        strikePose(m.skin,this.strikeSide,1-this.strike);
-        this.strike=Math.max(0,this.strike-dt/.42);
-      }
-      m.legL.rotation.x = s * 0.6 * amp; m.legR.rotation.x = -s * 0.6 * amp;
-      const armed = this.weapon === 'pistol' || this.weapon === 'rifle';
-      if (armed) { m.armR.rotation.set(-1.35, 0, 0.1); m.armL.rotation.set(-1.25, 0, -0.45); } else { m.armL.rotation.set(-s * 0.5 * amp, 0, 0); m.armR.rotation.set(s * 0.5 * amp, 0, 0); }
+      m.root.position.set(lx,this.pos.y-.9,lz);
+      m.root.rotation.set(0,this.yaw,0,'YXZ');
+      remotePose(this,dt);
     }
+    vehiclePose(this,dt);
     // vozidlo – len vizuálna kópia
     if (inVeh && this.veh.t === 'car') {
       if (!this.vehicle || this.vehicleKey !== this.veh.r + this.veh.c + ':' + this.veh.m) { this.disposeVehicle(); this.vehicle = mpProxyCar(this.veh.r === 'sedan' ? 'sedan' : 'jeep', this.veh.c | 0, this.veh.m); this.vehicleKey = this.veh.r + this.veh.c + ':' + this.veh.m; }
@@ -18315,6 +18319,7 @@ Game.prototype.mpTick = function (dt) {
   if (p.dead && !MP.deadPrev) { MP.deaths++; if (!MP.kb) MP.kb = null; MP.sendT = 0; } // smrť pošli ostatným hneď
   if (!p.dead && MP.deadPrev) MP.kb = null;
   MP.deadPrev = p.dead;
+  resetFootBudget();
   for (const [, r] of MP.peers) r.update(dt);
   this.rides?.tick(dt);
   this.mpSend(dt);
@@ -23039,15 +23044,15 @@ function legGeometry(asset){
 function stridePose(mesh,phase,speed){
   const b=mesh.skeleton.bones,walk=Math.min(1,speed/2.5),run=THREE.MathUtils.smoothstep(speed,4.5,7.6);
   b[10].rotation.set(0,0,0);b[0].rotation.set(0,0,0);
-  mesh.position.y=-.026*walk*Math.abs(Math.cos(phase));
+  mesh.position.set(0,-.026*walk*Math.abs(Math.cos(phase)),0);
   for(const [i,s] of [[1,-1],[5,1]]){
     const swing=s*Math.sin(phase),lift=Math.max(0,s*Math.cos(phase));
-    b[i].rotation.x=walk*(swing*(.49+.32*run)+lift*.22);
+    b[i].rotation.set(walk*(swing*(.49+.32*run)+lift*.22),0,0);
     b[i+1].rotation.x=-walk*(.08+lift*(.54+.68*run));
     b[i+2].rotation.set(-swing*walk*(.41+.36*run)-.08,0,-s*.44);
-    b[i+3].rotation.x=.17+walk*(.18+.86*run);
+    b[i+3].rotation.set(.17+walk*(.18+.86*run),0,0);
   }
-  b[9].rotation.y=.06*Math.sin(phase*.5);
+  b[9].rotation.set(0,.06*Math.sin(phase*.5),0);
 }
 function dress(m,id){
   if(m.skin?.userData.look===id)return;
@@ -23107,18 +23112,20 @@ function mountPeople(){
 // Pri prázdnych rukách je krok spoločný pre pohľad na ruky aj pre chodidlá vo svete.
 function freeStep(g,V,p,dt,active){
   if(V.feet)V.feet.visible=active;
-  if(!active)return;
+  if(!active){V.motion=null;return;}
+  V.motion??=newMotion();
   if(!V.feet || V.look!==selectedLook){
     if(V.feet){V.legs.skeleton.dispose();g.scene.remove(V.feet);}
     V.look=selectedLook;V.feet=new THREE.Group();V.legs=humanMesh(selectedLook,true);
     V.feet.add(V.legs);g.scene.add(V.feet);V.step=V.pace=0;
   }
-  const speed=p.grounded?Math.hypot(p.body.velocity.x,p.body.velocity.z):0;
-  V.pace=smooth(V.pace,speed,10,dt);
-  V.step+=dt*Math.min(15,V.pace*2.35);
+  const yaw=g.cameraRig.yaw,v=p.body.velocity,cs=Math.cos(yaw),sn=Math.sin(yaw);
+  const m=V.motion;
+  movePose(m,dt,-v.x*sn-v.z*cs,v.x*cs-v.z*sn,v.y,!p.grounded);
+  V.pace=m.pace*(1-m.air);V.step=m.phase;
   V.feet.position.copy(p.renderPos);V.feet.position.y-=.9;
-  V.feet.rotation.y=g.cameraRig.yaw;
-  stridePose(V.legs,V.step,V.pace);
+  V.feet.rotation.y=yaw;
+  gait(V.legs,m,V.feet,dt);
 }
 
 // Rovnaká fáza úderu ako na kamere hráča. Váha ide z bokov do ramena.
@@ -23134,6 +23141,254 @@ function strikePose(mesh,side,t){
   b[side>0?1:5].rotation.x+=.23*twist;
   b[side>0?6:2].rotation.x-=.19*guard;
   mesh.position.y-=.036*guard;
+}
+
+// Jedna vzorka pohybu v existujúcej správe o hráčovi. Kostra je lokálna.
+// Svetové vx, vz, vy, príznaky (let, mierenie, padák), fáza predmetu v promile.
+function bodyPacket(p,item){
+  const v=p.body.velocity,w=p.weapon, q=n=>Math.round(n*20)/20;
+  const action=w.reloading>0 ? 1-w.reloading/w.reloadTime :
+    w.key==='vodka'&&item?.kind==='vodka'?item.t/item.dur:0;
+  return [q(v.x),q(v.z),p.grounded?0:q(v.y),(!p.grounded?1:0)|(p.aiming?2:0)|(p.chuteOpen?4:0),Math.round(1000*action)];
+}
+function newMotion(){
+  return {phase:0,pace:0,forward:1,right:0,air:0,land:0,vy:0,wasAir:false,
+    hurt:0,aim:0,action:0,stepTime:0,heights:[0,0],targets:[0,0],clock:0};
+}
+function receiveMotion(r,pr){
+  const a=pr.anim;
+  r.motionInput=Array.isArray(a)&&a.length===5&&a.every(Number.isFinite)?a:null;
+  const seated=!!pr.v;
+  if(r.first||!!pr.dd!==r.dead||pr.cycle!=r.cycle||seated!==!!r.veh||
+      Math.hypot(pr.p[0]-r.target.x,pr.p[1]-r.target.y,pr.p[2]-r.target.z)>8){
+    r.motion=null;r.transfer=null;
+    // Nastupovanie je iba vizuálne, nesmie zdržať vodiča ani presúvať fyziku.
+    if(!r.first&&!pr.dd&&!r.dead&&seated!==!!r.veh&&(pr.v||r.veh).t==='car'&&
+        Math.hypot(pr.p[0]-r.target.x,pr.p[2]-r.target.z)<5){
+      r.transfer={enter:seated,from:r.pos.clone(),yaw:r.yaw,t:0};
+    }
+  }
+  if(pr.w!==r.weapon&&r.motion){r.motion.action=0;r.motion.draw=1;}
+  if(r.motion&&pr.hp>0&&pr.hp<r.hp)r.motion.hurt=1;
+  if(!pr.dd)r.collapse=null;
+  r.motion??=newMotion();
+}
+const poseStep=THREE.MathUtils.smoothstep;
+function movePose(m,dt,forward,right,vy,air){
+  const speed=Math.min(8,Math.hypot(forward,right));
+  if(speed>.12){
+    const blend=m.pace<.1?1:1-Math.exp(-14*dt);
+    const len=Math.hypot(forward,right);
+    m.forward=lerp(m.forward,forward/len,blend);
+    m.right=lerp(m.right,right/len,blend);
+  }
+  if(m.wasAir&&!air)m.land=clamp(-m.vy/6,.25,1);
+  m.wasAir=air;
+  m.air=smooth(m.air,air?1:0,air?19:25,dt);
+  m.land=smooth(m.land,0,9,dt);
+  m.vy=smooth(m.vy,vy,18,dt);
+  m.pace=smooth(m.pace,speed,14,dt);
+  m.clock+=dt;
+  // Fázu vo vzduchu zastavíme. Pri dopade pokračuje rovnaká noha.
+  if(!air)m.phase=(m.phase+dt*Math.min(15,3.8*m.pace**.72))%(2*Math.PI);
+}
+let footBudget=0;
+const footTop=new THREE.Vector3(),footBottom=new THREE.Vector3();
+function resetFootBudget(){footBudget=4;}
+// Raycast iba v blízkosti, medzi meraniami vyhladzujeme výšku obrubníka.
+// Pri úkroku nohy iba priblížime k sebe, nesmú sa prekrížiť.
+function sideStride(s,stride,right){
+  return s*Math.max(-.038,s*stride*right*.78);
+}
+function footHeights(m,root,dt,length){
+  m.stepTime-=dt;
+  const near=root&&root.position.distanceToSquared(game.camera.position)<22*22&&m.air<.2;
+  if(!near)m.targets.fill(0);
+  else if(m.stepTime<=0&&footBudget>=2){
+    footBudget-=2;m.stepTime=.09;
+    for(let i=0;i<2;i++){
+      const side=i?1:-1;
+      const offset=side*Math.cos(m.phase)*length;
+      footTop.set(side*.108+sideStride(side,offset,m.right),.34,-offset*m.forward).applyQuaternion(root.quaternion).add(root.position);
+      footBottom.copy(footTop);footBottom.y-=.68;
+      const hit=physRay(footTop,footBottom,CG.GROUND|CG.STATIC);
+      m.targets[i]=hit?clamp(hit.point.y-root.position.y,-.18,.18):0;
+    }
+  }
+  for(let i=0;i<2;i++)m.heights[i]=smooth(m.heights[i],m.targets[i],20,dt);
+}
+// Dvojčlánková noha. Počas opory chodidlo postupuje oproti pohybu tela.
+// Zdvíhanie kolena a mierny predklon sa plynule menia s rýchlosťou.
+function gait(mesh,m,root,dt){
+  const b=mesh.skeleton.bones;
+  const w=poseStep(m.pace,0,2.4),run=poseStep(m.pace,3.4,7.6);
+  const air=m.air,walk=w*(1-air),rise=poseStep(m.vy,-4,4);
+  const breath=Math.sin(m.clock*2.35)*(1-w)*(1-air);
+  const length=walk*(.33+.14*run);
+  footHeights(m,root,dt,length);
+  const sink=.015+.16*m.land+walk*(.045+.036*run)*Math.cos(m.phase)**2;
+  mesh.position.set(0,Math.min(...m.heights)-sink+.004*breath,0);
+  b[0].position.set(0,0,0);b[0].rotation.set(0,0,0);
+  b[10].rotation.set(-.014*breath-.17*run*walk-.24*m.land-.1*air,0,
+    .034*walk*Math.cos(m.phase)-.09*m.right*walk);
+  b[9].rotation.set(.08*run*walk+.12*m.land,0,0);
+  for(let j=0;j<2;j++){
+    const i=j?5:1,s=j?1:-1,swing=s*Math.cos(m.phase);
+    const lift=Math.max(0,-s*Math.sin(m.phase));
+    const stride=length*swing;
+    const lateral=sideStride(s,stride,m.right),front=stride*m.forward;
+    const down=.875+mesh.position.y-m.heights[j]-(.14+.15*run)*walk*lift;
+    const reach=Math.hypot(lateral,down);
+    const bend=Math.acos(clamp((reach*reach+front*front-.445**2-.43**2)/(2*.445*.43),-1,1));
+    const thigh=Math.atan2(front,reach)+Math.atan2(.43*Math.sin(bend),.445+.43*Math.cos(bend));
+    const kneeAir=j?.55+.46*rise:.24+.47*rise;
+    b[i].rotation.set(lerp(thigh,j?.46+.58*rise:.12+.20*rise,air),0,
+      lerp(Math.atan2(lateral,down),s*.13,air),'ZXY');
+    b[i+1].rotation.set(-lerp(bend,kneeAir+.22,air),0,0);
+    b[i+2].rotation.set(-.08-swing*walk*m.forward*(.45+.32*run)+air*(.17-s*.48*rise),0,
+      -s*(.45-air*(.46+.33*(1-rise))+walk*.06));
+    b[i+3].rotation.set(.18+walk*(.2+.88*run)+.22*air,0,0);
+  }
+}
+function remotePose(r,dt){
+  const {root,skin}=r.model,m=r.motion,a=r.motionInput;
+  const chute=!r.dead&&r.cycle==null&&!!(a?.[3]&4);
+  if(chute&&!r.canopy){
+    r.canopy=game.player.model.chute.clone();
+    root.add(r.canopy);
+  }
+  if(r.canopy)r.canopy.visible=chute;
+  if(r.dead){collapsePose(r,dt);return;}
+  if(r.cycle!=null){stridePose(skin,0,0);return;}
+  const flags=a?.[3]||0, yaw=r.yaw,cs=Math.cos(yaw),sn=Math.sin(yaw);
+  movePose(m,dt,a?-a[0]*sn-a[1]*cs:r.speed,a?a[0]*cs-a[1]*sn:0,a?.[2]||0,!!(flags&1));
+  m.aim=smooth(m.aim,(flags&2)&&!a[4]?1:0,16,dt);
+  m.action=smooth(m.action,(a?.[4]||0)/1000,24,dt);
+  if(!a?.[4])m.action=0;
+  m.draw=Math.max(0,(m.draw||0)-dt/.32);
+  gait(skin,m,root,dt);
+  const b=skin.skeleton.bones;
+  const look=clamp(Math.atan2(Math.sin(r.tyaw-yaw),Math.cos(r.tyaw-yaw)),-.62,.62);
+  b[9].rotation.y=look;
+  b[9].rotation.x+=r.aimPitch*.65;
+  if(m.hurt>0){
+    m.hurt=Math.max(0,m.hurt-dt/.32);
+    const recoil=Math.sin(Math.PI*m.hurt)*m.hurt;
+    b[10].rotation.x+=.22*recoil;
+    b[10].rotation.z-=.16*recoil;
+    b[9].rotation.x+=.16*recoil;
+  }
+  if(chute){
+    for(const i of [3,7])b[i].rotation.set(2.85,0,i===3?.48:-.48);
+  }else if(r.weapon==='fist'&&r.strike>0){
+    strikePose(skin,r.strikeSide,1-r.strike);
+    r.strike=Math.max(0,r.strike-dt/.42);
+  }
+}
+// Prechod medzi miestom hráča a sedadlom. Vodič aj spolujazdci používajú
+// rovnaké časovanie. Pri teleporte alebo prvom zobrazení auta sa nespustí.
+function vehiclePose(r,dt){
+  const a=r.transfer;if(!a)return;
+  if(r.canopy)r.canopy.visible=false;
+  a.t+=dt;
+  const t=poseStep(a.t,0,.46),fold=a.enter?t:1-t;
+  const {skin,root}=r.model,b=skin.skeleton.bones;
+  const end=r.target;
+  root.visible=fold<.93;
+  root.position.set(game.world.localX(lerp(a.from.x,end.x,t)),lerp(a.from.y,end.y,t)-.90-.22*fold,
+    game.world.localZ(lerp(a.from.z,end.z,t)));
+  root.rotation.set(0,a.yaw+t*Math.atan2(Math.sin(r.tyaw-a.yaw),Math.cos(r.tyaw-a.yaw)),0,'YXZ');
+  stridePose(skin,0,0);
+  const step=Math.sin(t*Math.PI);
+  b[10].rotation.x=-.58*step-.28*fold;
+  b[9].rotation.x=.20*step;
+  b[1].rotation.x=1.35*fold+.56*step;b[2].rotation.x=-1.24*fold-.82*step;
+  b[5].rotation.x=1.31*fold;b[6].rotation.x=-1.24*fold;
+  b[7].rotation.x=step*1.14;b[8].rotation.x=.4*step;
+  if(t===1){r.transfer=null;root.visible=!a.enter;}
+}
+
+// Vizuálny ragdoll po smrti. Body kostry v súradniciach postavy, podlaha
+// vo výške jej pôvodných chodidiel. Nevkladá telesá do fyziky hráčov.
+class BodyFall {
+  constructor(skin){
+    const bones=skin.skeleton.bones;
+    skin.updateWorldMatrix(true,true);
+    const local=skin.parent.matrixWorld.clone().invert();
+    const point=(i,x=0,y=0,z=0)=>new THREE.Vector3(x,y,z).applyMatrix4(bones[i].matrixWorld).applyMatrix4(local);
+    this.points=[point(0,0,.946),point(9,0,.15)];
+    this.edges=[];
+    for(const i of [1,5]){
+      const n=this.points.length,s=i===1?-1:1;
+      this.points.push(point(i),point(i+1),point(i+1,0,-.43),point(i+2),point(i+3),point(i+3,s*.169,-.318));
+      for(const [a,b] of [[0,n],[0,n+3],[n,n+3],[n+3,1],[n,n+1],[n+1,n+2],[n+3,n+4],[n+4,n+5]])
+        this.link(a,b);
+    }
+    for(const [a,b] of [[0,1],[2,8],[5,11],[2,11],[5,8]])this.link(a,b);
+    this.previous=this.points.map((p,i)=>{
+      const prev=p.clone();
+      prev.z-=(p.y-.65)*.031;
+      prev.x-=(i<8?-.003:.003);
+      return prev;
+    });
+    this.elapsed=0;this.time=0;
+    this.x=new THREE.Vector3();this.y=new THREE.Vector3();this.z=new THREE.Vector3();
+    this.basis=new THREE.Matrix4();this.inv=new THREE.Quaternion();
+  }
+  link(a,b){
+    const p=this.points[a],q=this.points[b];
+    this.edges.push({p,q,length:p.distanceTo(q)});
+  }
+  step(){
+    const d=this.z;
+    for(let i=0;i<this.points.length;i++){
+      const p=this.points[i],old=this.previous[i];
+      d.subVectors(p,old).multiplyScalar(.989);
+      old.copy(p);p.add(d);p.y-=9.82/3600;
+    }
+    for(let pass=0;pass<6;pass++){
+      for(const {p,q,length} of this.edges){
+        d.subVectors(q,p);
+        d.multiplyScalar(.5*(1-length/Math.max(.00001,d.length())));
+        p.add(d);q.sub(d);
+      }
+      for(let i=0;i<this.points.length;i++){
+        const p=this.points[i],old=this.previous[i];
+        const floor=i<2?.14:(i-2)%6===3?.115:.078;
+        if(p.y<floor){
+          p.y=floor;
+          old.x=lerp(old.x,p.x,.25);old.z=lerp(old.z,p.z,.25);
+          old.y=floor;
+        }
+      }
+    }
+  }
+  update(skin,dt){
+    if(this.elapsed>=1.8)return;
+    this.elapsed+=dt;this.time+=Math.min(.1,dt);
+    while(this.time>=1/60){this.time-=1/60;this.step();}
+    const p=this.points,b=skin.skeleton.bones;
+    const {x,y,z,inv}=this;
+    x.subVectors(p[11],p[5]).normalize();
+    y.subVectors(p[1],p[0]).normalize();z.crossVectors(x,y).normalize();x.crossVectors(y,z);
+    skin.position.copy(p[0]).addScaledVector(y,-.946);
+    b[0].quaternion.setFromRotationMatrix(this.basis.makeBasis(x,y,z));
+    b[10].rotation.set(0,0,0);b[9].rotation.set(-.12,.18,0);
+    for(let i=1;i<=8;i++){
+      const arm=(i-1)%4>=2,side=i<=4?-1:1;
+      const a=2+(side>0?6:0)+(arm?3:0)+(i%2===0?1:0);
+      x.set(0,-1,0);
+      if(arm)x.set(side*(i%2?.158:.469),i%2?-.252:-.883,0).normalize();
+      inv.copy(b[0].quaternion);
+      if(i%2===0)inv.multiply(b[i-1].quaternion);
+      y.subVectors(p[a+1],p[a]).normalize().applyQuaternion(inv.invert());
+      b[i].quaternion.setFromUnitVectors(x,y);
+    }
+  }
+}
+function collapsePose(r,dt){
+  r.collapse??=new BodyFall(r.model.skin);
+  r.collapse.update(r.model.skin,dt);
 }
 
 // Vonkajšia a vnútorná hrana chodníka v súradniciach námestia.
@@ -30009,7 +30264,10 @@ function respawnSpot(g, ax, az) {
     if (props[key] === undefined) {
       let o = null;
       try {
-        if (key === 'pistol' || key === 'rifle') o = HANDS.firearm(key === 'rifle').gun;
+        if (key === 'pistol' || key === 'rifle') {
+          const parts=HANDS.firearm(key==='rifle');
+          parts.mag.name='magazine';parts.slide.name='slide';o=parts.gun;
+        }
         else if (key === 'knife') { o = new THREE.Group(); const k = ITEMS.knife({ step: 1.13 }); k.rotation.set(0, -Math.PI / 2, 0); k.position.z = -0.06; o.add(k); }
         else if (key === 'torch') { o = new THREE.Group(); const t = ITEMS.torch(); t.rotation.set(-Math.PI / 2, 0, 0); o.add(t); }
         else if (key === 'vodka') { o = new THREE.Group(); const b = ITEMS.vodka(); b.position.y = -0.13; o.add(b); }
@@ -30043,6 +30301,37 @@ function respawnSpot(g, ax, az) {
     // obojručný úchop pištole s natiahnutými rukami
     pistol: { r: new V3(0.05, 1.37, -0.48), l: new V3(0.025, 1.35, -0.46) }
   };
+  const handR=new V3(),handL=new V3(),gripQ=new THREE.Quaternion();
+  const gripAngles=new THREE.Euler(),waist=new V3(0,.99,0);
+  function firearmPose(r,skin,b,aim,dt){
+    const m=r.motion,rifle=r.weapon==='rifle',u=m.action;
+    const tilt=poseStep(u,0,.22)-poseStep(u,.73,1);
+    const reachMag=poseStep(u,.06,.19)-poseStep(u,.78,.94);
+    const release=poseStep(u,.15,.37)-poseStep(u,.56,.76);
+    const lift=poseStep(u,.28,.46)-poseStep(u,.52,.73);
+    // Po výstrele od pása nechaj hlaveň krátko v smere streľby.
+    m.ready=Math.max(0,(m.ready||0)-dt/.38);
+    const kick=r.kick,low=(1-m.aim)*.20*(1-poseStep(m.ready,0,.7))+.68*(m.draw||0)+.16*m.air;
+    r.pitch=smooth(r.pitch||0,r.aimPitch||0,16,dt);
+    const torso=clamp(r.pitch*.7+b[10].rotation.x,-.94,.83);
+    b[10].rotation.x=torso;
+    b[9].rotation.x=clamp(r.pitch-torso,-.53,.44);
+    // Obe ruky sledujú rovnakú zbraň vrátane kopnutia a dráhy zásobníka.
+    handR.copy(aim.r);
+    handR.y+=.083*m.aim-.18*low-.1*tilt;
+    handR.z+=kick*.05+tilt*.08;
+    gripQ.setFromEuler(gripAngles.set(r.pitch-torso-low+kick*.14+tilt*.22,.20*tilt,-.49*tilt));
+    const mag=r.magazine.position;
+    mag.set(-.056*lift,-.21*release,.05*lift);
+    r.slide.position.z=.029*kick;
+    handL.subVectors(aim.l,aim.r);
+    _p.set(-.02,rifle?-.072:-.052,rifle?-.123:.008).add(mag);
+    handL.lerp(_p,reachMag).applyQuaternion(gripQ).add(handR);
+    reach(b,7,8,1,handR,POLE_R);
+    reach(b,3,4,-1,handL,POLE_L);
+    r.held.position.copy(handR).sub(waist).applyQuaternion(b[10].quaternion).add(waist).add(skin.position);
+    r.held.quaternion.copy(b[10].quaternion).multiply(gripQ);
+  }
   const _update = RemotePlayer.prototype.update;
   RemotePlayer.prototype.update = function (dt) {
     _update.call(this, dt);
@@ -30052,11 +30341,10 @@ function respawnSpot(g, ax, az) {
       m.root.rotation.x=1.48*Math.min(1,(this.fallen-game.time)/.45);
       m.root.position.y+=.23;
     }
-    // chôdza nastavuje predlaktiu len os X – po mierení vráť ostatné osi, inak by ruka ostala vykrútená
-    if (skin && !AIM[this.weapon]) { const b = skin.skeleton.bones; for (const i of [4, 8]) { b[i].rotation.y = 0; b[i].rotation.z = 0; } }
+    const free=!this.veh&&!this.dead&&!this.transfer&&!falling&&this.cycle==null&&!(this.motionInput?.[3]&4);
     // bodnutie nožom: nápräh, výpad dopredu a späť (rovnaké časovanie ako úder päsťou)
     let stab = 0;
-    if (skin && this.weapon === 'knife' && !this.dead && !this.veh && this.strike > 0) {
+    if (free && skin && this.weapon === 'knife' && this.strike > 0) {
       const b = skin.skeleton.bones, { wind, hit, twist } = HANDS.beat(1 - this.strike);
       _t.copy(STAB.rest).lerp(STAB.wind, wind).addScaledVector(_d.subVectors(STAB.hit, STAB.rest), hit);
       reach(b, 7, 8, 1, _t, POLE_STAB);
@@ -30064,13 +30352,18 @@ function respawnSpot(g, ax, az) {
       stab = hit;
       this.strike = Math.max(0, this.strike - dt / 0.56);
     }
-    const key = this.weapon, show = !falling && this.cycle==null && !!skin && m.root.visible && !this.dead && !this.veh && ['pistol', 'rifle', 'knife', 'torch', 'vodka'].includes(key);
+    const key = this.weapon, show = free && !!skin && m.root.visible && ['pistol', 'rifle', 'knife', 'torch', 'vodka'].includes(key);
     if (this.heldKey !== (show ? key : null)) {
       if (this.held) { m.root.remove(this.held); this.held = null; }
+      this.magazine=this.slide=null;
       this.heldKey = show ? key : null;
-      if (show) { this.held = prop(key); if (this.held) m.root.add(this.held); }
+      if (show) { this.held = prop(key); if (this.held) {
+        m.root.add(this.held);
+        this.magazine=this.held.getObjectByName('magazine');
+        this.slide=this.held.getObjectByName('slide');
+      } }
     }
-    if(skin)skin.skeleton.bones[9].rotation.x=0;
+
     if (!show || !this.held) return;
     if(key==='torch'){
       if(!this.lens){
@@ -30084,24 +30377,26 @@ function respawnSpot(g, ax, az) {
     this.kick = Math.max(0, (this.kick || 0) - dt * 9);
     const aim = AIM[key];
     if (aim) {
-      reach(b, 7, 8, 1, aim.r, POLE_R);
-      reach(b, 3, 4, -1, aim.l, POLE_L);
-      // zbraň v pravej dlani, hlaveň dopredu; pri výstrele krátky ráz dozadu a nahor
-      this.held.position.copy(aim.r); this.held.position.y += skin.position.y; this.held.position.z += this.kick * 0.05;
-      // Sklon hrudníka aj predmetu okolo toho istého bodu na páse.
-      const pitch=this.pitch=smooth(this.pitch||0,this.aimPitch||0,16,dt);
-      b[10].rotation.x=pitch;
-      this.held.position.y-=.99+skin.position.y;
-      this.held.position.applyAxisAngle(_m.set(1,0,0),pitch);
-      this.held.position.y+=.99+skin.position.y;
-      this.held.rotation.set(pitch+this.kick*.14,0,0);
+      firearmPose(this,skin,b,aim,dt);
     } else {
+      const t=this.motion.action*1.9;
+      const drink=key==='vodka'?poseStep(t,.15,.73)-poseStep(t,1.25,1.85):0;
+      if(drink>0){
+        b[9].rotation.x+=.28*drink;
+        _t.set(.22,1.03,-.24).lerp(_p.set(.025,1.62,-.235),drink);
+        reach(b,7,8,1,_t,POLE_R);
+      }else if(key==='torch'){
+        _t.set(.22,1.26,-.46);
+        reach(b,7,8,1,_t,POLE_R);
+        b[10].rotation.x=this.aimPitch*.65;
+        b[9].rotation.x=this.aimPitch*.35;
+      }
       // predmet v pravej dlani podľa aktuálnej polohy predlaktia
       m.root.updateMatrixWorld(true);
       _t.set(F0.x * FORE, F0.y * FORE, F0.z * FORE).applyMatrix4(b[8].matrixWorld);
       m.root.worldToLocal(_t);
       this.held.position.copy(_t);
-      this.held.rotation.set(key === 'vodka' ? 0 : -0.25 * (1 - stab), 0, 0);
+      this.held.rotation.set(key==='vodka'?1.65*drink:key==='torch'?this.aimPitch:-.25*(1-stab), 0, 0);
     }
   };
   const _dispose = RemotePlayer.prototype.dispose;
@@ -30126,6 +30421,7 @@ function mpShotFx(g, origin, dir, w, shooter) {
   let at = null;
   if (shooter) {
     shooter.kick = 1;
+    if(shooter.motion)shooter.motion.ready=1;
     if (shooter.held && shooter.heldKey === w) {
       shooter.model.root.updateMatrixWorld(true);
       at = _mpAt.copy(MP_MUZZLE[w]).applyMatrix4(shooter.held.matrixWorld);
@@ -30237,6 +30533,14 @@ class StreetRoom {
       s.tilt=Number.isFinite(data.tilt)?Math.max(0,Math.min(1.45,data.tilt)):0;
     }
     s.pi=Number.isFinite(data.pi)?Math.max(-1.4,Math.min(1.1,data.pi)):0;
+    // Len pre vizuálnu pózu. O pohybe, zásahu ani sedadle tieto dáta nerozhodujú.
+    const a=data.anim;
+    if(!s.v && !s.dd && s.cycle==null && Array.isArray(a) && a.length===5 && a.every(Number.isFinite)){
+      const limit=(v,n)=>Math.max(-n,Math.min(n,v));
+      const flags=(a[3]|0)&7;
+      s.anim=[limit(a[0],12),limit(a[1],12),limit(a[2],60),flags,
+        ['rifle','pistol','vodka'].includes(s.w)?Math.max(0,Math.min(1000,a[4]|0)):0];
+    }
     if(s.w==='torch')s.light=!!data.light;
     if(s.v?.t==='car'&&Number.isInteger(data.drift))s.drift=Math.min(999999,Math.max(0,data.drift));
     const r=this.racers.get(peer.id);

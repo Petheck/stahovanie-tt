@@ -79,15 +79,15 @@ function legGeometry(asset){
 function stridePose(mesh,phase,speed){
   const b=mesh.skeleton.bones,walk=Math.min(1,speed/2.5),run=THREE.MathUtils.smoothstep(speed,4.5,7.6);
   b[10].rotation.set(0,0,0);b[0].rotation.set(0,0,0);
-  mesh.position.y=-.026*walk*Math.abs(Math.cos(phase));
+  mesh.position.set(0,-.026*walk*Math.abs(Math.cos(phase)),0);
   for(const [i,s] of [[1,-1],[5,1]]){
     const swing=s*Math.sin(phase),lift=Math.max(0,s*Math.cos(phase));
-    b[i].rotation.x=walk*(swing*(.49+.32*run)+lift*.22);
+    b[i].rotation.set(walk*(swing*(.49+.32*run)+lift*.22),0,0);
     b[i+1].rotation.x=-walk*(.08+lift*(.54+.68*run));
     b[i+2].rotation.set(-swing*walk*(.41+.36*run)-.08,0,-s*.44);
-    b[i+3].rotation.x=.17+walk*(.18+.86*run);
+    b[i+3].rotation.set(.17+walk*(.18+.86*run),0,0);
   }
-  b[9].rotation.y=.06*Math.sin(phase*.5);
+  b[9].rotation.set(0,.06*Math.sin(phase*.5),0);
 }
 function dress(m,id){
   if(m.skin?.userData.look===id)return;
@@ -147,18 +147,20 @@ function mountPeople(){
 // Pri prázdnych rukách je krok spoločný pre pohľad na ruky aj pre chodidlá vo svete.
 function freeStep(g,V,p,dt,active){
   if(V.feet)V.feet.visible=active;
-  if(!active)return;
+  if(!active){V.motion=null;return;}
+  V.motion??=newMotion();
   if(!V.feet || V.look!==selectedLook){
     if(V.feet){V.legs.skeleton.dispose();g.scene.remove(V.feet);}
     V.look=selectedLook;V.feet=new THREE.Group();V.legs=humanMesh(selectedLook,true);
     V.feet.add(V.legs);g.scene.add(V.feet);V.step=V.pace=0;
   }
-  const speed=p.grounded?Math.hypot(p.body.velocity.x,p.body.velocity.z):0;
-  V.pace=smooth(V.pace,speed,10,dt);
-  V.step+=dt*Math.min(15,V.pace*2.35);
+  const yaw=g.cameraRig.yaw,v=p.body.velocity,cs=Math.cos(yaw),sn=Math.sin(yaw);
+  const m=V.motion;
+  movePose(m,dt,-v.x*sn-v.z*cs,v.x*cs-v.z*sn,v.y,!p.grounded);
+  V.pace=m.pace*(1-m.air);V.step=m.phase;
   V.feet.position.copy(p.renderPos);V.feet.position.y-=.9;
-  V.feet.rotation.y=g.cameraRig.yaw;
-  stridePose(V.legs,V.step,V.pace);
+  V.feet.rotation.y=yaw;
+  gait(V.legs,m,V.feet,dt);
 }
 
 // Rovnaká fáza úderu ako na kamere hráča. Váha ide z bokov do ramena.

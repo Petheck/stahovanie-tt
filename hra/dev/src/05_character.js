@@ -277,7 +277,9 @@ class Weapon {
     }
   }
   reload() {
-    if (this.reloading > 0 || this.ammo >= this.mag || this.reserve <= 0) return;
+    // Nekonečné náboje udržiavajú zásobník plný. R stále prehrá výmenu
+    // zásobníka, pri plnom zásobníku update() odoberie z rezervy nulu.
+    if (this.reloading > 0 || !this.reloadTime || this.reserve <= 0) return;
     this.reloading = this.reloadTime; game.audio.ui(400, 0.05, 'square', 0.06);
   }
 }

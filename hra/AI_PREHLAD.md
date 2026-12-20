@@ -6,6 +6,13 @@
 
 [Optimalizácia fyziky a vykresľovania](dev/OPTIMALIZACIA.md) · [Merania](dev/MERANIA.md)
 
+## Animácie hráčov
+
+- `098zz_people.js` vytvára kostru s 11 kosťami. `098zz_motion.js` počíta pohyb podľa rýchlosti v súradniciach hráča, smeru pohľadu a kontaktu so zemou. Vo vzduchu sa krok zastaví, pri dopade sa kolená pokrčia podľa rýchlosti pádu. Do 22 m od kamery sa kontroluje povrch pod chodidlami, spolu najviac štyrmi lúčmi za snímku.
+- `098zz_mpweapons.js` vedie ruky vzdialenej postavy k úchopu a zásobníku. R spúšťa prebíjanie aj pri plnom zásobníku. Pohľad prvej osoby používa samostatné ruky, pri prázdnych rukách vidno aj vlastné nohy.
+- Voliteľné pole `anim` v správach o hráčovi prenáša `[vx, vz, vy, príznaky, priebeh]`. Bity 1, 2 a 4 označujú pohyb vo vzduchu, mierenie a otvorený padák. Priebeh prebíjania alebo pitia je v promile. Server overuje hodnoty v `098zz_sport.mjs`. Aktualizuj klienta aj server. Bez poľa sa použije jednoduchý pohyb podľa rýchlosti.
+- V `hra/dev` spusti `node test/body-motion.js` a `node test/hands.js`. [Prehľad póz](dev/merania/animacie-tela.jpg) vznikol cez `SHOTS=/tmp node test/body-motion.js` zo skutočného modelu s testovacími sieťovými správami.
+
 ## Režim bez NPC
 
 V `dev/src/01_core.js` je `CITY_AI = false`. Na obnovenie simulácie nastav true a spusti `bash dev/build.sh` z priečinka hra.
@@ -478,7 +485,7 @@ a `node --check`.
 1. **Budovy** sú procedurálne kvádre s generovaným vzorom okien; strechy často jednotne sivé, fasády
    z diaľky pôsobia rovnako. Chýbajú výrazné pamiatky v detaile (Kolonádový most, Thermia Palace,
    Napoleonské kúpele, kostoly) – modelované len typovo.
-2. **Postavy** sú z jednoduchých tvarov bez kostrovej animácie; chodci majú jednoduché AI (chodia po čiare, utekajú).
+2. **Postavy** majú zjednodušenú kostru bez samostatných členkov. Pád po smrti používa lokálnu rovinu podlahy a nerieši nárazy do okolitej geometrie.
 3. **Autá**: sedan a kombi v 20 farbách + džíp, autobus, tank; doprava bez radenia do pruhov
    a bez reálnych semaforov na väčšine križovatiek; iba pri zapnutej simulácii.
 4. **Obsah**: tri krátke zákazky, obchod, garáž a ukladanie. Chýba dlhšia príbehová kampaň.
@@ -495,8 +502,7 @@ a `node --check`.
    strešné krytiny (škridla/plech/lepenka) s normálovými mapami, balkóny a vchody detailnejšie,
    LOD pre vzdialené budovy; ručne modelované dominanty (Kolonádový most so zastrešením, Thermia,
    Napoleonské kúpele, kostol sv. Štefana) podľa fotografií (vlastné modely!).
-2. **Postavy s kostrou**: CC0 glTF postavy (napr. Quaternius „Ultimate Animated Characters“) s animáciami
-   chôdze/behu/streľby, ragdoll pri smrti.
+2. **Postavy** môžu získať samostatné kosti pre chodidlá a presnejšie kontakty s povrchom na svahu.
 3. **Vozidlá**: viac CC0 modelov (hatchback, kombi, dodávka, nákladné auto, taxík, polícia, sanitka),
    blikače a stierače.
 4. **Doprava a chodci**: jazdné pruhy, odbočovanie s blinkrami, semafory na hlavných križovatkách
