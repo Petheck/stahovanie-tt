@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path');
 const NM = process.env.GAME_MODULES || path.join(__dirname, '../node_modules');
 const HTML = process.env.HTML || path.join(__dirname, '../../index.html');
 async function open(opts = {}) {
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files'] });
+  const browser = opts.browser || await chromium.launch({ executablePath: process.env.CHROMIUM || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--allow-file-access-from-files', ...(opts.fakeMic ? ['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--autoplay-policy=no-user-gesture-required'] : [])] });
   const page = await browser.newPage({ viewport: { width: opts.w || +process.env.VW || 1280, height: opts.h || +process.env.VH || 720 }, deviceScaleFactor: opts.dpr || 1 });
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.type() + ': ' + m.text()); });

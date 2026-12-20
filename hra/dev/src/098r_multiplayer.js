@@ -142,6 +142,14 @@ Game.prototype.mpSend = function (dt) {
   if(v?.type==='tank')st.v.aim=[R(v.turretYaw),R(v.gunPitch)];
   if(v){st.v.condition=R(v.health/v.maxHealth);st.v.ride=v.mpRide;st.v.vel=[R(v.body.velocity.x),R(v.body.velocity.y),R(v.body.velocity.z)];}
   if (v && (v.type==='jet' || v.type==='heli' || v.type==='attack')) {
+    if(v.type==='jet'&&v.seated){
+      st.v.weapon=v.weaponIndex;st.v.reload=R(v.missileCooldown);st.v.locked=v.locked;
+      if(v.occupants===2){
+        const w=v.body.angularVelocity;
+        st.v.spin=[R(w.x),R(w.y),R(w.z)];
+        st.v.flaps=R(v.flaps);st.v.flares=v.flares;
+      }
+    }
     st.v.power = R(v.type==='jet' ? v.throttle : v.rpm);
     st.v.gear = R(v.gearPos ?? 1);
     // Poloha konca lana relatívne k trupu, nezávislá od posunov sveta u hráčov.
@@ -164,11 +172,11 @@ function remoteCar(g,near){
   if(!MP.room?.seat)return null;
   const p=g.player.body.position,W=g.world;
   // Pri dverách obsadeného auta uprednostni spolujazdu pred susedným státím.
-  let dist=near?Math.min(4.2,Math.max(2.4,p.distanceTo(near.body.position))):4.2,best=null;
+  let dist=near?Math.max(2.4,p.distanceTo(near.body.position)):7.5,best=null;
   for(const r of MP.peers.values()){
-    if(r.passenger||r.dead||r.veh?.t!=='car'||!r.veh.key)continue;
+    if(r.passenger||r.dead||!r.veh?.key||!['car','jet'].includes(r.veh.t))continue;
     const d=Math.hypot(W.absX(p.x)-r.target.x,p.y-r.target.y,W.absZ(p.z)-r.target.z);
-    if(d<dist){dist=d;best=r;}
+    if(d<dist&&d<(r.veh.t==='jet'?7.5:4.2)){dist=d;best=r;}
   }
   return best;
 }
@@ -179,10 +187,10 @@ function requestSeat(g,local,remote){
   if(!remote){
     const b=local.body,q=b.quaternion;
     req.pose={p:[g.world.absX(b.position.x),b.position.y,g.world.absZ(b.position.z)],
-      v:{t:'car',r:local.variant,c:local.paintIdx,m:local.spec?.id,q:[q.x,q.y,q.z,q.w],ride:(MP.ride|0)+1}};
+      v:{t:local.type,gear:local.gearPos,power:local.throttle,r:local.variant,c:local.paintIdx,m:local.spec?.id,q:[q.x,q.y,q.z,q.w],ride:(MP.ride|0)+1}};
   }
   g.mpSend(1);
-  if(MP.room.seat(req))g.boarding={key,local};
+  if(MP.room.seat(req))g.boarding={key,local,type:local?.type||remote.veh.t};
 }
 function placeCar(g,v,pose,dt){
   const [x,y,z]=pose.p, W=g.world,b=v.body;
@@ -195,33 +203,72 @@ function placeCar(g,v,pose,dt){
   b.velocity.set(...(pose.v.velocity||[0,0,0]));
   if(Number.isFinite(pose.v.health))v.health=pose.v.health;
   b.aabbNeedsUpdate=true;
-  v.syncPrev();v.interpolate(1);v.updateWheels();
+  v.syncPrev();v.interpolate(1);
+  if(v.type==='jet'){
+    v.throttle=pose.v.power??0;
+    v.gearPos=pose.v.gear??1;v.gearDown=v.gearPos>.5;
+    v.airborne=b.position.y>3;
+    v.lastVel.copy(b.velocity);
+    if(pose.v.spin)b.angularVelocity.set(...pose.v.spin);
+    v.flaps=v.flapsTarget=pose.v.flaps??v.flaps;
+    v.flares=pose.v.flares??v.flares;
+    v.missileCooldown=pose.v.reload||0;
+    v.locked=!!pose.v.locked&&v.guided;
+    for(const mesh of v.gearMeshes)mesh.visible=v.gearPos>.02;
+    for(const f of v.flames)f.visible=v.throttle>.9;
+  }else v.updateWheels();
 }
 function sharedCar(g,key,pose){
   const [x,z]=key.split(':').map(n=>Number(n)/100);
-  const v=new Car(x,z,0,false,pose.v.r,pose.v.c,pose.v.m);
-  v.sharedKey=key;v.stolen=true;v.parked=true;
+  const jet=pose.v.t==='jet';
+  const v=jet?new Jet(x,z,0):new Car(x,z,0,false,pose.v.r,pose.v.c,pose.v.m);
+  v.sharedKey=key;
+  if(!jet){v.stolen=true;v.parked=true;}
   placeCar(g,v,pose);
   return v;
+}
+function addSharedVehicle(g,v){
+  g.vehicles.push(v);
+  if(v.type==='car')g.parkedMgr.list.push(v);
+}
+// Smer streľby je os stíhačky. Stav spúšte obnovujeme iba počas držania.
+function gunnerInput(g,v){
+  const inp=g.input;
+  if(inp.scrollSteps)v.selectWeapon(inp.scrollSteps);
+  const fire=inp.down('Space')||inp.hit('Space'), now=performance.now();
+  if(fire!==v.sentFire||v.sentWeapon!==v.weaponIndex||(fire&&now>=v.nextGun)){
+    MP.room?.seat?.({action:'gun',key:carKey(v),weapon:v.weaponIndex,fire});
+    v.sentFire=fire;v.sentWeapon=v.weaponIndex;v.nextGun=now+100;
+  }
 }
 function releaseSeat(g,v){
   if(!v.seated)return;
   MP.room?.seat?.({action:'leave',destroyed:v.destroyed});
   v.seated=false;
   if(v.passenger)v.remove();
+  v.occupants=0;v.gunUntil=v.gunTapUntil=0;
 }
 function seatMessage(g,seat){
   const p=g.player,req=g.boarding;
-  g.boarding=null;
+  if(seat.gun){
+    const jet=p.inVehicle;
+    if(jet?.type!=='jet'||jet.passenger||jet.occupants!==2||carKey(jet)!==seat.key)return;
+    if(jet.weaponIndex!==seat.weapon)jet.selectWeapon(seat.weapon-jet.weaponIndex);
+    // Zachovaj krátke stlačenie aj pri prijatí oboch správ v jedinej snímke.
+    if(seat.fire&&!(jet.gunUntil>performance.now()))jet.gunTapUntil=performance.now()+350;
+    jet.gunUntil=seat.fire?performance.now()+350:0;
+    return;
+  }
+  if(!seat.park&&!seat.wreck)g.boarding=null;
   if(seat.reason){
-    g.hud.message(seat.reason==='full'?'Auto je plné (4/4)':'Nastúpenie nie je možné. Príď bližšie.',2);
+    g.hud.message(seat.reason==='full'?(req?.type==='jet'?'Stíhačka je plná (2/2)':'Auto je plné (5/5)'):'Nastúpenie nie je možné. Príď bližšie.',2);
     return;
   }
   if(seat.park){
-    if(!g.vehicles.some(v=>v.type==='car'&&carKey(v)===seat.key)){
+    if(!g.vehicles.some(v=>v.type===seat.pose.v.t&&carKey(v)===seat.key)){
       const car=sharedCar(g,seat.key,seat.pose);
-      car.ctrl.handbrake=true;
-      g.vehicles.push(car);g.parkedMgr.list.push(car);
+      if(car.type==='car')car.ctrl.handbrake=true;
+      addSharedVehicle(g,car);
     }
     return;
   }
@@ -243,7 +290,8 @@ function seatMessage(g,seat){
     else{
       if(req.local&&g.vehicles.includes(req.local))req.local.remove();
       v=sharedCar(g,seat.key,seat.pose);
-      if(seat.index===0){g.vehicles.push(v);g.parkedMgr.list.push(v);}
+      if(seat.index===0)addSharedVehicle(g,v);
+      else if(v.type==='jet')g.physics.removeBody(v.body);
       else v.vehicle.removeFromWorld(g.physics);
     }
     v.seated=true;
@@ -258,14 +306,24 @@ function seatMessage(g,seat){
   if(!v.seated||carKey(v)!==seat.key)return;
   if(seat.index===0&&v.passenger){
     placeCar(g,v,seat.pose);
-    v.vehicle.addToWorld(g.physics);
-    g.vehicles.push(v);g.parkedMgr.list.push(v);
+    if(v.type==='jet'){
+      v.body.updateInertiaWorld(true);
+      g.physics.addBody(v.body);
+    }
+    else v.vehicle.addToWorld(g.physics);
+    addSharedVehicle(g,v);
     v.passenger=false;v.driver=p;v.body.wakeUp();
   }
   v.driverPeer=seat.driver;
   v.occupants=seat.count;
   MP.sendT=0;
-  g.hud.message((seat.index?'Spolujazdec':'Vodič')+' · '+seat.count+'/4',2);
+  if(v.type==='jet'){
+    v.ctrl.fire=v.ctrl.fire2=false;v.gunUntil=v.gunTapUntil=0;
+    v.weaponIndex=seat.pose.v.weapon??v.weaponIndex;
+    v.resetLock();
+    const role=seat.index?'Strelec · Koliesko a medzerník':seat.count===2?'Pilot · Strieľa druhý hráč':'Pilot · Let aj streľba';
+    g.hud.message(role+' · '+seat.count+'/2',3);
+  }else g.hud.message((seat.index?'Spolujazdec':'Vodič')+' · '+seat.count+'/5',2);
 }
 function followDriver(g,v,dt){
   const driver=MP.peers.get(v.driverPeer);
@@ -285,7 +343,7 @@ Game.prototype.mpPeers = function (ch) {
     if(pr.v?.key){
       occupiedCars.add(pr.v.key);
       if(!pr.passenger&&(pr.v.key!==r.veh?.key||r.passenger)){
-        const copy=this.vehicles.find(v=>v.type==='car'&&!v.driver&&!v.carriedBy&&carKey(v)===pr.v.key);
+        const copy=this.vehicles.find(v=>v.type===pr.v.t&&!v.driver&&!v.carriedBy&&carKey(v)===pr.v.key);
         if(copy)copy.remove();
       }
     }
@@ -399,6 +457,7 @@ class RemotePlayer {
         this.vehicle = this.air.root;
         this.vehicleKey = this.veh.t;
       }
+      this.vehicle.visible=true;
       this.air.update(this.veh,dt,lx,this.pos.y,lz);
     } else if (this.air) this.disposeVehicle();
     else if (this.vehicle) this.vehicle.visible = false;
@@ -664,7 +723,7 @@ class RemoteAircraft {
     this.rotation = new THREE.Quaternion();
     this.end = new THREE.Vector3();
     if (type==='jet') {
-      this.gear = game.vehicles.find(v=>v.type==='jet').gear;
+      this.gear = jetGear();
       Jet.prototype.buildModel.call(this,false);
     } else {
       this.addRotor = Helicopter.prototype.addRotor;

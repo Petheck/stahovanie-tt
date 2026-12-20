@@ -103,6 +103,10 @@ export function ordnance(ws,peer,h,entries,now){
        h.id<=(peer.lastFireId||0)||!vector(h.vel))return;
     const {kind,at,vel,id}=h,rule=spec(s.v.t,kind);
     if(!rule||distance(s.p,at)>12+Math.min(36,(s.s||0)*.25))return;
+    const crew=s.v.t==='jet'&&peer.crew;
+    const gunner=crew?.members?.[1];
+    if(gunner&&kind!=='flare'&&(!(crew.fireUntil>=now)||
+       (crew.weapon===0)!==(kind==='bullet')||(kind==='missile'&&crew.weapon!==1)))return;
     const key=kind==='missile'?'rocket':kind;
     peer.cooldowns??={};
     const due=peer.cooldowns[key]||0;
@@ -125,7 +129,7 @@ export function ordnance(ws,peer,h,entries,now){
       peer.ord??=new Map();
       for(const [k,r] of peer.ord)if(r.until<now)peer.ord.delete(k);
       if(peer.ord.size>=100)return;
-      peer.ord.set(id,{...rule,...event,start:now,until:now+rule.life*1000+1800,age:0});
+      peer.ord.set(id,{...rule,...event,from:gunner?.peer.id??peer.id,start:now,until:now+rule.life*1000+1800,age:0});
     }
     relay(entries,peer,event);
     return;

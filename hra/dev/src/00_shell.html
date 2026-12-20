@@ -247,6 +247,9 @@
   .pmCard p { margin:0 0 10px; font-size:14px } .pmNote { color:#8d939a; font-size:12.5px !important; line-height:1.5 }
   #pause .row { background:rgba(0,0,0,.5); margin:2px 0; padding:11px 16px; font-size:14px }
   #pause .row input[type=range] { accent-color:#e9ebee } #pause .row input[type=checkbox] { accent-color:#e9ebee }
+  #pause .row.mix { display:grid; grid-template-columns:minmax(106px,1fr) minmax(70px,2fr) 52px; gap:12px }
+  #pause .mix input[type=range] { width:100%; min-width:0 }
+  #pause .mix output { text-align:right; font-variant-numeric:tabular-nums }
   #pause .row select { background:#111316; border:1px solid rgba(255,255,255,.2) }
   #pause .cols { background:rgba(0,0,0,.5); padding:4px 16px 14px }
   #pause table, #help table { border-collapse:collapse; font-size:13.5px }
@@ -363,6 +366,7 @@
     </section>
     <section data-pane="ovladanie"></section>
     <section data-pane="nastavenia">
+      <div class="pmList"><button type="button" id="pmAudio">Zvuk a hlasitosť</button></div>
       <div class="row"><span>Citlivosť myši</span><input type="range" id="setSens" min="0.2" max="3" step="0.05"></div>
       <div class="row"><span>Invertovať os Y (lietadlá)</span><input type="checkbox" id="setInv"></div>
       <div class="row"><span>Myš ovláda knipel v kokpite</span><input type="checkbox" id="setMouseFly"></div>
@@ -375,7 +379,11 @@
       <div class="row"><span>Počasie</span><select id="setWeather"><option value="clear">Jasno</option><option value="partly">Polooblačno</option><option value="overcast">Zamračené</option><option value="rain">Dážď</option><option value="fog">Hmla</option></select></div>
     </section>
     <section data-pane="zvuk">
-      <div class="row"><span>Hlasitosť</span><input type="range" id="setVol" min="0" max="1" step="0.02"></div>
+      <div class="row mix"><label for="setVol">Hlavná hlasitosť</label><input type="range" id="setVol" min="0" max="1" step="0.01"><output for="setVol" id="setVolValue"></output></div>
+      <div class="row mix"><label for="setEffects">Herné efekty</label><input type="range" id="setEffects" min="0" max="1" step="0.01"><output for="setEffects" id="setEffectsValue"></output></div>
+      <div class="row mix"><label for="setVoice">Hlasový chat</label><input type="range" id="setVoice" min="0" max="1" step="0.01"><output for="setVoice" id="setVoiceValue"></output></div>
+      <p class="pmNote">Hlavná hlasitosť ovláda celú hru aj hovory. Hlasový chat mení iba hlasitosť ostatných hráčov. Mikrofón ostáva bez zmeny.</p>
+      <div class="pmList"><button id="testSound" type="button">Prehrať ukážku efektov</button></div>
     </section>
   </div>
   <div class="pmFoot"><span><b>Esc</b> pokračovať</span><span><b>Q / E</b> kategórie</span><span><b>M</b> mapa</span></div>
@@ -401,7 +409,8 @@
         <tr><td>W + Ctrl alebo Shift</td><td>zdvihnúť predné koleso · povoľ náklon pred pádom, S sklopí predok</td></tr>
         <tr><td>J v aute</td><td>nájsť štart pri stanici / pridať sa v stoji / zrušiť šprint</td></tr>
         <tr><td>Medzera v zákrute</td><td>ručná brzda · bodovaný drift, kontruj a pridaj plyn</td></tr>
-        <tr><td>F pri aute</td><td>prvý šoféruje, ďalší traja sú spolujazdci</td></tr>
+        <tr><td>F pri aute</td><td>prvý šoféruje, ďalší štyria sú spolujazdci</td></tr>
+        <tr><td>F pri stíhačke</td><td>pilot lieta, druhý hráč strieľa (koliesko a medzerník). Sólo pilot ovláda oboje.</td></tr>
         <tr><td>C</td><td>chat · Enter alebo ➤ odošle správu, Esc zavrie</td></tr>
         <tr><td>M</td><td>mapa – klik nastaví cieľ, trasa na minimape</td></tr>
         <tr><td>F9</td><td>obnoviť celú mapu</td></tr>

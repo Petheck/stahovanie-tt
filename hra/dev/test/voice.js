@@ -149,7 +149,7 @@ const fps = (c, ms = 4000) => c.page.evaluate((ms) => new Promise((res) => { let
     await front(B); await B.page.click(`#phone button[data-action="vc:mute:${C.id}"]`);
     await front(B); await B.page.locator(`#phone input[data-vc-vol="${A.id}"]`).fill('40');
     R.localMute = await B.page.evaluate((ids) => { const p = window.__vc.peers; return { Cmuted: p.get(ids[1]).audio.muted, Avolume: p.get(ids[0]).audio.volume }; }, [A.id, C.id]);
-    assert.deepEqual(R.localMute, { Cmuted: true, Avolume: 0.4 });
+    assert.deepEqual(R.localMute, { Cmuted: true, Avolume: 0.7 * 0.4 });
     R.AstillHearsC = (await heard(A))[C.id].energy;
     assert.ok(R.AstillHearsC > 0);
     await closePhone(B);

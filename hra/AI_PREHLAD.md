@@ -6,6 +6,12 @@
 
 [Optimalizácia fyziky a vykresľovania](dev/OPTIMALIZACIA.md) · [Merania](dev/MERANIA.md)
 
+## Zvuk a posádky
+
+- `Settings` ukladá `volume`, `effectsVolume` a `voiceVolume` v intervale 0 až 1. `AudioManager` používa súčin hlavnej hlasitosti a efektov, počas pauzy ukážka obchádza stíšený mix. `vcMix` násobí hlavný posuvník, hlasový chat a individuálnu hlasitosť pri pripojení aj pri zmene. Vypnutie mikrofónu a stlmenie konkrétneho hráča sú nezávislé.
+- Node a Cloudflare používajú rovnaké `server/seats.js`. Auto má päť miest vrátane vodiča, stíhačka dve. Poradie nástupu určuje pilota a strelca. Klient v `098r_multiplayer.js` odpojí druhú fyziku, sleduje polohu pilota a pri jeho odchode preberie simuláciu. Strelec posiela cez `seat` povely `gun` pri zmene a každých 100 ms počas držania. Pilotov klient simuluje let a strely. Po 350 ms bez obnovy spúšť uvoľní. Server kontroluje rolu, zbraň a čas povelu, zásahy pripisuje strelcovi.
+- Testy v `dev` spúšťaj postupne s `GAME_URL` na lokálnom Node serveri v prázdnej miestnosti. `node test/seats.js` preverí päť miest, `node test/crew.js` prepínanie rolí a streľbu, `node test/mixer.js` WebRTC s testovacím mikrofónom, ovládanie a uloženie hlasitostí. Pri prostredí bez ICE kandidátov spusti `MIX_ONLY=1 node test/mixer.js` na kontrolu ovládania, ukladania a meranie zvukovej ukážky. Tento režim neoveruje prenos hlasu medzi klientmi. Serverové testy sú v `server` a `worker` cez `npm test`.
+
 ## Boj vozidiel v multiplayeri
 
 - V stíhačke, Cargobobe alebo bojovom vrtuľníku vyber kolieskom **Riadené strely**. Drž cieľ pred sebou 1,5 s v kuželi s polovičným uhlom 22°. Vzdialený hráč vo vozidle sa dá zamerať od 40 do 4 500 m, ak ho vidíš a je v dosahu sieťovej miestnosti. Medzerník odpáli strelu. Bez potvrdeného zámku letí priamo. X vypustí rušičky.

@@ -45,7 +45,9 @@ Po načítaní klikni na **VSTÚPIŤ DO HRY**. Klávesom **P** otvoríš mobil. 
 
 Hosť má lokálny postup v prehliadači pod kľúčom `piescany.city/career/v1`. Ukladá sa zostatok, počet splnených zákaziek, rozpracovaná trasa a garáž. Poloha hráča a stav premávky sa pri načítaní obnovia na východiskové hodnoty.
 
-## Hlasový chat
+## Hlasitosť a hlasový chat
+
+V **Esc → Zvuk** alebo **Esc → Nastavenia → Zvuk a hlasitosť** nastav hlavnú hlasitosť, herné efekty a hlasový chat od 0 do 100 %. Hlavný posuvník ovláda obe skupiny. Tlačidlom **Prehrať ukážku efektov** si môžeš úroveň vypočuť aj počas pauzy. Hlasitosť spoluhráča v mobile sa naďalej uplatňuje individuálne. Zmeny sa ukladajú v prehliadači a neovplyvňujú mikrofón.
 
 Mobil (**P**) → **Voice chat**: pozvi hráča online, pozvanému sa ukáže notifikácia **Prijať / Odmietnuť** (platí 30 s) –
 prijať ju môže aj klávesom **U**, odmietnuť klávesom **O** (aj s myšou zamknutou v hre alebo v otvorenom mobile).
@@ -72,11 +74,15 @@ Otvor [lokálnu hru](http://127.0.0.1:8118/). Hra sa k nemu pripája bez účtu,
 
 Server počúva na 127.0.0.1. Port nastavuje `PORT`, povolenú adresu `ORIGIN`. Pri nasadení na doménu použiješ HTTPS reverzný proxy s podporou WebSocket na ceste `/room` a rovnakú verejnú adresu v `ORIGIN`. Po zostavení hry reštartuj proces, pretože HTML číta pri spustení.
 
-V jednej miestnosti sa môže vidieť najviac 24 klientov. Zdieľajú polohy, mená, vzhľady postáv, pohyb, autá, stíhačky a vrtuľníky. Ostatní vidia aj vysunutý magnet a zavesené auto. Fyzika nákladu, premávka, polícia, poškodenie a zákazky bežia lokálne. Hlasový chat nie je k dispozícii. Server prijíma postup z klienta a neoveruje splnenie úloh. Ide o vývojovú verziu pre dôveryhodných testerov. Prezývka v hre nie je doklad totožnosti. Pri súčasnom hraní na viacerých zariadeniach vyhráva posledný zápis. Pred verejnou súťažou treba presunúť rozhodovanie o odmenách na server.
+V jednej miestnosti sa môže vidieť najviac 24 klientov. Zdieľajú polohy, mená, vzhľady postáv, pohyb, autá, stíhačky a vrtuľníky. Ostatní vidia aj vysunutý magnet a zavesené auto. Fyzika nákladu, premávka, polícia, poškodenie a zákazky bežia lokálne. Server prijíma postup z klienta a neoveruje splnenie úloh. Ide o vývojovú verziu pre dôveryhodných testerov. Prezývka v hre nie je doklad totožnosti. Pri súčasnom hraní na viacerých zariadeniach vyhráva posledný zápis. Pred verejnou súťažou treba presunúť rozhodovanie o odmenách na server.
 
 ## Spoločná jazda v aute
 
-Stlač **F** pri aute. Prvý hráč šoféruje, ďalší traja nastúpia ako spolujazdci. **F** slúži aj na samostatné vystúpenie. Po vystúpení alebo odpojení vodiča prevezme volant najdlhšie sediaci spolujazdec. Ak auto vybuchne, výbuch zasiahne celú posádku. Pravidlá platia na Node a Cloudflare serveri s modulom `server/seats.js`.
+Stlač **F** pri aute. Prvý hráč šoféruje, ďalší štyria nastúpia ako spolujazdci. **F** slúži aj na samostatné vystúpenie. Po vystúpení alebo odpojení vodiča prevezme volant najdlhšie sediaci spolujazdec. Ak auto vybuchne, výbuch zasiahne celú posádku. Pravidlá platia na Node a Cloudflare serveri s modulom `server/seats.js`.
+
+## Dvojmiestna stíhačka
+
+Prvý hráč nastúpi cez **F** a kým je sám, ovláda všetko. Keď druhý hráč pri stíhačke stlačí **F**, stáva sa strelcom. Pilot lieta a ovláda podvozok, klapky a rušičky. Strelec **kolieskom myši** prepína guľomet a oba typy rakiet, **medzerníkom** strieľa v smere osi lietadla. Zameriavanie sa riadi letom, takže sa s pilotom dohodni na cieli. Po odchode ktoréhokoľvek hráča preberie druhý let aj zbrane.
 
 ## Zásahy a zrážky v multiplayeri
 

@@ -412,6 +412,7 @@ class HUD {
     ctx.fillText(`POD ${j.gearPos > 0.98 ? 'VON' : j.gearPos < 0.02 ? 'ZAS' : '...'}  KL ${Math.round(j.flaps * 100)}%`, lx, ly + 60);
     ctx.textAlign = 'right';
     const rx = W / 2 + 330;
+    if(j.occupants===2)ctx.fillText(j.passenger?(j.locked?'STRELEC · ZAMERANÉ':'STRELEC'):'PILOT · LET',rx,ly);
     ctx.fillText(j.weaponLabel.toUpperCase()+' ∞',rx,ly+20); ctx.fillText(`RUŠIČKY ${j.flares}`, rx, ly + 40);
     // kurz
     const hdg = ((Math.atan2(fwd.x, -fwd.z) / DEG) + 360) % 360;
@@ -780,12 +781,31 @@ class Game {
       this.hud.message('Vitaj v Pieščanoch · <b>P</b> Otvoriť mobil', 5);
     });
     // nastavenia
-    const sens = $('setSens'), inv = $('setInv'), vol = $('setVol'), mf = $('setMouseFly');
-    sens.value = s.sens; inv.checked = s.invertY; vol.value = s.volume; mf.checked = s.mouseFlight;
+    const sens = $('setSens'), inv = $('setInv'), mf = $('setMouseFly');
+    sens.value = s.sens; inv.checked = s.invertY; mf.checked = s.mouseFlight;
     sens.oninput = () => { s.sens = parseFloat(sens.value); s.save(); };
     inv.onchange = () => { s.invertY = inv.checked; s.save(); };
     mf.onchange = () => { s.mouseFlight = mf.checked; s.save(); };
-    vol.oninput = () => { s.volume = parseFloat(vol.value); s.save(); };
+    this.audio.effectsVolume = s.effectsVolume;
+    for (const [id, key] of [['setVol','volume'], ['setEffects','effectsVolume'], ['setVoice','voiceVolume']]) {
+      const input = $(id), label = $(id + 'Value');
+      const display = () => { label.value = Math.round(s[key] * 100) + ' %'; };
+      input.value = s[key];
+      display();
+      input.oninput = () => {
+        s[key] = input.valueAsNumber;
+        display();
+        this.audio.effectsVolume = s.effectsVolume;
+        this.audio.setVolume(this.paused ? 0 : s.volume);
+        for (const peer of VC.peers.values()) vcMix(peer);
+        s.save();
+      };
+    }
+    $('testSound').onclick = () => {
+      // Pauza stíši herný mix. Ukážka ide priamo do kompresora.
+      const level = s.volume * s.effectsVolume;
+      if (level && this.audio.ctx) this.audio.ui(520, .32, 'sine', .24 * level, this.audio.comp);
+    };
     const nc = $('setNight'); nc.checked = !!s.night; nc.onchange = () => this.setNight(nc.checked);
     const st = $('setTime'); st.value = String(s.timeH ?? 13); st.oninput = () => this.setTime(parseFloat(st.value), true);
     const tf = $('setTimeFlow'); tf.checked = !!s.timeFlow; tf.onchange = () => { this.timeFlow = s.timeFlow = tf.checked; s.save(); };
@@ -942,10 +962,13 @@ class Game {
     const c = v.ctrl;
     c.hasAim = true; c.aimPoint.copy(this.cameraRig.aimPoint);
     if(v.weapons){
-      if(inp.scrollSteps)v.selectWeapon(inp.scrollSteps);
+      const crew=v.type==='jet'&&v.occupants===2;
+      if(!crew&&inp.scrollSteps)v.selectWeapon(inp.scrollSteps);
       // hit zachytí aj krátke stlačenie medzi dvoma snímkami.
       // Tank strieľa aj ľavým tlačidlom; pravé (podržané) je periskop, nie streľba.
-      const trigger=inp.down('Space') || inp.hit('Space') || (v.type==='tank' && (inp.btn(0) || inp.btnHit(0)));
+      const trigger=crew ? Math.max(v.gunTapUntil,v.gunUntil)>performance.now()
+        : inp.down('Space') || inp.hit('Space') || (v.type==='tank' && (inp.btn(0) || inp.btnHit(0)));
+      if(crew)v.gunTapUntil=0;
       c.fire=trigger && v.weaponIndex!==0;
       c.fire2=trigger && v.weaponIndex===0;
       c.brake=c.handbrake=inp.down('KeyR');
@@ -1109,18 +1132,21 @@ class Game {
         const nv = this.nearestVehicle();
         const remote=remoteCar(this,nv);
         if(remote){
-          this.hud.prompt('<b>[F]</b> Nastúpiť ako spolujazdec');
+          this.hud.prompt(remote.veh.t==='jet'?'<b>[F]</b> Nastúpiť ako strelec':'<b>[F]</b> Nastúpiť ako spolujazdec');
           if(inp.hit('KeyF'))requestSeat(this,null,remote);
         }else if (nv) {
           this.hud.prompt(nv.isBus && nv.traffic ? '<b>[F]</b> Uniesť autobus (vodič a cestujúci utečú)' : nv.traffic ? '<b>[F]</b> Ukradnúť auto (vyhodiť vodiča)' : nv.parked && !nv.stolen ? '<b>[F]</b> Nastúpiť ako vodič' : `<b>[F]</b> Nastúpiť – ${nv.name}`);
           if(inp.hit('KeyF')&&!this.boarding){
-            if(MP.room?.seat&&nv.type==='car'&&!nv.isBus)requestSeat(this,nv,null);
+            if(MP.room?.seat&&(nv.type==='jet'||nv.type==='car'&&!nv.isBus))requestSeat(this,nv,null);
             else this.enterVehicle(nv);
           }
         }
       }
     }
-    if(p.inVehicle?.passenger)followDriver(this,p.inVehicle,dt);
+    if(p.inVehicle?.passenger){
+      followDriver(this,p.inVehicle,dt);
+      if(p.inVehicle.type==='jet')gunnerInput(this,p.inVehicle);
+    }
     else this.fillPlayerCtrl(dt);
     // --- AI rozhodovanie
     for (const s of this.soldiers) s.think(dt);

@@ -127,12 +127,15 @@ class Settings {
   constructor() {
     this.sens = 1; this.invertY = false; this.volume = 0.7; this.mouseFlight = true; this.night = false;
     try { Object.assign(this, JSON.parse(localStorage.getItem('zakladna_kobalt_nastavenia4') || '{}')); } catch (e) { /* poškodené nastavenia ignoruj */ }
+    for (const [key, fallback] of [['volume', .7], ['effectsVolume', 1], ['voiceVolume', 1]]) {
+      this[key] = Number.isFinite(this[key]) ? clamp(this[key], 0, 1) : fallback;
+    }
     // Staré grafické voľby nesmú ovplyvniť ani prvú snímku.
     Object.assign(this, {profile:'balanced', msaa:false, shadows:0, res:1, post:true, autoQ:false});
   }
   save() {
     try {
-      localStorage.setItem('zakladna_kobalt_nastavenia4', JSON.stringify({ weather: this.weather, timeH: this.timeH, timeFlow: this.timeFlow, profile: this.profile, msaa: this.msaa, night: this.night, autoQ: this.autoQ, sens: this.sens, invertY: this.invertY, volume: this.volume, shadows: this.shadows, mouseFlight: this.mouseFlight, res: this.res, post: this.post }));
+      localStorage.setItem('zakladna_kobalt_nastavenia4', JSON.stringify({ weather: this.weather, timeH: this.timeH, timeFlow: this.timeFlow, profile: this.profile, msaa: this.msaa, night: this.night, autoQ: this.autoQ, sens: this.sens, invertY: this.invertY, volume: this.volume, effectsVolume: this.effectsVolume, voiceVolume: this.voiceVolume, shadows: this.shadows, mouseFlight: this.mouseFlight, res: this.res, post: this.post }));
     } catch (e) { /* súkromný režim – nevadí */ }
   }
 }
@@ -216,7 +219,7 @@ class AudioManager {
   constructor() {
     this.ctx = null; this.master = null; this.voices = 0;
     this.listenerPos = new THREE.Vector3(); this.listenerRight = new THREE.Vector3(1, 0, 0);
-    this.volume = 0.7;
+    this.volume = 0.7; this.effectsVolume = 1;
   }
   init(volume) {
     if (this.ctx) { this.ctx.resume(); return; }
@@ -227,7 +230,7 @@ class AudioManager {
     this.comp = ctx.createDynamicsCompressor();
     this.comp.threshold.value = -16; this.comp.knee.value = 12; this.comp.ratio.value = 5;
     this.master = ctx.createGain();
-    this.master.gain.value = volume;
+    this.master.gain.value = volume * this.effectsVolume;
     this.master.connect(this.comp); this.comp.connect(ctx.destination);
     // šumový buffer
     const len = ctx.sampleRate * 2;
@@ -252,7 +255,7 @@ class AudioManager {
     // varovania
     this.warnTimer = 0;
   }
-  setVolume(v) { this.volume = v; if (this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
+  setVolume(v) { this.volume = v; if (this.master) this.master.gain.setTargetAtTime(v * this.effectsVolume, this.ctx.currentTime, 0.05); }
   _noiseLoop(buf) {
     const s = this.ctx.createBufferSource(); s.buffer = buf; s.loop = true;
     s.start(0, Math.random() * 1.5); return s;
@@ -369,12 +372,12 @@ class AudioManager {
     for (const f of [392, 494]) { const o = ch.add(ctx.createOscillator()); o.type = 'square'; o.frequency.value = f; o.connect(lp); o.start(t); o.stop(t + dur + 0.02); }
     lp.connect(env); env.connect(ch.input);
   }
-  ui(freq = 660, dur = 0.08, type = 'square', vol = 0.15) {
+  ui(freq = 660, dur = 0.08, type = 'square', vol = 0.15, output = this.master) {
     if (!this.ctx) return;
     const ctx = this.ctx, t = ctx.currentTime;
     const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq;
     const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g); g.connect(output); o.start(t); o.stop(t + dur + 0.02);
     o.onended = () => { try { o.disconnect(); g.disconnect(); } catch (e) { /* */ } };
   }
   click() { this.ui(1800, 0.03, 'square', 0.08); }

@@ -87,6 +87,14 @@ class Aircraft extends Vehicle {
   }
 }
 
+function jetGear(){
+  return [
+      { x: 0, z: -4.6, attach: -0.4, len: 1.6, k: 85000, c: 16000, mu: 0.85, nose: true, comp: 0, contact: false, prevComp: 0 },
+      { x: -1.7, z: 0.9, attach: -0.4, len: 1.6, k: 230000, c: 42000, mu: 0.9, nose: false, comp: 0, contact: false, prevComp: 0 },
+      { x: 1.7, z: 0.9, attach: -0.4, len: 1.6, k: 230000, c: 42000, mu: 0.9, nose: false, comp: 0, contact: false, prevComp: 0 },
+  ];
+}
+
 class Jet extends Aircraft {
   constructor(ax, az, rot, respawnable = true, enemy = false) {
     super('jet', ax, az, rot, respawnable);
@@ -104,11 +112,7 @@ class Jet extends Aircraft {
     this.camMode = 'chase';
     this.stick = { p: 0, r: 0 };
     this.bankAssist = this.pedal = false; this.aileron = 0;
-    this.gear = [
-      { x: 0, z: -4.6, attach: -0.4, len: 1.6, k: 85000, c: 16000, mu: 0.85, nose: true, comp: 0, contact: false, prevComp: 0 },
-      { x: -1.7, z: 0.9, attach: -0.4, len: 1.6, k: 230000, c: 42000, mu: 0.9, nose: false, comp: 0, contact: false, prevComp: 0 },
-      { x: 1.7, z: 0.9, attach: -0.4, len: 1.6, k: 230000, c: 42000, mu: 0.9, nose: false, comp: 0, contact: false, prevComp: 0 },
-    ];
+    this.gear = jetGear();
     this.buildModel(enemy);
     const body = new CANNON.Body({ mass: AIR.mass, material: game.pmat.vehicle, collisionFilterGroup: CG.VEHICLE, collisionFilterMask: MASK_ALL });
     body.addShape(new CANNON.Box(new CANNON.Vec3(0.85, 0.72, 5.6)), new CANNON.Vec3(0, 0, -1.6));

@@ -4,7 +4,7 @@ const WS=require('../../server/node_modules/ws');
 const {once}=require('node:events');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
-  const {browser,page,errors}=await open({w:800,h:600});
+  const {browser,page,errors}=await open({w:800,h:450});
   const sockets=[],origin=new URL(process.env.GAME_URL).origin;
   try{
     page.setDefaultTimeout(180000);
@@ -47,8 +47,9 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
     console.log('passenger OK');
     assert.equal((await join()).index,2);
     assert.equal((await join()).index,3);
+    assert.equal((await join()).index,4);
     assert.equal((await join()).reason,'full');
-    await page.waitForFunction(()=>g.player.inVehicle.occupants===4);
+    await page.waitForFunction(()=>g.player.inVehicle.occupants===5);
     await sleep(100);
     sockets[0].send(JSON.stringify({p:[p[0],p[1],p[2]+12],v}));
     await sleep(250);
@@ -70,7 +71,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
       return [v.ctrl.throttle,g.cameraRig.mode,v.body.world===g.physics,v.occupants];
     });
     console.log('promoted',promoted);
-    assert(promoted[0]>0);assert.deepEqual(promoted.slice(1),['chase',true,3]);
+    assert(promoted[0]>0);assert.deepEqual(promoted.slice(1),['chase',true,4]);
     await page.evaluate(()=>step('KeyF'));
     assert(await page.evaluate(()=>!g.player.inVehicle&&g.player.body.world===g.physics));
     console.log('exit OK');

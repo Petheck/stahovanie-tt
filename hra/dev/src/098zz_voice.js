@@ -20,6 +20,12 @@ const vcMsg = (t, s = 3) => { try { game.hud.message(t, s); } catch {} };
 // hlasitosť a stlmenie si pamätá prehliadač podľa mena hráča
 const vcPrefs = (() => { try { return JSON.parse(localStorage.getItem('piescany-hlas')) || {}; } catch { return {}; } })();
 const vcPref = (id) => vcPrefs[vcName(id)] || { vol: 1, mute: false };
+function vcMix(p) {
+  if (!p.audio) return;
+  const s = game.settings;
+  p.audio.volume = s.volume * s.voiceVolume * clamp(p.vol, 0, 1);
+  p.audio.muted = p.mute;
+}
 function vcSavePref(id, p) { vcPrefs[vcName(id)] = { vol: p.vol, mute: p.mute }; try { localStorage.setItem('piescany-hlas', JSON.stringify(vcPrefs)); } catch {} }
 
 // ---------------------------------------------------------------- zvuk
@@ -145,7 +151,7 @@ function vcBitrate(p) {
 function vcPlay(p, stream) {
   if (!VC.box) { VC.box = document.createElement('div'); VC.box.hidden = true; document.body.appendChild(VC.box); }
   if (!p.audio) { p.audio = document.createElement('audio'); p.audio.autoplay = true; VC.box.appendChild(p.audio); }
-  p.audio.srcObject = stream; p.audio.volume = p.vol; p.audio.muted = p.mute;
+  p.audio.srcObject = stream; vcMix(p);
   p.audio.play().catch(() => {});
   vcTimer();
 }
@@ -220,7 +226,7 @@ function vcToggleMic() {
 function vcSetPeer(id, change) {
   const p = VC.peers.get(id); if (!p) return;
   Object.assign(p, change);
-  if (p.audio) { p.audio.volume = p.vol; p.audio.muted = p.mute; }
+  vcMix(p);
   vcSavePref(id, p);
 }
 

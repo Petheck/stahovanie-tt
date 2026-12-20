@@ -48,7 +48,7 @@ test('Cloudflare: stránka, súbory, bez účtov, prezývky a dvaja hráči', { 
     const h = JSON.parse(hello);
     return [socket, h.id, h.n];
   };
-  // Päť klientov pri rovnakom aute. Prvý vodič odíde bez vystúpenia.
+  // Šesť klientov pri rovnakom aute. Prvý vodič odíde bez vystúpenia.
   const team=[];
   function seatEvent(ws){
     return new Promise((resolve,reject)=>{
@@ -60,14 +60,14 @@ test('Cloudflare: stránka, súbory, bez účtov, prezývky a dvaja hráči', { 
       ws.on('message',receive);
     });
   }
-  for(let i=0;i<5;i++){
+  for(let i=0;i<6;i++){
     const [ws]=await joinRoom('Seat'+i);
     team.push(ws);
     const incoming=seatEvent(ws);
     ws.send(JSON.stringify({p:[0,1,1]}));
     ws.send(JSON.stringify({seat:{action:'join',key:'0:0',pose:{p:[0,1,0],v:{t:'car',q:[0,0,0,1]}}}}));
     const reply=await incoming;
-    if(i===4)assert.equal(reply.reason,'full');
+    if(i===5)assert.equal(reply.reason,'full');
     else assert.equal(reply.index,i);
   }
   const transfer=seatEvent(team[1]);

@@ -183,7 +183,7 @@ function pauseMenuInit(g) {
   tabs.forEach((b, k) => b.onclick = () => { show(k); g.audio?.click?.(); });
   show(0);
   const $ = (id) => document.getElementById(id);
-  const act = { pmMap: () => g.toggleMap(true), pmPhone: () => { if (g.phone && !g.player.dead) { root.classList.add('hidden'); g.paused = false; g.phone.open(); } },
+  const act = { pmAudio: () => show(tabs.findIndex(b => b.dataset.tab === 'zvuk')), pmMap: () => g.toggleMap(true), pmPhone: () => { if (g.phone && !g.player.dead) { root.classList.add('hidden'); g.paused = false; g.phone.open(); } },
     btnHelp: () => show(tabs.findIndex((b) => b.dataset.tab === 'ovladanie')), pmClear: () => { g.clearWaypoint(); info(); } };
   for (const k in act) { const b = $(k); if (b) b.onclick = act[k]; }
   const pad = (n) => String(n).padStart(2, '0');
@@ -226,7 +226,7 @@ function pauseMenuInit(g) {
       else if (!g.input.locked) { e.preventDefault(); openMenu(); }
       return;
     }
-    if (!open) return;
+    if (!open || e.target?.matches?.('input[type=range],select')) return;
     if (e.code === 'ArrowRight' || e.code === 'KeyE') { e.preventDefault(); show(cur + 1); }
     else if (e.code === 'ArrowLeft' || e.code === 'KeyQ') { e.preventDefault(); show(cur - 1); }
     else if (e.code === 'Enter' && e.target !== $('btnLeave') && performance.now() - shownAt > 250) { e.preventDefault(); closeMenu(); }
