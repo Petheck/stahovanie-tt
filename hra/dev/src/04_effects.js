@@ -430,16 +430,20 @@ class Projectiles {
     p.radius = opts.radius || 0; p.impulse = opts.impulse || 0; p.size = opts.size || 1;
     p.thick = opts.thick || 0.06;
     p.age = 0;
+    p.net=p.owner===game.player&&p.ownerBody?startRound(kind,p.pos,p.vel):null;
     this.list.push(p);
     return p;
   }
   fireMissile(pos, vel, target, team, owner, ownerBody) {
     const m = new Missile(pos, vel, target, team, owner, ownerBody);
+    if(owner===game.player)m.net=startRound('missile',m.pos,m.vel,target);
+    m.targetRide=target?.veh?.ride;
     this.missiles.push(m);
     game.audio.launch(pos, 1.6, 1);
     return m;
   }
-  dropFlare(pos, vel, team) {
+  dropFlare(pos, vel, team, remote=false) {
+    if(!remote&&team===game.player.inVehicle?.team)startRound('flare',pos,vel);
     if (this.flares.length > 40) this.flares.shift();
     this.flares.push({ pos: pos.clone(), vel: vel.clone(), life: 0, max: 4.5, team, isFlare: true, dead: false });
   }
@@ -464,20 +468,28 @@ class Projectiles {
       const ch = segCharacterHit(p.prev, p.pos, p.team === 'neutral' ? null : p.team, p.ownerChar);
       let done = false;
       // Použi skutočný úsek dráhy po rozptyle a gravitácii. Kryt zastaví strelu.
-      if (p.mpWeapon && mpTrace(p.prev,p.pos,Math.min(hit?.dist??Infinity,ch?ch.point.distanceTo(p.prev):Infinity),p.mpWeapon,p.mpId)) {
+      const contact=p.net&&mpIntersection(p.prev,p.pos,Math.min(hit?.dist??Infinity,ch?ch.point.distanceTo(p.prev):Infinity));
+      if(contact){
+        endRound(p,contact.point,contact.target);
+        if(p.kind==='bullet')eff.impact(contact.point,null,'metal');
+        else game.explode(contact.point,{radius:p.radius,damage:p.damage,impulse:p.impulse,team:p.team,owner:p.owner,size:p.size});
+        done=true;
+      } else if (p.mpWeapon && mpTrace(p.prev,p.pos,Math.min(hit?.dist??Infinity,ch?ch.point.distanceTo(p.prev):Infinity),p.mpWeapon,p.mpId)) {
         done = true;
       } else if (ch && (!hit || ch.point.distanceTo(p.prev) < hit.dist)) {
-        this._hitChar(p, ch); done = true;
+        endRound(p,ch.point);this._hitChar(p, ch); done = true;
       } else if (hit) {
-        this._hitBody(p, hit); done = true;
+        endRound(p,hit.point);this._hitBody(p, hit); done = true;
       }
       if (!done && p.life <= 0) {
+        if(p.kind!=='bullet'||p.net)endRound(p,p.pos);
         if (p.kind !== 'bullet') game.explode(p.pos, { radius: p.radius, damage: p.damage * 0.6, impulse: p.impulse, team: p.team, owner: p.owner, size: p.size });
         done = true;
       }
       if (done) { this.list[i] = this.list[this.list.length - 1]; this.list.pop(); this.pool.push(p); continue; }
       if (p.tracer) eff.tracer(i, p.pos, p.vel, p.kind === 'bullet' ? 9 : 4, p.kind === 'bullet' ? p.thick : 0.25);
     }
+    drawRemoteRounds(dt);
     for (let i = this.missiles.length - 1; i >= 0; i--) {
       const m = this.missiles[i];
       m.update(dt);
@@ -530,6 +542,7 @@ class Projectiles {
     for (const p of this.list) this.pool.push(p);
     this.list.length = 0;
     for (const m of this.missiles) m.remove();
+    remoteRounds.clear();
     this.missiles.length = 0; this.flares.length = 0;
   }
 }
@@ -566,6 +579,7 @@ class Missile {
     const t = this.target;
     if (!t) return out.set(0, 0, 0);
     if (t.isFlare) return out.copy(t.vel);
+    if(t.veh?.velocity)return out.fromArray(t.veh.velocity);
     if (t.body) return tv(t.body.velocity, out);
     return out.set(0, 0, 0);
   }
@@ -575,13 +589,19 @@ class Missile {
     const speed = this.vel.length();
     const dir = _v4.copy(this.vel).divideScalar(Math.max(speed, 1));
     // cieľ zničený / mŕtvy
-    if (this.target && (this.target.dead || this.target.destroyed)) this.target = null;
+    if (this.target && (this.target.dead || this.target.destroyed || (this.target.peer&&this.target.veh?.ride!==this.targetRide))) this.target = null;
     const tp = this.targetPos(_v1);
     if (tp && this.age > 0.25) {
       const r = _v2.subVectors(tp, this.pos);
       const dist = Math.max(0.01, r.length());
       // hľadač: stráca cieľ mimo 55° kužeľa
-      if (dist < 9) { this.detonate(); return; }
+      if(dist<9){
+        const cover=physRay(this.pos,tp,MASK_SHOT,this.ownerBody);
+        if(cover){this.pos.copy(cover.point);this.target=null;}
+        // Približovací zapaľovač kontrolujeme ešte pred pohybom strely.
+        this.age-=dt;
+        this.detonate();return;
+      }
       if (r.dot(dir) / dist < Math.cos(55 * DEG)) { this.target = null; }
       else {
         const vr = this.targetVel(_v3).sub(this.vel);
@@ -594,7 +614,7 @@ class Missile {
         const maxA = (speed > 150 ? 32 : 14) * GRAVITY;
         if (acc.length() > maxA) acc.setLength(maxA);
         this.vel.addScaledVector(acc, dt);
-        if (dist < 9) { this.detonate(); return; }
+
         // tepelné rušičky
         this.flareTimer -= dt;
         if (this.flareTimer <= 0 && !this.target.isFlare) {
@@ -625,13 +645,21 @@ class Missile {
     }
     // zásah
     const hit = physRay(this.prev, this.pos, MASK_SHOT, this.age < 0.6 ? this.ownerBody : null);
-    if (hit) { this.pos.copy(hit.point); this.detonate(hit.body.userData && hit.body.userData.entity); return; }
+    const contact=this.net&&mpIntersection(this.prev,this.pos,hit?.dist??Infinity);
+    if(contact||hit){
+      const point=contact?contact.point:hit.point;
+      this.age-=dt*this.pos.distanceTo(point)/Math.max(.0001,this.pos.distanceTo(this.prev));
+    }
+    if(contact){this.pos.copy(contact.point);this.detonate(contact.target);return;}
+    if (hit) { this.pos.copy(hit.point); this.target=null; this.detonate(hit.body.userData && hit.body.userData.entity); return; }
     if (this.age > 14) { this.detonate(); return; }
+    guideRound(this);
     this.mesh.position.copy(this.pos);
     this.mesh.quaternion.setFromUnitVectors(_v1.set(0, 0, -1), _v2.copy(this.vel).normalize());
   }
   detonate(direct) {
     if (this.dead) return;
+    endRound(this,this.pos,direct||this.target);
     game.explode(this.pos, { radius: 12, damage: 420, impulse: 25000, team: this.team, owner: this.owner, size: 1.3, direct: direct || (this.target && !this.target.isFlare && this.pos.distanceTo(this.targetPos(_v3) || this.pos) < 12 ? this.target : null) });
     this.remove();
   }

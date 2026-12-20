@@ -227,7 +227,7 @@ class HUD {
     const p = game.player, v = p.inVehicle;
     let lockState = 0;
     // varovanie pred strelou
-    let incoming = false;
+    let incoming = !!MP.incoming;
     for (const m of game.projectiles.missiles) if (m.target && (m.target === v || m.target === p) && !m.dead) incoming = true;
     if (v && !v.destroyed) {
       if (v.type === 'jet') lockState = this.drawJetHUD(ctx, v, W, H);
@@ -622,6 +622,7 @@ class Prop {
     if (this.health <= 0) {
       const p = tv(this.body.position, new THREE.Vector3());
       this.body.position.y = -50; this.mesh.visible = false; this.body.sleep();
+      secondaryRound(p,true);
       setTimeout(() => game.explode(p, { radius: 7, damage: 160, impulse: 9000, team: 'neutral', size: 0.9 }), 60);
       this.respawnAt = game.time + 90;
     }

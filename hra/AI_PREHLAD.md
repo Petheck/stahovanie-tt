@@ -6,6 +6,13 @@
 
 [Optimalizácia fyziky a vykresľovania](dev/OPTIMALIZACIA.md) · [Merania](dev/MERANIA.md)
 
+## Boj vozidiel v multiplayeri
+
+- V stíhačke, Cargobobe alebo bojovom vrtuľníku vyber kolieskom **Riadené strely**. Drž cieľ pred sebou 1,5 s v kuželi s polovičným uhlom 22°. Vzdialený hráč vo vozidle sa dá zamerať od 40 do 4 500 m, ak ho vidíš a je v dosahu sieťovej miestnosti. Medzerník odpáli strelu. Bez potvrdeného zámku letí priamo. X vypustí rušičky.
+- `098r_multiplayer.js` kontroluje prienik strely s modelom lietadla vrátane lopatiek rotora, bez priehľadného disku a plameňov. Kolízie samotných vozidiel naďalej používajú jednoduchšie telesá v `098r_bounds.mjs`.
+- Strelec simuluje dráhu a prekážky. `098r_ordnance.js` prenesie štart, korekcie navádzania približne 10× za sekundu, rušičky a dopad. Ostatné prehliadače kreslia efekty bez ďalšej fyzikálnej strely. `server/ordnance.js` je spoločný pre Node a Cloudflare. Kontroluje vozidlo, kadenciu, dráhu a opakovaný dopad. Server počíta poškodenie a posiela ho konkrétnemu vodičovi alebo hráčovi pešo. Mapa a životy zostávajú na klientoch.
+- `node test/air-combat.js` v priečinku `hra/dev` spustí samostatný lokálny Node server a dva prehliadače s kontrolovanými polohami. `node test/air-hitboxes.js` meria prieniky so skutočnými otočenými modelmi. `node test/armament.js` pokrýva prepínanie a streľbu. Použi zostavený klient, Playwright a premennú `CHROMIUM` podľa prostredia.
+
 ## Animácie hráčov
 
 [Ukážka pohybov v testovacej scéne](dev/merania/animacie-tela.mp4) · 17 s · pohľad druhého hráča
@@ -494,8 +501,7 @@ a `node --check`.
 5. **Svetlo**: reálnych svetiel je málo (7–9 + 2–6 reflektorov), ostatné lampy sú falošné svetelné škvrny.
    Tieňové mapy sú vypnuté aj pre mesiac.
 6. **Voda**: nedá sa plávať; koryto je pochôdzne pod hladinou.
-7. **Multiplayer**: len prítomnosť (poloha, streľba) – premávka, chodci a polícia sú u každého vlastné;
-   zásahy overuje klient.
+7. **Multiplayer** synchronizuje hráčov, ich vozidlá a boj. Server nemá kópiu celej mapy ani fyziky klientov.
 8. **Veľkosť/načítanie**: 3,3 MB HTML + textúry; načítanie desiatky sekúnd na slabom stroji.
 9. Zvuky sú syntetizované (bez nahrávok).
 

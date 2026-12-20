@@ -65,6 +65,20 @@ class Aircraft extends Vehicle {
       const ang = v.ai ? a * 0.6 : a;
       if (ang < bestA) { bestA = ang; best = v; }
     }
+    // Živé lietadlá majú prednosť pred odstavenými strojmi na letisku.
+    let rank=Infinity;
+    for(const remote of MP.peers.values()){
+      if(remote.destroyed)continue;
+      const tp=remote.getAimPos(_v2).sub(this.renderPos),d=tp.length();
+      if(d<40||d>4500)continue;
+      const a=Math.acos(clamp(tp.dot(fwd)/d,-1,1));
+      if(a>22*DEG)continue;
+      const score=a+(['jet','heli','attack'].includes(remote.veh.t)?0:1)-(remote===this.lockTarget ? .03 : 0);
+      if(score>=rank)continue;
+      const hit=physRay(this.renderPos,remote.getAimPos(_v3),MASK_SHOT,this.body);
+      if(hit&&hit.dist<d-4)continue;
+      rank=score;best=remote;
+    }
     if (best !== this.lockTarget) { this.lockTarget = best; this.lockTime = 0; this.locked = false; }
     if (best) {
       this.lockTime += dt;

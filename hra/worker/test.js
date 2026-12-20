@@ -123,6 +123,17 @@ test('Cloudflare: stránka, súbory, bez účtov, prezývky a dvaja hráči', { 
   a.send(JSON.stringify({strike:{to:idB,id:1,w:'rifle',at:[0,.7,10]}}));
   await wait(150);
   assert.equal(events.find(m=>m.wound)?.wound.damage,70);
+  // Dva reálne sockety vo workerd. Server posiela doručenie zásahu iba raz.
+  const aircraft={t:'attack',q:[0,0,0,1],ride:8,vel:[0,0,0]};
+  b.send(JSON.stringify({p:[0,200,-52],v:aircraft}));
+  a.send(JSON.stringify({p:[0,200,0],v:{...aircraft,t:'jet'}}));
+  await wait(180);
+  const fire={op:'fire',id:2,kind:'rocket',at:[0,200,0],vel:[0,0,-520],ride:8};
+  const impactReport={op:'end',id:2,age:.1,at:[0,200,-52],to:idB,ride:8};
+  for(const ord of [fire,impactReport,impactReport])a.send(JSON.stringify({ord}));
+  await wait(180);
+  assert.deepEqual(events.filter(m=>m.ord?.id===2).map(m=>m.ord.op),['fire','end']);
+  assert.deepEqual(events.filter(m=>m.wound?.ride===8).map(m=>m.wound.damage),[200]);
   const car={t:'car',q:[0,0,0,1],ride:9,vel:[0,0,0]};
   b.send(JSON.stringify({p:[0,0,10],v:car}));
   a.send(JSON.stringify({p:[0,0,3],v:{...car,vel:[0,0,40]}}));

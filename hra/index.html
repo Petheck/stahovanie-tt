@@ -3611,16 +3611,20 @@ class Projectiles {
     p.radius = opts.radius || 0; p.impulse = opts.impulse || 0; p.size = opts.size || 1;
     p.thick = opts.thick || 0.06;
     p.age = 0;
+    p.net=p.owner===game.player&&p.ownerBody?startRound(kind,p.pos,p.vel):null;
     this.list.push(p);
     return p;
   }
   fireMissile(pos, vel, target, team, owner, ownerBody) {
     const m = new Missile(pos, vel, target, team, owner, ownerBody);
+    if(owner===game.player)m.net=startRound('missile',m.pos,m.vel,target);
+    m.targetRide=target?.veh?.ride;
     this.missiles.push(m);
     game.audio.launch(pos, 1.6, 1);
     return m;
   }
-  dropFlare(pos, vel, team) {
+  dropFlare(pos, vel, team, remote=false) {
+    if(!remote&&team===game.player.inVehicle?.team)startRound('flare',pos,vel);
     if (this.flares.length > 40) this.flares.shift();
     this.flares.push({ pos: pos.clone(), vel: vel.clone(), life: 0, max: 4.5, team, isFlare: true, dead: false });
   }
@@ -3645,20 +3649,28 @@ class Projectiles {
       const ch = segCharacterHit(p.prev, p.pos, p.team === 'neutral' ? null : p.team, p.ownerChar);
       let done = false;
       // Použi skutočný úsek dráhy po rozptyle a gravitácii. Kryt zastaví strelu.
-      if (p.mpWeapon && mpTrace(p.prev,p.pos,Math.min(hit?.dist??Infinity,ch?ch.point.distanceTo(p.prev):Infinity),p.mpWeapon,p.mpId)) {
+      const contact=p.net&&mpIntersection(p.prev,p.pos,Math.min(hit?.dist??Infinity,ch?ch.point.distanceTo(p.prev):Infinity));
+      if(contact){
+        endRound(p,contact.point,contact.target);
+        if(p.kind==='bullet')eff.impact(contact.point,null,'metal');
+        else game.explode(contact.point,{radius:p.radius,damage:p.damage,impulse:p.impulse,team:p.team,owner:p.owner,size:p.size});
+        done=true;
+      } else if (p.mpWeapon && mpTrace(p.prev,p.pos,Math.min(hit?.dist??Infinity,ch?ch.point.distanceTo(p.prev):Infinity),p.mpWeapon,p.mpId)) {
         done = true;
       } else if (ch && (!hit || ch.point.distanceTo(p.prev) < hit.dist)) {
-        this._hitChar(p, ch); done = true;
+        endRound(p,ch.point);this._hitChar(p, ch); done = true;
       } else if (hit) {
-        this._hitBody(p, hit); done = true;
+        endRound(p,hit.point);this._hitBody(p, hit); done = true;
       }
       if (!done && p.life <= 0) {
+        if(p.kind!=='bullet'||p.net)endRound(p,p.pos);
         if (p.kind !== 'bullet') game.explode(p.pos, { radius: p.radius, damage: p.damage * 0.6, impulse: p.impulse, team: p.team, owner: p.owner, size: p.size });
         done = true;
       }
       if (done) { this.list[i] = this.list[this.list.length - 1]; this.list.pop(); this.pool.push(p); continue; }
       if (p.tracer) eff.tracer(i, p.pos, p.vel, p.kind === 'bullet' ? 9 : 4, p.kind === 'bullet' ? p.thick : 0.25);
     }
+    drawRemoteRounds(dt);
     for (let i = this.missiles.length - 1; i >= 0; i--) {
       const m = this.missiles[i];
       m.update(dt);
@@ -3711,6 +3723,7 @@ class Projectiles {
     for (const p of this.list) this.pool.push(p);
     this.list.length = 0;
     for (const m of this.missiles) m.remove();
+    remoteRounds.clear();
     this.missiles.length = 0; this.flares.length = 0;
   }
 }
@@ -3747,6 +3760,7 @@ class Missile {
     const t = this.target;
     if (!t) return out.set(0, 0, 0);
     if (t.isFlare) return out.copy(t.vel);
+    if(t.veh?.velocity)return out.fromArray(t.veh.velocity);
     if (t.body) return tv(t.body.velocity, out);
     return out.set(0, 0, 0);
   }
@@ -3756,13 +3770,19 @@ class Missile {
     const speed = this.vel.length();
     const dir = _v4.copy(this.vel).divideScalar(Math.max(speed, 1));
     // cieľ zničený / mŕtvy
-    if (this.target && (this.target.dead || this.target.destroyed)) this.target = null;
+    if (this.target && (this.target.dead || this.target.destroyed || (this.target.peer&&this.target.veh?.ride!==this.targetRide))) this.target = null;
     const tp = this.targetPos(_v1);
     if (tp && this.age > 0.25) {
       const r = _v2.subVectors(tp, this.pos);
       const dist = Math.max(0.01, r.length());
       // hľadač: stráca cieľ mimo 55° kužeľa
-      if (dist < 9) { this.detonate(); return; }
+      if(dist<9){
+        const cover=physRay(this.pos,tp,MASK_SHOT,this.ownerBody);
+        if(cover){this.pos.copy(cover.point);this.target=null;}
+        // Približovací zapaľovač kontrolujeme ešte pred pohybom strely.
+        this.age-=dt;
+        this.detonate();return;
+      }
       if (r.dot(dir) / dist < Math.cos(55 * DEG)) { this.target = null; }
       else {
         const vr = this.targetVel(_v3).sub(this.vel);
@@ -3775,7 +3795,7 @@ class Missile {
         const maxA = (speed > 150 ? 32 : 14) * GRAVITY;
         if (acc.length() > maxA) acc.setLength(maxA);
         this.vel.addScaledVector(acc, dt);
-        if (dist < 9) { this.detonate(); return; }
+
         // tepelné rušičky
         this.flareTimer -= dt;
         if (this.flareTimer <= 0 && !this.target.isFlare) {
@@ -3806,13 +3826,21 @@ class Missile {
     }
     // zásah
     const hit = physRay(this.prev, this.pos, MASK_SHOT, this.age < 0.6 ? this.ownerBody : null);
-    if (hit) { this.pos.copy(hit.point); this.detonate(hit.body.userData && hit.body.userData.entity); return; }
+    const contact=this.net&&mpIntersection(this.prev,this.pos,hit?.dist??Infinity);
+    if(contact||hit){
+      const point=contact?contact.point:hit.point;
+      this.age-=dt*this.pos.distanceTo(point)/Math.max(.0001,this.pos.distanceTo(this.prev));
+    }
+    if(contact){this.pos.copy(contact.point);this.detonate(contact.target);return;}
+    if (hit) { this.pos.copy(hit.point); this.target=null; this.detonate(hit.body.userData && hit.body.userData.entity); return; }
     if (this.age > 14) { this.detonate(); return; }
+    guideRound(this);
     this.mesh.position.copy(this.pos);
     this.mesh.quaternion.setFromUnitVectors(_v1.set(0, 0, -1), _v2.copy(this.vel).normalize());
   }
   detonate(direct) {
     if (this.dead) return;
+    endRound(this,this.pos,direct||this.target);
     game.explode(this.pos, { radius: 12, damage: 420, impulse: 25000, team: this.team, owner: this.owner, size: 1.3, direct: direct || (this.target && !this.target.isFlare && this.pos.distanceTo(this.targetPos(_v3) || this.pos) < 12 ? this.target : null) });
     this.remove();
   }
@@ -4353,6 +4381,7 @@ class Vehicle {
   }
   explode() {
     if (this.destroyed) return;
+    wreckRound(this);
     this.destroyed = true; this.wreckTime = game.time;
     const p = this.body.position;
     _v1.set(p.x, p.y + 0.5, p.z);
@@ -5096,6 +5125,20 @@ class Aircraft extends Vehicle {
       // preferuj nepriateľov
       const ang = v.ai ? a * 0.6 : a;
       if (ang < bestA) { bestA = ang; best = v; }
+    }
+    // Živé lietadlá majú prednosť pred odstavenými strojmi na letisku.
+    let rank=Infinity;
+    for(const remote of MP.peers.values()){
+      if(remote.destroyed)continue;
+      const tp=remote.getAimPos(_v2).sub(this.renderPos),d=tp.length();
+      if(d<40||d>4500)continue;
+      const a=Math.acos(clamp(tp.dot(fwd)/d,-1,1));
+      if(a>22*DEG)continue;
+      const score=a+(['jet','heli','attack'].includes(remote.veh.t)?0:1)-(remote===this.lockTarget ? .03 : 0);
+      if(score>=rank)continue;
+      const hit=physRay(this.renderPos,remote.getAimPos(_v3),MASK_SHOT,this.body);
+      if(hit&&hit.dist<d-4)continue;
+      rank=score;best=remote;
     }
     if (best !== this.lockTarget) { this.lockTarget = best; this.lockTime = 0; this.locked = false; }
     if (best) {
@@ -6712,7 +6755,7 @@ class HUD {
     const p = game.player, v = p.inVehicle;
     let lockState = 0;
     // varovanie pred strelou
-    let incoming = false;
+    let incoming = !!MP.incoming;
     for (const m of game.projectiles.missiles) if (m.target && (m.target === v || m.target === p) && !m.dead) incoming = true;
     if (v && !v.destroyed) {
       if (v.type === 'jet') lockState = this.drawJetHUD(ctx, v, W, H);
@@ -7107,6 +7150,7 @@ class Prop {
     if (this.health <= 0) {
       const p = tv(this.body.position, new THREE.Vector3());
       this.body.position.y = -50; this.mesh.visible = false; this.body.sleep();
+      secondaryRound(p,true);
       setTimeout(() => game.explode(p, { radius: 7, damage: 160, impulse: 9000, team: 'neutral', size: 0.9 }), 60);
       this.respawnAt = game.time + 90;
     }
@@ -17801,6 +17845,8 @@ function cityConnect(g,status){
       if(socket.readyState!==WebSocket.OPEN)return false;
       socket.send(JSON.stringify({seat}));
       return true;
+    },ord(ord){
+      if(socket.readyState===1)socket.send(JSON.stringify({ord}));
     },shot(shot){
       if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({shot}));
     },strike(h){
@@ -17833,7 +17879,7 @@ function cityConnect(g,status){
       // Počas pauzy sa neposielajú polohy, ale spojenie stále žije.
       if(msg.ping && socket.readyState===WebSocket.OPEN)socket.send('pong');
       if(msg.id){MP.me=msg.id;if(msg.n)MP.nick=MP_SAFE(msg.n);MP.room=transport;delay=1500;status('online');return;}
-      if(!g.started)return;
+      if(!g.started||!Array.isArray(msg.players))return;
       const peers=[],left=[];
       ids.clear();
       for(const player of msg.players){
@@ -17845,7 +17891,7 @@ function cityConnect(g,status){
     };
     socket.onclose=()=>{
       if(stopped)return;
-      chatUnconfirmed();g.rides?.reset();
+      chatUnconfirmed();g.rides?.reset();remoteRounds.clear();
       if(typeof voiceReset==='function')voiceReset();
       MP.room=null; MP.me=null;
       g.boarding=null;
@@ -17918,7 +17964,8 @@ Game.prototype.mpSend = function (dt) {
   if(v?.type==='car')st.drift=this.rides?.points||0;
   if (v) { const q = v.renderQuat; st.v = { t: v.type, r: v.variant || '', m:v.spec?.id, c: v.paintIdx || 0, q: [R(q.x), R(q.y), R(q.z), R(q.w)] }; } else st.v = null;
   if(v?.seated){st.v.key=carKey(v);st.v.health=v.health;}
-  if(v){st.v.ride=v.mpRide;st.v.vel=[R(v.body.velocity.x),R(v.body.velocity.y),R(v.body.velocity.z)];}
+  if(v?.type==='tank')st.v.aim=[R(v.turretYaw),R(v.gunPitch)];
+  if(v){st.v.condition=R(v.health/v.maxHealth);st.v.ride=v.mpRide;st.v.vel=[R(v.body.velocity.x),R(v.body.velocity.y),R(v.body.velocity.z)];}
   if (v && (v.type==='jet' || v.type==='heli' || v.type==='attack')) {
     st.v.power = R(v.type==='jet' ? v.throttle : v.rpm);
     st.v.gear = R(v.gearPos ?? 1);
@@ -18084,6 +18131,8 @@ class RemotePlayer {
     this.label.scale.set(2.2, 0.55, 1); this.label.renderOrder = 999; game.scene.add(this.label); this.drawLabel();
     this.first = true; this.lastShot = -1; this.dead = false; this.deaths = 0; this.vehicle = null;
   }
+  get destroyed(){return this.dead||!this.veh||this.passenger||MP.peers.get(this.peer)!==this;}
+  getAimPos(out){return out.set(game.world.localX(this.pos.x),this.pos.y,game.world.localZ(this.pos.z));}
   drawLabel() {
     const c = this.labelCv.getContext('2d'); c.clearRect(0, 0, 256, 64);
     c.font = 'bold 30px Segoe UI, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -18103,7 +18152,8 @@ class RemotePlayer {
     const dead = !!pr.dd; if (dead !== this.dead) { this.dead = dead; this.drawLabel(); }
     // zabil ma? / zabil som ho?
     const d = +pr.d || 0;
-    if (d > this.deaths) { if (pr.kb === MP.me && MP.me) { MP.kills++; game.hud.message(`Zabil si hráča <b>${escHtml(this.nick)}</b>`, 2.5); game.audio.ui(880, 0.1, 'triangle', 0.1); } this.deaths = d; }
+    if (d > this.deaths) { if (this.seenDeaths && pr.kb === MP.me && MP.me) { MP.kills++; game.hud.message(`Zabil si hráča <b>${escHtml(this.nick)}</b>`, 2.5); game.audio.ui(880, 0.1, 'triangle', 0.1); } this.deaths = d; }
+    this.seenDeaths=true;
     // vozidlo
     const v = pr.v && typeof pr.v === 'object' ? pr.v : null; this.veh = v;
     // zásahy, ktoré tento hráč spôsobil mne
@@ -18155,13 +18205,18 @@ class RemotePlayer {
         if(!MP_CARS.has('tank')){
           const model=Object.create(Tank.prototype);
           model.root=new THREE.Group();
-          model.buildModel();MP_CARS.set('tank',model.root);
+          model.buildModel();model.turret.name='mpTurret';model.gunG.name='mpGun';MP_CARS.set('tank',model.root);
         }
         this.vehicle=MP_CARS.get('tank').clone();
         game.scene.add(this.vehicle);this.vehicleKey='tank';
+        this.turret=this.vehicle.getObjectByName('mpTurret');this.gun=this.vehicle.getObjectByName('mpGun');
       }
       this.vehicle.visible=true;this.vehicle.position.set(lx,this.pos.y,lz);
       this.vehicle.quaternion.fromArray(this.veh.q).normalize();
+      if(this.veh.aim){
+        this.turret.rotation.y=smoothAngle(this.turret.rotation.y,this.veh.aim[0],16,dt);
+        this.gun.rotation.x=smooth(this.gun.rotation.x,this.veh.aim[1],16,dt);
+      }
     } else if (inVeh && ['heli','attack','jet'].includes(this.veh.t)) {
       if (this.vehicleKey !== this.veh.t) {
         this.disposeVehicle();
@@ -18172,6 +18227,8 @@ class RemotePlayer {
       this.air.update(this.veh,dt,lx,this.pos.y,lz);
     } else if (this.air) this.disposeVehicle();
     else if (this.vehicle) this.vehicle.visible = false;
+    if(inVeh&&this.veh.condition<.35&&game.camera.position.distanceToSquared(this.vehicle.position)<800**2)
+      game.effects.burn(_v1.set(lx,this.pos.y+1,lz),this.veh.condition<.15?2:.6,dt);
     this.label.position.set(lx, this.pos.y + (this.air ? 5 : inVeh ? 2.6 : 1.05), lz);
     const dc = game.camera.position.distanceTo(this.label.position); this.label.visible = dc < 220; const k = clamp(dc / 18, 0.6, 3.2); this.label.scale.set(2.2 * k, 0.55 * k, 1);
   }
@@ -18189,7 +18246,7 @@ class RemotePlayer {
   rayHit(ray,maxD) {
     if(this.dead||this.passenger)return null;
     const c=mpCenter.set(game.world.localX(this.pos.x),this.pos.y,game.world.localZ(this.pos.z));
-    const radius=this.veh?9:1.45;
+    const radius=this.air?14.5:this.veh?9:1.45;
     if(ray.distanceSqToPoint(c)>radius*radius || c.distanceToSquared(ray.origin)>(maxD+radius)**2)return null;
     if(!this.veh){
       const mesh=this.model.skin;
@@ -18202,6 +18259,7 @@ class RemotePlayer {
       for(const h of mpIntersections)if(!nearest||h.distance<nearest.distance)nearest=h;
       return nearest?.distance??null;
     }
+    if(this.air&&this.vehicleKey===this.veh.t)return this.air.rayHit(ray,maxD);
     const hull=mpHull(this.veh);
     if(!hull)return null;
     mpInverse.fromArray(this.veh.q).normalize().invert();
@@ -18219,7 +18277,7 @@ class RemotePlayer {
 }
 const mpCast=new THREE.Raycaster(),mpIntersections=[],mpRay=new THREE.Ray(),mpLocalRay=new THREE.Ray();
 const mpCenter=new THREE.Vector3(),mpPoint=new THREE.Vector3(),mpBox=new THREE.Box3(),mpInverse=new THREE.Quaternion();
-function mpTrace(from,to,limit,weapon,id){
+function mpIntersection(from,to,limit){
   if(!MP.room||!MP.peers.size)return null;
   mpRay.origin.copy(from);mpRay.direction.subVectors(to,from);
   let nearest=Math.min(limit,mpRay.direction.length()),target=null;
@@ -18229,7 +18287,12 @@ function mpTrace(from,to,limit,weapon,id){
     if(t!==null&&t<nearest){nearest=t;target=remote;}
   }
   if(!target)return null;
-  const point=mpRay.at(nearest,new THREE.Vector3());
+  return {target,point:mpRay.at(nearest,new THREE.Vector3())};
+}
+function mpTrace(from,to,limit,weapon,id){
+  const intersection=mpIntersection(from,to,limit);
+  if(!intersection)return null;
+  const {target,point}=intersection;
   if(!weapon)return point; // iba zameranie v tretej osobe
   if(MP.room.strike){
     MP.room.strike({id,to:target.peer,w:weapon,veh:!!target.veh,ride:target.veh?.ride,
@@ -18244,12 +18307,14 @@ function mpTrace(from,to,limit,weapon,id){
 
 function mpCombatMessage(g,msg){
   const p=g.player,v=p.inVehicle;
-  if(msg.gunfire){
+  if(msg.ord){remoteEvent(g,msg.ord);}
+  else if(msg.gunfire){
     const shot=msg.gunfire,[x,y,z]=shot.origin;
     const origin=new THREE.Vector3(g.world.localX(x),y,g.world.localZ(z));
     const dir=new THREE.Vector3(...shot.dir);
     g.effects.flash(mpShotFx(g,origin,dir,shot.w,MP.peers.get(shot.from))||origin,dir,.5);
     g.audio.shot(origin,shot.w);
+    remoteEvent(g,{...shot,at:shot.origin,kind:'bullet',vel:dir.multiplyScalar(850).toArray(),g:2.946,silent:true});
   }else if(msg.confirmed){
     g.hud.hitMarker();
     if(msg.head)g.audio.ui(1500,.05,'square',.06);
@@ -18433,7 +18498,23 @@ class RemoteAircraft {
         Helicopter.prototype.buildMagnet.call(this);
       } else Helicopter.prototype.buildAttack.call(this);
     }
+    // Vynechaj optické efekty, najmä celý priehľadný disk rotora.
+    // Samotné lopatky a podvozok sa pohybujú spolu s vizuálnym modelom.
+    this.effects=new Set([...(this.flames||[]),...this.rotors.map(r=>r.disc)]);
     game.scene.add(this.root);
+  }
+  rayHit(ray,maxD){
+    this.root.updateMatrixWorld(true);
+    mpCast.ray.copy(ray);mpCast.far=maxD;
+    mpIntersections.length=0;
+    this.root.traverseVisible(o=>{
+      if(!o.isMesh||this.effects.has(o))return;
+      if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+      o.raycast(mpCast,mpIntersections);
+    });
+    let nearest=null;
+    for(const hit of mpIntersections)if(nearest===null||hit.distance<nearest)nearest=hit.distance;
+    return nearest;
   }
   update(v,dt,x,y,z) {
     this.root.position.set(x,y,z);
@@ -18595,6 +18676,99 @@ window.addEventListener('city-enter', () => {
   }, true);
   setInterval(() => { if (!CHAT.open) chatFade(); }, 1000);
 }, { once: true });
+
+// Jediná fyzikálna strela je u strelca. Ostatní vykresľujú len jej stopu.
+// Na sieti sú absolútne súradnice aj pri posunoch počiatku počas letu.
+function roundPosition(p){return [game.world.absX(p.x),p.y,game.world.absZ(p.z)];}
+function startRound(kind,pos,vel,target){
+  const v=game.player.inVehicle,room=MP.room;
+  if(!room?.ord||!v||v.passenger||v.driver!==game.player)return;
+  const id=++MP.seq;
+  room.ord({op:'fire',id,kind,ride:v.mpRide,at:roundPosition(pos),vel:vel.toArray(),
+    to:target?.peer,targetRide:target?.veh?.ride});
+  return {id,room};
+}
+function endRound(p,at,target){
+  if(p.mpWeapon&&MP.room?.strike){
+    MP.room.strike({id:p.mpId,w:p.mpWeapon,to:'',at:roundPosition(at)});
+    return;
+  }
+  const shot=p.net;
+  if(!shot||shot.room!==MP.room)return;
+  shot.room.ord({op:'end',id:shot.id,age:p.age,at:roundPosition(at),
+    to:target?.peer,ride:target?.veh?.ride});
+  p.net=null;
+}
+function guideRound(m){
+  if(!m.net||m.net.room!==MP.room||m.age-(m.net.last||0)<.1)return;
+  m.net.last=m.age;
+  m.net.room.ord({op:'guide',id:m.net.id,age:m.age,at:roundPosition(m.pos),
+    vel:m.vel.toArray(),tracking:!!m.target?.peer});
+}
+function secondaryRound(pos,barrel){
+  MP.room?.ord?.({op:'secondary',at:roundPosition(pos),barrel});
+}
+function wreckRound(v){
+  if(!v.driver&&v.lastHitBy===game.player)secondaryRound(v.body.position,false);
+  if(MP.room?.ord&&v===game.player.inVehicle&&!v.passenger)
+    MP.room.ord({op:'wreck',ride:v.mpRide,at:roundPosition(v.body.position)});
+}
+
+const remoteRounds=new Map(),roundPoint=new THREE.Vector3();
+function remoteEvent(g,e){
+  const key=e.from+':'+e.id,fx=g.effects;
+  const pos=new THREE.Vector3(g.world.localX(e.at[0]),e.at[1],g.world.localZ(e.at[2]));
+  if(e.op==='end'||e.op==='wreck'||e.op==='secondary'){
+    remoteRounds.delete(key);
+    if(e.expired)return;
+    if(e.kind==='bullet'){
+      fx.impact(pos,null,'metal');g.audio.impact(pos,true);
+    }else{
+      const size=e.op==='secondary'?(e.barrel ? .9 : .85):
+        e.kind==='shell'?1.4:e.kind==='rocket' ? .9 : e.kind==='missile'?1.3:e.car ? .85 : 1.6;
+      fx.explosion(pos,size,pos.y<5);g.audio.explosion(pos,size);
+    }
+    return;
+  }
+  if(e.op==='guide'){
+    const r=remoteRounds.get(key);
+    if(r){r.pos.fromArray(e.at);r.vel.fromArray(e.vel);r.to=e.to;}
+    return;
+  }
+  const vel=new THREE.Vector3().fromArray(e.vel);
+  if(e.kind==='flare'){
+    g.projectiles.dropFlare(pos,vel,e.from,true);
+    return;
+  }
+  if(!e.silent&&(e.kind==='bullet'||e.kind==='shell')){
+    fx.flash(pos,vel.clone().normalize(),e.kind==='shell'?4:.8);
+    g.audio.shot(pos,e.sound||(e.kind==='shell'?'cannon':'mg'));
+  }else if(!e.silent)g.audio.launch(pos,1.6,1);
+  if(remoteRounds.size>=256)remoteRounds.delete(remoteRounds.keys().next().value);
+  remoteRounds.set(key,{kind:e.kind,from:e.from,pos:new THREE.Vector3().fromArray(e.at),vel,
+    age:0,life:e.silent ? .5 : e.kind==='bullet'?2.5:e.kind==='rocket'?7.5:14.5,g:e.g||0,to:e.to,ride:e.targetRide});
+}
+function drawRemoteRounds(dt){
+  const fx=game.effects,W=game.world;
+  MP.incoming=false;
+  for(const [key,r] of remoteRounds){
+    const guided=r.kind==='missile',bullet=r.kind==='bullet';
+    r.age+=dt;
+    if(r.age>r.life||!MP.room||!MP.peers.has(r.from)){
+      remoteRounds.delete(key);continue;
+    }
+    if(guided&&r.to===MP.me&&game.player.inVehicle?.mpRide===r.ride)MP.incoming=true;
+    r.vel.y-=r.g*dt;
+    if(r.kind==='rocket')r.vel.multiplyScalar(1-.02*dt);
+    r.pos.addScaledVector(r.vel,dt);
+    const p=roundPoint.set(W.localX(r.pos.x),r.pos.y,W.localZ(r.pos.z));
+    fx.tracer(0,p,r.vel,bullet?9:4,bullet ? .06 : .23);
+    if(!bullet&&r.age<(guided?3.2:r.kind==='shell' ? .5 : 7)){
+      fx.smoke.emit(p.x,p.y,p.z,0,.2,0,1.6,.35,1.7,.76,.76,.76,.45,1,-.2);
+      if(r.kind!=='shell')fx.fire.emit(p.x,p.y,p.z,0,0,0,.08,1,.3,1,.7,.3,1);
+    }
+  }
+}
 
 // Opravy slepých príjazdov V01 podľa pôdorysov. Zmení sa iba pracovná
 // kópia pred výpočtom križovatiek, GPS, chodníkov a kolízií. Kľúčom je

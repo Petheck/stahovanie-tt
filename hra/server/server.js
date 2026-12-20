@@ -167,7 +167,7 @@ room.on('connection',ws=>{
     if(data?.sport)return street.request(ws,ws,data.sport,members());
     if(ws.cycle!=null && (data?.seat||data?.shot||data?.strike))return;
     if(data?.seat)return seats.request(ws,ws,data.seat,state,members());
-    if(data?.strike||data?.shot)return combat(ws,ws,data,members());
+    if(data?.ord||data?.strike||data?.shot)return combat(ws,ws,data,members());
     // chat: rozošle sa hneď všetkým, najviac jedna správa za 0,7 s
     if(data&&typeof data.chat==='string'){
       const t=data.chat.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g,'').trim().slice(0,160);

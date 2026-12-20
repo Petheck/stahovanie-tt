@@ -113,6 +113,7 @@ class Vehicle {
   }
   explode() {
     if (this.destroyed) return;
+    wreckRound(this);
     this.destroyed = true; this.wreckTime = game.time;
     const p = this.body.position;
     _v1.set(p.x, p.y + 0.5, p.z);

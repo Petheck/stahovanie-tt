@@ -1,4 +1,5 @@
 // Spoločná simulácia miestnosti pre Node aj Cloudflare. Pozície sú absolútne.
+import { ordnance, markImpact } from './ordnance.js';
 import { mpHull } from '../dev/src/098r_bounds.mjs';
 
 const dot = (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
@@ -54,12 +55,25 @@ function send(ws,msg){
   try{if(ws.readyState===1)ws.send(JSON.stringify(msg));}catch{}
 }
 
-export function recordMotion(peer,data){
+export function recordMotion(peer,data,now=Date.now()){
+  if(peer.current){
+    if(peer.current.dd&&!peer.wasDead){
+      peer.deaths=(peer.deaths||0)+1;
+      peer.killer=peer.attacker?.until>now?peer.attacker.id:null;
+      peer.attacker=null;
+    }
+    peer.wasDead=!!peer.current.dd;
+    if(peer.deaths){peer.current.d=peer.deaths;peer.current.kb=peer.killer;}
+  }
   const v=peer.current?.v;
   if(!v){peer.previous=null;return;}
   v.ride=data.v.ride|0;
   const u=data.v.vel;
   peer.velocity=valid(u)&&Math.hypot(...u)<=(v.t==='car'?130:500)?u:zero;
+  if(v.t!=='car')v.velocity=peer.velocity;
+  if(Number.isFinite(data.v.condition))v.condition=Math.max(0,Math.min(1,data.v.condition));
+  if(v.t==='tank'&&Array.isArray(data.v.aim)&&data.v.aim.length===2&&data.v.aim.every(Number.isFinite))
+    v.aim=data.v.aim.map(x=>Math.max(-Math.PI,Math.min(Math.PI,x)));
 }
 
 function sample(ws,peer,now){
@@ -97,6 +111,7 @@ export function collisions(entries,now=Date.now()){
     const blast=closing>=32 && -dot(travel,n)>.5;
     for(const [self,other,sign] of [[a,b,-1],[b,a,1]]){
       const share=other.mass/(a.mass+b.mass);
+      self.peer.crashBlast=blast;
       self.peer.crashUntil=now+(blast?1500:150);
       send(self.ws,{impact:{ride:self.v.ride,blast,n:mul(n,sign),
         speed:sign*dot(self.vel,n)+1.08*closing*share,
@@ -113,6 +128,7 @@ const weapons=new Map([['rifle',[28,75,400]],['pistol',[34,125,400]],['knife',[3
 // Hlásenie neobsahuje poškodenie. Server overí cieľ, dosah a kadenciu.
 // Geometria mesta a animované modely sú dostupné iba na klientovi.
 export function combat(ws,peer,data,entries,now=Date.now()){
+  if(data?.ord){ordnance(ws,peer,data.ord,entries,now);return true;}
   if(!data?.strike&&!data?.shot)return false;
   const shooter=peer.current;
   if(!shooter||shooter.dd||shooter.v)return true;
@@ -142,6 +158,11 @@ export function combat(ws,peer,data,entries,now=Date.now()){
     const travel=sub(h.at,round.origin), distance=dot(travel,round.dir);
     // Odchýlka zvislo zahŕňa pokles strely vplyvom gravitácie.
     if(distance<0||distance>range||Math.hypot(...sub(travel,mul(round.dir,distance)))>.5)return true;
+    for(const [observer,p] of entries){
+      if(observer!==ws&&p.current&&Math.hypot(...sub(p.current.p,h.at))<500)
+        send(observer,{ord:{op:'end',kind:'bullet',at:h.at,from:peer.id,id:h.id}});
+    }
+    if(!h.to){markImpact(peer,h.at,now,5);return true;}
   }else{
     if(shooter.w!==h.w||now<peer.nextHit||Math.hypot(...sub(h.at,shooter.p))>range)return true;
     peer.nextHit=now+cooldown;
@@ -152,9 +173,10 @@ export function combat(ws,peer,data,entries,now=Date.now()){
     if(!victim||victim.passenger||victim.dd||!!victim.v!==!!h.veh||victim.v&&victim.v.ride!==h.ride)return true;
     const offset=sub(h.at,victim.p);
     const margin=Math.min(victim.v?12:2,victim.s*.24);
-    const size=!victim.v?1.15:victim.v.t==='car'?3:9;
+    const size=!victim.v?1.15:victim.v.t==='car'?3:victim.v.t==='heli'?14.5:10;
     if(Math.hypot(...offset)>size+margin)return true;
     const head=!victim.v&&offset[1]>.55&&offset[1]<1.1&&range>3;
+    other.attacker={id:peer.id,until:now+2000};
     send(target,{wound:{from:peer.id,damage:Math.round(damage*(head?2.5:1)),ride:victim.v?.ride,veh:!!victim.v}});
     send(ws,{confirmed:true,head});
     return true;
