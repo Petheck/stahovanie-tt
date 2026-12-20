@@ -555,7 +555,7 @@
         <tr><td>↑ / ↓</td><td>sklon vpred / vzad – let dopredu / dozadu</td></tr>
         <tr><td>← / →</td><td>náklon doľava / doprava – let do strany</td></tr>
         <tr><td>Shift / Ctrl</td><td>stúpanie / klesanie (ako W / S)</td></tr>
-        <tr><td>V + ↑ / ↓</td><td>plné zrýchlenie dopredu / dozadu (samotné V prepne kameru)</td></tr>
+        <tr><td>W + ↑ / S + ↓</td><td>plné zrýchlenie dopredu / dozadu</td></tr>
         <tr><td colspan="2">všetko platí len kým držíš; po pustení vrtuľník zabrzdí, visí a drží výšku</td></tr>
         <tr><td>R</td><td>brzda na zemi, spomalenie vo vzduchu</td></tr>
         <tr><td>Q / E</td><td>otáčanie (ako A / D)</td></tr>
@@ -5612,7 +5612,8 @@ class Helicopter extends Aircraft {
     const ground = clamp(1 - this.radarAlt / (cfg.rotorR * 1.3), 0, 1);
     const translation = clamp((Math.hypot(vB.x,vB.z)-4) / 13,0,1);
     const ge = 1 + .18 * ground * (1-translation) + .09 * translation;
-    const inflow = clamp(1 - 0.028 * vB.y, 0.55, 1.25);
+    // prítok vzduchu podľa skutočnej zvislej rýchlosti (osi vrtuľníka pri sklone a rýchlom lete ukazovali „stúpanie“ a ťah klesal)
+    const inflow = clamp(1 - 0.028 * b.velocity.y, 0.55, 1.25);
     const rpm2 = this.rpm * this.rpm;
     // Stabilizátor zvislej rýchlosti. Pilot má pri práci s lanom jemnejší rozsah,
     // blízko terénu klesá s menšou rýchlosťou. Mení iba nastavenie listov.
@@ -5624,7 +5625,7 @@ class Helicopter extends Aircraft {
     else if (pilot && rpm2 > .85) {
       const tilt = Math.max(.45, upright);
       const vTarget = rise ? (lifting ? 3 : 8) : c.thrDown || c.pitch > 0 ? -Math.min(lifting ? 2.2 : 5,1.15+.37*this.radarAlt) : 0;
-      const desired = W + cargoW + cfg.mass*clamp((vTarget-this.vs)*1.62,-6.8,5.5);
+      const desired = W + cargoW + cfg.mass*clamp((vTarget-this.vs)*(this.boost ? 2.6 : 1.62),-6.8,this.boost ? 9 : 5.5); // pri zrýchlení drží výšku pevnejšie
       this.collective = approach(this.collective,clamp(desired/(Tmax*rpm2*ge*inflow*tilt),0,1),dt*3.2); // svižná odozva na ↓/↑
     }
     const T = this.collective * Tmax * rpm2 * ge * inflow;
@@ -5644,10 +5645,13 @@ class Helicopter extends Aircraft {
       // stabilita: bez ←/→ sa bočný posun tlmí priamo (nie len nakláňaním – to sa rozkývalo), bez ↑/↓ aj pozdĺžny
       if (!c.roll) F.x -= cfg.mass * clamp(vB.x * 1.4, -9, 9);
       if (!c.throttle) F.z -= cfg.mass * clamp(vB.z * .45, -4, 4);
-      // V + ↑/↓: plné zrýchlenie (prídavný ťah v smere letu)
-      if (this.boost && c.throttle) F.z -= cfg.mass * 3.5 * Math.sign(c.throttle);
     }
     F.applyQuaternion(_hq);
+    // W + ↑ / S + ↓: plné zrýchlenie – prídavný ťah vodorovne v smere trupu, slabne do ~220 km/h (netlačí stroj k zemi)
+    if (pilot && this.boost && c.throttle && this.radarAlt > .5) {
+      const hf = _v1.set(0, 0, -1).applyQuaternion(_hq); hf.y = 0; const hl = hf.length();
+      if (hl > .1) { const sp = Math.hypot(b.velocity.x, b.velocity.z), k = cfg.mass * 4 * clamp(1 - sp / 62, 0, 1) * Math.sign(c.throttle) / hl; F.x += hf.x * k; F.z += hf.z * k; }
+    }
     b.applyForce(_cF.set(F.x, F.y, F.z));
     // postoj – cyklika + stabilizátor
     const f = _v1.set(0, 0, -1).applyQuaternion(_hq), r = _v2.set(1, 0, 0).applyQuaternion(_hq);
@@ -5668,7 +5672,7 @@ class Helicopter extends Aircraft {
     // samobrzdenie po pustení (až ~22° protináklon); pri práci s lanom a brzde R jemnejšie ako predtým
     // dorovnávanie náklonom je mierne (pri silnom zosilnení sa stroj kýval zo strany na stranu), zvyšok brzdí priamy odpor vyššie
     const hk = lifting || c.brake ? .089 : .1, hm = lifting || c.brake ? .24 : .3, hx = lifting || c.brake ? .089 : .022, hxm = lifting || c.brake ? .24 : .12;
-    const pT = hold && !cp ? clamp(-hk*vB.z,-hm,hm) : -cp * (this.boost ? Math.min(cfg.maxPitch * 1.35, 40 * DEG) : cfg.maxPitch);
+    const pT = hold && !cp ? clamp(-hk*vB.z,-hm,hm) : -cp * (this.boost ? lerp(Math.min(cfg.maxPitch * 1.35, 40 * DEG), cfg.maxPitch * .9, clamp((Math.hypot(b.velocity.x, b.velocity.z) - 35) / 27, 0, 1)) : cfg.maxPitch); // pri zrýchlení plný sklon, pri ~220 km/h bežný
     const rT = hold && !cr ? clamp(-hx*vB.x,-hxm,hxm) : cr * cfg.maxRoll;
     const kp = Math.abs(cp) > 0.05 ? 4.4 : 3.6, kr = Math.abs(cr) > 0.05 ? 4.8 : 4.0; // svižnejšia cyklika, rýchle ustálenie
     const pitchRateT = kp * (pT - pitch), rollRateT = kr * (rT - roll), yawRateT = -cy * cfg.yawRate;
@@ -5799,11 +5803,7 @@ class Helicopter extends Aircraft {
     this.cargo = null; this.tension = 0; this.winch = 'retracting';
   }
   handleInput(inp) {
-    // V + ↑/↓ = plné zrýchlenie; samotné V prepne kameru až po pustení
-    const arrows = inp.down('ArrowUp') || inp.down('ArrowDown');
-    if (inp.down('KeyV')) { if (!this.vDown) { this.vDown = true; this.vUsed = false; } if (arrows) this.vUsed = true; }
-    else if (this.vDown) { this.vDown = false; if (!this.vUsed) this.camMode = this.camMode === 'chase' ? 'cockpit' : 'chase'; }
-    this.boost = inp.down('KeyV') && arrows;
+    if (inp.hit('KeyV')) this.camMode = this.camMode === 'chase' ? 'cockpit' : 'chase';
     if (inp.hit('KeyX')) this.flareQueue += 4;
     if (this.variant === 'heli') {
       if (inp.hit('KeyT')) this.toggleWinch();
@@ -7444,7 +7444,10 @@ class Game {
       c.roll = clamp(c.bank + st.r, -1, 1);
     } else {
       // vrtuľníky: W/S len výška, A/D otáčanie okolo osi, ↑/↓ sklon vpred/vzad (let), ←/→ náklon do strany (let bokom)
-      c.thrUp = inp.down('KeyW') || inp.shift; c.thrDown = inp.down('KeyS') || inp.ctrl;
+      // W + ↑ = plné zrýchlenie dopredu, S + ↓ = dozadu (vtedy W/S nemení výšku)
+      const fwdBoost = inp.down('KeyW') && kp > 0, backBoost = inp.down('KeyS') && kp < 0;
+      v.boost = fwdBoost || backBoost;
+      c.thrUp = (inp.down('KeyW') && !fwdBoost) || inp.shift; c.thrDown = (inp.down('KeyS') && !backBoost) || inp.ctrl;
       c.throttle = kp; c.roll = kr; c.pitch = 0;
       // na zemi A/D riadi pojazd (podľa rýchlosti), vo vzduchu otáča okolo osi
       const ad = inp.axis('KeyA', 'KeyD'), onGround = v.radarAlt !== undefined && v.radarAlt < .3;

@@ -975,7 +975,10 @@ class Game {
       c.roll = clamp(c.bank + st.r, -1, 1);
     } else {
       // vrtuľníky: W/S len výška, A/D otáčanie okolo osi, ↑/↓ sklon vpred/vzad (let), ←/→ náklon do strany (let bokom)
-      c.thrUp = inp.down('KeyW') || inp.shift; c.thrDown = inp.down('KeyS') || inp.ctrl;
+      // W + ↑ = plné zrýchlenie dopredu, S + ↓ = dozadu (vtedy W/S nemení výšku)
+      const fwdBoost = inp.down('KeyW') && kp > 0, backBoost = inp.down('KeyS') && kp < 0;
+      v.boost = fwdBoost || backBoost;
+      c.thrUp = (inp.down('KeyW') && !fwdBoost) || inp.shift; c.thrDown = (inp.down('KeyS') && !backBoost) || inp.ctrl;
       c.throttle = kp; c.roll = kr; c.pitch = 0;
       // na zemi A/D riadi pojazd (podľa rýchlosti), vo vzduchu otáča okolo osi
       const ad = inp.axis('KeyA', 'KeyD'), onGround = v.radarAlt !== undefined && v.radarAlt < .3;

@@ -75,8 +75,9 @@ Na rovine klesol počet jázd, v ktorých stratili kontakt všetky kolesá, zo 1
   v jazde 71° namiesto 46°), tlmenie otáčania bez A/D (dotočenie 14° → 4°), veža 42°/s. Vrtuľníky: kývanie zo strany na stranu spôsobovalo
   bočné dorovnávanie len náklonom so zosilnením 0,16 rad/(m/s) – nahradené priamym tlmením bočného a pozdĺžneho posunu (`F.x`, `F.z`),
   slabým náklonom (0,022, max. 0,12 rad) a obmedzeným natáčaním po smere letu (`wv`); kývanie pri premenlivom kroku ±24° → < 1°.
-  V + ↑/↓ = `boost` (plný sklon až 40°, prídavný ťah 3,5 m/s²), nižší odpor dopredu (maximálka 144/159 km/h, s V 222/231 km/h). Samotné V
-  prepne kameru až po pustení. Stíhačka: tvrdé dosadnutie od 7 m/s (zničenie od 14 m/s), ochrana proti tunelovaniu toleruje klesanie 9 m/s,
+  W + ↑ / S + ↓ = `boost` (nastavuje `fillPlayerCtrl`, výška sa vtedy nemení): sklon až 40° pri rozjazde, do ~220 km/h klesá na bežný,
+  prídavný ťah 4 m/s² vodorovne (nie v osi trupu – tlačil stroj k zemi), slabne do 62 m/s, pevnejší regulátor výšky. Prítok rotora počíta
+  so skutočnou zvislou rýchlosťou (osi trupu pri sklone ukazovali stúpanie a ťah klesal). Maximálka 144/159 km/h, so zrýchlením 252/267 km/h. Stíhačka: tvrdé dosadnutie od 7 m/s (zničenie od 14 m/s), ochrana proti tunelovaniu toleruje klesanie 9 m/s,
   pri brzdení na zemi `CL × 0,15`, `CD + 0,3`, trenie kolies ≥ 1,25. Test `dev/test/jet-landing.js`: dosadnutie 6 m/s 109/380 HP → bez poškodenia,
   brzdenie z 250 km/h 439 m → 217 m.
 
