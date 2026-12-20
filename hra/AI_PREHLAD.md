@@ -8,6 +8,8 @@
 
 ## Animácie hráčov
 
+[Ukážka pohybov v testovacej scéne](dev/merania/animacie-tela.mp4) · 17 s · pohľad druhého hráča
+
 - `098zz_people.js` vytvára kostru s 11 kosťami. `098zz_motion.js` počíta pohyb podľa rýchlosti v súradniciach hráča, smeru pohľadu a kontaktu so zemou. Vo vzduchu sa krok zastaví, pri dopade sa kolená pokrčia podľa rýchlosti pádu. Do 22 m od kamery sa kontroluje povrch pod chodidlami, spolu najviac štyrmi lúčmi za snímku.
 - `098zz_mpweapons.js` vedie ruky vzdialenej postavy k úchopu a zásobníku. R spúšťa prebíjanie aj pri plnom zásobníku. Pohľad prvej osoby používa samostatné ruky, pri prázdnych rukách vidno aj vlastné nohy.
 - Voliteľné pole `anim` v správach o hráčovi prenáša `[vx, vz, vy, príznaky, priebeh]`. Bity 1, 2 a 4 označujú pohyb vo vzduchu, mierenie a otvorený padák. Priebeh prebíjania alebo pitia je v promile. Server overuje hodnoty v `098zz_sport.mjs`. Aktualizuj klienta aj server. Bez poľa sa použije jednoduchý pohyb podľa rýchlosti.
