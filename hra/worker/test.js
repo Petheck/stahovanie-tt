@@ -98,9 +98,10 @@ test('Cloudflare: stránka, súbory, bez účtov, prezývky a dvaja hráči', { 
   assert.deepEqual(players[0].presence.p, [1, 2, 3]);
   assert.equal(players[0].presence.v.r, 'sedan');
   await new Promise((r) => setTimeout(r, 65));
-  a.send(JSON.stringify({ n: 'Adam', look: 99, p: [4, 5, 6] }));
+  a.send(JSON.stringify({ n: 'Adam', look: 99, p: [4, 5, 6], w: 'knife', punch: 0.6 }));
   players = await next((p) => p[0]?.presence.p[0] === 4);
   assert.equal(players[0].presence.look, 0);
+  assert.equal(players[0].presence.punch, 0.6); // bodnutie nožom vidia aj ostatní
   for (const [i, type] of ['jet', 'attack', 'heli', 'heli'].entries()) {
     await new Promise((r) => setTimeout(r, 65));
     const q = [0, 0, 0, 1], p = [10 + i, 20, 3];

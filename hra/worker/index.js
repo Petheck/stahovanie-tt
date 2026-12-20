@@ -98,7 +98,7 @@ function state(s) {
     }
   }
   const w = ['rifle', 'pistol', 'knife', 'vodka', 'torch', 'fist'].includes(s.w) ? s.w : 'fist';
-  const punch = w === 'fist' && Number.isFinite(s.punch) ? Math.max(-1, Math.min(1, s.punch)) : 0;
+  const punch = (w === 'fist' || w === 'knife') && Number.isFinite(s.punch) ? Math.max(-1, Math.min(1, s.punch)) : 0;
   return { p: s.p, w, punch, look: Number.isInteger(s.look) && s.look >= 0 && s.look < 14 ? s.look : 0,
     n: cleanName(s.n), o: s.o | 0,
     s: Number.isFinite(s.s) ? Math.max(0, Math.min(500, s.s)) : 0, y: Number.isFinite(s.y) ? s.y : 0,
