@@ -57,11 +57,12 @@ const server=createServer(async(req,res)=>{
         return reply(200,shell.replace('<head>','<head>'+tag),'text/html; charset=utf-8');
       }
       if(path==='/ucet')return reply(200,account,'text/html; charset=utf-8');
-      if(/^\/tex\/[a-zA-Z0-9_-]+\.(jpg|png|ktx2)$/.test(path) || /^\/tex\/basis_transcoder\.(js|wasm)$/.test(path)){
+      if(/^\/tex\/[a-zA-Z0-9_-]+\.(jpg|png|ktx2)$/.test(path) || /^\/tex\/basis_transcoder\.(js|wasm)$/.test(path)
+          || /^\/zvuky\/[a-zA-Z0-9_-]+\.(wav|mp3)$/.test(path)){
         const url=new URL('..'+path,import.meta.url);
         if(existsSync(url)){
           res.setHeader('Cache-Control','public, max-age=86400');
-          res.setHeader('Content-Type',{jpg:'image/jpeg',png:'image/png',ktx2:'image/ktx2',js:'text/javascript',wasm:'application/wasm'}[path.split('.').pop()]);
+          res.setHeader('Content-Type',{jpg:'image/jpeg',png:'image/png',ktx2:'image/ktx2',js:'text/javascript',wasm:'application/wasm',wav:'audio/wav',mp3:'audio/mpeg'}[path.split('.').pop()]);
           createReadStream(url).on('error',()=>res.destroy()).pipe(res);return;
         }
       }

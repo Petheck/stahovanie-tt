@@ -20,6 +20,13 @@ test('Účty, postup, izolácia hosťa a dvaja hráči', {timeout:14000},async t
     assert.ok((await res.arrayBuffer()).byteLength>1024);
   }
   assert.equal((await fetch(origin+'/tex/other.js')).status,404);
+  for(const [name,type] of [['motor_auto.wav','audio/wav'],['naraz.mp3','audio/mpeg']]){
+    const res=await fetch(origin+'/zvuky/'+name);
+    assert.equal(res.status,200);
+    assert.equal(res.headers.get('content-type'),type);
+    assert.ok((await res.arrayBuffer()).byteLength>1024);
+  }
+  assert.equal((await fetch(origin+'/zvuky/ZDROJE.md')).status,404);
   const post=(route,body,cookie='',site=origin)=>fetch(origin+route,{method:'POST',redirect:'manual',headers:{origin:site,cookie},body});
   const form=new URLSearchParams({name:'host_test',pass:'test-play-2026'});
   assert.equal((await post('/register',form,'','https://invalid.example')).status,403);
