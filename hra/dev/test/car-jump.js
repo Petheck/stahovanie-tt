@@ -21,7 +21,7 @@ function measure(){
       const c=new Car(g.world.absX(0),g.world.absZ(0),0,false,id===10?'jeep':'sedan',id,id<9?id:-1);
       const b=c.body,rv=c.vehicle,local=new V();
       const step=()=>{c.fixedUpdate(dt);w.step(dt);};
-      function run(test,speed,throttle,steer,angle=null){
+      function run(test,speed,throttle,steer,angle=null,distance=16){
         const crash=test==='impact', drift=test==='drift'||test==='noCounter'||test==='fastDrift';
         let obstacle;
         if(angle!==null){
@@ -29,7 +29,7 @@ function measure(){
           obstacle=new Body({mass:0,material:crash?g.pmat.static:g.pmat.ground,
             collisionFilterGroup:kerb.collisionFilterGroup,collisionFilterMask:kerb.collisionFilterMask});
           obstacle.userData={kind:crash?'wall':'kerb'};
-          obstacle.position.set(0,120+(crash?h:.125)-h/2,crash?-8:-16);
+          obstacle.position.set(0,120+(crash?h:.125)-h/2,crash ? -8 : -distance);
           obstacle.quaternion.setFromEuler(0,angle,0);
           obstacle.addShape(new Box(new V(1000,h/2,crash ? .5 : 1.3)));
           if(!crash)obstacle.shapes[0].collisionFilterMask=kerb.shapes[0].collisionFilterMask;
@@ -105,10 +105,12 @@ function measure(){
         run('kerbBrake',speed,-1,0,0);
         const angle=speed===100 ? .28 : 1.14;
         run('kerbTurn',speed,0,1,angle);
+        if(angle>1)run('kerbTurnNear',speed,0,1,angle,11);
         run('kerbBrakeTurn',speed,-1,1,angle);
       }
       for(const speed of [30,50]){
         run('slowTurn',speed,0,1);
+        run('slowTurn',speed,0,-1);
         run('brake',speed,-1,0);
       }
       for(const speed of [140,200])run('fastDrift',speed,0,1);
@@ -182,7 +184,8 @@ function driveRunway(){
       if(r.test.startsWith('kerb'))assert(r.onKerb>0&&r.air<=9,label);
       else assert(!r.air&&!r.contacts,label);
       if(['brakeTurn','midBrake','turn','powerTurn'].includes(r.test))assert(r.fastSlip<4,label);
-      if(r.test==='powerTurn'||r.test==='slowTurn')assert(Math.abs(r.turn)>25,label);
+      if(r.test==='powerTurn')assert(Math.abs(r.turn)>25,label);
+      if(r.test==='slowTurn')assert(-r.steer*r.turn>(r.speed===30?120:155),label);
       if(r.test==='fastDrift')assert(r.peakSlip>8&&r.peakSlip<40&&r.recovered>0&&r.recovered<1,label);
       if(r.test==='drift'){
         assert(r.peakSlip>4&&r.peakSlip<40&&r.recovered>0&&r.recovered<1.2,label);

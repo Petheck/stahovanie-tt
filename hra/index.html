@@ -4678,7 +4678,14 @@ class Car extends Vehicle {
     const counter = !hb && slip * c.steer > .045 && (this.drifting || c.steer*b.angularVelocity.y > 0);
     const normal = .58 / (1 + absV / this.steerK);
     // Pri vyššej rýchlosti obmedz rejd, pri kontre nechaj priestor na zachytenie zadku.
-    const limit = road && !hb ? Math.min(normal, (braking ? 32 : 46 + this.steerK) / (absV * absV + 85)) : normal;
+    let limit = normal;
+    if (road && !hb) {
+      // Do 90 km/h +24 %, od 126 km/h +12 %, mechanický doraz 39°.
+      // Pri brzdení nechaj pneumatikám väčšiu rezervu na spomalenie.
+      const gain = braking ? 1.08 : 1.24 - .12 * clamp((absV - 25) / 10, 0, 1);
+      const speedLimit = (braking ? 32 : 46 + this.steerK) / (absV * absV + 85);
+      limit = Math.min(.68, gain * Math.min(normal, speedLimit));
+    }
     const maxSteer = counter ? clamp(angle + c.steer*b.angularVelocity.y*.12, .04, .58) : limit;
     const steerRate = counter ? 4 : Math.abs(c.steer) > .01 ? 2.2 : 3.5;
     this.steerVal = approach(this.steerVal, -c.steer * maxSteer, dt * steerRate);

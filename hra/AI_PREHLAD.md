@@ -25,6 +25,8 @@ Meranie spúšťaj z `dev` pri bežiacom HTTP serveri v priečinku hra. Nastav G
 
 **Aktuálne ovládanie a fyzika**
 
+- Ostrejšie riadenie oproti `73a8d4f` v `Car.fixedUpdate` pridáva pri bežnej jazde do 90 km/h 24 % k maximálnemu rejdu (doraz 0,68 rad). Medzi 90 a 126 km/h prírastok plynule klesá na 12 %. Pri brzdení je prírastok 8 %. Ručná brzda, kontra a autobusy používajú pôvodný rozsah. Test `car-jump.js` kontroluje aj zmenu smeru vľavo aj vpravo z 30 a 50 km/h a šikmý obrubník vo vzdialenosti 11 aj 16 m.
+
 - V `06_vehicles.js` majú autá pri bežnej jazde násobok priľnavosti `ROAD_GRIP_GAIN = 1.5` nad pôvodnými hodnotami modelu. Plný plyn v zákrute už neuberá zadným pneumatikám 22 % záberu. Rameno bočnej sily kolies sa skracuje v rovnakom pomere ako rastie priľnavosť. Rejd pri vyššej rýchlosti klesá približne s druhou mocninou rýchlosti, pri kontre sa riadi uhlom šmyku a rotáciou.
 - S má nábeh 0,13 s. Zjednodušené ABS znižuje impulz brzdy každého kolesa podľa posledného `skidInfo` z Cannonu. Asistent v ťažisku brzdí proti vodorovnému pohybu najviac 11,9 m/s² podľa počtu podopretých kolies. Ide o herné nastavenie. Autobus si ponecháva pôvodné brzdy.
 - Medzerník v zákrute povoľuje zadnú nápravu. Po pustení ručnej sa záber obnovuje postupne, pri kontre ho W obnoví rýchlejšie. Po narovnaní povoľ A/D. Kláves W je digitálny, skúška s 35 % plynu zadáva hodnotu priamo do ovládania auta.
