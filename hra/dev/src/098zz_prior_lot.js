@@ -121,8 +121,6 @@ function priorLot(P) {
     }
   };
   rack(3.0, 37.8, 4, 's'); rack(23.2, -.9, 3, 't');
-  priorBike(K, 3.0, 39.0, .04, 0x2c2d33, SW); priorBike(K, 22.4, 2.2, Math.PI + .08, 0x1c1c1e, AY, -.14);
-  priorBike(K, -.85, 27.6, Math.PI / 2, 0x8a1f1f, SW, -.12);
   const bin = (t, s) => { K.cyl('ext', t, .11, .95, s, .29, 0x6b4a30, 14, 11); K.cyl('met', t, .95, 1.02, s, .32, 0x2a2b2d, 14, 0); K.col(t - .3, t + .3, 0, 1, s - .3, s + .3); };
   bin(20.6, 1.85); bin(-1.0, 33.0); bin(-4.6, 45.3); bin(-84.4, 45.2); bin(-10.8, 27.9);
   const stand = (t, s, along, spr) => {
@@ -145,20 +143,4 @@ function priorLot(P) {
     W(-2, -5, -2, 57), W(-5, 65.2, 90, 65.2), W(89.5, -8, 89.5, 28), W(33.1, -22, 33.1, -4),
     W(A[1], -75, A[1], -18), W(A[2], -75, A[2], -18), W(A[3], -75, A[3], -18)
   ];
-}
-// bicykel opretý o stojan (ang = smer bicykla v rovine t, s; lean = náklon)
-function priorBike(K, t, s, ang, col, ground, lean = 0) {
-  const ca = Math.cos(ang), sa = Math.sin(ang);
-  // Zdvihni celý rám o rozdiel medzi osou kolesa a spodkom nakloneného plášťa.
-  const lift = ground + .33 * Math.cos(lean) + .022 - .34;
-  const P = (u, y, w = 0) => { const ww = w + y * lean; return [t + ca * u - sa * ww, y + lift, s + sa * u + ca * ww]; };
-  for (const u of [-.53, .53]) {
-    const c = P(u, .34);
-    K.geo('met', new THREE.TorusGeometry(.33, .022, 5, 20).rotateX(lean).rotateY(-ang).translate(c[0], c[1], c[2]), 0x141414, 0);
-    K.geo('met', new THREE.TorusGeometry(.3, .006, 3, 16).rotateX(lean).rotateY(-ang).translate(c[0], c[1], c[2]), 0x9a9ea2, 17);
-  }
-  const rh = P(-.53, .34), bb = P(0, .3), seat = P(-.14, .86), head = P(.4, .9), fh = P(.53, .34);
-  for (const [a, b] of [[rh, bb], [rh, seat], [bb, seat], [seat, head], [bb, head], [head, fh]]) K.rod('met', a, b, .018, col, 5, 0);
-  K.rod('met', P(.38, 1.02, -.26), P(.38, 1.02, .26), .014, 0x2a2a2a, 5, 0); K.rod('met', head, P(.38, 1.02), .016, col, 5, 0);
-  K.rod('met', P(-.16, .9), P(-.16, .95), .016, 0x222222, 5, 0); K.geo('met', new THREE.BoxGeometry(.24, .05, .1).rotateY(-ang).translate(...P(-.16, .97)), 0x151515, 0);
 }

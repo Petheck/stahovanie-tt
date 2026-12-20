@@ -1,3 +1,4 @@
+import { StreetRoom } from '../dev/src/098zz_sport.mjs';
 import { Seats } from './seats.js';
 import { collisions, combat, recordMotion } from '../server/combat.js';
 import { Voice } from './voice.js';
@@ -147,14 +148,14 @@ function state(s){
     dd:s.dd?1:0,hp:Math.max(0,Math.min(100,s.hp|0)),
     v:vehicle};
 }
-const seats=new Seats();
+const seats=new Seats(),street=new StreetRoom();
 // súkromné hlasové hovory (hra/server/voice.js): pozvánky a signalizácia WebRTC len medzi členmi hovoru
 const clientById=id=>{for(const ws of room.clients)if(ws.id===id&&ws.readyState===1)return ws;};
 const voice=new Voice((id,m)=>{try{clientById(id)?.send(JSON.stringify(m));}catch{}},id=>{const ws=clientById(id);return ws&&String(ws.name||ws.current?.n||'Hráč').slice(0,16);});
 setInterval(()=>voice.tick(),1000).unref();
 function members(){return Array.from(room.clients,ws=>[ws,ws]);}
 room.on('connection',ws=>{
-  ws.on('close',()=>{seats.leave(ws,members());voice.drop(ws.id);});
+  ws.on('close',()=>{street.leave(ws,members());seats.leave(ws,members());voice.drop(ws.id);});
   ws.id=randomUUID();ws.alive=true;ws.on('pong',()=>ws.alive=true);
   ws.on('error',()=>ws.terminate());
   ws.send(JSON.stringify({id:ws.id}));
@@ -162,6 +163,8 @@ room.on('connection',ws=>{
     if(binary||msg.length>(String(msg).startsWith('{"vc"')?16384:4096))return;
     let data;try{data=JSON.parse(msg);}catch{ws.close(1007);return;}
     if(data?.vc)return voice.message(ws.id,data.vc);
+    if(data?.sport)return street.request(ws,ws,data.sport,members());
+    if(ws.cycle!=null && (data?.seat||data?.shot||data?.strike))return;
     if(data?.seat)return seats.request(ws,ws,data.seat,state,members());
     if(data?.strike||data?.shot)return combat(ws,ws,data,members());
     // chat: rozošle sa hneď všetkým, najviac jedna správa za 0,7 s
@@ -177,6 +180,7 @@ room.on('connection',ws=>{
     ws.last=Date.now();
     const next=state(data);
     if(next&&ws.name)next.n=ws.name;
+    street.update(ws,ws,next,data,members);
     seats.update(ws,next,data,recordMotion);
   });
 });

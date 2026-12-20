@@ -1,3 +1,4 @@
+import { StreetRoom } from '../dev/src/098zz_sport.mjs';
 import { Seats } from '../server/seats.js';
 import { collisions, combat, recordMotion } from '../server/combat.js';
 import { Voice } from '../server/voice.js';
@@ -152,7 +153,7 @@ export class Mesto extends DurableObject {
     ctx.storage.sql.exec('DROP TABLE IF EXISTS players; DROP TABLE IF EXISTS sessions');
     // kniha návštev: jedna riadka na pripojenie (bez IP adries)
     ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS visits (id TEXT PRIMARY KEY, name TEXT NOT NULL, joined INTEGER NOT NULL, left INTEGER)');
-    this.seats = new Seats();
+    this.seats = new Seats(); this.street=new StreetRoom();
     // súkromné hlasové hovory: server len pozýva a preposiela signalizáciu medzi členmi hovoru
     const byId = (id) => { for (const [ws, p] of this.live) if (p.id === id) return [ws, p]; return []; };
     this.voice = new Voice((id, m) => { const [ws] = byId(id); if (ws) try { ws.send(JSON.stringify(m)); } catch {} }, (id) => byId(id)[1]?.name);
@@ -205,7 +206,9 @@ export class Mesto extends DurableObject {
     if (msg === "pong") return;
     let data; try { data = JSON.parse(msg); } catch { ws.close(1007, 'chybné údaje'); return; }
     if (data?.vc) return this.voice.message(p.id, data.vc, now);
-    if (data?.seat) return this.seats.request(ws,p,data.seat,state,this.live);
+    if(data?.sport)return this.street.request(ws,p,data.sport,this.live);
+    if(p.cycle!=null && (data?.seat||data?.shot||data?.strike))return;
+    if(data?.seat) return this.seats.request(ws,p,data.seat,state,this.live);
     if (combat(ws,p,data,this.live,now)) return;
     // chat: rozošle sa hneď všetkým (aj odosielateľovi), najviac jedna správa za 0,7 s
     if (data && typeof data.chat === 'string') {
@@ -217,6 +220,7 @@ export class Mesto extends DurableObject {
     if (now - p.last < 45) return; p.last = now;
     const next=state(data);
     if(next)next.n=p.name;
+    this.street.update(ws,p,next,data,this.live);
     this.seats.update(p,next,data,recordMotion);
     this.startTimer();
   }
@@ -234,7 +238,7 @@ export class Mesto extends DurableObject {
     const peer=this.live.get(ws);
     this.live.delete(ws);
     if(peer)this.visitEnd(peer.id);
-    if(peer)this.seats.leave(peer,this.live);
+    if(peer){this.street.leave(peer,this.live);this.seats.leave(peer,this.live);}
     if(peer)this.voice.drop(peer.id);
   }
   webSocketClose(ws) { this.drop(ws); try { ws.close(); } catch {} }

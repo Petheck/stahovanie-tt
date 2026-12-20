@@ -1,21 +1,10 @@
-// Meranie najnižšieho vrcholu plášťa pred zlúčením geometrie a povrchu pod ním.
+// Meranie oboch plášťov na všetkých samostatných bicykloch nad povrchom.
 const {open}=require('./run'),assert=require('node:assert/strict');
 process.env.GAME_URL ||= 'https://game.test/';
 (async()=>{
  const {browser,page,errors}=await open({before:page=>page.route(process.env.GAME_URL,async route=>{
    const body=require('node:fs').readFileSync(__dirname+'/../../index.html','utf8')
-   .replace('function freeAfterUpload(geo) {','function freeAfterUpload(geo) {return geo;')
-   .replace('b.add(M.paint, g, 0x151515, 0); b.tube',`
-      g.computeBoundingBox();
-      (window.wheels??=[]).push([b.F===this.A?'ZST':'AS',...b.world(s,g.boundingBox.min.y,0)]);
-      b.add(M.paint, g, 0x151515, 0); b.tube`)
-   .replace('geo(k, g, col, pat = 0) {',`geo(k, g, col, pat = 0) {
-      if(g.type==='TorusGeometry' && g.parameters.radius===.33 && col===0x141414){
-        g.computeBoundingBox();
-        const c=g.boundingBox.getCenter(new THREE.Vector3());
-        const [x,z]=PRIOR.world(c.z,c.x);
-        (window.wheels??=[]).push(['Prior',x,g.boundingBox.min.y,z]);
-      }`);
+   .replace('function freeAfterUpload(geo) {','function freeAfterUpload(geo) {return geo;');
    await route.fulfill({contentType:'text/html',body});
  })});
  try{
@@ -28,7 +17,21 @@ process.env.GAME_URL ||= 'https://game.test/';
      root.traverse(m=>{if(m.isMesh&&m.material!==g.station.M.paint&&!m.isInstancedMesh&&!m.isSkinnedMesh&&m.geometry.attributes.position?.array&&(!m.geometry.index||m.geometry.index.array))meshes.push(m)});
      const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0),0,.23);
      ray.layers.enableAll();
-     return window.wheels.map(([place,x,y,z])=>{
+     const wheels=[];
+     g.rides.draw(0);
+     for(const [i,b] of g.rides.bikes.entries()){
+       b.root.updateWorldMatrix(true,true);
+       for(const wheel of b.root.children.slice(1,3)){
+         const coords=wheel.geometry.attributes.position,pt=new T.Vector3(),low=new T.Vector3(0,Infinity,0);
+         for(let j=0;j<coords.count;j++){
+           pt.fromBufferAttribute(coords,j).applyMatrix4(wheel.matrixWorld);
+           if(pt.y<low.y)low.copy(pt);
+         }
+         root.worldToLocal(low);
+         wheels.push([i<12?'ZST':i<25?'AS':'Prior',...low.toArray()]);
+       }
+     }
+     return wheels.map(([place,x,y,z])=>{
        ray.ray.origin.set(x,.22,z).applyMatrix4(root.matrixWorld);
        const hits=ray.intersectObjects(meshes,false).filter(h=>h.face.normal.y>.99999);
        const surface=hits.length ? .22-hits[0].distance:null;

@@ -155,10 +155,11 @@ Game.prototype.fpsTick = function (dt) {
   if (!this.vm2) return;
   const p = this.player, inp = this.input, v = p.inVehicle;
   inp.hits.delete('KeyV'); // pohľad je pešo vždy z prvej osoby
-  this.fpView = !v;
-  this.wheelTick();
+  const cycling=gRideActive(this)||this.rides?.fallen>this.time;
+  this.fpView = !v&&!cycling;
+  if(!cycling)this.wheelTick();
   this.itemTick(dt);
-  if (!v && !p.dead) {
+  if (!v && !cycling && !p.dead) {
     const keys={Digit1:'rifle',Digit2:'pistol',Digit3:'knife',Digit5:'fist',Digit6:'torch',Digit7:'vodka'};
     for(const k in keys)if(inp.hit(k)&&keys[k]!==p.weapon.key){
       p.wi=p.weapons.findIndex(w=>w.key===keys[k]);this.audio.click();
@@ -171,7 +172,7 @@ Game.prototype.fpsTick = function (dt) {
   }
   // postava je v prvej osobe skrytá, v aute ju nevidno
   p.model.root.visible = false;
-  const fp=!v&&!p.dead,V=this.vm2,w=p.weapon,key=w.key;
+  const fp=!v&&!cycling&&!p.dead,V=this.vm2,w=p.weapon,key=w.key;
   HANDS.equip(V,selectedLook);
   if(V.lastKey!==key||!fp){
     V.contact=null;V.swing=V.aim=V.kick=V.switchT=0;

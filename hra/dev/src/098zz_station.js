@@ -694,9 +694,9 @@ class StationArea {
     for (let x = 12.6; x < 74; x += 2.15) { if (x > 41 && x < 43) continue; this.bollard(b, x, 26.3 - (x < 22 ? (22 - x) * 0.5 : 0)); }
     for (let x = 64.5; x < 70; x += 1.9) this.bollard(b, x, zA + 0.9 + 6.2);
     // stojany na bicykle + bicykle (pred krídlom s priechodom)
-    for (let k = 0; k < 9; k++) { const x = 61.6 + k * 0.82; this.bikeRack(b, x, 15.6); if (k % 3 !== 1) this.bike(b, x, 15.6, k); }
+    for (let k = 0; k < 9; k++) { const x = 61.6 + k * 0.82; this.bikeRack(b, x, 15.6); }
     for (let k = 0; k < 4; k++) this.bikeRack(b, 47.0 + k * 0.82, 13.0);
-    this.bike(b, 47.0, 13.0, 3); this.bike(b, 47.82, 13.0, 4);
+
     // lampy: dvojramenná pred budovou, jednoramenná pri juhu, kôš
     this.streetLamp(b, 38.4, 25.7, Math.PI, 2); this.streetLamp(b, -2.0, 18.4, Math.PI, 1); this.streetLamp(b, 72.0, 25.0, Math.PI, 1);
     b.cyl(M.steel, 28.2, 0, 18.0, 0.28, 0.95, 0xd8dadc, 14); b.cyl(M.paint, 28.2, 0.95, 18.0, 0.3, 0.06, 0x2a2a2a, 14);
@@ -733,18 +733,6 @@ class StationArea {
     for (const d of [z - .3, z + .3]) b.tube(M.steel, x, y, d, x, y + .55, d, .018, STC.steel);
     b.tube(M.steel, x, y + .55, z - .3, x, y + .55, z + .3, .018, STC.steel);
     b.tube(M.steel, x, y + .05, z - .6, x, y + .05, z + .6, .02, STC.steel);
-  }
-  bike(b, x, z, k) {
-    const M = this.M, cols = [0xa11d1d, 0x1d3f8a, 0x222222, 0xd8d8d8, 0x2f6e3c, 0x6a2a6e], c = cols[k % cols.length];
-    // Spodný okraj 18-uholníkového kolesa siaha 6,5 mm pod lokálnu nulu.
-    // Pri ŽST prechádzajú pod kolesami aj 3 mm zvýšené pásy dlažby.
-    b.push(x + 0.18, this.pavingHeight(b) + (b.F === this.A ? .009 : .007), z, Math.PI / 2 + (k % 2 ? 0.05 : -0.05));
-    for (const s of [-0.53, 0.53]) { const g = new THREE.TorusGeometry(0.34, 0.022, 5, 18).translate(s, 0.35, 0); b.add(M.paint, g, 0x151515, 0); b.tube(M.steel, s, 0.35, -0.02, s, 0.35, 0.02, 0.012, STC.steel); }
-    b.tube(M.paint, -0.53, 0.35, 0, -0.05, 0.38, 0, 0.022, c); b.tube(M.paint, -0.05, 0.38, 0, 0.42, 0.85, 0, 0.022, c); b.tube(M.paint, -0.53, 0.35, 0, -0.12, 0.82, 0, 0.02, c);
-    b.tube(M.paint, -0.12, 0.82, 0, 0.42, 0.85, 0, 0.022, c); b.tube(M.paint, 0.42, 0.85, 0, 0.53, 0.35, 0, 0.02, c); b.tube(M.paint, -0.05, 0.38, 0, -0.12, 0.82, 0, 0.022, c);
-    b.box(M.paint, -0.24, 0.86, -0.06, -0.02, 0.92, 0.06, 0x111111, 0); b.tube(M.steel, 0.42, 0.85, 0, 0.36, 1.0, 0, 0.018, STC.steel); b.tube(M.steel, 0.36, 1.0, -0.28, 0.36, 1.0, 0.28, 0.016, 0x333333);
-    if (k % 3 === 0) b.box(M.paint, 0.48, 0.78, -0.16, 0.78, 0.98, 0.16, 0x2a2a2a, 0);
-    b.pop();
   }
   // pouličná lampa: sivý stĺp, n ramien (1–2), svietidlo „kobra“
   streetLamp(b, x, z, ry, n = 1, H = 8.6) {
@@ -985,7 +973,7 @@ Object.assign(StationArea.prototype, {
     b.push(-3.2, 0, 16.6, 0); for (const z of [-0.25, 0.25]) b.box(M.paint, -0.04, 0, z - 0.04, 0.04, 2.4, z + 0.04, 0xb3261e, 0); b.box(M.paint, -0.04, 2.4, -0.29, 0.04, 2.48, 0.29, 0xb3261e, 0); b.box(M.paint, -0.05, 1.9, -0.22, 0.05, 2.35, 0.22, 0xf2f2f2, 0); this.signQuad(b, 'bay1', 0.06, 2.12, 0, 0.3, 0.3, Math.PI / 2); b.pop();
     b.push(-2.2, 0, 15.0, 0); b.box(M.metal, -0.9, 0, -0.25, 0.9, 0.45, 0.2, STC.dgrey, 0); b.box(M.paint, -0.95, 0.43, -0.25, 0.95, 0.48, 0.25, 0x7a5232, 0); b.box(M.paint, -0.95, 0.5, 0.18, 0.95, 0.9, 0.24, 0x7a5232, 0); b.pop();
     // bicykle pri južnom krídle (Street View)
-    for (let k = 0; k < 7; k++) { const x = 2.4 + k * 0.85; this.bikeRack(b, x, 13.2); if (k % 2 === 0) this.bike(b, x, 13.2, k + 1); }
+    for (let k = 0; k < 7; k++) { const x = 2.4 + k * 0.85; this.bikeRack(b, x, 13.2); }
   },
   steelCanopy(b, s0, s1, dW, dF, yW, yF) {
     const M = this.M, Y = STN_DEF.plat, br = 0x3d2b22, ys = (d) => yW + (yF - yW) * (d - dW) / (dF - dW);
@@ -1270,7 +1258,7 @@ Object.assign(StationArea.prototype, {
     for(let i=0;i<6;i++){
       const s=23.18+i*1.1;
       this.bikeRack(b,s,43.3);
-      if(i!==3)this.bike(b,s,43.3,i+1);
+
     }
     this.streetLamp(b,21.5,47,0,1,8.4);
     // Osvetlený rozpis spojov pri vstupnej bráne.
@@ -1457,7 +1445,7 @@ Object.assign(StationArea.prototype, {
     b.box(M.paint, s0 + 0.2, yb - 0.25, e1 - 0.18, s1 - 0.2, yb, e1 + 0.02, W, 0);
     this.roofPoly(b, [[s0 + 0.2, yb + 0.06, e1], [s0 + 0.2, yb + 0.14, e0], [s1 - 0.2, yb + 0.14, e0], [s1 - 0.2, yb + 0.06, e1]], [0, 0, 1], 0xffffff, M.poly);
     b.tube(M.paint, s0 + 0.2, yb - 0.05, e1 + 0.1, s1 - 0.2, yb - 0.05, e1 + 0.1, 0.05, W, 6);
-    for (let k = 0; k < 11; k++) { const s = s0 + 1.0 + k * 1.3; this.bikeRack(b, s, (e0 + e1) / 2); if (k % 4 !== 2) { b.push(0, 0, 0, 0); this.bike(b, s, (e0 + e1) / 2, k + 2); b.pop(); } }
+    for (let k = 0; k < 11; k++) { const s = s0 + 1.0 + k * 1.3; this.bikeRack(b, s, (e0 + e1) / 2);  }
     // výdajný box zásielok + červený totem
     b.box(M.paint, s0 - 0.75, 0, d0 + 0.6, s0 - 0.1, 1.95, d0 + 3.0, 0x8f9498, 0);
     for (let k = 0; k < 4; k++) b.box(M.paint, s0 - 0.77, 0.2 + k * 0.42, d0 + 0.7, s0 - 0.75, 0.55 + k * 0.42, d0 + 2.9, 0xb8bcc0, 0);

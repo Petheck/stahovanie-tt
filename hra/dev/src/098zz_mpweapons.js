@@ -49,6 +49,11 @@
   RemotePlayer.prototype.update = function (dt) {
     _update.call(this, dt);
     const m = this.model, skin = m.skin;
+    const falling=this.fallen>game.time&&!this.dead&&!this.veh;
+    if(falling){
+      m.root.rotation.x=1.48*Math.min(1,(this.fallen-game.time)/.45);
+      m.root.position.y+=.23;
+    }
     // chôdza nastavuje predlaktiu len os X – po mierení vráť ostatné osi, inak by ruka ostala vykrútená
     if (skin && !AIM[this.weapon]) { const b = skin.skeleton.bones; for (const i of [4, 8]) { b[i].rotation.y = 0; b[i].rotation.z = 0; } }
     // bodnutie nožom: nápräh, výpad dopredu a späť (rovnaké časovanie ako úder päsťou)
@@ -61,13 +66,22 @@
       stab = hit;
       this.strike = Math.max(0, this.strike - dt / 0.56);
     }
-    const key = this.weapon, show = !!skin && m.root.visible && !this.dead && !this.veh && ['pistol', 'rifle', 'knife', 'torch', 'vodka'].includes(key);
+    const key = this.weapon, show = !falling && this.cycle==null && !!skin && m.root.visible && !this.dead && !this.veh && ['pistol', 'rifle', 'knife', 'torch', 'vodka'].includes(key);
     if (this.heldKey !== (show ? key : null)) {
       if (this.held) { m.root.remove(this.held); this.held = null; }
       this.heldKey = show ? key : null;
       if (show) { this.held = prop(key); if (this.held) m.root.add(this.held); }
     }
+    if(skin)skin.skeleton.bones[9].rotation.x=0;
     if (!show || !this.held) return;
+    if(key==='torch'){
+      if(!this.lens){
+        this.lens=new THREE.Mesh(new THREE.SphereGeometry(.024,6,5),new THREE.MeshBasicMaterial({color:0xfffada}));
+        this.lens.position.z=-.16;
+      }
+      if(this.lens.parent!==this.held)this.held.add(this.lens);
+      this.lens.visible=!!this.light;
+    }
     const b = skin.skeleton.bones;
     this.kick = Math.max(0, (this.kick || 0) - dt * 9);
     const aim = AIM[key];
@@ -76,7 +90,13 @@
       reach(b, 3, 4, -1, aim.l, POLE_L);
       // zbraň v pravej dlani, hlaveň dopredu; pri výstrele krátky ráz dozadu a nahor
       this.held.position.copy(aim.r); this.held.position.y += skin.position.y; this.held.position.z += this.kick * 0.05;
-      this.held.rotation.set(this.kick * 0.14, 0, 0);
+      // Sklon hrudníka aj predmetu okolo toho istého bodu na páse.
+      const pitch=this.pitch=smooth(this.pitch||0,this.aimPitch||0,16,dt);
+      b[10].rotation.x=pitch;
+      this.held.position.y-=.99+skin.position.y;
+      this.held.position.applyAxisAngle(_m.set(1,0,0),pitch);
+      this.held.position.y+=.99+skin.position.y;
+      this.held.rotation.set(pitch+this.kick*.14,0,0);
     } else {
       // predmet v pravej dlani podľa aktuálnej polohy predlaktia
       m.root.updateMatrixWorld(true);
@@ -87,7 +107,7 @@
     }
   };
   const _dispose = RemotePlayer.prototype.dispose;
-  RemotePlayer.prototype.dispose = function () { if (this.held) { this.model.root.remove(this.held); this.held = null; } _dispose.call(this); };
+  RemotePlayer.prototype.dispose = function () { if(this.lens){this.lens.geometry.dispose();this.lens.material.dispose();} if (this.held) { this.model.root.remove(this.held); this.held = null; } _dispose.call(this); };
 }
 
 // Výstrel iného hráča: nájdi strelca, daj zbrani ráz, záblesk presuň k ústiu hlavne a na okamih rozsvieť okolie.

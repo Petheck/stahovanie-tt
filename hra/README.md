@@ -286,6 +286,13 @@ overí kombinované vstupy, zatáčanie, cúvanie, brzdenie a pristátie vrtuľn
 Oba testy zachovávajú hranicu V01. Samostatné merania `jet.js` a `jet2.js` ju počas
 dlhých manévrov dočasne vypínajú a pred pristátím ju obnovia.
 
+## Bicykle, drift a šprint od stanice
+
+- Pri jednom z 28 bicyklov stlač **F**. Rozbehni sa cez **W**, riaď cez **A/D**, brzdí **S** alebo medzerník. Ďalšie **F** bicykel odstaví. Počas jazdy máš kameru za postavou.
+- Na zadné koleso drž **W** a pridávaj krátke impulzy **Ctrl** alebo **Shift**. Sleduj uhol hore na obrazovke. Pri príliš veľkom náklone pomôže **S**. Za hranicou približne 76° príde pád. V okne odporúčame **Shift**, pretože Ctrl+W môže zavrieť kartu.
+- V aute zatoč, krátko podrž **medzerník**, potom ho pusti, pridaj plyn a kontruj. Body pribúdajú podľa rýchlosti, uhla šmyku a času. Na spojenie dvoch šmykov máš 1,1 s. Osobný rekord zostane do zatvorenia hry.
+- V aute stlač **J** na navigáciu ku štartu. Zastav pri stanici a stlač **J** na prihlásenie. Ďalší vodiči sa môžu do 10 sekúnd pridať na rovnakom mieste. Predčasný rozjazd ukončí účasť. Prejdi deväť bodov podľa GPS až po bránu základne. Počas šprintu **J** ruší účasť. Časový limit je šesť minút.
+
 ## Poznámky k ovládaniu
 - **C** otvorí chat. **Enter** alebo tlačidlo **➤** odošle správu do spoločnej miestnosti. **Esc** zavrie chat bez odoslania. Kolieskom prejdeš históriu. Hra pri písaní pokračuje.
 - Správa môže mať najviac 160 znakov. Ak píšeš príliš rýchlo alebo sa obnovuje spojenie, správa zostane v poli. Po chvíli ju odošli znova. Na samostatnej statickej stránke bez servera vidíš svoje správy iba ty.

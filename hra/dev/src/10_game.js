@@ -27,6 +27,8 @@ class CameraRig {
     let targetFov = 70;
     if (!v) {
       this.mode = 'foot';
+      if(gRideActive(g) && !mouseDX && g.time-this.lastMouseT>.8)
+        this.yaw=smoothAngle(this.yaw,g.rides.yaw,5,dt);
       this.yaw -= mouseDX; this.pitch = clamp(this.pitch - mouseDY + kick, g.fpView && p.weapon?.key==='fist' ? -1.48 : -1.25, 1.1);
       p.camYaw = this.yaw;
       const aiming = p.aiming && !p.dead;
@@ -177,12 +179,12 @@ class HUD {
     if (this.msgT > 0) { this.msgT -= dt; if (this.msgT <= 0) this.el.msg.style.opacity = 0; }
     this.set('zone', this.el.zone, 'className', g.playerInRestricted && !p.dead ? 'shadowtxt' : 'shadowtxt hidden');
     // zbraň / vozidlo
-    const showCross=!p.dead&&!v&&!g.wheel?.open&&!p.chuteOpen&&['rifle','pistol'].includes(p.weapon.key);
+    const showCross=!gRideActive(g)&&!p.dead&&!v&&!g.wheel?.open&&!p.chuteOpen&&['rifle','pistol'].includes(p.weapon.key);
     this.set('cross',this.el.cross.style,'display',showCross?'block':'none');
     this.hitT -= dt;
     this.set('crossHit', this.el.cross, 'className', this.hitT > 0 ? 'hit' : '');
     if (!v) {
-      this.set('wvis', this.el.weapon.style, 'display', 'block');
+      this.set('wvis', this.el.weapon.style, 'display', gRideActive(g)?'none':'block');
       const wp = p.weapon;
       this.set('wname', this.el.wname, 'textContent', wp.name + (wp.reloading > 0 ? ' – NABÍJAM' : ''));
       if (!wp.item && !wp.melee) this.set('wammo', this.el.wammo, 'innerHTML', '∞');
@@ -763,6 +765,7 @@ class Game {
     start.addEventListener('click', (e) => {
       // do hry sa vstupuje až po načítaní, tlačidlom „VSTÚPIŤ DO HRY“ (alebo Enter v prezývke)
       if (this.started || !this.ready || !this.loadedUI || !(e.target && e.target.closest && e.target.closest('#startbtn'))) return;
+      this.rides=new CityRides(this);
       this.initMultiplayer();
       this.phone = new CityPhone(this);
       this.phone.resume();
@@ -1098,7 +1101,7 @@ class Game {
           if (v.handleInput) v.handleInput(inp);
           if ((v.type === 'car' || v.type === 'tank') && v.flipTimer > 3) { this.hud.prompt('<b>[R]</b> Postaviť vozidlo'); if (inp.hit('KeyR')) v.unflip(); }
         }
-      } else {
+      } else if (!this.rides?.interact()) {
         const nv = this.nearestVehicle();
         const remote=remoteCar(this,nv);
         if(remote){
@@ -1145,7 +1148,7 @@ class Game {
     if (steps >= MAX_SUBSTEPS) this.acc = 0;
     const alpha = this.acc / FIXED_DT;
     // --- aktualizácie entít
-    p.update(dt);
+    if(!gRideActive(this)&&!(this.rides?.fallen>this.time))p.update(dt);
     for (let i = this.vehicles.length - 1; i >= 0; i--) this.vehicles[i].update(dt, alpha);
     for (const c of this.characters) c.animate(dt, alpha);
     for (const pr of this.props) pr.sync(alpha);
@@ -1175,6 +1178,7 @@ class Game {
     }
     this.playerInRestricted = this.wanted.inBase((fv || p).body.position);
     // --- kamera, svet, efekty
+    this.rides?.draw(dt);
     this.cameraRig.update(dt);
     this.world.update(this.focusPos, this.camera.position, dt);
     this.base.update(dt, this.time);

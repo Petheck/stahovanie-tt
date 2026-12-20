@@ -434,6 +434,7 @@ class Car extends Vehicle {
       b.vectorToLocalFrame(v, _c2);
       slip = Math.atan2(_c2.x, vf);
     }
+    this.driftSlip=slip;
     this.drifting = !this.isBus && vf > 4 && (hb || Math.abs(slip) > .035);
     const slide = clamp((Math.abs(slip) - .04) / .28, 0, 1);
     const counter = !hb && slip * c.steer > .045;

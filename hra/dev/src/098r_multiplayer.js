@@ -10,13 +10,13 @@ function cityConnect(g,status){
     const ids=new Set();
     const transport={async presence(s){
       if(socket.readyState!==1||socket.bufferedAmount>=16384)return;
-      const data=JSON.stringify({n:s.n,look:s.look,w:s.w,punch:s.punch,p:s.p,y:s.y,s:s.s,dd:s.dd,hp:s.hp,v:s.v,o:s.o});
+      const data=JSON.stringify({n:s.n,look:s.look,w:s.w,punch:s.punch,p:s.p,y:s.y,s:s.s,dd:s.dd,hp:s.hp,v:s.v,o:s.o,pi:s.pi,light:s.light,tilt:s.tilt,drift:s.drift});
       const now=performance.now();
       if(last===data&&repeated&&now-sent<1000)return;
       socket.send(data);
       repeated=last===data;
       last=data;sent=now;
-    },seat(seat){
+    },sport(sport){if(socket.readyState===1)socket.send(JSON.stringify({sport}));},seat(seat){
       if(socket.readyState!==WebSocket.OPEN)return false;
       socket.send(JSON.stringify({seat}));
       return true;
@@ -35,6 +35,7 @@ function cityConnect(g,status){
     socket.onmessage=({data})=>{
       if(stopped)return;
       const msg=JSON.parse(data);
+      if(msg.sport)return g.rides?.receive(msg.sport);
       if(msg.vc){if(typeof voiceMessage==='function')voiceMessage(msg.vc);return;}
       if(g.started&&msg.seat)return seatMessage(g,msg.seat);
       if(g.started&&mpCombatMessage(g,msg))return;
@@ -63,7 +64,7 @@ function cityConnect(g,status){
     };
     socket.onclose=()=>{
       if(stopped)return;
-      chatUnconfirmed();
+      chatUnconfirmed();g.rides?.reset();
       if(typeof voiceReset==='function')voiceReset();
       MP.room=null; MP.me=null;
       g.boarding=null;
@@ -130,6 +131,9 @@ Game.prototype.mpSend = function (dt) {
   const p = this.player, v = p.inVehicle, src = v ? v.renderPos : p.renderPos, R = (x) => Math.round(x * 100) / 100;
   const st = { n: MP.nick, look:selectedLook, punch:['fist','knife'].includes(p.weapon.key)?this.vm2.side*this.vm2.swing:0, o: MP.seed, p: [R(this.world.absX(src.x)), R(src.y), R(this.world.absZ(src.z))], y: R(v ? Math.atan2(-v.forward(_v1).x, -v.forward(_v1).z) : this.cameraRig.yaw), pi: R(this.cameraRig.pitch),
     s: R(v ? v.speed : Math.hypot(p.body.velocity.x, p.body.velocity.z)), w: p.weapon.key, hp: Math.round(p.health), dd: p.dead ? 1 : 0, k: MP.kills, d: MP.deaths, kb: MP.kb, hit: MP.hits.slice(-10), sh: MP.shot };
+  if(gRideActive(this)){st.y=R(this.rides.yaw);st.tilt=R(this.rides.angle);st.w='fist';st.punch=0;}
+  if(st.w==='torch')st.light=this.flashOn;
+  if(v?.type==='car')st.drift=this.rides?.points||0;
   if (v) { const q = v.renderQuat; st.v = { t: v.type, r: v.variant || '', m:v.spec?.id, c: v.paintIdx || 0, q: [R(q.x), R(q.y), R(q.z), R(q.w)] }; } else st.v = null;
   if(v?.seated){st.v.key=carKey(v);st.v.health=v.health;}
   if(v){st.v.ride=v.mpRide;st.v.vel=[R(v.body.velocity.x),R(v.body.velocity.y),R(v.body.velocity.z)];}
@@ -307,7 +311,9 @@ class RemotePlayer {
   apply(pr) {
     dress(this.model,validLook(pr.look));
     const punch=Number.isFinite(pr.punch)?clamp(pr.punch,-1,1):0;
-    this.strike=Math.abs(punch);this.strikeSide=Math.sign(punch);
+    // Rovnaká opakovaná sieťová snímka nesmie spustiť úder druhýkrát.
+    if(punch!==this.lastPunch){this.strike=Math.abs(punch);this.strikeSide=Math.sign(punch);this.lastPunch=punch;}
+    this.cycle=pr.cycle;this.tilt=pr.tilt||0;this.aimPitch=pr.pi||0;this.light=pr.light;this.drift=pr.drift||0;
     const nick = MP_SAFE(pr.n) || 'Hráč'; if (nick !== this.nick) { this.nick = nick; this.drawLabel(); }
     this.target.set(+pr.p[0] || 0, +pr.p[1] || 0, +pr.p[2] || 0); this.tyaw = +pr.y || 0; this.speed = +pr.s || 0; this.weapon = pr.w; this.hp = +pr.hp || 0; this.k = +pr.k || 0;
     if (this.first || this.target.distanceToSquared(this.pos)>60*60) { this.pos.copy(this.target); this.yaw = this.tyaw; this.first = false; }
@@ -465,7 +471,7 @@ function mpCombatMessage(g,msg){
     const shot=msg.gunfire,[x,y,z]=shot.origin;
     const origin=new THREE.Vector3(g.world.localX(x),y,g.world.localZ(z));
     const dir=new THREE.Vector3(...shot.dir);
-    g.effects.flash(mpShotFx(g,origin,dir,shot.w)||origin,dir,.5);
+    g.effects.flash(mpShotFx(g,origin,dir,shot.w,MP.peers.get(shot.from))||origin,dir,.5);
     g.audio.shot(origin,shot.w);
   }else if(msg.confirmed){
     g.hud.hitMarker();
@@ -537,6 +543,7 @@ Game.prototype.mpTick = function (dt) {
   if (!p.dead && MP.deadPrev) MP.kb = null;
   MP.deadPrev = p.dead;
   for (const [, r] of MP.peers) r.update(dt);
+  this.rides?.tick(dt);
   this.mpSend(dt);
   // zoznam hráčov vľavo hore pod vysvetlivkami: ty + 9 najbližších, zvyšok na mape (M)
   this.mpListT = (this.mpListT || 0) - dt;
@@ -554,9 +561,9 @@ function mpDrawList(g) {
   el.textContent = '';
   const add = (cls, ...txt) => { const d = document.createElement('div'); d.className = cls; for (const t of txt) { const s = document.createElement('span'); s.textContent = t; d.appendChild(s); } el.appendChild(d); return d; };
   add('h', `ONLINE · ${MP.peers.size + 1}`);
-  add('r me', MP.nick || 'Ty', MP.kills + '☠');
+  add('r me', MP.nick || 'Ty', driftLabel(g.rides?.points,MP.kills));
   const others = [...MP.peers.values()].sort((a, b) => mpDist(a) - mpDist(b));
-  for (const r of others.slice(0, MP_LIST_MAX - 1)) add('r', r.nick, (r.k || 0) + '☠');
+  for (const r of others.slice(0, MP_LIST_MAX - 1)) add('r', r.nick, driftLabel(r.drift,r.k));
   if (others.length > MP_LIST_MAX - 1) add('more', `+${others.length - MP_LIST_MAX + 1} ďalších · M mapa`);
   hud.style.setProperty('--mpH', (el.offsetTop + el.offsetHeight - 52) + 'px');
 }

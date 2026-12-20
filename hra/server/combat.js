@@ -123,7 +123,7 @@ export function combat(ws,peer,data,entries,now=Date.now()){
     if(Math.hypot(...sub(shot.origin,shooter.p))>3||Math.abs(dot(shot.dir,shot.dir)-1)>.001)return true;
     peer.nextShot=now+weapon[1];
     peer.rounds=(peer.rounds||[]).filter(r=>r.until>now).slice(-9);
-    const round={id:shot.id,w:shot.w,origin:shot.origin,dir:shot.dir};
+    const round={from:peer.id,id:shot.id,w:shot.w,origin:shot.origin,dir:shot.dir};
     peer.rounds.push({...round,until:now+850});
     for(const [other,p] of entries){
       if(other!==ws&&p.current&&Math.hypot(...sub(p.current.p,shooter.p))<400)send(other,{gunfire:round});

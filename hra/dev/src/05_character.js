@@ -311,6 +311,8 @@ class Player extends Character {
   }
   fixedUpdate(dt) {
     if (this.inVehicle) return;
+    if(game.rides?.fallen>game.time&&!this.dead)return this.move(dt,_v3.set(0,0,0),false);
+    if(gRideActive(game)&&!this.dead)return game.rides.fixed(dt);
     const inp = game.input;
     const dir = _v3.set(0, 0, 0);
     if (!this.dead) {
